@@ -45,6 +45,8 @@ Then please type
    $ make install
 
 to store libraries and the sample program to ``install_dir/lib`` and ``install_dir/bin``, respectively.
+The sample inputs of the sample program (``app/sample/denovo`` and ``app/sample/from_file``)
+are stored to ``install_dir/share/komega/sample``.
 Although one can use libraries and the sample program without ``make install``,
 they are a little different to the installed one.
 

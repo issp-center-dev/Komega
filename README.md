@@ -62,12 +62,15 @@ The simplest procedure is as follows:
    * In `install_dir/lib/`: Static and shared libraries.
    * In `install_dir/include/`: Header file for C/C++.
    * `install_dir/bin/Shiftk.out`: Sample program
+   * In `install_dir/share/komega/sample/`: Sample inputs for the sample program (`denovo/`, `from_file/`)
 
 For more details, please see the manual.
 
 # Test of the software
 
  * Change the directory to `app/sample/denovo/` or `app/sample/from_file/`.
+   With an installed package, copy the directory of the same name under
+   `install_dir/share/komega/sample/` to a writable place and use the copy.
  * Type the command `$ install_dir/bin/ShiftK.out namelist.def`.
  * When the software works well, the files such as `dynamicalG.dat` will be generated.
  * The details of the file format of `namelist.def` is written in the manual.
