@@ -343,7 +343,9 @@ top_builddir = @top_builddir@
 top_srcdir = @top_srcdir@
 ACLOCAL_AMFLAGS = -I config/m4
 MAINTAINERCLEANFILES = Makefile.in aclocal.m4 configure
-EXTRA_DIST = doc app/sample
+EXTRA_DIST = doc app/sample \
+             python/komega.py python/test_komega.py \
+             python/shiftk_tool.py python/README.md
 SUBDIRS = src test app/src
 all: config.h
 	$(MAKE) $(AM_MAKEFLAGS) all-recursive
@@ -833,7 +835,8 @@ uninstall-am: uninstall-local
 # Sample inputs (and reference outputs) of ShiftK.out. They are shipped in the
 # release tarball and installed to $(pkgdatadir)/sample (i.e.
 # PREFIX/share/komega/sample) so that users of a pre-installed Komega can run
-# the samples without the source tree.
+# the samples without the source tree. chain_real / chain_complex are small
+# samples written by "python/shiftk_tool.py generate".
 sampledir = $(pkgdatadir)/sample
 SAMPLE_FILES = denovo/namelist.def \
                denovo/output/ResVec.dat0 \
@@ -844,8 +847,15 @@ SAMPLE_FILES = denovo/namelist.def \
                from_file/zvo_Ham.dat \
                from_file/output/ResVec.dat0 \
                from_file/output/TriDiagComp.dat \
-               from_file/output/dynamicalG.dat
-SAMPLE_DIRS = denovo/output denovo from_file/output from_file
+               from_file/output/dynamicalG.dat \
+               chain_real/namelist.def \
+               chain_real/zvo_Excited.dat \
+               chain_real/zvo_Ham.dat \
+               chain_complex/namelist.def \
+               chain_complex/zvo_Excited.dat \
+               chain_complex/zvo_Ham.dat
+SAMPLE_DIRS = denovo/output denovo from_file/output from_file \
+              chain_real chain_complex
 
 install-data-local:
 	@for f in $(SAMPLE_FILES); do \

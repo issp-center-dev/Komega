@@ -33,6 +33,9 @@
 #   2. The komega_CG_R lz_conv itermax==0 lifecycle regression (test_lzconv),
 #      compiled with -fcheck=all and required to run to completion.
 #
+#   3. Optional Python tests of the C interface and of the ShiftK.out sample
+#      program (see the section below; skipped without python3 + numpy).
+#
 # Exit status is non-zero if any check fails, so "make check" fails the build.
 #
 # Variables are normally provided by the Makefile, with fall-backs for a manual
@@ -166,6 +169,66 @@ else
   fail=1
 fi
 rm -f test_lzconv.x test_lzconv_build.log
+
+# 3. Python tests (optional): the C interface driven through ctypes and compared
+# with dense direct solves (python/test_komega.py), and the ShiftK.out sample
+# program run on the small "chain" samples (python/shiftk_tool.py check).
+# They need python3 + numpy and the shared libkomega; when one of these is
+# missing the step is skipped -- unless KOMEGA_REQUIRE_PYTHON=1 (set on CI),
+# which turns a skip into a failure.
+PYTHON=${PYTHON:-python3}
+pydir="${srcdir}/../python"
+sampledir="${srcdir}/../app/sample"
+skip_or_fail() {
+  if [ "${KOMEGA_REQUIRE_PYTHON:-0}" = "1" ]; then
+    note "FAIL $1 (KOMEGA_REQUIRE_PYTHON=1)"
+    fail=1
+  else
+    note "SKIP $1"
+  fi
+}
+
+note "----- Python tests (C interface via ctypes, ShiftK.out samples) -----"
+komega_lib=""
+for cand in "${top_builddir}/src/.libs/libkomega.so" \
+            "${top_builddir}/src/.libs/libkomega.dylib"; do
+  if [ -f "${cand}" ]; then komega_lib=${cand}; break; fi
+done
+if ! "${PYTHON}" -c "import numpy" >/dev/null 2>&1; then
+  skip_or_fail "python tests: ${PYTHON} with numpy not available"
+else
+  if [ -z "${komega_lib}" ]; then
+    skip_or_fail "test_komega.py: shared libkomega not built"
+  elif ! KOMEGA_LIB="${komega_lib}" PYTHONPATH="${pydir}" \
+         "${PYTHON}" -c "import komega; komega.load()" >python_load.log 2>&1; then
+    tail -n 2 python_load.log
+    skip_or_fail "test_komega.py: cannot load libkomega (set KOMEGA_BLAS?)"
+  elif KOMEGA_LIB="${komega_lib}" "${PYTHON}" "${pydir}/test_komega.py" \
+         >python_test.log 2>&1; then
+    note "PASS test_komega.py: $(grep '^Ran ' python_test.log)"
+  else
+    note "FAIL test_komega.py"
+    tail -n 40 python_test.log
+    fail=1
+  fi
+  rm -f python_load.log python_test.log
+
+  shiftk="${top_builddir}/app/src/ShiftK.out"
+  if [ ! -x "${shiftk}" ]; then
+    skip_or_fail "ShiftK.out samples: ${shiftk} not built (run make first)"
+  else
+    for sample in chain_real chain_complex; do
+      if out=$("${PYTHON}" "${pydir}/shiftk_tool.py" check \
+                 "${sampledir}/${sample}" --shiftk "${shiftk}" 2>&1); then
+        note "PASS ShiftK.out ${sample}: $(printf '%s\n' "${out}" | tail -n 1)"
+      else
+        note "FAIL ShiftK.out ${sample}"
+        printf '%s\n' "${out}" | tail -n 15
+        fail=1
+      fi
+    done
+  fi
+fi
 
 note "==================================="
 if [ $fail -ne 0 ]; then
