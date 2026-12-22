@@ -34,6 +34,9 @@ void komega_cg_c_init(int *ndim, int *nl, int *nz, double _Complex *x,
 void komega_cg_r_init(int *ndim, int *nl, int *nz, double *x,
                       double *z, int *itermax, double *threshold, int *comm);
 
+/* Restart uses saved residuals v2/v4 and previous residuals
+ * v12/v14 returned by getvec, NOT the matrix-vector products.
+ * The work vectors may be overwritten. */
 void komega_bicg_restart(int *ndim, int *nl, int *nz, double _Complex *x,
                          double _Complex *z, int *itermax, double *threshold,
                          int *status, int *iter_old, double _Complex *v2,
@@ -59,6 +62,10 @@ void komega_cg_r_restart(int *ndim, int *nl, int *nz, double *x,
                          double *alpha_save, double *beta_save,
                          double *z_seed, double *r_l_save, int *comm);
 
+/* On entry: v12 = H*v2, v14 = H^dagger*v4 (unshifted products).
+ * Only for Hermitian H can the same operator be used for both.
+ * v2/v4 are updated; v12/v14 are overwritten work arrays.
+ * r_l is the projection of v2 before the update. */
 void komega_bicg_update(double _Complex *v12, double _Complex *v2,
                         double _Complex *v14, double _Complex *v4,
                         double _Complex *x, double _Complex *r_l, int *status);

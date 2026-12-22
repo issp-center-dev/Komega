@@ -260,16 +260,16 @@ C/C++で書かれたプログラムから呼び出すときには、
 
    .. code-block:: fortran
 
-      REAL(8),INTENT(IN) :: v2(ndim) ! ("CG_R_restart" の場合)
-      COMPLEX(8),INTENT(IN) :: v2(ndim) ! (それ以外)
+      REAL(8),INTENT(INOUT) :: v2(ndim) ! ("CG_R_restart" の場合)
+      COMPLEX(8),INTENT(INOUT) :: v2(ndim) ! (それ以外)
    ..
    
       先行する計算での最後の残差ベクトル.
 
    .. code-block:: fortran
 
-      REAL(8),INTENT(IN) :: v12(ndim) ! ("CG_R_restart" の場合)
-      COMPLEX(8),INTENT(IN) :: v12(ndim) ! (それ以外)
+      REAL(8),INTENT(INOUT) :: v12(ndim) ! ("CG_R_restart" の場合)
+      COMPLEX(8),INTENT(INOUT) :: v12(ndim) ! (それ以外)
    ..
 
       先行する計算での最後から2番目の残差ベクトル.
@@ -308,8 +308,7 @@ C/C++で書かれたプログラムから呼び出すときには、
 
    .. code-block:: fortran
 
-      REAL(8),INTENT(IN) :: v4(ndim) ! ("CG_R_restart" の場合)
-      COMPLEX(8),INTENT(IN) :: v4(ndim) ! (それ以外)
+      COMPLEX(8),INTENT(INOUT) :: v4(ndim) ! BiCG only
    ..
    
       ``BiCG_restart`` の場合のみ使用.
@@ -317,12 +316,16 @@ C/C++で書かれたプログラムから呼び出すときには、
 
    .. code-block:: fortran
 
-      REAL(8),INTENT(IN) :: v14(ndim) ! ("CG_R_restart" の場合)
-      COMPLEX(8),INTENT(IN) :: v14(ndim) ! (それ以外)
+      COMPLEX(8),INTENT(INOUT) :: v14(ndim) ! BiCG only
    ..
 
       ``BiCG_restart`` の場合のみ使用.
       先行する計算での最後から2番目の影の残差ベクトル.
+
+   BiCGでは4本の残差ベクトルを係数とともに保存する. restart時の
+   v12, v14 は getvec が返す前ステップの残差であり, 行列積ではない.
+   itermax=0 では係数の再生のみ行うため, 新たなシフトが未収束の場合もある.
+   status と残差推定値を確認すること.
 
 .. _update:
       
@@ -374,16 +377,16 @@ C/C++で書かれたプログラムから呼び出すときには、
 
    .. code-block:: fortran
 
-      REAL(8),INTENT(IN) :: v14(ndim) ! ("CG_R_update" の場合)
-      COMPLEX(8),INTENT(IN) :: v14(ndim) ! (それ以外)
+      COMPLEX(8),INTENT(INOUT) :: v14(ndim) ! BiCG only
    ..
 
-      影の残差ベクトル( ``v4``)と行列の積.
+      BiCGの入力では随伴行列との積 :math:`H^\dagger v_4` を格納する
+      (シフト項は含めない). 出力時には上書きされる. エルミート行列の場合のみ
+      :math:`Hv_4` と等しい.
 
    .. code-block:: fortran
 
-      REAL(8),INTENT(INOUT) :: v4(ndim) ! ("CG_R_update" の場合)
-      COMPLEX(8),INTENT(INOUT) :: v4(ndim) ! (それ以外)
+      COMPLEX(8),INTENT(INOUT) :: v4(ndim) ! BiCG only
    ..
 
       入力は影の残差ベクトル.
@@ -703,11 +706,10 @@ Shifted BiCGライブラリを使用したソースコードの例
         ! Generate Right Hand Side Vector
         !
         v2(1:ndim) = rhs(1:ndim)
-        v4(1:ndim) = CONJG(v2(1:ndim))
-        !v4(1:ndim) = v2(1:ndim)
+        v4(1:ndim) = v2(1:ndim)
         !
         IF(restart_out) THEN
-           CALL komega_bicg_init(ndim, nl, nz, x, z, termax, threshold)
+           CALL komega_bicg_init(ndim, nl, nz, x, z, itermax, threshold)
         ELSE
            CALL komega_bicg_init(ndim, nl, nz, x, z, 0, threshold)
         END IF
@@ -730,6 +732,8 @@ Shifted BiCGライブラリを使用したソースコードの例
         ! Matrix-vector product
         !
         CALL hamiltonian_prod(Ham, v2, v12)
+        ! This example assumes Hermitian Ham. For general Ham,
+        ! replace the next call by the adjoint product H^dagger*v4.
         CALL hamiltonian_prod(Ham, v4, v14)
         !
         ! Update result x with BiCG

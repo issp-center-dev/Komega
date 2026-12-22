@@ -265,7 +265,7 @@ def solve(method, H, b, z, nl=None, left=None, itermax=1000, threshold=1e-12,
         if itermax <= 0:
             raise ValueError("itermax must be positive")
         v2 = np.array(b, dtype=s.vec)
-        v4 = v2.conj().copy() if s.shadow else None
+        v4 = v2.copy() if s.shadow else None  # rho = <b,b>, nonzero for b != 0
         sol.init(ndim, nl, z, itermax, threshold)
         status = None
     else:
@@ -286,13 +286,22 @@ def recalc(method, restart, z, nl, threshold=1e-12, lib=None):
 
     No matrix-vector product is done (``itermax = 0`` restart).  The same
     projection (``nl`` / ``left``) as in the original run is implied.
+    New shifts need not converge using the saved iteration history. The
+    residual estimates are absolute norms, not independently evaluated residuals.
     """
     sol = Solver(method, lib)
     saved = {k: (v.copy() if isinstance(v, np.ndarray) else v)
              for k, v in restart.items()}
     try:
         status = sol.restart(saved["v2"].size, nl, z, 0, threshold, saved)
-        return Result(sol.x.copy(), status, sol.iter, status[1] == 0,
-                      sol.getresidual(), None)
+        residual = sol.getresidual()
+        # A positive iteration count with code 0 means that more iterations
+        # are needed, even though recalc itself cannot perform them.
+        converged = (status[0] < 0 and status[1] == 0
+                     and np.all(np.isfinite(sol.x))
+                     and np.all(np.isfinite(residual))
+                     and np.all(residual < threshold))
+        return Result(sol.x.copy(), status, sol.iter, bool(converged),
+                      residual, None)
     finally:
         sol.finalize()

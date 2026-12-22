@@ -114,8 +114,9 @@ do iteration
    :math:`{\bf r}^{\rm L} = {\hat P}^\dagger {\boldsymbol v}_2`
 
    :math:`{\boldsymbol v}_{1 2} = {\hat H} {\boldsymbol v}_2`,
-   :math:`{\boldsymbol v}_{1 4} = {\hat H} {\boldsymbol v}_4`
-   [ :math:`({\boldsymbol v}_{1 2}, {\boldsymbol v}_{1 4}) = {\hat H} ({\boldsymbol v}_2, {\boldsymbol v}_4)` とも書ける]
+   :math:`{\boldsymbol v}_{1 4} = {\hat H}^\dagger {\boldsymbol v}_4`
+   エルミート行列の場合のみ, 両方に同じ演算を用いてよい.
+   シフト項を含めずに積を渡す. シフトはライブラリ内部で処理する.
 
    ``komega_bicg_update(v_12, v_2, v_14, v_4, x, r_small, status)`` start
 
@@ -128,7 +129,7 @@ do iteration
       :math:`{\boldsymbol v}_{1 2} = z_{\rm seed} {\boldsymbol v}_2 - {\boldsymbol v}_{1 2}`,
       :math:`{\boldsymbol v}_{1 4} = z_{\rm seed}^* {\boldsymbol v}_4 - {\boldsymbol v}_{1 4}`
 
-      :math:`\alpha^{\rm old} = \alpha,\; \alpha = \frac{\rho}{{\boldsymbol v}_3^* \cdot {\boldsymbol v}_{1 2} - \beta \rho / \alpha }`
+      :math:`\alpha^{\rm old} = \alpha,\; \alpha = \frac{\rho}{{\boldsymbol v}_4^* \cdot {\boldsymbol v}_{1 2} - \beta \rho / \alpha }`
 
       :math:`\circ` シフト方程式
 

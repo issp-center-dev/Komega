@@ -1,23 +1,21 @@
 Algorithm
 =========
 
-This library provides the four kinds of numerical solvers.
-The kind of solvers is selected under the condition whether the Hamiltonian
-:math:`{\hat H}` and/or the frequency :math:`z` are complex or real number.
-It is noted that :math:`{\hat H}` must be Hermitian (symmetric)
-for complex (real) number.
+Four shifted solvers are available. Select a solver according to matrix
+symmetry and shift type:
 
--  (:math:`{\hat H}`, :math:`z` ) = (complex, complex):
-   Shifted Bi-Conjugate Gradient(BiCG) method :ref:`[1] <ref>`
+-  General complex :math:`H` and complex shifts: Shifted BiCG :ref:`[1] <ref>`.
+-  Complex symmetric :math:`H^T=H` (including real symmetric matrices)
+   and complex shifts: Shifted COCG.
+-  Hermitian matrix and real shifts: Shifted CG (complex vectors).
+-  Real symmetric matrix and real shifts: Shifted CG (real vectors).
 
--  (:math:`{\hat H}`, :math:`z` ) = (real, complex):
-   Shifted Conjugate Orthogonal Conjugate Gradient(COCG) method :ref:`[2] <ref>`
-
--  (:math:`{\hat H}`, :math:`z` ) = (complex, real):
-   Shifted Conjugate Gradient(CG) method (using complex vector)
-
--  (:math:`{\hat H}`, :math:`z` ) = (real, real):
-   Shifted Conjugate Gradient(CG) method (using real vector)
+For BiCG the caller supplies both :math:`Hv` and :math:`H^\dagger v`
+through reverse communication. The same matrix-vector product can be used
+only if :math:`H=H^\dagger`. Convergence is not guaranteed for arbitrary
+non-Hermitian matrices, and breakdown is possible. Standard CG convergence
+requires definiteness of the shifted system (up to an overall sign).
+The ShiftK.out sample application remains restricted to Hermitian matrices.
 
 For above methods, seed switching :ref:`[2] <ref>` is adopted.
 Hereafter, the number of the left (right) side vector is
@@ -72,7 +70,7 @@ do :math:`j = 1 \cdots N_R`
 
       :math:`{\boldsymbol q} = \left( 1 + \frac{\alpha \beta}{\alpha^{\rm old}} \right) {\boldsymbol r} - \alpha {\boldsymbol q} - \frac{\alpha \beta}{\alpha^{\rm old}} {\boldsymbol r}^{\rm old},\; {\boldsymbol r}^{\rm old} = {\boldsymbol r},\; {\boldsymbol r} = {\boldsymbol q}`
 
-      :math:`{\boldsymbol q} = (z_{\rm seed}^* {\hat I} - {\hat H}) {\tilde {\boldsymbol r}},\; {\boldsymbol q} = \left( 1 + \frac{\alpha^* \beta^*}{\alpha^{{\rm old}*}} \right) {\tilde {\boldsymbol r}} - \alpha^* {\boldsymbol q} - \frac{\alpha^* \beta^*}{\alpha^{{\rm old} *}} {\tilde {\boldsymbol r}}^{\rm old},\; {\tilde {\boldsymbol r}}^{\rm old} = {\tilde {\boldsymbol r}},\; {\tilde {\boldsymbol r}} = {\boldsymbol q}`
+      :math:`{\boldsymbol q} = (z_{\rm seed}^* {\hat I} - {\hat H}^\dagger) {\tilde {\boldsymbol r}},\; {\boldsymbol q} = \left( 1 + \frac{\alpha^* \beta^*}{\alpha^{{\rm old}*}} \right) {\tilde {\boldsymbol r}} - \alpha^* {\boldsymbol q} - \frac{\alpha^* \beta^*}{\alpha^{{\rm old} *}} {\tilde {\boldsymbol r}}^{\rm old},\; {\tilde {\boldsymbol r}}^{\rm old} = {\tilde {\boldsymbol r}},\; {\tilde {\boldsymbol r}} = {\boldsymbol q}`
 
       :math:`\circ` Seed switch
 

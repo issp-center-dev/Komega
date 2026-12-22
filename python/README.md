@@ -46,7 +46,9 @@ print(res.converged, res.iterations, res.x[:, 0])
 * `res.restart` holds what `*_getcoef` / `*_getvec` return. Pass it back as
   `solve(..., restart=res.restart)` to continue an unconverged run, or to
   `komega.recalc(method, res.restart, z_new, nl)` to get the solution at other
-  shifts without any further `H` products.
+  shifts without any further `H` products. Recalculation may be unconverged
+  if the saved history is insufficient; inspect `res.converged` and
+  `res.residual` (absolute residual estimates).
 * `komega.Solver(method)` exposes the raw `init` / `restart` / `update` /
   `getcoef` / `getvec` / `getresidual` / `finalize` calls.
 
