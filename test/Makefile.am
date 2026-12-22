@@ -28,6 +28,11 @@ EXTRA_DIST = mathlib.F90 make_ham.F90 diagonalize.F90 \
              regression_real.in regression_complex.in \
              check_configure_zdot.sh
 
+# Clean up modules (otherwise "make distcheck" finds them after distclean).
+clean-local: clean-modules
+clean-modules:
+	test -z "$(FC_MODEXT)" || $(RM) *.$(FC_MODEXT)
+
 check-local: all-am
 	srcdir='$(srcdir)' top_builddir='$(top_builddir)' \
 	FC='$(FC)' FCFLAGS='$(FCFLAGS)' \

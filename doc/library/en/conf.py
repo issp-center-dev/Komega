@@ -191,7 +191,7 @@ latex_elements = {
 #'pointsize': '10pt',
 
 # Additional stuff for the LaTeX preamble.
-#'preamble': '\usepackage{pxjahyper}',
+#'preamble': '\\usepackage{pxjahyper}',
     'babel': '\\usepackage[english]{babel}',
     'classoptions': ',dvipdfmx,openany'
 }
@@ -200,7 +200,7 @@ latex_elements = {
 # (source start file, target name, title,
 #  author, documentclass [howto, manual, or own class]).
 latex_documents = [
-  ('index', 'komega.tex', u'$K\omega$ Documentation',
+  ('index', 'komega.tex', u'$K\\omega$ Documentation',
    u'', 'manual'),
 ]
 
