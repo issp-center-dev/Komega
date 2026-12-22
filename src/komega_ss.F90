@@ -26,7 +26,7 @@
 !! komega_ss_points are used as the shifts of one of the shifted solvers
 !! (komega_bicg, komega_cocg), whose projected solutions x are the input of
 !! komega_ss_eig. This module has no state and does not communicate.
-!! It needs LAPACK (zgesvd, zgeev, zgesv) and is built into a library of
+!! It needs LAPACK (zgesvd, zgeev, zgesv, dgelss) and is built into a library of
 !! its own (libkomega_ss).
 !!
 MODULE komega_ss
@@ -61,6 +61,12 @@ MODULE komega_ss
        INTEGER :: ipiv(*)
        COMPLEX(8) :: a(lda,*), b(ldb,*)
      END SUBROUTINE zgesv
+     !
+     SUBROUTINE dgelss(m, n, nrhs, a, lda, b, ldb, s, rcond, rank, work, &
+     &                 lwork, info)
+       INTEGER :: m, n, nrhs, lda, ldb, rank, lwork, info
+       REAL(8) :: a(lda,*), b(ldb,*), s(*), rcond, work(*)
+     END SUBROUTINE dgelss
   END INTERFACE
   !
 CONTAINS
@@ -127,10 +133,11 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
   COMPLEX(C_DOUBLE_COMPLEX),INTENT(OUT) :: eig(nl*nmom), weight(nl,nl,nl*nmom)
   INTEGER(C_INT),INTENT(OUT) :: status(2)
   !
-  INTEGER :: n, nrank, iq, imom, jmom, ii, jj, kk, ll, iter, info, lwork
+  INTEGER :: n, n2, nrank, iq, imom, jmom, ii, jj, kk, ll, info, lwork
   INTEGER,ALLOCATABLE :: ipiv(:), idx(:)
-  REAL(8) :: theta, gmax, svmin, dmax, xnew
-  REAL(8),ALLOCATABLE :: sv(:), rwork(:), amp(:,:), lamp(:,:), xrow(:), ycol(:)
+  REAL(8) :: theta, gmax, svmin, dmax, rquery(1)
+  REAL(8),ALLOCATABLE :: sv(:), rwork(:), amp(:,:), lamp(:,:), xrow(:), ycol(:), &
+  &                      nmat(:,:), nrhs(:,:), nsv(:), rwork2(:)
   INTEGER,ALLOCATABLE :: irow(:), icol(:)
   COMPLEX(8) :: zeta, zpow, wtmp, wquery(1), vl(1,1)
   COMPLEX(8),ALLOCATABLE :: mom(:,:,:), t0(:,:), t1(:,:), u(:,:), vt(:,:), &
@@ -189,7 +196,7 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
   ! not depend on them and the weights are scaled back at the end, but the
   ! numerical rank is then decided for elements of the order one, whatever
   ! the lengths are. The exponents are those of the least-squares scaling
-  ! (Curtis and Reid, J. Inst. Math. Appl. 10, 118 (1972)): they minimize
+  ! (Curtis and Reid, J. Inst. Math. Appl. 10, 118 (1972)): x and y minimize
   ! the sum of (log2|g(a,b)| + x(a) + y(b))**2 over the non-zero elements,
   ! |g(a,b)| being the largest element along the quadrature points. Scaling
   ! the rows and the columns of g shifts x and y only, so that the scaled g
@@ -213,28 +220,66 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
         END IF
      END DO
   END DO
-  xrow(1:nl) = 0d0
-  ycol(1:nl) = 0d0
-  DO iter = 1, 500
-     dmax = 0d0
+  !
+  ! Normal equations of the least squares, N (x, y) = rhs with
+  ! N = ((row counts, P), (P^T, column counts)), P being the pattern of the
+  ! non-zero elements. N is singular (x + c, y - c on each connected part
+  ! of the pattern, and the zero rows and columns): the solution of the
+  ! smallest norm is taken. It is computed directly, because a relaxation
+  ! converges too slowly for sparse patterns.
+  !
+  n2 = 2 * nl
+  ALLOCATE(nmat(n2,n2), nrhs(n2,1), nsv(n2))
+  nmat(1:n2,1:n2) = 0d0
+  nrhs(1:n2,1) = 0d0
+  DO jj = 1, nl
      DO ii = 1, nl
-        kk = COUNT(amp(ii,1:nl) > 0d0)
-        IF(kk > 0) THEN
-           xnew = - SUM(lamp(ii,1:nl) + ycol(1:nl), MASK = amp(ii,1:nl) > 0d0) / DBLE(kk)
-           dmax = MAX(dmax, ABS(xnew - xrow(ii)))
-           xrow(ii) = xnew
+        IF(amp(ii,jj) > 0d0) THEN
+           nmat(ii,ii) = nmat(ii,ii) + 1d0
+           nmat(nl+jj,nl+jj) = nmat(nl+jj,nl+jj) + 1d0
+           nmat(ii,nl+jj) = 1d0
+           nmat(nl+jj,ii) = 1d0
+           nrhs(ii,1) = nrhs(ii,1) - lamp(ii,jj)
+           nrhs(nl+jj,1) = nrhs(nl+jj,1) - lamp(ii,jj)
         END IF
      END DO
-     DO jj = 1, nl
-        kk = COUNT(amp(1:nl,jj) > 0d0)
-        IF(kk > 0) THEN
-           xnew = - SUM(lamp(1:nl,jj) + xrow(1:nl), MASK = amp(1:nl,jj) > 0d0) / DBLE(kk)
-           dmax = MAX(dmax, ABS(xnew - ycol(jj)))
-           ycol(jj) = xnew
-        END IF
-     END DO
-     IF(dmax < 1d-3) EXIT
   END DO
+  !
+  CALL dgelss(n2, n2, 1, nmat, n2, nrhs, n2, nsv, 1d-12, ii, rquery, -1, info)
+  IF(info /= 0 .OR. .NOT. (rquery(1) < DBLE(HUGE(1)))) THEN
+     status(1) = 2
+     RETURN
+  END IF
+  lwork = MAX(1, INT(rquery(1)))
+  ALLOCATE(rwork2(lwork))
+  CALL dgelss(n2, n2, 1, nmat, n2, nrhs, n2, nsv, 1d-12, ii, rwork2, lwork, info)
+  DEALLOCATE(rwork2)
+  IF(info /= 0) THEN
+     status(1) = 2
+     RETURN
+  END IF
+  xrow(1:nl) = nrhs(1:nl,1)
+  ycol(1:nl) = nrhs(nl+1:n2,1)
+  !
+  ! The solution is verified with the equations themselves (the average of
+  ! log2|g| + x + y over each row and over each column must vanish).
+  !
+  dmax = 0d0
+  DO ii = 1, nl
+     kk = COUNT(amp(ii,1:nl) > 0d0)
+     IF(kk > 0) dmax = MAX(dmax, ABS(SUM(lamp(ii,1:nl) + xrow(ii) + ycol(1:nl), &
+     &                                   MASK = amp(ii,1:nl) > 0d0)) / DBLE(kk))
+  END DO
+  DO jj = 1, nl
+     kk = COUNT(amp(1:nl,jj) > 0d0)
+     IF(kk > 0) dmax = MAX(dmax, ABS(SUM(lamp(1:nl,jj) + xrow(1:nl) + ycol(jj), &
+     &                                   MASK = amp(1:nl,jj) > 0d0)) / DBLE(kk))
+  END DO
+  IF(.NOT. (dmax <= 1d-3 .AND. MAXVAL(ABS(xrow(1:nl))) < 1d9 .AND. &
+  &         MAXVAL(ABS(ycol(1:nl))) < 1d9)) THEN
+     status(1) = 2
+     RETURN
+  END IF
   irow(1:nl) = NINT(xrow(1:nl))
   icol(1:nl) = NINT(ycol(1:nl))
   !

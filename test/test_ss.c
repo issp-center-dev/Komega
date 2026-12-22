@@ -23,6 +23,7 @@
 #endif
 #include <complex.h>
 #include <limits.h>
+#include <stdlib.h>
 #include <math.h>
 #include <stdio.h>
 #include "komega.h"
@@ -281,6 +282,45 @@ static void test_arguments(void) {
       }
     }
     check("the same with other lengths of u and v", status[0] == 0 && neig == neig0 && status[1] == rank0 && x < 1e-10, x);
+  }
+
+  /* a sparse pattern for which the scaling exponents form a long chain:
+   * 64 channels, G(j,j) = G(j-1,j) = 1/z, G(31,31) = 1/(z - 0.5), with the
+   * columns 0..31 times 2^-1000 and 32..63 times 2^1000. The result must be
+   * that of the unscaled input. */
+  {
+    int n32 = 32, n64 = 64, two = 2, k, a, neig0, rank0;
+    double one = 1.0, tol12 = 1e-12;
+    double complex zero = 0.0;
+    double complex zz[32];
+    double complex *g0 = calloc((size_t)64 * 64 * 32, sizeof(double complex));
+    double complex *gs = calloc((size_t)64 * 64 * 32, sizeof(double complex));
+    double complex *e0 = calloc(128, sizeof(double complex));
+    double complex *e2 = calloc(128, sizeof(double complex));
+    double complex *w0 = calloc((size_t)64 * 64 * 128, sizeof(double complex));
+    double complex *w2 = calloc((size_t)64 * 64 * 128, sizeof(double complex));
+    komega_ss_points(&n32, &zero, &one, zz);
+    for (j = 0; j < 32; ++j)
+      for (k = 0; k < 64; ++k) {
+        g0[k + 64 * (k + 64 * j)] = (k == 31) ? 1.0 / (zz[j] - 0.5) : 1.0 / zz[j];
+        if (k > 0) g0[(k - 1) + 64 * (k + 64 * j)] = 1.0 / zz[j];
+        for (a = 0; a < 64; ++a)
+          gs[a + 64 * (k + 64 * j)] = ldexp(creal(g0[a + 64 * (k + 64 * j)]), k < 32 ? -1000 : 1000)
+                                    + I * ldexp(cimag(g0[a + 64 * (k + 64 * j)]), k < 32 ? -1000 : 1000);
+      }
+    komega_ss_eig(&n32, &n64, &zero, &one, g0, &two, &tol12, &neig0, e0, w0, status);
+    rank0 = status[1];
+    x = 1.0;
+    for (k = 0; k < neig0; ++k) x = fmin(x, cabs(e0[k] - 0.5));
+    check("chain of 64 channels: eigenvalue 0.5 found", status[0] == 0 && x < 1e-10, x);
+    komega_ss_eig(&n32, &n64, &zero, &one, gs, &two, &tol12, &neig, e2, w2, status);
+    x = 1.0;
+    if (neig == neig0) {
+      x = 0.0;
+      for (k = 0; k < neig; ++k) x = fmax(x, cabs(e2[k] - e0[k]));
+    }
+    check("the same with columns times 2^-1000 and 2^1000", status[0] == 0 && neig == neig0 && status[1] == rank0 && x < 1e-10, x);
+    free(g0); free(gs); free(e0); free(e2); free(w0); free(w2);
   }
 
   /* a pole outside, not near the circle, still gives rank 1 (and no eigenvalue) */
