@@ -376,6 +376,8 @@ test_r(1:ndim,iter) = v2(1:ndim)
      WRITE(*,*) "  Alpha becomes infinity", ABS(status(1))
   ELSE IF(status(2) == 3) THEN
      WRITE(*,*) "  Pi_seed becomes zero", ABS(status(1))
+  ELSE IF(status(2) == 5) THEN
+     WRITE(*,*) "  NaN or Inf appeared", ABS(status(1))
   END IF
   iter_old = abs(status(1))
   !

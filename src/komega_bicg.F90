@@ -191,6 +191,33 @@ SUBROUTINE komega_BICG_seed_switch(v2, v4, status)
   !
 END SUBROUTINE komega_BICG_seed_switch
 !>
+!! Stop the iteration because NaN or Inf appeared (status(2) = 5).
+!! A breakdown code that is already set is kept.
+!!
+SUBROUTINE komega_BICG_nonfinite(status)
+  !
+  USE komega_parameter, ONLY : iter, itermax, nl, iz_seed
+  USE komega_vals_c, ONLY : alpha_save, beta_save
+  USE komega_vecs_c, ONLY : r_l_save
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(INOUT) :: status(3)
+  !
+  status(1) = - iter
+  IF(status(2) == 0) status(2) = 5
+  status(3) = iz_seed
+  !
+  ! This iteration was not done: leave defined values in the restart data.
+  !
+  IF(itermax > 0 .AND. iter >= 1 .AND. iter <= itermax) THEN
+     alpha_save(iter) = CMPLX(0d0, 0d0, KIND(0d0))
+     beta_save(iter) = CMPLX(0d0, 0d0, KIND(0d0))
+     r_l_save(1:nl,iter) = CMPLX(0d0, 0d0, KIND(0d0))
+  END IF
+  !
+END SUBROUTINE komega_BICG_nonfinite
+!>
 !! Allocate & initialize variables
 !!
 SUBROUTINE komega_BICG_init(ndim0, nl0, nz0, x, z0, itermax0, threshold0, comm0) BIND(C)
@@ -257,7 +284,7 @@ SUBROUTINE komega_BICG_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, sta
   USE komega_parameter, ONLY : iter, itermax, ndim, nl, threshold, iz_seed, lz_conv, nz, resnorm
   USE komega_vals_c, ONLY : alpha, alpha_old, alpha_save, beta, beta_save, rho, z_seed, pi
   USE komega_vecs_c, ONLY : r_l_save, v3, v5
-  USE komega_math, ONLY : zcopy, zdotcMPI
+  USE komega_math, ONLY : zcopy, zdotcMPI, komega_finite_r, komega_finite_c
   !
   IMPLICIT NONE
   !
@@ -274,15 +301,22 @@ SUBROUTINE komega_BICG_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, sta
   COMPLEX(C_DOUBLE_COMPLEX),INTENT(IN) :: &
   & alpha_save0(iter_old), beta_save0(iter_old), z_seed0
   COMPLEX(C_DOUBLE_COMPLEX),INTENT(IN) :: r_l_save0(nl0,iter_old)
-  COMPLEX(C_DOUBLE_COMPLEX),INTENT(INOUT) :: v2(ndim), v12(ndim)
-  COMPLEX(C_DOUBLE_COMPLEX),INTENT(INOUT) :: v4(ndim), v14(ndim)
+  COMPLEX(C_DOUBLE_COMPLEX),INTENT(INOUT) :: v2(ndim0), v12(ndim0)
+  COMPLEX(C_DOUBLE_COMPLEX),INTENT(INOUT) :: v4(ndim0), v14(ndim0)
   !
-  INTEGER :: iz
+  INTEGER :: iz, itermax_alloc
+  !
+  ! The saved history (iter_old iterations) has to fit into the arrays
+  ! allocated for itermax iterations. With 0 < itermax0 < iter_old the
+  ! iteration limit becomes iter_old, i.e. it has been reached already.
+  !
+  itermax_alloc = itermax0
+  IF(itermax0 > 0 .AND. iter_old > itermax0) itermax_alloc = iter_old
   !
   IF(PRESENT(comm0)) THEN
-     CALL komega_BICG_init(ndim0, nl0, nz0, x, z0, itermax0, threshold0, comm0)
+     CALL komega_BICG_init(ndim0, nl0, nz0, x, z0, itermax_alloc, threshold0, comm0)
   ELSE
-     CALL komega_BICG_init(ndim0, nl0, nz0, x, z0, itermax0, threshold0)
+     CALL komega_BICG_init(ndim0, nl0, nz0, x, z0, itermax_alloc, threshold0)
   END IF
   z_seed = z_seed0
   iz_seed = 0
@@ -329,7 +363,16 @@ SUBROUTINE komega_BICG_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, sta
      IF(ABS(resnorm/pi(iz)) < threshold) lz_conv(iz) = .TRUE.
   END DO
   !
-  IF(resnorm < threshold) THEN
+  IF(.NOT. (komega_finite_r(1, (/resnorm/)) .AND. komega_finite_c(nz, pi) .AND. &
+  &         komega_finite_c(iter_old, alpha_save0) .AND. &
+  &         komega_finite_c(iter_old, beta_save0) .AND. &
+  &         komega_finite_c(nl*iter_old, r_l_save0))) THEN
+     !
+     ! NaN or Inf (in the saved data or in the replayed recurrences)
+     !
+     status(1) = - iter
+     status(2) = 5
+  ELSE IF(resnorm < threshold) THEN
      !
      ! Converged
      !
@@ -368,7 +411,7 @@ SUBROUTINE komega_BICG_update(v12, v2, v14, v4, x, r_l, status) BIND(C)
   USE komega_vals_c, ONLY : alpha, alpha_old, alpha_save, &
   &                         beta, beta_save, rho, z_seed, pi
   USE komega_vecs_c, ONLY : r_l_save, v3, v5
-  USE komega_math, ONLY : zdotcMPI, zcopy
+  USE komega_math, ONLY : zdotcMPI, zcopy, komega_finite_c, komega_finite_r
   !
   IMPLICIT NONE
   !
@@ -381,6 +424,13 @@ SUBROUTINE komega_BICG_update(v12, v2, v14, v4, x, r_l, status) BIND(C)
   !
   iter = iter + 1
   status(1:3) = 0
+  !
+  ! Non-finite projected residual vector
+  !
+  IF(.NOT. komega_finite_c(nl, r_l)) THEN
+     CALL komega_BICG_nonfinite(status)
+     RETURN
+  END IF
   !
   rho_old = rho
   rho = zdotcMPI(ndim,v4,v2)
@@ -400,6 +450,15 @@ SUBROUTINE komega_BICG_update(v12, v2, v14, v4, x, r_l, status) BIND(C)
      status(2) = 4
   END IF
   alpha = rho / alpha_denom
+  !
+  ! NaN or Inf (e.g. from the matrix-vector product, or a vanishing
+  ! denominator): stop before x, the residual vectors and the restart data
+  ! are modified.
+  !
+  IF(.NOT. komega_finite_c(4, (/rho, beta, alpha_denom, alpha/))) THEN
+     CALL komega_BICG_nonfinite(status)
+     RETURN
+  END IF
   !
   ! For restarting
   !
@@ -438,7 +497,13 @@ SUBROUTINE komega_BICG_update(v12, v2, v14, v4, x, r_l, status) BIND(C)
      IF(ABS(resnorm/pi(iz)) < threshold) lz_conv(iz) = .TRUE.
   END DO
   !
-  IF(resnorm < threshold) THEN
+  IF(.NOT. (komega_finite_r(1, (/resnorm/)) .AND. komega_finite_c(nz, pi))) THEN
+     !
+     ! NaN or Inf
+     !
+     status(1) = - iter
+     status(2) = 5
+  ELSE IF(resnorm < threshold) THEN
      !
      ! Converged
      !
