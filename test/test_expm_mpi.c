@@ -22,8 +22,10 @@
  *     shows up as a timeout of the test.
  *  4. Arguments which are valid on each process but not the same on all of
  *     them (coef, mmax, itermax, tol), a NULL vector on one process (allowed
- *     without elements, an error with elements), and damaged work arrays on
- *     one process: the same code on all the processes, and no hang.
+ *     without elements, an error with elements), and work arrays on one
+ *     process with values which cannot belong to a running evolution or
+ *     which differ from those of the others: the same code on all the
+ *     processes, and no hang.
  */
 #include <mpi.h>
 #include <complex.h>
@@ -292,30 +294,45 @@ int main(int argc, char **argv) {
   check_same("NULL vector on one process with elements", code, KOMEGA_EXPM_ERR_ARG);
   check_same("  no product", loc.ncall, 0);
 
-  /* Work arrays damaged on the last process only (the entries needed for
-   * the common decision are intact): all the processes get the code 2. */
-  {
-    int ndim, mmax = 4, itermax = 50, status[3], iwork[16], k;
+  /* Work arrays damaged on the last process only, after three products
+   * (the entries needed for the common decision are intact): all the
+   * processes get the code 2. The first three values cannot belong to a
+   * running evolution; the last three are admissible by themselves and are
+   * found because they differ from those of the other processes (without
+   * that comparison the processes would do different numbers of reductions
+   * and wait for each other). */
+  if (size > 1) {
+    int ndim, mmax = 4, itermax = 50, status[3], iwork[16], k, n;
     int comm = (int)MPI_Comm_c2f(MPI_COMM_WORLD);
     double tol = 1e-8, est[2], rwork[2 * 4 + 16];
     double complex v[NLOC], hv[NLOC], basis[4 * NLOC];
-    for (k = 0; k < 3; k++) {
+    for (k = 0; k < 6; k++) {
       static const char *what[] = {"dimension = 0 in the work array of one process",
                                    "NaN in the real work array of one process",
-                                   "mmax changed in the work array of one process"};
+                                   "mmax changed in the work array of one process",
+                                   "dimension 4 -> 1 in the work array of one process",
+                                   "product counter 3 -> 5 in the work array of one process",
+                                   "another positive tol in the work array of one process"};
       setup(&loc, psi0, 0);
+      loc.g = 0.8;
       ndim = loc.n;
       coef = -6.0 * I;
       komega_expm_init(&ndim, &mmax, &itermax, &coef, &tol, psi0, v, basis, rwork, iwork,
                        status, est, &comm);
-      matvec(v, hv, &loc);
-      komega_expm_update(hv, v, psi0, basis, rwork, iwork, status, est);
-      check_same("  (running after one product)", status[0], 2);
+      for (n = 0; n < 3; n++) {
+        matvec(v, hv, &loc);
+        komega_expm_update(hv, v, psi0, basis, rwork, iwork, status, est);
+      }
+      check_same("  (running after three products)", status[0], 4);
+      check_same("  (dimension 4)", iwork[4], 4);
       matvec(v, hv, &loc);
       if (rank == size - 1) {
         if (k == 0) iwork[4] = 0;
         if (k == 1) rwork[5] = NAN;
         if (k == 2) iwork[2] = 5;
+        if (k == 3) iwork[4] = 1;
+        if (k == 4) iwork[5] = 5;
+        if (k == 5) rwork[4] = 1e-6;
       }
       komega_expm_update(hv, v, psi0, basis, rwork, iwork, status, est);
       check_same(what[k], status[1], 2);

@@ -1446,16 +1446,29 @@ Parameters
         To continue, start a new evolution of ``psi`` with the coefficient ``(1 - est(1)) * coef``.
       - 2: Invalid argument, or the work arrays are not those of a running evolution
         (not initialized, already stopped, or damaged). Nothing is done.
-        Every value stored in ``rwork`` and ``iwork`` is checked before it is used
-        (sizes, counters, flags, ranges and finiteness); the contents of ``basis`` are not.
-        With a communicator this decision is common to all the processes
-        (the damage on one process stops all of them with this code)
+        The purpose of this check is to catch wrong or stale arrays given by mistake.
+        Before they are used, the values stored in ``rwork`` and ``iwork`` are checked
+        for values *which cannot belong to a running evolution*
+        (sizes, counters and flags out of range, NaN or Inf, and the like);
+        the contents of ``basis`` are not checked.
+        With a communicator, such a value found on one process stops all the processes with this code,
+        and so does a difference between the processes in the stored ``mmax``, ``itermax``, ``coef``, ``tol``,
+        current dimension or numbers of products and sub-steps
+        (they are compared in the same reduction),
         *provided that* the entries which the common decision itself needs
         (the mark of an initialized workspace, the flag of a running evolution and the communicator)
         are intact on every process.
         If these are destroyed on some process, or if the processes do not call this routine together
         for the same running evolution, that process returns alone with this code
-        and the others wait for it: this is an error of the caller which the library cannot repair.
+        and the others wait for it.
+
+        This is not a protection against arbitrary changes of the arrays.
+        A change which leaves every value admissible
+        (e.g. another dimension within ``1 ... mmax`` or another positive ``tol`` on all the processes,
+        or other elements of ``rwork`` on one of them) is **not detected**:
+        the result is then wrong without notice, and in an MPI run the processes can end up
+        waiting for each other.
+        The arrays must not be modified between ``komega_expm_init`` and the end of the evolution.
       - 3: Not even a part of the interval can be covered within the tolerance with ``mmax`` dimensions
         (the tolerance is below what the rounding errors allow, or the required sub-step is not representable).
       - 4: The matrix is not Hermitian: its matrix elements in the Krylov basis deviate

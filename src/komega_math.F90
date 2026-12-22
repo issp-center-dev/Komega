@@ -426,37 +426,6 @@ FUNCTION komega_zabsmax_comm(n, zx, lmpi0, comm0) RESULT(maxabs)
   !
 END FUNCTION komega_zabsmax_comm
 !>
-!! Logical AND of a flag over all the processes (as komega_finite_all, with
-!! the communicator as an argument).
-!!
-FUNCTION komega_all_comm(lflag0, lmpi0, comm0) RESULT(lflag)
-  !
-#if defined(__MPI)
-  USE mpi
-#endif
-  !
-  IMPLICIT NONE
-  !
-  LOGICAL,INTENT(IN) :: lflag0, lmpi0
-  INTEGER,INTENT(IN) :: comm0
-  LOGICAL :: lflag
-  !
-#if defined(__MPI)
-  INTEGER :: iflag, iflag_all, ierr
-  !
-  iflag = 0
-  IF(lflag0) iflag = 1
-  iflag_all = iflag
-  IF(lmpi0) &
-  &  CALL MPI_Allreduce(iflag, iflag_all, 1, &
-  &                     MPI_INTEGER, MPI_MIN, comm0, ierr)
-  lflag = (iflag_all == 1)
-#else
-  lflag = lflag0
-#endif
-  !
-END FUNCTION komega_all_comm
-!>
 !! Element-wise maximum of a real array over all the processes, in place.
 !! (With x and - x in the array this gives the largest and the smallest
 !! value, i.e. whether a parameter is the same on all the processes.)

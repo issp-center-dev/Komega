@@ -39,7 +39,9 @@
 !! libkomega (komega_math) for the inner products.
 !!
 !! Layout of the work arrays (for information; they must not be modified
-!! between komega_expm_init and the last komega_expm_update):
+!! between komega_expm_init and the last komega_expm_update: only values
+!! which cannot belong to a running evolution, and differences between the
+!! processes in iwork(3:7), coef and tol, are recognized):
 !!   iwork(1)  mark of an initialized workspace
 !!   iwork(2)  ndim       iwork(3)  mmax       iwork(4)  itermax
 !!   iwork(5)  current dimension j (the product H basis(:,j) is pending)
@@ -421,7 +423,7 @@ END SUBROUTINE komega_expm_init
 SUBROUTINE komega_expm_update(hv, v, psi, basis, rwork, iwork, status, est) BIND(C)
   !
   USE ISO_C_BINDING
-  USE komega_math, ONLY : komega_all_comm
+  USE komega_math, ONLY : komega_dmax_comm
   !
   IMPLICIT NONE
   !
@@ -435,11 +437,19 @@ SUBROUTINE komega_expm_update(hv, v, psi, basis, rwork, iwork, status, est) BIND
   !
   INTEGER :: mmax
   LOGICAL :: lvalid
+  REAL(8) :: agree(17)
   !
   ! Is this the workspace of a running evolution? The decision is made by
   ! all the processes together if the entries needed for that (the mark, the
   ! flags and the communicator) are intact here; otherwise this process can
   ! only return by itself.
+  ! The same reduction (maximum; with the negative values also the minimum)
+  ! compares what must be the same on all the processes and is exact in
+  ! REAL(8): the dimensions, the counters, and coef and tol as given to
+  ! komega_expm_init. A value which could not belong to a running evolution
+  ! on one process, or a difference in these between the processes, stops
+  ! all of them. What is not seen: values of the other entries which are
+  ! changed to admissible ones.
   !
   lvalid = iwork(1) == expm_magic .AND. iwork(10) == 1 &
   &  .AND. (iwork(8) == 0 .OR. iwork(8) == 1) .AND. iwork(9) == iwork(14)
@@ -447,7 +457,17 @@ SUBROUTINE komega_expm_update(hv, v, psi, basis, rwork, iwork, status, est) BIND
   IF(iwork(8) /= 0) lvalid = .FALSE.
 #endif
   IF(lvalid) THEN
-     lvalid = komega_all_comm(expm_workspace_ok(rwork, iwork), iwork(8) == 1, iwork(9))
+     agree(1:17) = 0d0
+     IF(expm_workspace_ok(rwork, iwork)) THEN
+        agree(2:6) = DBLE(iwork(3:7))
+        agree(7) = rwork(5)
+        agree(8:9) = rwork(3:4)
+        agree(10:17) = - agree(2:9)
+     ELSE
+        agree(1) = 1d0
+     END IF
+     CALL komega_dmax_comm(17, agree, iwork(8) == 1, iwork(9))
+     lvalid = agree(1) == 0d0 .AND. ALL(agree(2:9) == - agree(10:17))
   END IF
   IF(.NOT. lvalid) THEN
      status(1) = 0
@@ -462,10 +482,11 @@ SUBROUTINE komega_expm_update(hv, v, psi, basis, rwork, iwork, status, est) BIND
   !
 END SUBROUTINE komega_expm_update
 !>
-!! Are the contents of the work arrays those which komega_expm_init and
+!! Can the contents of the work arrays be those which komega_expm_init and
 !! komega_expm_update leave for a running evolution? Everything which is
 !! used as an index, a size or a loop bound, and every stored scalar, is
-!! checked before it is used.
+!! checked for its range before it is used. This catches wrong or stale
+!! arrays; a value changed to another admissible one passes.
 !!
 FUNCTION expm_workspace_ok(rwork, iwork) RESULT(lok)
   !

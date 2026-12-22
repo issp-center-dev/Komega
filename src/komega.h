@@ -204,10 +204,16 @@ void komega_ss_eig(int *nq, int *nl, double _Complex *center, double *radius,
  *                 a new evolution with (1 - est[0]) * coef continues it.
  *               2 invalid argument (also mmax, itermax, coef or tol which
  *                 differ between the processes), or work arrays which are not
- *                 those of a running evolution (rwork and iwork are checked
- *                 before use); nothing was done. For damaged work arrays the
- *                 processes decide together only if the mark, the running flag
- *                 and the communicator in iwork are intact on all of them.
+ *                 those of a running evolution; nothing was done. rwork and
+ *                 iwork are checked for values which cannot belong to a
+ *                 running evolution (to catch wrong or stale arrays). Such a
+ *                 value on one process, or stored dimensions, counters, coef
+ *                 or tol which differ between the processes, stop all of them,
+ *                 provided that the mark, the running flag and the
+ *                 communicator in iwork are intact on all of them. Other
+ *                 changes which leave every value admissible are not detected
+ *                 (wrong result; with MPI the processes can wait for each
+ *                 other): the arrays must not be modified during an evolution.
  *               3 no part of the interval can be covered within tol in mmax
  *                 dimensions (|coef| times the norm of H is too large).
  *               4 H is not Hermitian (seen in the Krylov subspace).
