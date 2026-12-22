@@ -19,7 +19,36 @@
 ! For more details, See `COPYING.LESSER' in the root directory of this library.
 !
 !
-! Routines for real-valiable CG
+! Routines for real-variable CG
+!
+! komega_cg_r.F90, komega_cg_c.F90 and komega_cocg.F90 are the same text
+! except for the following. After editing one of them, apply the change to
+! the other two and compare, e.g.
+!   sed 's/CG_C/CG_R/g;s/cg_c/cg_r/g' komega_cg_c.F90 | diff - komega_cg_r.F90
+! (only the differences listed here, and this comment, should remain).
+!
+!                        cg_r           cg_c           cocg
+!   H                    real symm.     Hermitian      complex symm.
+!   vectors (x, r, r_l)  REAL(8)        COMPLEX(8)     COMPLEX(8)
+!   shifts z, alpha,     REAL(8)        REAL(8)        COMPLEX(8)
+!     beta, rho, pi
+!   state modules        komega_vals_r  komega_vals_r  komega_vals_c
+!                        komega_vecs_r  komega_vecs_c  komega_vecs_c
+!   rho, <r|(z-H)r>      ddotMPI        zdotcMPI       zdotuMPI (r^T r,
+!                                       (real part)      not conjugated)
+!   residual norm        ddotMPI        zdotcMPI       zdotcMPI
+!   BLAS for vectors     dcopy, dscal,  zcopy, zscal,  zcopy, zscal,
+!                        daxpy          zaxpy          zaxpy
+!   real scalar times    as it is       CMPLX(...)     as it is
+!     a vector (BLAS)                                  (complex scalar)
+!   finite check of      komega_        _r (scalars)   komega_
+!     arrays             finite_r       _c (vectors)   finite_c
+!   constants 0, 1       0d0, 1d0       0d0 / CMPLX    CMPLX(...)
+!   breakdown code 4     no (rho =      no             yes: rho = r^T r
+!     (rho = 0)          |r|^2 > 0)                    can vanish
+!
+! komega_bicg.F90 has the same steps with the shadow residual (v4, v14, v5)
+! and the diagnostics in addition; it is kept identical to the copy in HPhi.
 !
 MODULE komega_cg_r
   !
