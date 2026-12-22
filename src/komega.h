@@ -168,6 +168,58 @@ void komega_ss_eig(int *nq, int *nl, double _Complex *center, double *radius,
                    double _Complex *g, int *nmom, double *tol, int *neig,
                    double _Complex *eig, double _Complex *weight, int *status);
 
+/* Krylov-subspace time evolution: psi <- exp(coef * H) psi for a Hermitian H
+ * (coef = -i dt: real time; coef = -tau: imaginary time).
+ * These two routines are in libkomega_expm (link it in addition to libkomega,
+ * -lkomega_expm -lkomega; it needs LAPACK). Their state is in the arrays of
+ * the caller, so that several evolutions and one of the solvers above can be
+ * active at the same time.
+ *
+ *   komega_expm_init(...);
+ *   while (status[0] > 0) {
+ *     hv = H * v;
+ *     komega_expm_update(hv, v, psi, basis, rwork, iwork, status, est);
+ *   }
+ *
+ *   ndim    : (local) dimension of the vectors.
+ *   mmax    : largest dimension of the Krylov subspace (>= 2; e.g. 20 - 30).
+ *   itermax : largest number of products H * v (>= 1).
+ *   tol     : tolerance for the estimated error of the result relative to
+ *             its 2-norm (> 0; rounding errors are not estimated).
+ *   psi[ndim] : init: the initial vector (not modified). update: used as
+ *             work space; when the evolution stops, the result (see status).
+ *   v[ndim] : the vector to be multiplied by H.
+ *   hv[ndim] : H * v; overwritten.
+ *   basis[ndim*mmax], rwork[2*mmax+16], iwork[16] : state. The same arrays
+ *             must be given, unmodified, to every call of one evolution.
+ *   comm    : pointer to the Fortran handle of the communicator (MPI builds;
+ *             ndim, the vectors and basis are then the local parts), or NULL.
+ *   status[0] : > 0: compute hv = H * v and call komega_expm_update.
+ *               <= 0: stopped; -status[0] products H * v were used.
+ *   status[1] : 0 finished: psi = exp(coef H) psi_0.
+ *               1 itermax products were used: psi = exp(est[0] coef H) psi_0;
+ *                 a new evolution with (1 - est[0]) * coef continues it.
+ *               2 invalid argument, or work arrays which are not those of a
+ *                 running evolution; nothing was done.
+ *               3 no part of the interval can be covered within tol in mmax
+ *                 dimensions (|coef| times the norm of H is too large).
+ *               4 H is not Hermitian (seen in the Krylov subspace).
+ *               5 NaN or Inf in hv or psi, or the result overflows.
+ *               6 LAPACK failed.
+ *               With 3 - 6, psi = exp(est[0] coef H) psi_0 as well (the state
+ *               at the last completed sub-step), unless its norm overflows.
+ *   status[2] : number of completed sub-steps.
+ *   est[0]  : part of the interval which has been done (1 when finished).
+ *   est[1]  : sum of the error estimates of the completed sub-steps.
+ */
+void komega_expm_init(int *ndim, int *mmax, int *itermax, double _Complex *coef,
+                      double *tol, double _Complex *psi, double _Complex *v,
+                      double _Complex *basis, double *rwork, int *iwork,
+                      int *status, double *est, int *comm);
+void komega_expm_update(double _Complex *hv, double _Complex *v, double _Complex *psi,
+                        double _Complex *basis, double *rwork, int *iwork,
+                        int *status, double *est);
+
 #ifdef __cplusplus
 } // extern "C"
 #endif

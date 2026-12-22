@@ -273,3 +273,101 @@ Those with :math:`|\xi_i| < 1` give :math:`\lambda_i = \gamma + \rho \xi_i`, and
 The linear equations at all the quadrature points are solved at once
 by the shifted Krylov method: the matrix-vector products are those of a single linear solve
 (of the slowest shift), and each point adds only operations on scalars and on the projected vectors.
+
+.. _expmalgorithm:
+
+Krylov-subspace time evolution
+------------------------------
+
+For a Hermitian :math:`{\hat H}`, a vector :math:`{\boldsymbol \psi}` and a complex number :math:`c`,
+:math:`\exp(c {\hat H}) {\boldsymbol \psi}` is computed without any other operation with :math:`{\hat H}`
+than the products :math:`{\hat H} {\boldsymbol v}` (:ref:`expm`).
+The interval is divided into sub-steps,
+:math:`c = \sum_n c_n` with :math:`c_n = s_n c` and :math:`0 < s_n \le 1`,
+whose lengths are chosen by the program.
+
+In one sub-step, starting from :math:`{\boldsymbol v}_1 = {\boldsymbol \psi} / |{\boldsymbol \psi}|`,
+the Lanczos process builds an orthonormal basis
+:math:`V_j = ({\boldsymbol v}_1, \ldots, {\boldsymbol v}_j)` of the Krylov subspace
+:math:`{\rm span}\{{\boldsymbol \psi}, {\hat H}{\boldsymbol \psi}, \ldots, {\hat H}^{j-1}{\boldsymbol \psi}\}`,
+with one product per dimension:
+
+.. math::
+
+   {\hat H} V_j = V_j T_j + \beta_j {\boldsymbol v}_{j+1} {\boldsymbol e}_j^T ,
+   \qquad T_j = V_j^\dagger {\hat H} V_j =
+   \begin{pmatrix} \alpha_1 & \beta_1 & & \\ \beta_1 & \alpha_2 & \ddots & \\ & \ddots & \ddots & \beta_{j-1} \\ & & \beta_{j-1} & \alpha_j \end{pmatrix} .
+
+The approximation is the exponential of the small real symmetric tridiagonal matrix :math:`T_j`,
+which is computed from its eigenvalues and eigenvectors (LAPACK ``dstev``):
+
+.. math::
+
+   \exp(c_n {\hat H}) {\boldsymbol \psi} \approx |{\boldsymbol \psi}| V_j {\boldsymbol y}(1),
+   \qquad {\boldsymbol y}(\sigma) = \exp(\sigma c_n T_j) {\boldsymbol e}_1 .
+
+In the program each new vector :math:`{\hat H} {\boldsymbol v}_j` is orthogonalized against *all* the previous
+basis vectors (modified Gram-Schmidt method; repeated when most of the vector is removed),
+so that the basis stays orthonormal to rounding accuracy; this is the reason for the ``mmax`` stored vectors.
+The elements of :math:`V_j^\dagger {\hat H} {\boldsymbol v}_j` which vanish for a Hermitian matrix
+(those above the tridiagonal and the imaginary part of the diagonal one) are used as the test of Hermiticity.
+
+**Error estimate.** The error of the approximation above is exactly
+
+.. math::
+
+   \exp(c_n {\hat H}) {\boldsymbol \psi} - |{\boldsymbol \psi}| V_j {\boldsymbol y}(1)
+   = |{\boldsymbol \psi}| \, c_n \beta_j \int_0^1 d\sigma \,
+   y_j(\sigma) \exp[(1-\sigma) c_n {\hat H}] {\boldsymbol v}_{j+1} ,
+
+where :math:`y_j` is the last element of :math:`{\boldsymbol y}`. The program uses
+
+.. math::
+
+   \varepsilon_j(c_n) = \frac{|c_n| \beta_j}{|{\boldsymbol y}(1)|}
+   \int_0^1 d\sigma \, |y_j(\sigma)| \, e^{(1-\sigma) \mu} ,
+   \qquad \mu = \max_k {\rm Re} (c_n \theta_k) ,
+
+as the estimate of the error relative to the norm of the result,
+where :math:`\theta_k` are the eigenvalues of :math:`T_j`;
+the integral is computed by the Simpson rule with :math:`2 (16 + 2j)` intervals.
+For a purely imaginary :math:`c` (real-time evolution) the exponential in the integrand of the error is unitary,
+:math:`\mu = 0`, and :math:`\varepsilon_j` is an upper bound of the error in exact arithmetic
+up to the error of the quadrature.
+For other :math:`c` the norm of that exponential is replaced by its value in the Krylov subspace,
+which can be smaller than the true one: :math:`\varepsilon_j` is then an estimate and not a bound
+(in the tests of the library the actual error was up to 1.2 times the estimate).
+Rounding errors are not included in either case.
+
+**Choice of the sub-steps.** Let :math:`\rho` be the part of the interval which remains
+(:math:`\rho = 1` at the beginning) and :math:`\epsilon` the tolerance ``tol``.
+After each product the estimate for the whole remainder, :math:`\varepsilon_j(\rho c)`, is computed.
+
+-  If :math:`\varepsilon_j(\rho c) \le \epsilon \rho`, the evolution finishes with this dimension.
+-  Otherwise the dimension is increased, up to ``mmax``.
+-  At :math:`j =` ``mmax`` the largest part :math:`s` with
+   :math:`\varepsilon_j(s \rho c) \le \epsilon \rho s` is searched by reducing :math:`s` from 1
+   (by the factor :math:`0.9 [\epsilon \rho s / \varepsilon_j]^{1/(j-1)}`, limited to the range from 0.1 to 0.9),
+   the vector is advanced by :math:`s \rho c`, and a new Krylov subspace is started from it.
+   The same is done with the available dimension when ``itermax`` products have been used.
+
+The allowance of a sub-step is proportional to its length, so that the sum of the estimates
+(``est(2)``) does not exceed :math:`\epsilon`.
+When :math:`\beta_j = 0` (the Krylov subspace is invariant; "lucky breakdown")
+the approximation is exact for any length and the evolution finishes.
+:math:`\beta_j` is compared with zero only after the repeated orthogonalization has shown that the
+remainder is rounding noise; no threshold is used otherwise, and a small :math:`\beta_j`
+simply gives a small estimate.
+
+The norm of the vector is carried as its logarithm, separately from the normalized vector:
+it is changed by :math:`\log |{\boldsymbol y}(1)|` in each sub-step, and not at all for a purely imaginary :math:`c`,
+for which :math:`|{\boldsymbol y}(1)| = 1` exactly.
+
+**Cost.** One product per dimension; in a sub-step of dimension :math:`m`,
+about :math:`m^2/2` inner products and vector updates of the length of the vectors
+for the orthogonalization, and :math:`O(m^3)` operations for each of the :math:`m`
+eigenvalue problems of :math:`T_j` (:math:`O(m^4)` in total, independent of the length of the vectors).
+The memory is ``mmax`` + 2 vectors besides :math:`{\boldsymbol \psi}`.
+For a given tolerance the number of products of a long real-time evolution is roughly proportional to
+:math:`|c| \times` (width of the spectrum of :math:`{\hat H}`), with a factor which decreases with ``mmax``
+(see :ref:`tutorialexpm`).

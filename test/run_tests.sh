@@ -34,8 +34,8 @@
 #      compiled with -fcheck=all and required to run to completion.
 #
 #   3. The C convenience layer komega_wrap.h (test_wrap.c), compared with a
-#      direct solution, and the example programs example/c/green_chain.c and
-#      example/c/eigen_ss.c.
+#      direct solution, and the example programs example/c/green_chain.c,
+#      example/c/eigen_ss.c and example/c/evolve_chain.c.
 #
 #   4. Optional Python tests of the C interface and of the ShiftK.out sample
 #      program (see the section below; skipped without python3 + numpy).
@@ -272,6 +272,26 @@ else
 fi
 rm -f test_ss.o test_ss.x test_ss_build.log
 
+# Krylov-subspace time evolution (libkomega_expm, which needs LAPACK).
+if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
+     -c "${srcdir}/test_expm.c" -o test_expm.o >test_expm_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_expm.x test_expm.o \
+     "${top_builddir}/src/libkomega_expm.la" "${top_builddir}/src/libkomega.la" \
+     ${LAPACK_LIBS} ${BLAS_LIBS} -lm >>test_expm_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./test_expm.x 2>&1); then
+    note "PASS test_expm: $(printf '%s\n' "${out}" | tail -n 1)"
+  else
+    note "FAIL test_expm"
+    printf '%s\n' "${out}" | grep -v '^ok' | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL test_expm: build failed"
+  cat test_expm_build.log
+  fail=1
+fi
+rm -f test_expm.o test_expm.x test_expm_build.log
+
 # The same layer on several processes (MPI build only): a failure on one
 # process must stop all of them. A process left waiting in a reduction shows
 # up as a timeout, so the run is put under "timeout" when that exists.
@@ -301,6 +321,35 @@ if [ -n "${WRAP_DEFS}" ]; then
     fail=1
   fi
   rm -f test_wrap_mpi.o test_wrap_mpi.x test_wrap_mpi_build.log
+fi
+
+# The time evolution on several processes (MPI build only): results, and a
+# failure on one process, which must stop all of them.
+if [ -n "${WRAP_DEFS}" ] && command -v "${MPIRUN:-mpirun}" >/dev/null 2>&1; then
+  MPIRUN=${MPIRUN:-mpirun}
+  NPROCS=${KOMEGA_TEST_NPROCS:-2}
+  if ${WRAP_CC} ${CFLAGS} -I"${srcdir}/../src" -c "${srcdir}/test_expm_mpi.c" \
+       -o test_expm_mpi.o >test_expm_mpi_build.log 2>&1 &&
+     "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_expm_mpi.x \
+       test_expm_mpi.o "${top_builddir}/src/libkomega_expm.la" \
+       "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} -lm \
+       >>test_expm_mpi_build.log 2>&1; then
+    TIMEOUT=""
+    if command -v timeout >/dev/null 2>&1; then TIMEOUT="timeout 120"; fi
+    if out=$(${TIMEOUT} "${LIBTOOL}" --mode=execute "${MPIRUN}" ${MPIRUN_FLAGS:-} \
+               -np "${NPROCS}" ./test_expm_mpi.x 2>&1); then
+      note "PASS test_expm_mpi (${NPROCS} processes): $(printf '%s\n' "${out}" | tail -n 1)"
+    else
+      note "FAIL test_expm_mpi (${NPROCS} processes; exit status 124 = timeout = hang)"
+      printf '%s\n' "${out}" | grep -v '^  ok' | tail -n 20
+      fail=1
+    fi
+  else
+    note "FAIL test_expm_mpi: build failed"
+    cat test_expm_mpi_build.log
+    fail=1
+  fi
+  rm -f test_expm_mpi.o test_expm_mpi.x test_expm_mpi_build.log
 fi
 
 # The example program of the tutorial (example/c/green_chain.c). It checks its
@@ -345,6 +394,27 @@ else
   fail=1
 fi
 rm -f eigen_ss.o eigen_ss.x eigen_ss_build.log
+
+# The example of the time evolution (example/c/evolve_chain.c), which compares
+# its results with the analytic solution of the chain.
+if ${CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/evolve_chain.c" \
+     -o evolve_chain.o >evolve_chain_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o evolve_chain.x \
+     evolve_chain.o "${top_builddir}/src/libkomega_expm.la" "${top_builddir}/src/libkomega.la" \
+     ${LAPACK_LIBS} ${BLAS_LIBS} -lm >>evolve_chain_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./evolve_chain.x 2>&1); then
+    note "PASS example/c/evolve_chain: $(printf '%s\n' "${out}" | grep 'products H v in all')"
+  else
+    note "FAIL example/c/evolve_chain"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL example/c/evolve_chain: build failed"
+  cat evolve_chain_build.log
+  fail=1
+fi
+rm -f evolve_chain.o evolve_chain.x evolve_chain_build.log
 
 # 4. Python tests (optional): the C interface driven through ctypes and compared
 # with dense direct solves (python/test_komega.py), and the ShiftK.out sample

@@ -77,6 +77,21 @@ if `out.rank == nl * nmom`, increase it. For degenerate eigenvalues pass
 `g[a, b, j]` of shape `(nl, nl, nq)` built from `nl` right-hand sides (see
 `TestSakuraiSugiura` in `test_komega.py`).
 
+### Time evolution (Krylov-subspace method)
+
+`komega.expm` calls the routines of `libkomega_expm`:
+
+```python
+res = komega.expm(H, psi0, -1j * dt, tol=1e-10, mmax=30)   # exp(-i dt H) psi0
+print(res.finished, res.psi, res.nprod, res.nstep, res.error)
+```
+
+`H` must be Hermitian (a matrix or a function `v -> H v`); the coefficient is
+any complex number (`-tau` for the imaginary time). Check `res.finished`:
+with `res.status` 1 (`itermax` products used) or 3 - 6 (see
+`komega.EXPM_STATUS_MESSAGE`), `res.psi` is the vector at the part `res.done`
+of the interval. Invalid arguments raise `ValueError`.
+
 ### Finding the shared libraries
 
 * `KOMEGA_LIB`: path of `libkomega.so` (default: `../src/.libs/` of the build
@@ -89,6 +104,9 @@ if `out.rank == nl * nmom`, increase it. For degenerate eigenvalues pass
   and `KOMEGA_LAPACK`: path of the LAPACK shared library. Both are used only
   by `ss_points` / `ss_eig` and loaded at their first call; LAPACK is looked up
   by itself when the libraries loaded so far do not contain it (OpenBLAS does).
+
+* `KOMEGA_EXPM_LIB`: path of `libkomega_expm.so` (default: next to
+  `libkomega`), used only by `expm`; it needs LAPACK as well (`KOMEGA_LAPACK`).
 
 The wrapper passes no MPI communicator, i.e. it uses the library serially.
 

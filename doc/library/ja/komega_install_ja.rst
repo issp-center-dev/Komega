@@ -63,6 +63,10 @@ C/C++用のヘッダファイル (``komega.h``, ``komega_wrap.h``) とFortranの
 これらを使うプログラムは ``-lkomega_ss -lkomega`` に続けてLAPACKとBLASをリンクする.
 ソルバーのみを使うプログラムのリンク方法は従来通りである.
 
+同様に, クリロフ部分空間法による時間発展のルーチン( :ref:`expm` )はライブラリ ``libkomega_expm`` に入っている.
+これはLAPACKと ``libkomega`` を必要とするので,
+``-lkomega_expm -lkomega`` に続けてLAPACKとBLASをリンクする.
+
 .. _configoption:
 
 configureのオプション

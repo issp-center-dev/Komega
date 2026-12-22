@@ -268,3 +268,98 @@ end do :math:`j`
 すべての求積点での線形方程式はシフトクリロフ部分空間法で同時に解かれるので,
 行列ベクトル積の回数は(最も収束の遅いシフト点についての)線形方程式1本分であり,
 求積点ごとに加わるのはスカラーと射影ベクトルの演算だけである.
+
+.. _expmalgorithm:
+
+クリロフ部分空間法による時間発展
+--------------------------------
+
+エルミート行列 :math:`{\hat H}`, ベクトル :math:`{\boldsymbol \psi}`, 複素数 :math:`c` に対して,
+:math:`\exp(c {\hat H}) {\boldsymbol \psi}` を, :math:`{\hat H}` については行列ベクトル積
+:math:`{\hat H} {\boldsymbol v}` のみを用いて計算する( :ref:`expm` ).
+区間はサブステップに分割される. すなわち
+:math:`c = \sum_n c_n`, :math:`c_n = s_n c`, :math:`0 < s_n \le 1` とし,
+その長さはプログラムが決める.
+
+1つのサブステップでは, :math:`{\boldsymbol v}_1 = {\boldsymbol \psi} / |{\boldsymbol \psi}|` から始めて,
+ランチョス過程によりクリロフ部分空間
+:math:`{\rm span}\{{\boldsymbol \psi}, {\hat H}{\boldsymbol \psi}, \ldots, {\hat H}^{j-1}{\boldsymbol \psi}\}`
+の正規直交基底 :math:`V_j = ({\boldsymbol v}_1, \ldots, {\boldsymbol v}_j)` を,
+1次元につき1回の行列ベクトル積で作る.
+
+.. math::
+
+   {\hat H} V_j = V_j T_j + \beta_j {\boldsymbol v}_{j+1} {\boldsymbol e}_j^T ,
+   \qquad T_j = V_j^\dagger {\hat H} V_j =
+   \begin{pmatrix} \alpha_1 & \beta_1 & & \\ \beta_1 & \alpha_2 & \ddots & \\ & \ddots & \ddots & \beta_{j-1} \\ & & \beta_{j-1} & \alpha_j \end{pmatrix} .
+
+近似解は小さな実対称三重対角行列 :math:`T_j` の指数関数で与えられ,
+これは固有値と固有ベクトル(LAPACKの ``dstev``)から計算する.
+
+.. math::
+
+   \exp(c_n {\hat H}) {\boldsymbol \psi} \approx |{\boldsymbol \psi}| V_j {\boldsymbol y}(1),
+   \qquad {\boldsymbol y}(\sigma) = \exp(\sigma c_n T_j) {\boldsymbol e}_1 .
+
+プログラムでは, 新しいベクトル :math:`{\hat H} {\boldsymbol v}_j` をそれまでの *すべての* 基底ベクトルに対して
+直交化する(修正グラム・シュミット法. ベクトルの大部分が取り除かれた場合は繰り返す).
+これにより基底は丸め誤差の精度で正規直交に保たれる. ``mmax`` 本のベクトルを保存するのはこのためである.
+:math:`V_j^\dagger {\hat H} {\boldsymbol v}_j` の要素のうちエルミート行列ならば0になるもの
+(三重対角より上の要素と対角要素の虚部)を, エルミート性の検査に用いる.
+
+**誤差の見積もり.** 上の近似の誤差は厳密に
+
+.. math::
+
+   \exp(c_n {\hat H}) {\boldsymbol \psi} - |{\boldsymbol \psi}| V_j {\boldsymbol y}(1)
+   = |{\boldsymbol \psi}| \, c_n \beta_j \int_0^1 d\sigma \,
+   y_j(\sigma) \exp[(1-\sigma) c_n {\hat H}] {\boldsymbol v}_{j+1}
+
+である. ここで :math:`y_j` は :math:`{\boldsymbol y}` の最後の要素である. プログラムでは
+
+.. math::
+
+   \varepsilon_j(c_n) = \frac{|c_n| \beta_j}{|{\boldsymbol y}(1)|}
+   \int_0^1 d\sigma \, |y_j(\sigma)| \, e^{(1-\sigma) \mu} ,
+   \qquad \mu = \max_k {\rm Re} (c_n \theta_k)
+
+を, 結果のノルムに対する相対誤差の見積もりとして用いる.
+:math:`\theta_k` は :math:`T_j` の固有値であり,
+積分は :math:`2 (16 + 2j)` 区間のシンプソン則で計算する.
+:math:`c` が純虚数の場合(実時間発展), 誤差の被積分関数に現れる指数関数はユニタリで :math:`\mu = 0` となり,
+:math:`\varepsilon_j` は(丸め誤差のない計算では)数値積分の誤差を除いて誤差の上限である.
+それ以外の :math:`c` では, この指数関数のノルムをクリロフ部分空間内での値で置き換えており,
+これは真の値より小さいことがある. このとき :math:`\varepsilon_j` は見積もりであって上限ではない
+(ライブラリのテストでは実際の誤差は見積もりの最大1.2倍であった).
+どちらの場合も丸め誤差は含まれない.
+
+**サブステップの決め方.** 区間の残りの割合を :math:`\rho` (最初は :math:`\rho = 1`),
+許容値 ``tol`` を :math:`\epsilon` とする.
+行列ベクトル積を1回行うごとに, 残り全体に対する見積もり :math:`\varepsilon_j(\rho c)` を計算する.
+
+-  :math:`\varepsilon_j(\rho c) \le \epsilon \rho` ならば, この次元で時間発展を完了する.
+-  そうでなければ, ``mmax`` まで次元を増やす.
+-  :math:`j =` ``mmax`` では, :math:`\varepsilon_j(s \rho c) \le \epsilon \rho s` を満たす最大の割合 :math:`s` を,
+   :math:`s` を1から減らしながら探し
+   (:math:`0.9 [\epsilon \rho s / \varepsilon_j]^{1/(j-1)}` 倍ずつ. ただしこの倍率は0.1から0.9の範囲に制限する),
+   ベクトルを :math:`s \rho c` だけ進め, そこから新しいクリロフ部分空間を作り始める.
+   ``itermax`` 回の行列ベクトル積を使い切ったときも, その時点の次元で同じことを行う.
+
+サブステップに許される誤差はその長さに比例するので, 見積もりの和(``est(2)``)は :math:`\epsilon` を超えない.
+:math:`\beta_j = 0` のとき(クリロフ部分空間が不変部分空間になった場合. いわゆるlucky breakdown),
+近似は任意の長さに対して厳密であり, 時間発展は完了する.
+:math:`\beta_j` を0とするのは, 繰り返しの直交化によって残りが丸め誤差であると分かった場合のみである.
+それ以外に閾値は使っておらず, 小さな :math:`\beta_j` は単に小さな見積もりを与える.
+
+ベクトルのノルムは, 規格化されたベクトルとは別に, その対数として保持する.
+各サブステップで :math:`\log |{\boldsymbol y}(1)|` だけ変化させ,
+:math:`c` が純虚数の場合は(厳密に :math:`|{\boldsymbol y}(1)| = 1` であるので)まったく変化させない.
+
+**計算量.** 1次元につき行列ベクトル積1回.
+次元 :math:`m` のサブステップでは, 直交化のためにベクトルの長さの内積とベクトルの更新が約 :math:`m^2/2` 回,
+:math:`m` 個の :math:`T_j` の固有値問題のそれぞれに :math:`O(m^3)` の演算
+(合計 :math:`O(m^4)`. ベクトルの長さにはよらない)が必要である.
+メモリは :math:`{\boldsymbol \psi}` の他にベクトル ``mmax`` + 2 本である.
+許容値を固定したとき, 長い実時間発展に必要な行列ベクトル積の回数は, おおよそ
+:math:`|c| \times` (:math:`{\hat H}` のスペクトルの幅) に比例し,
+その係数は ``mmax`` を大きくすると小さくなる( :ref:`tutorialexpm` 参照).
