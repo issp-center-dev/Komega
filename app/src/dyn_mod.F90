@@ -250,6 +250,8 @@ SUBROUTINE dyn()
      WRITE(stdout,*) "  Pi_seed becomes zero", ABS(status(1))
   ELSE IF(status(2) == 4) THEN
      WRITE(stdout,*) "  Residual & Shadow residual are orthogonal", ABS(status(1))
+  ELSE IF(status(2) == 5) THEN
+     WRITE(stdout,*) "  NaN or Inf appeared", ABS(status(1))
   END IF
   iter_old = ABS(status(1))
   !

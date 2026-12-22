@@ -336,12 +336,91 @@ class TestArgumentChecks(unittest.TestCase):
             komega.recalc("cocg", real, z, 3)
         with self.assertRaises(ValueError):       # complex data into a real solver
             komega.recalc("cg_r", saved, zr, 3)
-        sol = komega.Solver("bicg")
-        with self.assertRaises(ValueError):       # 0 < itermax < saved iterations
-            sol.restart(NDIM, 3, z, 2, 1e-12, saved)
         # nothing above may leave a solver active
         res = komega.solve("bicg", H, b, z, restart=saved)
         self.assertTrue(res.converged, res.status)
+
+
+class TestNonFinite(unittest.TestCase):
+    """NaN/Inf must stop the iteration with status code 5 (not loop on)."""
+
+    POISON_AT = 3
+
+    def poisoned(self, H):
+        count = [0]
+
+        def matvec(v):
+            count[0] += 1
+            out = H @ v
+            if count[0] >= self.POISON_AT:
+                out = out.copy()
+                out[0] = np.nan
+            return out
+        return matvec
+
+    def test_nan_from_matvec(self):
+        for method, general in CASES:
+            with self.subTest(method=method, general=general):
+                H, b, z = make_system(method, seed=14, general=general)
+                Hd = H.conj().T
+                res = komega.solve(method, self.poisoned(H), b, z, itermax=50,
+                                   Hdag=lambda v: Hd @ v)
+                self.assertEqual(res.status[:2], (-self.POISON_AT, 5))
+                self.assertFalse(res.converged)
+                self.assertIsNone(res.restart)
+                # x is that of the last good iteration, not polluted
+                good = komega.solve(method, H, b, z, itermax=self.POISON_AT - 1)
+                np.testing.assert_array_equal(res.x, good.x)
+
+    def test_nan_in_projection(self):
+        for method, general in CASES:
+            with self.subTest(method=method, general=general):
+                H, b, z = make_system(method, seed=15, general=general)
+                left = np.zeros((NDIM, 2))
+                left[0, 0] = 1.0
+                left[1, 1] = np.nan
+                res = komega.solve(method, H, b, z, left=left, itermax=50)
+                self.assertEqual(res.status[:2], (-1, 5))
+                self.assertTrue(np.all(res.x == 0))
+
+    def test_nan_in_restart_data(self):
+        for method, general in CASES:
+            with self.subTest(method=method, general=general):
+                H, b, z = make_system(method, seed=16, general=general)
+                saved = komega.solve(method, H, b, z, nl=3, itermax=5).restart
+                saved["alpha"][2] = np.nan
+                res = komega.recalc(method, saved, z, 3)
+                self.assertEqual(res.status[1], 5)
+                self.assertLess(res.status[0], 0)
+                self.assertFalse(res.converged)
+
+
+class TestRestartBounds(unittest.TestCase):
+
+    def test_itermax_below_saved_iterations(self):
+        # 0 < itermax < iter_old used to write beyond the arrays allocated
+        # for itermax iterations and to report "continue".
+        for method, general in CASES:
+            with self.subTest(method=method, general=general):
+                H, b, z = make_system(method, seed=17, general=general)
+                saved = komega.solve(method, H, b, z, nl=3, itermax=8).restart
+                self.assertEqual(saved["iter"], 8)
+                work = {k: (v.copy() if isinstance(v, np.ndarray) else v)
+                        for k, v in saved.items()}
+                sol = komega.Solver(method)
+                try:
+                    status = sol.restart(NDIM, 3, z, 2, 1e-12, work)
+                    self.assertEqual(status[:2], (-8, 1))
+                    alpha, beta, _, r_l = sol.getcoef()
+                    x = sol.x.copy()
+                finally:
+                    sol.finalize()
+                np.testing.assert_array_equal(alpha, saved["alpha"])
+                np.testing.assert_array_equal(beta, saved["beta"])
+                np.testing.assert_array_equal(r_l, saved["r_l_save"])
+                # same x as a replay without storage
+                np.testing.assert_array_equal(
+                    x, komega.recalc(method, saved, z, 3).x)
 
 
 if __name__ == "__main__":

@@ -146,17 +146,15 @@ class Solver:
 
         ``saved["v2"]`` (and ``"v4"``) are overwritten by the library.
         Returns the status triple.  ``itermax`` is the total number of
-        iterations (0, or at least ``saved["iter"]``).  `ValueError` is raised
+        iterations; 0 only recomputes ``x``, and a positive value below
+        ``saved["iter"]`` counts as "itermax reached".  `ValueError` is raised
         when ``saved`` does not fit ``ndim``, ``nl`` or the method; the library
-        itself does not check and would read or write out of bounds.
+        itself cannot check this and would read or write out of bounds.
         """
         s = self.spec
         iter_old = int(saved["iter"])
         if iter_old < 1:
             raise ValueError("restart data without iterations")
-        if int(itermax) != 0 and int(itermax) < iter_old:
-            raise ValueError("itermax (%d) must be 0 or >= the %d saved "
-                             "iterations" % (itermax, iter_old))
         alpha, beta, r_l_save = (np.asarray(saved[k])
                                  for k in ("alpha", "beta", "r_l_save"))
         if alpha.shape != (iter_old,) or beta.shape != (iter_old,):
@@ -261,7 +259,8 @@ def _run(sol, H, Hdag, left, v2, v4, status):
 
 def _finish(sol, status, v2, v4, save):
     restart = None
-    if save and sol.itermax > 0 and sol.iter > 0:
+    # after a breakdown or NaN/Inf (codes 2-5) the saved data are not usable
+    if save and sol.itermax > 0 and sol.iter > 0 and status[1] in (0, 1):
         alpha, beta, z_seed, r_l_save = sol.getcoef()
         r_old, r_tilde_old = sol.getvec()
         restart = dict(iter=sol.iter, alpha=alpha.copy(), beta=beta.copy(),

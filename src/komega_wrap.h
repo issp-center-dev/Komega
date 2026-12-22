@@ -51,8 +51,8 @@ For more details, See 'COPYING.LESSER' in the root directory of this library.
 extern "C" {
 #endif
 
-/* Termination codes. 0-4 are status[1] of komega_*_update / komega_*_restart;
- * 5 and the negative ones are produced by this wrapper only. */
+/* Termination codes. 0-5 are status[1] of komega_*_update / komega_*_restart;
+ * the negative ones are produced by this wrapper only. */
 enum komega_code {
   KOMEGA_ERR_NOMEM = -2,         /* memory allocation failed */
   KOMEGA_ERR_ARG = -1,           /* invalid argument; the library was not called */
@@ -268,8 +268,8 @@ static inline int komega_bicg_solve(const komega_bicg_problem *p,
       p->project(v2, r_l, p->ctx);
     else
       memcpy(r_l, v2, (size_t)nl * sizeof(*r_l));
-    /* The library itself keeps iterating on NaN (comparisons with NaN are
-     * false), so stop here. */
+    /* The library checks this too; stopping here also saves the two
+     * matrix-vector products. */
     if (!komega_all_finite_(r_l, (size_t)nl)) {
       code = KOMEGA_NONFINITE;
       break;

@@ -25,6 +25,15 @@ For more details, See ‘COPYING.LESSER’ in the root directory of this library
 extern "C" {
 #endif
 
+/* status[3] of *_update and *_restart:
+ *   status[0]: number of iterations; negative when the iteration must stop.
+ *   status[1]: 0 converged (or to be continued), 1 itermax reached,
+ *              2 alpha diverged, 3 pi_seed became zero,
+ *              4 residual orthogonal to the shadow residual (cocg, bicg),
+ *              5 NaN or Inf appeared.
+ *   status[2]: index of the seed shift.
+ * *_restart with 0 < itermax < iter_old regards iter_old as the limit. */
+
 void komega_bicg_init(int *ndim, int *nl, int *nz, double _Complex *x,
                       double _Complex *z, int *itermax, double *threshold, int *comm);
 void komega_cocg_init(int *ndim, int *nl, int *nz, double _Complex *x,

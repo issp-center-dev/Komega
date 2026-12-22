@@ -196,5 +196,48 @@ FUNCTION dabsmax(array, n) RESULT(maxarray)
 #endif
   !
 END FUNCTION dabsmax
+!>
+!! .TRUE. if all the elements are finite (neither NaN nor Inf).
+!! Only scalars which are identical on all processes (results of the
+!! reductions above, coefficients, projected vectors) are tested with this,
+!! so every process takes the same decision.
+!!
+FUNCTION komega_finite_r(n, array) RESULT(lfinite)
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: n
+  REAL(8),INTENT(IN) :: array(n)
+  LOGICAL :: lfinite
+  !
+  INTEGER :: ii
+  !
+  lfinite = .TRUE.
+  DO ii = 1, n
+     ! A comparison with NaN is false
+     IF(.NOT. (ABS(array(ii)) <= HUGE(0d0))) lfinite = .FALSE.
+  END DO
+  !
+END FUNCTION komega_finite_r
+!>
+!! Complex version of komega_finite_r
+!!
+FUNCTION komega_finite_c(n, array) RESULT(lfinite)
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: n
+  COMPLEX(8),INTENT(IN) :: array(n)
+  LOGICAL :: lfinite
+  !
+  INTEGER :: ii
+  !
+  lfinite = .TRUE.
+  DO ii = 1, n
+     IF(.NOT. (ABS(DBLE(array(ii))) <= HUGE(0d0) .AND. &
+     &         ABS(AIMAG(array(ii))) <= HUGE(0d0))) lfinite = .FALSE.
+  END DO
+  !
+END FUNCTION komega_finite_c
 !
 end MODULE komega_math

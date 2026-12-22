@@ -237,7 +237,10 @@ Parameters
          ``3`` is returned if :math:`\pi_{\rm seed}` becomes 0.
          In the case of ``COCG_restart`` or ``BiCG_restart``,
          ``4`` is returned if the residual vector and the shadow residual vector are orthogonal.
+         ``5`` is returned if NaN or Inf is found in the saved data or appears while they are replayed.
          In other cases, ``0`` is returned.
+         If ``itermax`` is positive and smaller than ``iter_old``, the limit of the iterations
+         is regarded as ``iter_old``; that is, ``1`` is returned unless the calculation is converged.
 
       Third component(``status(3)``)
       
@@ -410,6 +413,9 @@ Parameters
          In the case of ``COCG_update`` or ``BiCG_update``,
          ``4`` is returned if the residual vector and
          the shadow residual vector are orthogonal.
+         ``5`` is returned if NaN or Inf appears (for example in the vectors given by the user).
+         When it is detected before the solution is updated,
+         ``x`` keeps the value of the previous iteration.
          In other cases, ``0`` is returned.
 
       Third component (``status(3)``)
@@ -875,7 +881,7 @@ the user supplies the matrix-vector products as callback functions.
         - Breakdown: the residual vector is orthogonal to the shadow residual vector.
       * - ``KOMEGA_NONFINITE``
         - 5
-        - NaN or Inf appeared (detected by this layer, not by ``komega_bicg_update``).
+        - NaN or Inf appeared.
       * - ``KOMEGA_ERR_ARG``
         - -1
         - Invalid argument (e.g. ``ndim`` larger than ``INT_MAX``). The library was not called.
