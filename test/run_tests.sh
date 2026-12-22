@@ -34,7 +34,8 @@
 #      compiled with -fcheck=all and required to run to completion.
 #
 #   3. The C convenience layer komega_wrap.h (test_wrap.c), compared with a
-#      direct solution, and the example program example/c/green_chain.c.
+#      direct solution, and the example programs example/c/green_chain.c and
+#      example/c/eigen_ss.c.
 #
 #   4. Optional Python tests of the C interface and of the ShiftK.out sample
 #      program (see the section below; skipped without python3 + numpy).

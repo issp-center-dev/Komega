@@ -255,9 +255,11 @@ it is almost 1 inside the circle and decays outside.
    T_0 = (M_{i+j-2})_{i,j=1}^m, \qquad T_1 = (M_{i+j-1})_{i,j=1}^m,
    \qquad T_1 {\boldsymbol y} = \xi T_0 {\boldsymbol y} .
 
-In the program the rows and the columns of :math:`g` are first scaled to the order one
-(which corresponds to other lengths of :math:`{\boldsymbol u}_a` and :math:`{\boldsymbol v}_b`
-and is undone in the weights), so that the following truncation does not depend on these lengths.
+In the program the rows and the columns of :math:`g` are first multiplied by powers of two
+so that its non-zero elements are of the order one
+(the least-squares scaling of A. R. Curtis and J. K. Reid, J. Inst. Math. Appl. **10**, 118 (1972); this corresponds to other lengths of
+:math:`{\boldsymbol u}_a` and :math:`{\boldsymbol v}_b` and is undone in the weights),
+so that the following truncation does not depend on these lengths.
 :math:`T_0` is truncated with its singular value decomposition
 :math:`T_0 \approx U \Sigma W^\dagger`, and the eigenvalues :math:`\xi_i` and the
 right eigenvectors :math:`Q` of :math:`\Sigma^{-1/2} U^\dagger T_1 W \Sigma^{-1/2}` are computed.

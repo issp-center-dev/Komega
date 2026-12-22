@@ -251,8 +251,8 @@ end do :math:`j`
    \qquad T_1 {\boldsymbol y} = \xi T_0 {\boldsymbol y}
 
 の一般化固有値である.
-プログラムでは, まず :math:`g` の各行・各列を大きさが1程度になるようにスケールする
-(:math:`{\boldsymbol u}_a`, :math:`{\boldsymbol v}_b` の長さを変えることに相当し, 重みを求める際に元に戻す).
+プログラムでは, まず :math:`g` の各行・各列に2の冪を掛けて, 0でない要素の大きさが1程度になるようにする
+(A. R. Curtis, J. K. Reidの最小二乗スケーリング, J. Inst. Math. Appl. **10**, 118 (1972). :math:`{\boldsymbol u}_a`, :math:`{\boldsymbol v}_b` の長さを変えることに相当し, 重みを求める際に元に戻す).
 これにより, 以下の打ち切りはこれらの長さによらない.
 :math:`T_0` を特異値分解 :math:`T_0 \approx U \Sigma W^\dagger` で打ち切り,
 :math:`\Sigma^{-1/2} U^\dagger T_1 W \Sigma^{-1/2}` の固有値 :math:`\xi_i` と

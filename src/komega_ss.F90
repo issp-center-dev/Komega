@@ -127,11 +127,12 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
   COMPLEX(C_DOUBLE_COMPLEX),INTENT(OUT) :: eig(nl*nmom), weight(nl,nl,nl*nmom)
   INTEGER(C_INT),INTENT(OUT) :: status(2)
   !
-  INTEGER :: n, nrank, iq, imom, jmom, ii, jj, kk, info, lwork
+  INTEGER :: n, nrank, iq, imom, jmom, ii, jj, kk, ll, iter, info, lwork
   INTEGER,ALLOCATABLE :: ipiv(:), idx(:)
-  REAL(8) :: theta, gabs, gmax, svmin
-  REAL(8),ALLOCATABLE :: sv(:), rwork(:), srow(:), scol(:)
-  COMPLEX(8) :: zeta, zpow, wquery(1), vl(1,1)
+  REAL(8) :: theta, gmax, svmin, dmax, xnew
+  REAL(8),ALLOCATABLE :: sv(:), rwork(:), amp(:,:), lamp(:,:), xrow(:), ycol(:)
+  INTEGER,ALLOCATABLE :: irow(:), icol(:)
+  COMPLEX(8) :: zeta, zpow, wtmp, wquery(1), vl(1,1)
   COMPLEX(8),ALLOCATABLE :: mom(:,:,:), t0(:,:), t1(:,:), u(:,:), vt(:,:), &
   &                         b(:,:), q(:,:), qlu(:,:), xi(:), xmat(:,:), &
   &                         lf(:,:), work(:)
@@ -181,32 +182,61 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
   ! Moments
   !
   ALLOCATE(mom(nl,nl,0:2*nmom-1), t0(n,n), t1(n,n), u(n,n), vt(n,n), sv(n), &
-  &        rwork(5*n), srow(nl), scol(nl))
+  &        rwork(5*n), amp(nl,nl), lamp(nl,nl), xrow(nl), ycol(nl), irow(nl), icol(nl))
   !
-  ! Equilibration: g(a,b,:) is divided by srow(a) * scol(b), the square roots
-  ! of the largest element of its row a and of its column b, which amounts to
-  ! other lengths of the vectors u_a and v_b. The eigenvalues do not depend
-  ! on them, the weights are scaled back at the end, and the numerical rank
-  ! is then decided for elements of the order one whatever the sizes of the
-  ! channels are.
+  ! Equilibration: g(a,b,:) is multiplied by 2**(irow(a) + icol(b)), which
+  ! amounts to other lengths of the vectors u_a and v_b. The eigenvalues do
+  ! not depend on them and the weights are scaled back at the end, but the
+  ! numerical rank is then decided for elements of the order one, whatever
+  ! the lengths are. The exponents are those of the least-squares scaling
+  ! (Curtis and Reid, J. Inst. Math. Appl. 10, 118 (1972)): they minimize
+  ! the sum of (log2|g(a,b)| + x(a) + y(b))**2 over the non-zero elements,
+  ! |g(a,b)| being the largest element along the quadrature points. Scaling
+  ! the rows and the columns of g shifts x and y only, so that the scaled g
+  ! is the same (up to the rounding of x and y to integers). Powers of two
+  ! with one combined exponent neither round nor overflow on the way.
   !
-  srow(1:nl) = 0d0
-  scol(1:nl) = 0d0
+  amp(1:nl,1:nl) = 0d0
   DO iq = 1, nq
      DO jj = 1, nl
         DO ii = 1, nl
-           gabs = MAX(ABS(DBLE(g(ii,jj,iq))), ABS(AIMAG(g(ii,jj,iq))))
-           srow(ii) = MAX(srow(ii), gabs)
-           scol(jj) = MAX(scol(jj), gabs)
+           amp(ii,jj) = MAX(amp(ii,jj), ABS(DBLE(g(ii,jj,iq))), ABS(AIMAG(g(ii,jj,iq))))
         END DO
      END DO
   END DO
-  DO ii = 1, nl
-     srow(ii) = SQRT(srow(ii))
-     scol(ii) = SQRT(scol(ii))
-     IF(srow(ii) == 0d0) srow(ii) = 1d0
-     IF(scol(ii) == 0d0) scol(ii) = 1d0
+  DO jj = 1, nl
+     DO ii = 1, nl
+        IF(amp(ii,jj) > 0d0) THEN
+           lamp(ii,jj) = LOG(amp(ii,jj)) / LOG(2d0)
+        ELSE
+           lamp(ii,jj) = 0d0
+        END IF
+     END DO
   END DO
+  xrow(1:nl) = 0d0
+  ycol(1:nl) = 0d0
+  DO iter = 1, 500
+     dmax = 0d0
+     DO ii = 1, nl
+        kk = COUNT(amp(ii,1:nl) > 0d0)
+        IF(kk > 0) THEN
+           xnew = - SUM(lamp(ii,1:nl) + ycol(1:nl), MASK = amp(ii,1:nl) > 0d0) / DBLE(kk)
+           dmax = MAX(dmax, ABS(xnew - xrow(ii)))
+           xrow(ii) = xnew
+        END IF
+     END DO
+     DO jj = 1, nl
+        kk = COUNT(amp(1:nl,jj) > 0d0)
+        IF(kk > 0) THEN
+           xnew = - SUM(lamp(1:nl,jj) + xrow(1:nl), MASK = amp(1:nl,jj) > 0d0) / DBLE(kk)
+           dmax = MAX(dmax, ABS(xnew - ycol(jj)))
+           ycol(jj) = xnew
+        END IF
+     END DO
+     IF(dmax < 1d-3) EXIT
+  END DO
+  irow(1:nl) = NINT(xrow(1:nl))
+  icol(1:nl) = NINT(ycol(1:nl))
   !
   gmax = 0d0
   mom(1:nl,1:nl,0:2*nmom-1) = CMPLX(0d0, 0d0, KIND(0d0))
@@ -216,7 +246,8 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
      zpow = zeta
      DO jj = 1, nl
         DO ii = 1, nl
-           t0(ii,jj) = g(ii,jj,iq) / srow(ii) / scol(jj)
+           t0(ii,jj) = CMPLX(SCALE(DBLE(g(ii,jj,iq)), irow(ii) + icol(jj)), &
+           &                 SCALE(AIMAG(g(ii,jj,iq)), irow(ii) + icol(jj)), KIND(0d0))
            gmax = MAX(gmax, ABS(DBLE(t0(ii,jj))), ABS(AIMAG(t0(ii,jj))))
         END DO
      END DO
@@ -269,7 +300,7 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
   !
   ! Whatever tol is, what is below the rounding error is noise: each moment
   ! has an error of about (its order + 1) * epsilon * gmax (gmax: the largest
-  ! element of the equilibrated g, which is 1 unless g = 0), and
+  ! element of the equilibrated g, of the order one unless g = 0), and
   ! the norm of the Hankel matrix is at most n times that. (A resolvent
   ! without a pole near the circle gives moments which are only this error.)
   !
@@ -359,10 +390,14 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
      kk = idx(ii)
      eig(ii) = center + radius * xi(kk)
      DO jj = 1, nl
-        ! (scaled back; in this order, because the product of some of the
-        !  factors alone can overflow or underflow)
-        weight(1:nl,jj,ii) = ((((lf(1:nl,kk) * xmat(kk,jj)) * (1d0 + xi(kk)**nq)) &
-        &                     * srow(1:nl)) * radius) * scol(jj)
+        ! (scaled back; the exponents of radius and of the equilibration are
+        !  combined, because each alone can overflow or underflow)
+        DO ll = 1, nl
+           wtmp = ((lf(ll,kk) * xmat(kk,jj)) * (1d0 + xi(kk)**nq)) * FRACTION(radius)
+           weight(ll,jj,ii) = CMPLX( &
+           &  SCALE(DBLE(wtmp),  EXPONENT(radius) - irow(ll) - icol(jj)), &
+           &  SCALE(AIMAG(wtmp), EXPONENT(radius) - irow(ll) - icol(jj)), KIND(0d0))
+        END DO
      END DO
   END DO
   !

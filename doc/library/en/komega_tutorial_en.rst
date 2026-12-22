@@ -203,7 +203,7 @@ The output is
      0.5226438464   0.5226438464   2.229138e-03   2.229138e-03
      0.5824294245   0.5824294245   1.844972e-02   1.844972e-02
      0.6416515396   0.6416515396   1.158657e-02   1.158657e-02
-   max |E - E_exact| = 4.38e-12, max |weight - weight_exact| = 1.59e-13
+   max |E - E_exact| = 4.05e-12, max |weight - weight_exact| = 1.57e-13
    OK
 
 The exact values are the analytic ones of the chain,
@@ -293,8 +293,8 @@ for the rows of the table whose error is not below ``1e-8``.
    32, 12, 12 of 12, 3.9e-03
    32, 16, 16 of 16, 1.3e-04
    48, 16, 14 of 16, 9.7e-09
-   64, 16, 12 of 16, 7.0e-11
-   96, 24, 11 of 24, 4.4e-12
+   64, 16, 12 of 16, 7.1e-11
+   96, 24, 11 of 24, 4.1e-12
 
 -  When the rank ``status[1]`` equals its maximum ``nl*nmom`` (the first two rows),
    the result must not be trusted: increase ``NMOM``, and ``NQ`` with it (``2*NMOM <= NQ``).

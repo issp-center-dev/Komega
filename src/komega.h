@@ -143,12 +143,14 @@ void komega_cg_c_finalize();
  *     nl*nmom, which must exceed the number of eigenvalues in and around the
  *     circle. 2*nmom <= nq.
  *   tol : singular values of the Hankel matrix <= tol * (the largest) are
- *     dropped (e.g. 1e-12). The Hankel matrix is that of g(a,b,:) divided by
- *     sqrt(largest element of row a) * sqrt(largest element of column b), and
- *     singular values <= nl*nmom * (2*nmom+2) * DBL_EPSILON (the largest
- *     element of this scaled g is 1) are dropped whatever tol is, so that
- *     tol = 0 means this rounding-error level, and a g without a pole near
- *     the circle gives rank 0.
+ *     dropped (e.g. 1e-12). The Hankel matrix is that of g(a,b,:) times
+ *     2^(p_a + q_b), with integers p, q chosen (least squares on the
+ *     logarithms) so that the non-zero elements are of the order one: the
+ *     result does not depend on the lengths of u_a and v_b. Singular values
+ *     <= nl*nmom * (2*nmom+2) * DBL_EPSILON * (largest element of the scaled
+ *     g) are dropped whatever tol is: tol = 0 means this rounding-error
+ *     level. If all the moments are below it (e.g. g is a constant), the
+ *     rank is 0.
  *   neig : number of eigenvalues found inside the circle.
  *   eig[nl*nmom] : the eigenvalues (the first neig elements), sorted by the
  *     real part.

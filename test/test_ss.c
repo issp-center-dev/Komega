@@ -214,6 +214,87 @@ static void test_arguments(void) {
     }
   }
 
+  /* the pole only in an off-diagonal element, next to a huge element without
+   * a pole inside: G11 = 1e32 / (z - 100), G12 = 1 / z, second row zero; and
+   * the transpose. */
+  {
+    int n64 = 64, two = 2, k;
+    double one = 1.0, tol0 = 0.0;
+    double complex zero = 0.0;
+    double complex zz[64], gg[4 * 64], e2[4], w2[16];
+    komega_ss_points(&n64, &zero, &one, zz);
+    for (k = 0; k < 2; ++k) {
+      int off = (k == 0) ? 2 : 1; /* (a,b) = (0,1) or (1,0) */
+      for (j = 0; j < 4 * 64; ++j) gg[j] = 0.0;
+      for (j = 0; j < 64; ++j) {
+        gg[0 + 4 * j] = 1e32 / (zz[j] - 100.0);
+        gg[off + 4 * j] = 1.0 / zz[j];
+      }
+      komega_ss_eig(&n64, &two, &zero, &one, gg, &two, &tol0, &neig, e2, w2, status);
+      x = (neig == 1) ? fmax(cabs(e2[0]), cabs(w2[off] - 1.0)) : 1.0;
+      check("pole only in an off-diagonal element", status[0] == 0 && neig == 1 && x < 1e-10, x);
+    }
+  }
+
+  /* the result must not depend on the lengths of the vectors u_a and v_b:
+   * g(a,b) -> d1(a) g(a,b) d2(b) for a full 2x2 g with three poles inside
+   * and a background */
+  {
+    int n64 = 64, two = 2, four = 4, k, a, b, neig0, rank0;
+    double one = 1.0, tol0 = 0.0;
+    double complex zero = 0.0;
+    double d1[2] = {1e30, 1e-20}, d2[2] = {1e-25, 1e40};
+    double complex pole[4] = {0.3, -0.5 + 0.2 * I, 0.1 - 0.6 * I, 3.0};
+    double complex ra[4][2] = {{1.0, 0.5}, {0.3 * I, 1.0}, {1.0, -1.0}, {2.0, 1.0}};
+    double complex rb[4][2] = {{1.0, -0.2}, {0.7, 1.0}, {0.4, 0.4 * I}, {1.0, 3.0}};
+    double complex zz[64], g0[4 * 64], gg[4 * 64], e0[8], w0[32], e2[8], w2[32];
+    komega_ss_points(&n64, &zero, &one, zz);
+    for (j = 0; j < 64; ++j)
+      for (a = 0; a < 2; ++a)
+        for (b = 0; b < 2; ++b) {
+          g0[a + 2 * (b + 2 * j)] = 0.0;
+          for (k = 0; k < 4; ++k) g0[a + 2 * (b + 2 * j)] += ra[k][a] * rb[k][b] / (zz[j] - pole[k]);
+          gg[a + 2 * (b + 2 * j)] = d1[a] * g0[a + 2 * (b + 2 * j)] * d2[b];
+        }
+    komega_ss_eig(&n64, &two, &zero, &one, g0, &four, &tol0, &neig0, e0, w0, status);
+    rank0 = status[1];
+    x = 1.0;
+    if (neig0 == 3) {
+      x = 0.0;
+      for (k = 0; k < 3; ++k) { /* sorted by the real part: poles 1, 2, 0 */
+        int kp = (k == 0) ? 1 : (k == 1) ? 2 : 0;
+        x = fmax(x, cabs(e0[k] - pole[kp]));
+        for (a = 0; a < 2; ++a)
+          for (b = 0; b < 2; ++b) x = fmax(x, cabs(w0[a + 2 * (b + 2 * k)] - ra[kp][a] * rb[kp][b]));
+      }
+    }
+    check("2x2 with three poles inside", status[0] == 0 && neig0 == 3 && x < 1e-10, x);
+    komega_ss_eig(&n64, &two, &zero, &one, gg, &four, &tol0, &neig, e2, w2, status);
+    x = 1.0;
+    if (neig == neig0) {
+      x = 0.0;
+      for (k = 0; k < neig; ++k) {
+        x = fmax(x, cabs(e2[k] - e0[k]));
+        for (a = 0; a < 2; ++a)
+          for (b = 0; b < 2; ++b)
+            x = fmax(x, cabs(w2[a + 2 * (b + 2 * k)] / (d1[a] * d2[b]) - w0[a + 2 * (b + 2 * k)]));
+      }
+    }
+    check("the same with other lengths of u and v", status[0] == 0 && neig == neig0 && status[1] == rank0 && x < 1e-10, x);
+  }
+
+  /* a pole outside, not near the circle, still gives rank 1 (and no eigenvalue) */
+  {
+    int n8 = 8, one_i = 1, two = 2;
+    double one = 1.0, tol0 = 0.0;
+    double complex zero = 0.0;
+    double complex zz[8], gg[8], e2[2], w2[2];
+    komega_ss_points(&n8, &zero, &one, zz);
+    for (j = 0; j < 8; ++j) gg[j] = 1.0 / (zz[j] - 2.0);
+    komega_ss_eig(&n8, &one_i, &zero, &one, gg, &two, &tol0, &neig, e2, w2, status);
+    check("pole at twice the radius: rank 1, no eigenvalue", status[0] == 0 && status[1] == 1 && neig == 0, (double)status[1]);
+  }
+
   /* huge radius, finite residue 1 at radius / 2: radius times the quadrature
    * correction alone would overflow */
   {

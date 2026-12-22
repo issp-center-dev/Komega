@@ -1143,19 +1143,22 @@ Parameters
 
       The singular values of the Hankel matrix which are not larger than
       ``tol`` times the largest one are dropped (:math:`0 \le` ``tol`` :math:`< 1`; e.g. ``1d-12``).
-      The Hankel matrix is that of ``g(a,b,:)`` divided by
-      :math:`\sqrt{r_a c_b}`, where :math:`r_a` (:math:`c_b`) is the largest
-      absolute value of the real and imaginary parts in the row ``a`` (column ``b``) of ``g``,
-      so that the result does not depend on the lengths of
+      The Hankel matrix is that of ``g(a,b,:)`` multiplied by :math:`2^{p_a + q_b}`.
+      The integers :math:`p_a`, :math:`q_b` are chosen so that the non-zero elements are of the order one
+      (they minimize the sum of :math:`(\log_2 |g_{ab}| + p_a + q_b)^2`,
+      :math:`|g_{ab}|` being the largest element of ``g(a,b,:)``, and are rounded to integers).
+      Therefore the result does not depend on the lengths of
       :math:`{\boldsymbol u}_a` and :math:`{\boldsymbol v}_b`.
       Whatever ``tol`` is, the singular values which are not larger than
-      ``nl*nmom`` :math:`\times` ``(2*nmom+2)`` :math:`\times \varepsilon`
-      are dropped as well (:math:`\varepsilon`: the machine epsilon;
-      the largest element of the scaled ``g`` is 1).
-      This is the level of the rounding error of the moments: ``tol = 0`` means this level,
-      and without a pole near the circle the rank and ``neig`` are 0.
-      A pole whose residue is below this level relative to the rest of its row and column
-      of ``g`` cannot be found.
+      ``nl*nmom`` :math:`\times` ``(2*nmom+2)`` :math:`\times \varepsilon \times g_{\rm max}`
+      are dropped as well (:math:`\varepsilon`: the machine epsilon,
+      :math:`g_{\rm max}`: the largest element of the scaled ``g``).
+      This is the level of the rounding error of the moments: ``tol = 0`` means this level.
+      If all the moments are below it (for example when ``g`` is a constant),
+      the rank and ``neig`` are 0;
+      an eigenvalue outside the circle which is not negligible (see Remarks) still counts in the rank.
+      A pole whose residue is below this level relative to the other elements
+      of the scaled ``g`` cannot be found.
 
    .. code-block:: fortran
 
