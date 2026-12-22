@@ -65,8 +65,11 @@ int main(void) {
   double complex mu[NMOM], v_l[1] = {0.0};
   long nprod = 0;
 
-  /* The last argument is the MPI communicator (NULL: no MPI). */
-  komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, status, NULL);
+  /* v2 is the right-hand side |0>. komega_kpm_init divides it by a power of
+   * two (the moments are still those of |0>); use it as it is returned.
+   * The last argument is the MPI communicator (NULL: no MPI). */
+  v2[0] = 1.0;
+  komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, v2, status, NULL);
   if (status[0] < 0) {
     printf("komega_kpm_init failed: status %d\n", status[1]);
     return 1;
@@ -74,12 +77,11 @@ int main(void) {
   /* [init-end] */
 
   /* [loop] */
-  v2[0] = 1.0;                         /* the right-hand side |0> */
   for (;;) {
     chain_matvec(v2, v12);             /* v12 = H v2 */
     nprod++;
-    /* v_l = <l|v2> would be computed here; with idouble = 1 the bra is the
-     * right-hand side itself and v_l is not used. */
+    /* v_l = <l|v2> (of v2 as it is) would be computed here; with
+     * idouble = 1 the bra is the right-hand side itself and v_l is not used. */
     komega_kpm_update(v12, v2, v_l, mu, status);
     if (status[0] < 0) break;          /* the end, or a failure */
   }

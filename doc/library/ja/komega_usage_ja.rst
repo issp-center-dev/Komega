@@ -1245,8 +1245,11 @@ Fortranのモジュール名は ``komega_kpm`` であり, C/C++用のプロト�
 によりスケールされる.
 ``emin``, ``emax``, ``margin`` (:math:`\epsilon \ge 0`)はユーザーが与える.
 :math:`{\hat H}` **のすべての固有値が** ``[emin, emax]`` **に入っていなければならない**.
-この範囲は, たとえば数回のLanczosステップやGershgorinの円から見積もることができる.
+安全な範囲は, たとえばGershgorinの円から,
+もしくはLanczos法の両端のRitz値を十分に広げることで得られる
+(Ritz値そのものはスペクトルの内側にある).
 厳密である必要はないが, エネルギー分解能は :math:`a` に比例する.
+ライブラリがこの範囲を検証することはできない(この節の最後の「注意」を参照).
 
 ``komega_kpm_init``, ``komega_kpm_update``, ``komega_kpm_finalize`` は,
 ソルバーと同様にリバースコミュニケーションでモーメントを計算する.
@@ -1259,13 +1262,20 @@ Fortranのモジュール名は ``komega_kpm`` であり, C/C++用のプロト�
 
 ベクトルは ``COMPLEX(8)`` である. 実対称行列の場合も複素ベクトルを用いる.
 
+MPIプログラムでは, ``komega_kpm_init``, ``komega_kpm_update``, ``komega_kpm_finalize``
+は集団的(collective)なルーチンである. ソルバーの場合と同様に,
+コミュニケーターのすべてのプロセスが同じ順序で呼び出さなければならない.
+異なる順序で呼び出すプロセスがあっても, ライブラリはそれを検出しない
+(たとえば1つのプロセスだけが ``komega_kpm_finalize`` を呼んだ後に ``komega_kpm_update`` を呼ぶと,
+そのプロセスは ``status(2) = 4`` で戻るが, 他のプロセスは和の計算の中でそのプロセスを待ち続ける).
+
 手順は次の通りである.
 
 .. code-block:: fortran
 
-   CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, status)
-   IF(status(1) < 0) STOP "invalid argument"
    v2(1:ndim) = r(1:ndim)                 ! 右辺ベクトル
+   CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, v2, status)
+   IF(status(1) < 0) STOP "invalid argument"
    DO
       v_l(1:nl) = [ projection of v2 ]     ! idouble = 1 では不要
       v12(1:ndim) = [ H v2 ]               ! idouble = 0 の最後の呼び出しでは不要
@@ -1285,14 +1295,14 @@ komega_kpm_init
 
    .. code-block:: fortran
 
-       CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, status)
-       CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, status, comm)
+       CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, v2, status)
+       CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, v2, status, comm)
 
    C/C++
 
    .. code-block:: c
 
-       komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, status, &comm);
+       komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, v2, status, &comm);
 
 パラメーター
 
@@ -1342,13 +1352,34 @@ komega_kpm_init
 
    .. code-block:: fortran
 
+      COMPLEX(8),INTENT(INOUT) :: v2(ndim)
+   ..
+
+      入力: 右辺ベクトル :math:`{\boldsymbol r}`.
+      出力: :math:`{\boldsymbol r} / 2^k`. ここで :math:`k` は
+      :math:`{\boldsymbol r}` の最大の要素
+      (全プロセスにわたる, 実部および虚部の絶対値の最大値)の2進指数であり,
+      最大の要素は :math:`[1/2, 1)` に入る.
+      呼び出し側が最初の積 :math:`{\hat H}` ``v2`` を計算する前に, ここでベクトルを規格化する.
+      これにより, :math:`{\boldsymbol r}` のスケールのために積や内積が
+      オーバーフローもしくはアンダーフローすることはない.
+      指数は保持され, ``mu`` に格納されるモーメントは :math:`{\boldsymbol r}` そのものに対するものである.
+      返されたベクトルをそのまま ``komega_kpm_update`` の最初の呼び出しに渡すこと.
+      このルーチンが失敗した場合は変更されない.
+
+   .. code-block:: fortran
+
       INTEGER,INTENT(OUT) :: status(3)
    ..
 
       ``status(1)``: 成功した場合は ``0``, 失敗した場合は ``-1``.
 
-      ``status(2)``: 成功した場合は ``0``, 引数が不正な場合(いずれかのプロセスで不正な場合)は ``1``,
-      ``komega_kpm_finalize`` を呼ばずに ``komega_kpm_init`` を再度呼んだ場合は ``4``.
+      ``status(2)``: 成功した場合は ``0``, 引数が不正な場合は ``1``,
+      ``v2`` にNaNもしくはInfがある場合は ``3``,
+      ``komega_kpm_finalize`` を呼ばずに ``komega_kpm_init`` を再度呼んだ場合は ``4``
+      (このとき進行中の計算は影響を受けない).
+      これらはいずれも全プロセスをまとめて判定される.
+      いずれかのプロセスで該当すれば, すべてのプロセスが同じ値を返し, どのプロセスも初期化されない.
 
       ``status(3)``: ``0``.
 
@@ -1381,34 +1412,32 @@ komega_kpm_update
 
    .. code-block:: fortran
 
-      COMPLEX(8),INTENT(INOUT) :: v12(ndim)
+      COMPLEX(8),INTENT(IN) :: v12(ndim)
    ..
 
-      入力: :math:`{\hat H}` と ``v2`` の積.
+      :math:`{\hat H}` と ``v2`` の積.
       ``idouble = 0`` の最後の呼び出し(最後のモーメントを格納する呼び出し)では参照されないので,
       この積は省略できる.
-      最初の呼び出しでは ``v2`` と同じ2の冪が掛けられる(後述). それ以外では変更されない.
 
    .. code-block:: fortran
 
       COMPLEX(8),INTENT(INOUT) :: v2(ndim)
    ..
 
-      入力: 最初の呼び出しでは右辺ベクトル :math:`{\boldsymbol r}`.
+      入力: 最初の呼び出しでは ``komega_kpm_init`` が返したベクトル.
       2回目以降は前回の呼び出しで返されたベクトル.
       出力: 次に :math:`{\hat H}` を掛けるベクトル.
-      これらのベクトルは :math:`{\boldsymbol r} / 2^k` のチェビシェフベクトルである.
-      ここで :math:`k` は :math:`{\boldsymbol r}` の最大の要素の2進指数であり,
-      これにより内積がオーバーフローもアンダーフローもしない.
-      ``mu`` に格納されるモーメントは :math:`{\boldsymbol r}` そのものに対するものである.
+      これらのベクトルは :math:`{\boldsymbol r} / 2^k` のチェビシェフベクトルである
+      (``komega_kpm_init`` を参照).
 
    .. code-block:: fortran
 
       COMPLEX(8),INTENT(IN) :: v_l(nl)
    ..
 
-      入力時の ``v2`` に対する ``v_l(a)`` :math:`= {\boldsymbol l}_a^\dagger` ``v2``
+      入力時の ``v2`` そのものに対する ``v_l(a)`` :math:`= {\boldsymbol l}_a^\dagger` ``v2``
       (MPIプログラムでは全プロセスで和をとったもの).
+      :math:`2^k` はライブラリが掛ける.
       ``idouble = 1`` では参照されない.
 
    .. code-block:: fortran
@@ -1435,12 +1464,14 @@ komega_kpm_update
       (もしくはエルミートでない).
       ``3``: ベクトル, ``v_l``, もしくはモーメントにNaNもしくはInfが現れた
       (モーメントがオーバーフローした場合を含む).
-      ``4``: ``komega_kpm_init`` の前, もしくは終了後に呼ばれた.
+      ``4``: ``komega_kpm_init`` の前, もしくは終了後に呼ばれた
+      (各プロセスが個別に判定する. 上記の集団的な呼び出しについての注意を参照).
 
       ``status(3)``: これまでに ``mu`` に格納されたモーメントの数.
       失敗した場合でも, これらは正しい値である.
 
-      MPIプログラムでは, ``status`` はすべてのプロセスで同じ値になる.
+      MPIプログラムでは, すべてのプロセスが同じ順序でルーチンを呼んでいれば,
+      ``status`` はすべてのプロセスで同じ値になる.
 
 komega_kpm_finalize
 ~~~~~~~~~~~~~~~~~~~
@@ -1516,6 +1547,8 @@ komega_kpm_dos
 
       ``2``: Lorentzカーネル. :math:`\lambda =` ``kparam`` :math:`> 0` (例: ``4``).
       各固有値は半値半幅 :math:`\lambda a \sqrt{1 - x^2} / N` のローレンツ関数に近いピークとして現れる.
+      正の有限の :math:`\lambda` はすべて受け付ける.
+      :math:`\lambda \to 0` で因子は :math:`g_n = 1 - n / N` (Fejérカーネル)に近づく.
 
    .. code-block:: fortran
 
@@ -1599,13 +1632,25 @@ komega_kpm_green
 
 注意
 
--  ``komega_kpm_update`` の ``status(2) = 2`` は, チェビシェフベクトルのノルムの2乗が
+-  **区間** ``emin``, ``emax`` **の正しさは呼び出し側の責任である.**
+   ``komega_kpm_update`` の ``status(2) = 2`` は, 発散を捉えるための経験的な検査にすぎない.
+   これは, その呼び出しに渡されたチェビシェフベクトルのノルムの2乗が
    :math:`{\boldsymbol r}` のそれを相対的に :math:`\sqrt{\varepsilon} \approx 1.5 \times 10^{-8}`
    (:math:`\varepsilon`: 計算機イプシロン)以上超えた場合に返される.
    すべての固有値が区間の内側にあれば, これは起こりえない.
-   区間の外側の固有値であっても, その固有ベクトルの :math:`{\boldsymbol r}` における重みが非常に小さい場合や,
-   区間のごく近くにある場合は, ``nmom`` が小さいと検出されないことがある.
-   その場合, 格納されたモーメントへの寄与はこの水準以下である.
+   しかし, この検査を通過しても, すべての固有値が区間の内側にあることは保証されない.
+   区間の外側の固有値は, その固有ベクトルの :math:`{\boldsymbol r}` における重みが小さくても,
+   全体のノルムが :math:`{\boldsymbol r}` のノルムを超える前に,
+   高次のモーメントをその重みよりはるかに大きく狂わせることがある.
+   ``nmom`` が十分小さければ, そのまま ``status(2) = 0`` で終了する.
+   たとえば, スケール後の行列が :math:`{\tilde H} = {\rm diag}(0, 2)`,
+   :math:`{\boldsymbol r} = (\sqrt{0.99}, 0.1)` で ``idouble = 1``, ``nmom = 4`` の場合,
+   検査される2本のベクトルのノルムの2乗は1と0.04であり, 失敗は報告されない.
+   しかし :math:`\mu_3 = 0.01\, T_3(2) = 0.26` となる.
+   区間の内側の固有値であれば, この重みでの寄与は0.01を超えない.
+   (``nmom = 6`` では3本目のベクトルのノルムの2乗が1.48となり, ``status(2) = 2`` が返される.)
+   この場合を誤検出なしに安価に検出する方法は知られていない.
+   すべての固有値が区間の内側にあっても, チェビシェフベクトルのノルムはステップごとに増減するからである.
 -  この検査のために呼び出しごとに内積を1回計算する(``idouble = 1`` では追加の内積はない).
 -  再構成のルーチンの演算量は, エネルギー1点あたり ``nl*nmom`` である.
 -  ``idouble = 1`` は :math:`{\hat H}` がエルミートであることを利用している.

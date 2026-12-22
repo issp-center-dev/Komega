@@ -1243,8 +1243,11 @@ The energy is scaled with
 
 where ``emin``, ``emax`` and ``margin`` (:math:`\epsilon \ge 0`) are given by the user.
 **All the eigenvalues of** :math:`{\hat H}` **must be in** ``[emin, emax]``.
-Bounds can be obtained, for example, from a few Lanczos steps or from the Gershgorin circles;
-they need not be tight, but the energy resolution is proportional to :math:`a`.
+Safe bounds can be obtained, for example, from the Gershgorin circles,
+or from the extreme Ritz values of a Lanczos run widened generously
+(the Ritz values themselves lie inside the spectrum).
+They need not be tight, but the energy resolution is proportional to :math:`a`.
+The library cannot verify them (see the remarks at the end of this section).
 
 ``komega_kpm_init``, ``komega_kpm_update`` and ``komega_kpm_finalize`` compute the moments
 by reverse communication, as the solvers do.
@@ -1257,13 +1260,19 @@ the moments can be stored and used later, at any energies and with any kernel.
 
 The vectors are ``COMPLEX(8)``. A real symmetric matrix is treated with complex vectors.
 
+In an MPI program ``komega_kpm_init``, ``komega_kpm_update`` and ``komega_kpm_finalize``
+are collective: all the processes of the communicator must call them in the same order,
+as they do for the solvers. The library does not detect a process which calls another sequence
+(for example one which alone calls ``komega_kpm_finalize`` and then ``komega_kpm_update``:
+it returns ``status(2) = 4`` while the others wait for it in a reduction).
+
 The procedure is as follows.
 
 .. code-block:: fortran
 
-   CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, status)
-   IF(status(1) < 0) STOP "invalid argument"
    v2(1:ndim) = r(1:ndim)                 ! the right-hand side
+   CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, v2, status)
+   IF(status(1) < 0) STOP "invalid argument"
    DO
       v_l(1:nl) = [ projection of v2 ]     ! not with idouble = 1
       v12(1:ndim) = [ H v2 ]               ! not needed at the last call with idouble = 0
@@ -1283,14 +1292,14 @@ Syntax
 
    .. code-block:: fortran
 
-       CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, status)
-       CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, status, comm)
+       CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, v2, status)
+       CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, v2, status, comm)
 
    C/C++
 
    .. code-block:: c
 
-       komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, status, &comm);
+       komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, v2, status, &comm);
 
 Parameters
 
@@ -1341,14 +1350,34 @@ Parameters
 
    .. code-block:: fortran
 
+      COMPLEX(8),INTENT(INOUT) :: v2(ndim)
+   ..
+
+      On entry, the right-hand side :math:`{\boldsymbol r}`.
+      On exit, :math:`{\boldsymbol r} / 2^k`, where :math:`k` is the binary exponent
+      of the largest element of :math:`{\boldsymbol r}`
+      (the largest of the absolute values of the real and imaginary parts, over all the processes),
+      so that the largest element is in :math:`[1/2, 1)`.
+      The vector is normalized here, before the caller computes the first product
+      :math:`{\hat H}` ``v2``: neither the products nor the inner products overflow or underflow
+      because of the scale of :math:`{\boldsymbol r}`.
+      The exponent is kept and the moments stored in ``mu`` are those of :math:`{\boldsymbol r}` itself.
+      Give this vector, as it is returned, to the first call of ``komega_kpm_update``.
+      It is not changed if the routine fails.
+
+   .. code-block:: fortran
+
       INTEGER,INTENT(OUT) :: status(3)
    ..
 
       ``status(1)``: ``0`` for success, ``-1`` for a failure.
 
-      ``status(2)``: ``0`` for success, ``1`` if an argument is invalid
-      (on any of the processes), ``4`` if ``komega_kpm_init`` has been called already
-      without ``komega_kpm_finalize``.
+      ``status(2)``: ``0`` for success, ``1`` if an argument is invalid,
+      ``3`` if ``v2`` contains NaN or Inf,
+      ``4`` if ``komega_kpm_init`` has been called already
+      without ``komega_kpm_finalize`` (the computation in progress is not disturbed).
+      Each of these is decided for all the processes together:
+      if it holds on any of them, all of them return the same value and none is initialized.
 
       ``status(3)``: ``0``.
 
@@ -1381,35 +1410,32 @@ Parameters
 
    .. code-block:: fortran
 
-      COMPLEX(8),INTENT(INOUT) :: v12(ndim)
+      COMPLEX(8),INTENT(IN) :: v12(ndim)
    ..
 
-      On entry, the product of :math:`{\hat H}` and ``v2``.
+      The product of :math:`{\hat H}` and ``v2``.
       It is not referenced at the last call with ``idouble = 0``
       (the call which stores the last moment), so that this product can be skipped.
-      At the first call it is multiplied by the same power of two as ``v2`` (see below);
-      otherwise it is not changed.
 
    .. code-block:: fortran
 
       COMPLEX(8),INTENT(INOUT) :: v2(ndim)
    ..
 
-      On entry of the first call, the right-hand side :math:`{\boldsymbol r}`;
+      On entry of the first call, the vector returned by ``komega_kpm_init``;
       afterwards the vector returned by the previous call.
       On exit, the next vector to be multiplied by :math:`{\hat H}`.
-      The vectors are the Chebyshev vectors of :math:`{\boldsymbol r} / 2^k`,
-      where :math:`k` is the binary exponent of the largest element of :math:`{\boldsymbol r}`,
-      so that their inner products neither overflow nor underflow.
-      The moments stored in ``mu`` are those of :math:`{\boldsymbol r}` itself.
+      The vectors are the Chebyshev vectors of :math:`{\boldsymbol r} / 2^k`
+      (see ``komega_kpm_init``).
 
    .. code-block:: fortran
 
       COMPLEX(8),INTENT(IN) :: v_l(nl)
    ..
 
-      ``v_l(a)`` :math:`= {\boldsymbol l}_a^\dagger` ``v2`` for ``v2`` on entry
-      (summed over the processes in an MPI program).
+      ``v_l(a)`` :math:`= {\boldsymbol l}_a^\dagger` ``v2`` for ``v2`` as it is on entry
+      (summed over the processes in an MPI program);
+      the library multiplies it by :math:`2^k`.
       Not referenced with ``idouble = 1``.
 
    .. code-block:: fortran
@@ -1437,12 +1463,14 @@ Parameters
       (or it is not Hermitian).
       ``3``: NaN or Inf appeared in the vectors, in ``v_l`` or in a moment
       (also if a moment overflows).
-      ``4``: called before ``komega_kpm_init`` or after the end.
+      ``4``: called before ``komega_kpm_init`` or after the end
+      (decided by each process for itself; see the note on the collective calls above).
 
       ``status(3)``: the number of the moments stored in ``mu`` so far.
       They are valid also after a failure.
 
-      In an MPI program the status is the same on all the processes.
+      In an MPI program the status is the same on all the processes
+      if they call the routines in the same order.
 
 komega_kpm_finalize
 ~~~~~~~~~~~~~~~~~~~
@@ -1521,6 +1549,8 @@ Parameters
       ``2``: Lorentz kernel with :math:`\lambda =` ``kparam`` :math:`> 0` (e.g. ``4``).
       An eigenvalue appears as a peak close to a Lorentzian of the half width
       :math:`\lambda a \sqrt{1 - x^2} / N`.
+      Any positive finite :math:`\lambda` is accepted;
+      for :math:`\lambda \to 0` the factors tend to :math:`g_n = 1 - n / N` (the Fejér kernel).
 
    .. code-block:: fortran
 
@@ -1605,13 +1635,24 @@ Parameters
 
 Remarks
 
--  ``status(2) = 2`` of ``komega_kpm_update`` is raised when the squared norm of a Chebyshev vector
+-  **The bounds** ``emin`` **and** ``emax`` **are the responsibility of the caller.**
+   ``status(2) = 2`` of ``komega_kpm_update`` is only a heuristic which catches a divergence:
+   it is raised when the squared norm of the Chebyshev vector given to the call
    exceeds that of :math:`{\boldsymbol r}` by the relative amount :math:`\sqrt{\varepsilon} \approx 1.5 \times 10^{-8}`
    (:math:`\varepsilon`: the machine epsilon), which cannot happen if all the eigenvalues are inside the interval.
-   An eigenvalue outside the interval whose eigenvector has a very small weight in :math:`{\boldsymbol r}`,
-   or which is very close to the interval, may remain unnoticed for a small ``nmom``;
-   its contribution to the stored moments is then below this level.
--  This costs one inner product for each call (none in addition with ``idouble = 1``).
+   It does not prove that they are.
+   An eigenvalue outside the interval whose eigenvector has a small weight in :math:`{\boldsymbol r}`
+   can spoil the higher moments by much more than its weight before the total norm exceeds that of :math:`{\boldsymbol r}`,
+   and with ``status(2) = 0`` if ``nmom`` is small enough.
+   For example, for the scaled matrix :math:`{\tilde H} = {\rm diag}(0, 2)` and
+   :math:`{\boldsymbol r} = (\sqrt{0.99}, 0.1)` with ``idouble = 1`` and ``nmom = 4``,
+   the squared norms of the two vectors which are tested are 1 and 0.04, and no failure is reported;
+   but :math:`\mu_3 = 0.01\, T_3(2) = 0.26`, while an eigenvalue inside the interval
+   with this weight cannot contribute more than 0.01.
+   (With ``nmom = 6`` the third vector has the squared norm 1.48 and ``status(2) = 2`` is returned.)
+   No cheap test without false alarms is known to us for this case:
+   the norm of the Chebyshev vectors also varies from step to step when all the eigenvalues are inside.
+-  The test costs one inner product for each call (none in addition with ``idouble = 1``).
 -  The reconstruction routines cost ``nl*nmom`` operations for each energy.
 -  ``idouble = 1`` relies on :math:`{\hat H}` being Hermitian; the moments are then real up to the rounding error.
 -  :ref:`tutorialkpm` shows a complete program.

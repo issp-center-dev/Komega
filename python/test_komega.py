@@ -718,6 +718,37 @@ class TestKernelPolynomial(unittest.TestCase):
         self.assertLess(np.abs(-g.imag / np.pi - dos.real).max(), 1e-12 * dos.real.max())
         self.assertEqual(komega.kpm_dos(mu, self.EMIN, self.EMAX, [10.0, -10.0]).tolist(), [0, 0])
 
+    def test_scale_of_the_vectors(self):
+        """Products of the normalized vector: H b would underflow otherwise."""
+        h, lam, q, b, left = self._hermitian()
+        ref = self._exact(lam, q, b, left, 12)
+        b0 = b.copy()
+        for sh, sb, sl in ((1e-200, 1e-200, 1e200), (1e200, 1e200, 1e-200),
+                           (1e-200, 1e200, 1.0), (1.0, 1e-200, 1e200)):
+            mu = komega.kpm_moments(sh * h, sb * b, 12, sh * self.EMIN, sh * self.EMAX,
+                                    left=sl * left)
+            self.assertLess(np.abs(mu / (sb * sl) - ref).max(), 1e-12 * np.abs(ref).max())
+        self.assertTrue((b == b0).all())               # the caller's vector is not rescaled
+        # the reviewer's case: scalar H = r = 1e-200, l = 1e200, x = 1/2
+        mu = komega.kpm_moments(np.array([[1e-200]]), np.array([1e-200]), 2, -2e-200, 2e-200,
+                                margin=0.0, left=np.array([[1e200]]))
+        self.assertLess(np.abs(mu[0] - [1.0, 0.5]).max(), 1e-14)
+
+    def test_lorentz_kernel_small_lambda(self):
+        """g_n -> 1 - n / N for lambda -> 0 (was 0 / 0)."""
+        n = 8
+        e = [0.3]
+        for m in range(n):
+            mu = np.zeros(n)
+            mu[m] = 1.0
+            d0 = komega.kpm_dos(mu, -1.0, 1.0, e, kernel="none", margin=0.0)[0].real
+            for lam in (1e-20, 1e-8, 1.0, 50.0, 800.0):
+                d2 = komega.kpm_dos(mu, -1.0, 1.0, e, kernel="lorentz", kparam=lam,
+                                    margin=0.0)[0].real
+                u = 1.0 - m / n
+                ref = np.exp(-lam * (1 - u)) * np.expm1(-2 * lam * u) / np.expm1(-2 * lam)
+                self.assertLess(abs(d2 / d0 - ref), 1e-13 * ref + 1e-300)
+
     def test_argument_checks(self):
         h, _, _, b, left = self._hermitian()
         with self.assertRaises(ValueError):
@@ -733,6 +764,22 @@ class TestKernelPolynomial(unittest.TestCase):
         mu = komega.kpm_moments(h, b, 8, self.EMIN, self.EMAX)
         with self.assertRaises(ValueError):
             komega.kpm_dos(mu, self.EMIN, self.EMAX, [1.0], kernel="gauss")
+        # a number is not passed to C unless it is 0, 1 or 2: 2**32 would
+        # wrap to 0 there and silently select "no kernel"
+        for bad in (2 ** 32, 2 ** 32 + 1, 2 ** 31, -1, 3, -2 ** 32, 1.0, True, None,
+                    np.int64(2 ** 32), np.float64(2.0)):
+            for func in (komega.kpm_dos, komega.kpm_green):
+                with self.assertRaisesRegex(ValueError, "kernel must be"):
+                    func(mu, self.EMIN, self.EMAX, [1.0 + 0.5j] if func is komega.kpm_green
+                         else [1.0], kernel=bad)
+        for name, num in komega.KPM_KERNELS.items():
+            for knum in (num, np.int32(num), np.int64(num)):
+                self.assertEqual(
+                    komega.kpm_dos(mu, self.EMIN, self.EMAX, [1.0], kernel=knum).tolist(),
+                    komega.kpm_dos(mu, self.EMIN, self.EMAX, [1.0], kernel=name).tolist())
+        for bad in (0, -1, 2 ** 31, 2 ** 32, 2 ** 32 + 8, 8.5, True):
+            with self.assertRaises(ValueError):
+                komega.kpm_moments(h, b, bad, self.EMIN, self.EMAX)
         with self.assertRaises(ValueError):
             komega.kpm_dos(mu, self.EMIN, self.EMAX, [1.0], kernel="lorentz", kparam=0.0)
         with self.assertRaises(ValueError):

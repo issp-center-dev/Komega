@@ -316,7 +316,9 @@ For :math:`{\boldsymbol l} = {\boldsymbol r}`, the relation
 Since :math:`|T_n(x)| \le 1` for :math:`|x| \le 1`,
 the norm of :math:`{\boldsymbol v}_n` never exceeds that of :math:`{\boldsymbol r}`.
 Outside this interval :math:`T_n` grows exponentially with :math:`n`;
-the library uses this to detect an eigenvalue outside :math:`[E_{\rm min}, E_{\rm max}]`.
+the library stops when the norm of :math:`{\boldsymbol v}_n` exceeds that of :math:`{\boldsymbol r}`.
+This catches a divergence, but an eigenvalue outside :math:`[E_{\rm min}, E_{\rm max}]`
+with a small weight in :math:`{\boldsymbol r}` can spoil the higher moments before that happens (see :ref:`kpm`).
 
 With :math:`x = (E - b) / a = \cos \theta`, the spectral function is
 

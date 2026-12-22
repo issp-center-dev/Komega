@@ -311,7 +311,9 @@ end do :math:`j`
 :math:`|x| \le 1` では :math:`|T_n(x)| \le 1` なので,
 :math:`{\boldsymbol v}_n` のノルムが :math:`{\boldsymbol r}` のノルムを超えることはない.
 この区間の外では :math:`T_n` は :math:`n` とともに指数関数的に増大する.
-本ライブラリはこれを利用して, :math:`[E_{\rm min}, E_{\rm max}]` の外にある固有値を検出する.
+本ライブラリは, :math:`{\boldsymbol v}_n` のノルムが :math:`{\boldsymbol r}` のノルムを超えた時点で停止する.
+これにより発散は検出されるが, :math:`[E_{\rm min}, E_{\rm max}]` の外にある固有値は,
+:math:`{\boldsymbol r}` での重みが小さければ, それ以前に高次のモーメントを狂わせることがある( :ref:`kpm` 参照).
 
 :math:`x = (E - b) / a = \cos \theta` として, スペクトル関数は
 

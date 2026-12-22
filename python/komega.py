@@ -498,7 +498,7 @@ KPM_KERNELS = {"none": 0, "jackson": 1, "lorentz": 2}
 KPM_STATUS_MESSAGE = {
     1: "invalid argument",
     2: "an eigenvalue of H is outside [emin, emax] (or H is not Hermitian)",
-    3: "NaN or Inf appeared",
+    3: "NaN or Inf appeared (in the vectors or in a moment)",
     4: "wrong order of the calls (another set of moments is being computed)",
 }
 
@@ -522,8 +522,11 @@ def kpm_moments(H, b, nmom, emin, emax, margin=0.01, left=None, lib=None):
            (two moments from each vector).
 
     Returns ``mu`` of shape (nl, nmom), or (nmom,) without ``left``. Raises
-    ValueError if an eigenvalue is found outside the interval (the norm of
-    the Chebyshev vectors grows), for invalid arguments and for NaN or Inf.
+    ValueError when the norm of the Chebyshev vectors exceeds that of b (an
+    eigenvalue is outside the interval), for invalid arguments and for NaN
+    or Inf. The norm test only catches a divergence: an eigenvalue outside
+    with a small weight in b can spoil the higher moments undetected, so
+    the bounds are the caller's responsibility. ``b`` is not modified.
     """
     lib = lib or load()
     matvec = H if callable(H) else (lambda v: H @ v)
@@ -541,6 +544,7 @@ def kpm_moments(H, b, nmom, emin, emax, margin=0.01, left=None, lib=None):
     if nl < 1 or nl * nmom > _INT_MAX:
         raise ValueError("nl must be positive and nl * nmom must fit a C int")
     mu = np.zeros((nl, nmom), dtype=np.complex128, order="F")
+    # komega_kpm_init divides v2 by a power of two; the moments are those of b
     v2 = np.array(b, dtype=np.complex128).reshape(ndim)
     v12 = np.zeros(ndim, dtype=np.complex128)
     v_l = np.zeros(nl, dtype=np.complex128)
@@ -549,7 +553,7 @@ def kpm_moments(H, b, nmom, emin, emax, margin=0.01, left=None, lib=None):
                         ctypes.byref(ctypes.c_double(emin)),
                         ctypes.byref(ctypes.c_double(emax)),
                         ctypes.byref(ctypes.c_double(margin)),
-                        _i(1 if double else 0), status, None)
+                        _i(1 if double else 0), _p(v2), status, None)
     if status[0] < 0:
         raise _kpm_error("komega_kpm_init", status[1])
     try:
@@ -580,6 +584,13 @@ def _kpm_reconstruct(fname, mu, emin, emax, x, xtype, kernel, kparam, margin, li
         if kernel.lower() not in KPM_KERNELS:
             raise ValueError("unknown kernel %r" % kernel)
         kernel = KPM_KERNELS[kernel.lower()]
+    elif (isinstance(kernel, (bool, np.bool_))
+          or not isinstance(kernel, (int, np.integer))
+          or int(kernel) not in KPM_KERNELS.values()):
+        # checked here: ctypes would wrap 2**32 to 0, i.e. to "no kernel"
+        raise ValueError("kernel must be one of %s or 0, 1, 2 (got %r)"
+                         % (sorted(KPM_KERNELS), kernel))
+    kernel = int(kernel)
     x = np.ascontiguousarray(np.atleast_1d(x), dtype=xtype)
     nx = x.size
     if nl * max(nmom, nx, 1) > _INT_MAX:
@@ -603,10 +614,10 @@ def kpm_dos(mu, emin, emax, e, kernel="jackson", kparam=4.0, margin=0.01, lib=No
     mu     : result of `kpm_moments` ((nl, nmom) or (nmom,)); emin, emax and
              margin must be those given to it.
     e      : real energies. The result is 0 outside the scaled interval.
-    kernel : "jackson" (non-negative, nearly Gaussian peaks of the width
+    kernel : name or number: "jackson" = 1 (non-negative, nearly Gaussian peaks of the width
              ``pi (emax - emin) / (2 nmom)`` at the center), "lorentz"
-             (Lorentzian peaks; ``kparam`` = lambda, width ``lambda a / nmom``)
-             or "none" (truncated series, oscillating).
+             = 2 (Lorentzian peaks; ``kparam`` = lambda, width
+             ``lambda a / nmom``) or "none" = 0 (truncated series, oscillating).
 
     Returns a complex array (nl, ne), or (ne,) for a 1-d ``mu``; it is real
     for l = b.

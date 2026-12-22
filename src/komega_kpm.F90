@@ -128,7 +128,7 @@ SUBROUTINE komega_kpm_kernel(nmom, kernel, kparam, g, lvalid)
   LOGICAL,INTENT(OUT) :: lvalid
   !
   INTEGER :: imom
-  REAL(8) :: q, t
+  REAL(8) :: q, t, u
   !
   lvalid = .TRUE.
   g(0:nmom-1) = 1d0
@@ -147,21 +147,47 @@ SUBROUTINE komega_kpm_kernel(nmom, kernel, kparam, g, lvalid)
      END DO
   ELSE IF(kernel == 2) THEN
      !
-     ! Lorentz: sinh[lambda (1 - n / N)] / sinh(lambda), written with
-     ! decaying exponentials only
+     ! Lorentz: sinh[lambda (1 - n / N)] / sinh(lambda)
+     ! = exp(- lambda n / N) f(lambda (1 - n / N)) / f(lambda),
+     ! f(u) = 1 - exp(- 2 u), which neither overflows for a large lambda nor
+     ! loses digits for a small one (komega_kpm_expdiff). Below 2**(-30)
+     ! the factor equals its limit 1 - n / N to the rounding error
+     ! (the relative difference is less than lambda**2 / 6).
      !
      lvalid = kparam > 0d0 .AND. kparam <= HUGE(0d0)
      IF(.NOT. lvalid) RETURN
      DO imom = 0, nmom - 1
         t = DBLE(imom) / DBLE(nmom)
-        g(imom) = EXP(- kparam * t) * (1d0 - EXP(- 2d0 * kparam * (1d0 - t))) &
-        &       / (1d0 - EXP(- 2d0 * kparam))
+        u = DBLE(nmom - imom) / DBLE(nmom)
+        IF(kparam < SCALE(1d0, -30)) THEN
+           g(imom) = u
+        ELSE
+           g(imom) = EXP(- kparam * t) * (komega_kpm_expdiff(kparam * u) &
+           &                              / komega_kpm_expdiff(kparam))
+        END IF
      END DO
   ELSE
      lvalid = .FALSE.
   END IF
   !
 END SUBROUTINE komega_kpm_kernel
+!>
+!! 1 - exp(- 2 u) for u >= 0, without the cancellation at a small u
+!!
+FUNCTION komega_kpm_expdiff(u) RESULT(f)
+  !
+  IMPLICIT NONE
+  !
+  REAL(8),INTENT(IN) :: u
+  REAL(8) :: f
+  !
+  IF(u < 1d0) THEN
+     f = 2d0 * EXP(- u) * SINH(u)
+  ELSE
+     f = 1d0 - EXP(- 2d0 * u)
+  END IF
+  !
+END FUNCTION komega_kpm_expdiff
 !>
 !! x * 2**iexp for a complex number (exact unless it overflows or underflows)
 !!
@@ -195,35 +221,43 @@ END SUBROUTINE komega_kpm_set_failure
 !>
 !! Start the computation of the moments.
 !!
+!! v2 : the right-hand side r on entry. On exit r / 2**k, k being the binary
+!!      exponent of its largest element (over all the processes; |Re| and
+!!      |Im| separately), so that the largest element is in [1/2, 1): every
+!!      product H v2 which the caller computes afterwards is that of a vector
+!!      of this size, and the inner products neither overflow nor underflow.
+!!      The exponent is kept, and the moments are those of r itself.
+!!      v2 is not changed if the routine fails.
 !! status(1): 0, or -1 if it failed.
 !! status(2): 0 success, 1 invalid argument (on any of the processes),
-!!            4 called twice without komega_kpm_finalize.
+!!            3 NaN or Inf in v2 (on any of the processes),
+!!            4 called twice without komega_kpm_finalize (on any of the
+!!              processes; the computation in progress is not disturbed).
 !! status(3): 0.
 !!
+!! In an MPI program this routine, komega_kpm_update and komega_kpm_finalize
+!! are collective: all the processes of the communicator must call them in
+!! the same order.
+!!
 SUBROUTINE komega_kpm_init(ndim0, nl0, nmom0, emin, emax, margin, idouble, &
-&                          status, comm0) BIND(C)
+&                          v2, status, comm0) BIND(C)
   !
   USE ISO_C_BINDING
-  USE komega_math, ONLY : komega_all_comm
+  USE komega_math, ONLY : komega_all_comm, komega_zabsmax_comm, komega_isfinite
   !
   IMPLICIT NONE
   !
   INTEGER(C_INT),INTENT(IN) :: ndim0, nl0, nmom0, idouble
   REAL(C_DOUBLE),INTENT(IN) :: emin, emax, margin
+  COMPLEX(C_DOUBLE_COMPLEX),INTENT(INOUT) :: v2(*)
   INTEGER(C_INT),INTENT(OUT) :: status(3)
   INTEGER(C_INT),INTENT(IN),OPTIONAL :: comm0
   !
-  LOGICAL :: lvalid, lmpi0
-  INTEGER :: comm1
-  REAL(8) :: a, b
+  LOGICAL :: lvalid, lfree, lmpi0
+  INTEGER :: comm1, ii, iexp
+  REAL(8) :: a, b, rmax
   !
   status(1:3) = 0
-  !
-  IF(kpm_linit) THEN
-     status(1) = -1
-     status(2) = 4
-     RETURN
-  END IF
   !
   comm1 = 0
   IF(PRESENT(comm0)) comm1 = comm0
@@ -231,6 +265,17 @@ SUBROUTINE komega_kpm_init(ndim0, nl0, nmom0, emin, emax, margin, idouble, &
 #if defined(__MPI)
   IF(PRESENT(comm0)) lmpi0 = .TRUE.
 #endif
+  !
+  ! Already started on one of the processes: all of them refuse, before any
+  ! other reduction, and nothing is changed
+  !
+  lfree = .NOT. kpm_linit
+  lfree = komega_all_comm(lfree, lmpi0, comm1)
+  IF(.NOT. lfree) THEN
+     status(1) = -1
+     status(2) = 4
+     RETURN
+  END IF
   !
   CALL komega_kpm_scale(emin, emax, margin, a, b, lvalid)
   IF(ndim0 < 0 .OR. nl0 < 1 .OR. nmom0 < 1) lvalid = .FALSE.
@@ -257,6 +302,21 @@ SUBROUTINE komega_kpm_init(ndim0, nl0, nmom0, emin, emax, margin, idouble, &
      RETURN
   END IF
   !
+  ! The right-hand side is divided by a power of two near its largest
+  ! element (reduced over the processes: they agree on k and on the failure)
+  !
+  rmax = komega_zabsmax_comm(ndim0, v2, lmpi0, comm1)
+  IF(.NOT. komega_isfinite(rmax)) THEN
+     status(1) = -1
+     status(2) = 3
+     RETURN
+  END IF
+  iexp = 0
+  IF(rmax > 0d0) iexp = EXPONENT(rmax)
+  DO ii = 1, ndim0
+     v2(ii) = komega_kpm_zscale(v2(ii), - iexp)
+  END DO
+  !
   kpm_comm = comm1
   kpm_lmpi = lmpi0
   kpm_ndim = ndim0
@@ -267,7 +327,7 @@ SUBROUTINE komega_kpm_init(ndim0, nl0, nmom0, emin, emax, margin, idouble, &
   kpm_b = b
   kpm_iter = 0
   kpm_nstored = 0
-  kpm_iexp = 0
+  kpm_iexp = iexp
   kpm_norm0 = 0d0
   kpm_mu0 = CMPLX(0d0, 0d0, KIND(0d0))
   kpm_mu1 = CMPLX(0d0, 0d0, KIND(0d0))
@@ -282,44 +342,49 @@ END SUBROUTINE komega_kpm_init
 !! replace v2 by the next vector v_(n+1).
 !!
 !! v12   : H v2 on entry. Not referenced when no further vector is needed
-!!         (the last call without the doubling). At the first call it is
-!!         multiplied by the same power of two as v2; it is unchanged
-!!         otherwise.
-!! v2    : the right-hand side r at the first call; afterwards the vector
-!!         returned by the previous call. On exit the next vector to multiply
-!!         by H. The vectors are those of r / 2**k, k being the exponent of
-!!         the largest element of r, so that their inner products neither
-!!         overflow nor underflow; the moments are those of r itself.
-!! v_l   : <l_a|v2> (a = 1, ..., nl) on entry. Not referenced with the
-!!         doubling.
+!!         (the last call without the doubling). It is not changed.
+!! v2    : the vector returned by komega_kpm_init at the first call;
+!!         afterwards the vector returned by the previous call. On exit the
+!!         next vector to multiply by H. The vectors are the Chebyshev
+!!         vectors of r / 2**k (see komega_kpm_init).
+!! v_l   : <l_a|v2> (a = 1, ..., nl) on entry, for v2 as it is on entry
+!!         (i.e. of the scaled vectors; the moments stored in mu are those
+!!         of r itself). Not referenced with the doubling.
 !! mu    : mu(1:nl, n+1) is stored; with the doubling mu(1, 2n+1) and
 !!         mu(1, 2n+2).
 !! status(1): number of the calls so far; negative when the caller must stop
 !!            (all the moments are stored, or a failure).
 !! status(2): 0 success,
 !!            2 the norm of the Chebyshev vector exceeds that of r: H has an
-!!              eigenvalue outside the interval given to komega_kpm_init,
+!!              eigenvalue outside the interval given to komega_kpm_init
+!!              (a heuristic which catches a divergence, not a verification
+!!              of the bounds: an eigenvalue outside with a small weight in
+!!              r can spoil the higher moments while the norm is still
+!!              smaller than that of r),
 !!            3 NaN or Inf (in the vectors, in v_l or in a moment),
-!!            4 called before komega_kpm_init or after the end.
+!!            4 called before komega_kpm_init or after the end. This is
+!!              decided by each process for itself, without a reduction: the
+!!              processes must call the routines in the same order.
 !! status(3): number of the moments stored in mu so far (they are valid
 !!            also after a failure).
 !!
 SUBROUTINE komega_kpm_update(v12, v2, v_l, mu, status) BIND(C)
   !
   USE ISO_C_BINDING
-  USE komega_math, ONLY : komega_zdotc_comm, komega_zabsmax_comm, &
-  &                       komega_all_comm, komega_finite_c, komega_isfinite
+  USE komega_math, ONLY : komega_zdotc_comm, komega_all_comm, &
+  &                       komega_finite_c, komega_isfinite
   !
   IMPLICIT NONE
   !
-  COMPLEX(C_DOUBLE_COMPLEX),INTENT(INOUT) :: v12(*), v2(*)
+  COMPLEX(C_DOUBLE_COMPLEX),INTENT(IN) :: v12(*)
+  COMPLEX(C_DOUBLE_COMPLEX),INTENT(INOUT) :: v2(*)
   COMPLEX(C_DOUBLE_COMPLEX),INTENT(IN) :: v_l(*)
   COMPLEX(C_DOUBLE_COMPLEX),INTENT(INOUT) :: mu(*)
   INTEGER(C_INT),INTENT(OUT) :: status(3)
   !
   INTEGER :: nn, ii, il, ioff
   LOGICAL :: lnext, lfinite
-  REAL(8) :: rmax, c1, c2, c3
+  REAL(8) :: c1, c2, c3
   COMPLEX(8) :: d0, d1, m0, m1, vnew
   !
   IF(.NOT. kpm_linit .OR. kpm_ldone) THEN
@@ -341,29 +406,10 @@ SUBROUTINE komega_kpm_update(v12, v2, v_l, mu, status) BIND(C)
   !
   lnext = kpm_ldouble .OR. (nn + 1 < kpm_nmom)
   !
-  ! First call: the vectors are divided by a power of two near the largest
-  ! element of r (H v2 with it).
-  !
-  IF(nn == 0) THEN
-     rmax = komega_zabsmax_comm(kpm_ndim, v2, kpm_lmpi, kpm_comm)
-     IF(.NOT. komega_isfinite(rmax)) THEN
-        CALL komega_kpm_set_failure(status, 3)
-        RETURN
-     END IF
-     kpm_iexp = 0
-     IF(rmax > 0d0) kpm_iexp = EXPONENT(rmax)
-     DO ii = 1, kpm_ndim
-        v2(ii) = komega_kpm_zscale(v2(ii), - kpm_iexp)
-     END DO
-     IF(lnext) THEN
-        DO ii = 1, kpm_ndim
-           v12(ii) = komega_kpm_zscale(v12(ii), - kpm_iexp)
-        END DO
-     END IF
-  END IF
-  !
   ! |T_n(x)| <= 1 in [-1, 1]: the norm of v_n cannot exceed that of r unless
   ! an eigenvalue is outside the interval, where T_n grows exponentially.
+  ! (The converse does not hold: status 0 does not prove that the bounds
+  ! are right.)
   !
   d0 = komega_zdotc_comm(kpm_ndim, v2, v2, kpm_lmpi, kpm_comm)
   IF(.NOT. komega_isfinite(d0)) THEN
@@ -380,15 +426,11 @@ SUBROUTINE komega_kpm_update(v12, v2, v_l, mu, status) BIND(C)
   ioff = kpm_nl * nn
   IF(.NOT. kpm_ldouble) THEN
      !
-     ! v_l is that of r at the first call, of the scaled vectors afterwards.
-     ! It can differ between the processes: they must agree on the failure.
+     ! v_l is that of the scaled vectors. It can differ between the
+     ! processes: they must agree on the failure.
      !
      DO il = 1, kpm_nl
-        IF(nn == 0) THEN
-           mu(ioff + il) = v_l(il)
-        ELSE
-           mu(ioff + il) = komega_kpm_zscale(v_l(il), kpm_iexp)
-        END IF
+        mu(ioff + il) = komega_kpm_zscale(v_l(il), kpm_iexp)
      END DO
      lfinite = komega_finite_c(kpm_nl, mu(ioff+1:ioff+kpm_nl))
      lfinite = komega_all_comm(lfinite, kpm_lmpi, kpm_comm)

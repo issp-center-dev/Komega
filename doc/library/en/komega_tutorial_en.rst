@@ -405,10 +405,17 @@ Step 2: the interval of the eigenvalues
    :end-before: [init-end]
 
 ``emin`` and ``emax`` must enclose all the eigenvalues of the matrix.
-Here they are known (:math:`|E| < 2 t`); in general use an estimate
-(a few Lanczos steps, or a bound such as the Gershgorin circles) and widen it a little.
-If an eigenvalue is outside, ``komega_kpm_update`` stops with ``status[1] = 2``
-instead of returning diverging numbers.
+Here they are known (:math:`|E| < 2 t`); in general use a safe bound
+(for example the Gershgorin circles, or a Lanczos estimate widened generously).
+This is the responsibility of the caller:
+when the Chebyshev vectors diverge, ``komega_kpm_update`` stops with ``status[1] = 2``,
+but an eigenvalue slightly outside, or with a small weight in the right-hand side,
+can spoil the higher moments without being detected (see the remarks in :ref:`kpm`).
+The right-hand side is given to ``komega_kpm_init`` in ``v2``.
+The routine divides it by a power of two, so that its largest element is between 1/2 and 1
+(here ``v2[0]`` becomes 0.5), and remembers the factor: the moments are those of the original vector,
+and the scale of the vector cannot make a product or an inner product overflow or underflow.
+Use ``v2`` as it is returned.
 ``idouble = 1`` asks for two moments from each product,
 which is possible because the bra and the ket are the same vector.
 ``komega_kpm_init`` returns a negative ``status[0]`` for invalid arguments.
@@ -426,7 +433,7 @@ the caller multiplies the vector returned in ``v2`` by the matrix and calls ``ko
 until ``status[0]`` becomes negative. Then ``status[1]`` tells whether it succeeded,
 and ``status[2]`` how many moments are in ``mu``.
 With a bra different from the ket (``idouble = 0``), compute ``v_l[a]``
-:math:`= \langle {\boldsymbol l}_a |` ``v2`` :math:`\rangle` before each call;
+:math:`= \langle {\boldsymbol l}_a |` ``v2`` :math:`\rangle` before each call, with ``v2`` as it is;
 ``nmom`` calls are then needed, and the product can be skipped before the last one.
 The array ``mu`` is all that the following steps need; it can be written to a file and used later.
 

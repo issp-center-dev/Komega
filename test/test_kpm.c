@@ -20,6 +20,11 @@
  *  6. komega_kpm_green: exact resolvent off the real axis and outside the
  *     interval, retarded branch on it (- Im g / pi = dos, sine coefficients
  *     of Re g), Lorentz kernel against the broadened exact one, end points.
+ *  7. Small cases: a product H r which would underflow if r were not
+ *     normalized before it; the factors of the Lorentz kernel from
+ *     lambda = 1e-20 to 800; and an eigenvalue outside the interval with a
+ *     small weight, which spoils a moment before the norm test can see it
+ *     (this documents a limit of that test, it is not a wanted behaviour).
  *
  * Build as an MPI program with -DKOMEGA_TEST_MPI when the library was built
  * with -D__MPI; it can then be run on several processes.
@@ -119,14 +124,14 @@ static int run_moments(double hscale, double rscale, double emin, double emax, d
   double complex *v12 = malloc(sizeof(double complex) * (ndim + 1));
   double complex v_l[2] = {0.0, 0.0};
   for (i = 0; i < nl * nmom; ++i) mu[i] = 0.0;
-  komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, status, comm_ptr);
+  for (i = 0; i < ndim; ++i) v2[i] = rscale * rhs(lo + i);
+  if (bad == 1 && myrank == nproc - 1) v2[ndim / 2] = NAN;
+  komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, v2, status, comm_ptr);
   if (status[0] < 0) {
     free(v2);
     free(v12);
     return 0;
   }
-  for (i = 0; i < ndim; ++i) v2[i] = rscale * rhs(lo + i);
-  if (bad == 1 && myrank == nproc - 1) v2[ndim / 2] = NAN;
   for (;;) {
     if (!idouble) {
       for (il = 0; il < nl; ++il) {
@@ -217,6 +222,7 @@ static void test_failures(void) {
   int status[3], ncall, n, ndim = hi - lo, nl, nmom, idouble;
   double err, emin, emax, margin;
   double complex one[1] = {1.0}, v_l[2] = {0.0, 0.0};
+  double complex *vini = calloc((size_t)(hi - lo) + 1, sizeof(double complex));
 
   /* the largest eigenvalue is 5: emax = 4.9 (4.5) leaves some outside */
   ncall = run_moments(1.0, 1.0, EMIN0, 4.9, 0.0, 0, NL, NMOM, 0, mu, status);
@@ -233,22 +239,40 @@ static void test_failures(void) {
 
   /* NaN on the last process only: all the processes must stop */
   ncall = run_moments(1.0, 1.0, EMIN0, EMAX0, 0.01, 0, NL, 64, 1, mu, status);
-  check("NaN in r on one process: status 3", status[1] == 3 && status[0] == -1 && status[2] == 0
-        && ncall == 1, (double)status[1]);
+  check("NaN in r on one process: init returns status 3", status[1] == 3 && status[0] == -1
+        && status[2] == 0 && ncall == 0, (double)status[1]);
   ncall = run_moments(1.0, 1.0, EMIN0, EMAX0, 0.01, 0, NL, 64, 2, mu, status);
   check("NaN in v_l on one process: status 3", status[1] == 3 && status[0] == -3 && status[2] == 2
         && ncall == 3 && mu[NL * 2] == 0.0, (double)status[1]);
   ncall = run_moments(1.0, 1.0, EMIN0, EMAX0, 0.01, 1, 1, 64, 1, mu, status);
   check("NaN in r on one process, doubling: status 3", status[1] == 3 && status[0] == -1
-        && ncall == 1, (double)status[1]);
+        && ncall == 0, (double)status[1]);
+  /* a failed init leaves nothing behind, and does not touch v2 */
+  {
+    double complex *v = calloc((size_t)ndim + 1, sizeof(double complex));
+    nl = 1; nmom = 8; emin = 1.0; emax = 2.0; margin = 0.01; idouble = 0;
+    for (n = 0; n < ndim; ++n) v[n] = 8.0;
+    if (myrank == nproc - 1 && ndim > 0) v[0] = HUGE_VAL;
+    komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, v, status, comm_ptr);
+    check("Inf in r on one process: status 3, v2 untouched", status[0] == -1 && status[1] == 3
+          && (ndim < 2 || v[1] == 8.0), (double)status[1]);
+    if (myrank == nproc - 1 && ndim > 0) v[0] = 8.0;
+    komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, v, status, comm_ptr);
+    /* 8 = 0.5 * 2**4 */
+    check("  and init works afterwards; v2 is divided by a power of two", status[0] == 0
+          && status[1] == 0 && (ndim < 1 || v[0] == 0.5), (double)status[1]);
+    komega_kpm_finalize();
+    free(v);
+  }
 
   /* invalid arguments */
 #define BAD_INIT(name, ND, NLV, NM, E0, E1, MG, ID) \
   do { \
     int nd_ = (ND); \
     nl = (NLV); nmom = (NM); emin = (E0); emax = (E1); margin = (MG); idouble = (ID); \
-    komega_kpm_init(&nd_, &nl, &nmom, &emin, &emax, &margin, &idouble, status, comm_ptr); \
-    check(name, status[0] == -1 && status[1] == 1, (double)status[1]); \
+    for (n = 0; n < ndim; ++n) vini[n] = 3.0; \
+    komega_kpm_init(&nd_, &nl, &nmom, &emin, &emax, &margin, &idouble, vini, status, comm_ptr); \
+    check(name, status[0] == -1 && status[1] == 1 && (ndim < 1 || vini[0] == 3.0), (double)status[1]); \
     komega_kpm_finalize(); \
   } while (0)
   BAD_INIT("emin = emax", ndim, 1, 8, 1.0, 1.0, 0.01, 0);
@@ -269,19 +293,37 @@ static void test_failures(void) {
 
   /* the whole range of double as the interval is accepted */
   nl = 1; nmom = 2; emin = -1.7e308; emax = 1.7e308; margin = 0.0; idouble = 0;
-  komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, status, comm_ptr);
+  for (n = 0; n < ndim; ++n) vini[n] = 3.0;
+  komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, vini, status, comm_ptr);
   check("interval of the size of HUGE", status[0] == 0 && status[1] == 0, (double)status[1]);
 
-  /* wrong order of the calls */
-  komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, status, comm_ptr);
-  check("init twice: status 4", status[0] == -1 && status[1] == 4, (double)status[1]);
+  /* wrong order of the calls. The second init is refused on all the
+   * processes (also with invalid arguments: the order is checked first), and
+   * neither the vector nor the computation in progress is touched. */
+  for (n = 0; n < ndim; ++n) vini[n] = 3.0;
+  komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, vini, status, comm_ptr);
+  check("init twice: status 4, v2 untouched", status[0] == -1 && status[1] == 4
+        && (ndim < 1 || vini[0] == 3.0), (double)status[1]);
   komega_kpm_finalize();
+#ifdef KOMEGA_TEST_MPI
+  /* started on the last process only (without a communicator): init with
+   * the communicator is refused on all of them instead of leaving the
+   * others alone in the reductions of komega_kpm_update */
+  if (nproc > 1) {
+    if (myrank == nproc - 1)
+      komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, vini, status, NULL);
+    komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, vini, status, comm_ptr);
+    check("init while one process is busy: status 4 on all", status[0] == -1 && status[1] == 4,
+          (double)status[1]);
+    komega_kpm_finalize();
+  }
+#endif
   komega_kpm_update(one, one, v_l, mu, status);
   check("update without init: status 4", status[0] < 0 && status[1] == 4, (double)status[1]);
   nmom = 1; emin = EMIN0; emax = EMAX0;
-  komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, status, comm_ptr);
   {
     double complex *v = calloc((size_t)ndim + 1, sizeof(double complex));
+    komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, v, status, comm_ptr);
     komega_kpm_update(v, v, v_l, mu, status);
     n = status[0];
     komega_kpm_update(v, v, v_l, mu, status);
@@ -291,6 +333,7 @@ static void test_failures(void) {
   }
   komega_kpm_finalize();
   komega_kpm_finalize(); /* twice: harmless */
+  free(vini);
 }
 
 /* komega_bicg is started, the moments are computed, and the solver goes on. */
@@ -593,6 +636,118 @@ static void test_green(void) {
   free(mu); free(mur); free(g); free(dos); free(zz); free(e); free(th);
 }
 
+/* Moments of a small diagonal matrix h[0:n-1], held by the first process
+ * (the others have ndim = 0 and call the same routines). bra = 0: doubling. */
+static int run_small(int n, const double *h, const double complex *r, const double complex *bra,
+                     double emin, double emax, int nmom, double complex *mu, int *status) {
+  int ndim = (myrank == 0) ? n : 0, nl = 1, idouble = (bra == NULL), i, ncall = 0;
+  double margin = 0.0;
+  double complex v2[4] = {0.0, 0.0, 0.0, 0.0}, v12[4] = {0.0, 0.0, 0.0, 0.0}, v_l[1] = {0.0};
+  for (i = 0; i < ndim; ++i) v2[i] = r[i];
+  for (i = 0; i < nmom; ++i) mu[i] = 0.0;
+  komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, v2, status, comm_ptr);
+  if (status[0] < 0) return 0;
+  for (;;) {
+    if (bra) {
+      double complex s = 0.0;
+      for (i = 0; i < ndim; ++i) s += conj(bra[i]) * v2[i];
+      v_l[0] = gsum(s);
+    }
+    for (i = 0; i < ndim; ++i) v12[i] = h[i] * v2[i];
+    komega_kpm_update(v12, v2, v_l, mu, status);
+    ncall++;
+    if (status[0] < 0 || ncall > 1000) break;
+  }
+  komega_kpm_finalize();
+  return ncall;
+}
+
+static void test_small(void) {
+  int status[3], ncall, n, k;
+  double err;
+  double complex mu[8];
+
+  /* H = 1e-200, r = 1e-200, l = 1e200, interval [-2e-200, 2e-200]: x = 1/2,
+   * mu_n = T_n(1/2) = 1, 1/2, -1/2, -1. The product H r of the vector as
+   * given would be 1e-400 = 0. */
+  {
+    double h[1] = {1e-200};
+    double complex r[1] = {1e-200}, l[1] = {1e200};
+    const double ex[4] = {1.0, 0.5, -0.5, -1.0};
+    run_small(1, h, r, l, -2e-200, 2e-200, 2, mu, status);
+    err = fmax(cabs(mu[0] - 1.0), cabs(mu[1] - 0.5));
+    check("H = r = 1e-200, l = 1e200: mu = 1, 1/2", status[1] == 0 && status[2] == 2 && err < 1e-14, err);
+    run_small(1, h, r, l, -2e-200, 2e-200, 4, mu, status);
+    for (err = 0.0, n = 0; n < 4; ++n) err = fmax(err, cabs(mu[n] - ex[n]));
+    check("  four moments", status[1] == 0 && status[2] == 4 && err < 1e-14, err);
+    /* doubling with r = 1e-100 (mu_n = 1e-200 T_n) and with the smallest
+     * normal number as H */
+    r[0] = 1e-100;
+    run_small(1, h, r, NULL, -2e-200, 2e-200, 4, mu, status);
+    for (err = 0.0, n = 0; n < 4; ++n) err = fmax(err, cabs(mu[n] * 1e200 - ex[n]));
+    check("  doubling, r = 1e-100", status[1] == 0 && status[2] == 4 && err < 1e-14, err);
+    h[0] = 2.3e-308; r[0] = 3e-308 * I; l[0] = 1e308 * I;
+    run_small(1, h, r, l, -4.6e-308, 4.6e-308, 4, mu, status);
+    for (err = 0.0, n = 0; n < 4; ++n) err = fmax(err, cabs(mu[n] / 3.0 - ex[n]));
+    check("  H = 2.3e-308, r = 3e-308 i, l = 1e308 i", status[1] == 0 && status[2] == 4 && err < 1e-14, err);
+    h[0] = 1e300; r[0] = 1e300; l[0] = 1e-300;
+    run_small(1, h, r, l, -2e300, 2e300, 4, mu, status);
+    for (err = 0.0, n = 0; n < 4; ++n) err = fmax(err, cabs(mu[n] - ex[n]));
+    check("  H = r = 1e300, l = 1e-300", status[1] == 0 && status[2] == 4 && err < 1e-14, err);
+  }
+
+  /* Scaled H = diag(0, 2): the second eigenvalue is outside [-1, 1], with
+   * the weight 0.01 in r = (sqrt(0.99), 0.1). The squared norms of v_0 and
+   * v_1 are 1 and 0.04, so that the norm test sees nothing in the two calls
+   * which give four moments, but mu_3 = 0.01 T_3(2) = 0.26, while no
+   * eigenvalue inside the interval with this weight can contribute more
+   * than 0.01. The test is a heuristic; the bounds are the caller's. */
+  {
+    double h[2] = {0.0, 2.0};
+    double complex r[2];
+    const double ex[4] = {1.0, 0.02, -0.92, 0.26};
+    r[0] = sqrt(0.99); r[1] = 0.1;
+    ncall = run_small(2, h, r, NULL, -1.0, 1.0, 4, mu, status);
+    for (err = 0.0, n = 0; n < 4; ++n) err = fmax(err, cabs(mu[n] - ex[n]));
+    check("small weight outside the interval: NOT detected in 4 moments (documented limit)",
+          status[1] == 0 && status[2] == 4 && ncall == 2 && err < 1e-14, err);
+    /* the third vector has the squared norm 1.48: detected */
+    ncall = run_small(2, h, r, NULL, -1.0, 1.0, 6, mu, status);
+    for (err = 0.0, n = 0; n < 4; ++n) err = fmax(err, cabs(mu[n] - ex[n]));
+    check("  detected at the third vector: status 2, 4 moments stored", status[1] == 2
+          && status[2] == 4 && ncall == 3 && err < 1e-14, err);
+  }
+
+  /* Factors of the Lorentz kernel: with mu = delta(n, m) the result of
+   * komega_kpm_dos is proportional to g_m, so that the ratio to that
+   * without a kernel is g_m. Reference: with expm1, no cancellation. */
+  {
+    enum { N = 16 };
+    const double lambda[7] = {1e-20, 1e-8, 1e-3, 1.0, 50.0, 800.0, 5e-324};
+    double emin = -1.0, emax = 1.0, margin = 0.0, e[1] = {0.3};
+    int nl = 1, nmom = N, ne = 1, m, st0, st2, k0 = 0, k2 = 2;
+    char name[80];
+    for (k = 0; k < 7; ++k) {
+      int ok = 1;
+      err = 0.0;
+      for (m = 0; m < N; ++m) {
+        double complex mm[N], d0[1], d2[1];
+        double lam = lambda[k], u = 1.0 - (double)m / N, ref, g;
+        for (n = 0; n < N; ++n) mm[n] = (n == m) ? 1.0 : 0.0;
+        komega_kpm_dos(&nl, &nmom, mm, &emin, &emax, &margin, &k0, &lam, &ne, e, d0, &st0);
+        komega_kpm_dos(&nl, &nmom, mm, &emin, &emax, &margin, &k2, &lam, &ne, e, d2, &st2);
+        g = creal(d2[0]) / creal(d0[0]);
+        ref = (lam < 1e-300) ? u : exp(-lam * (1.0 - u)) * expm1(-2.0 * lam * u) / expm1(-2.0 * lam);
+        if (st0 != 0 || st2 != 0 || !(fabs(g - ref) <= 1e-13 * ref + 1e-300)) ok = 0;
+        if (ref > 1e-290) err = fmax(err, fabs(g - ref) / ref);
+        if (!(g == g)) err = HUGE_VAL;
+      }
+      sprintf(name, "Lorentz kernel, lambda = %g: g_n", lambda[k]);
+      check(name, ok, err);
+    }
+  }
+}
+
 int main(int argc, char **argv) {
 #ifdef KOMEGA_TEST_MPI
   int comm;
@@ -612,6 +767,7 @@ int main(int argc, char **argv) {
   test_with_solver();
   test_dos();
   test_green();
+  test_small();
 #ifdef KOMEGA_TEST_MPI
   MPI_Finalize();
 #endif

@@ -91,8 +91,10 @@ mu2 = komega.kpm_moments(H, b, 200, emin, emax, left=L)   # <l_a|T_n|b>, shape (
 ```
 
 Without `left` the bra is `b` itself and an even number of moments costs half
-as many products. `kpm_moments` raises `ValueError` if an eigenvalue of `H`
-is found outside `[emin, emax]`. The moments can be saved and passed to
+as many products. `kpm_moments` raises `ValueError` when the Chebyshev
+vectors diverge because an eigenvalue of `H` is outside `[emin, emax]`; this
+is a heuristic, not a verification of the bounds, which are the caller's
+responsibility. The moments can be saved and passed to
 `kpm_dos` / `kpm_green` later, with any energies and kernel
 (`"jackson"`, `"lorentz"` with `kparam=lambda`, `"none"`).
 
