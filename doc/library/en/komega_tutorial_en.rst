@@ -371,7 +371,7 @@ The output is
    max |rho - rho_exact| = 7.81e-05
 
    3. komega_kpm_green: status 0
-      G(0.5+0.3i) = 0.2117558453 -0.8305420008i, |G - G_exact| = 1.57e-16
+      G(0.5+0.3i) = 0.2117558453 -0.8305420008i, |G - G_exact| = 2.24e-16
    OK
 
 The exact values are those of the semi-infinite chain,
@@ -414,7 +414,8 @@ can spoil the higher moments without being detected (see the remarks in :ref:`kp
 The right-hand side is given to ``komega_kpm_init`` in ``v2``.
 The routine divides it by a power of two, so that its largest element is between 1/2 and 1
 (here ``v2[0]`` becomes 0.5), and remembers the factor: the moments are those of the original vector,
-and the scale of the vector cannot make a product or an inner product overflow or underflow.
+and its overall scale cannot make the inner products of the library overflow or underflow
+(the products with the matrix remain the caller's; see ``komega_kpm_init`` in :ref:`kpm` for what is guaranteed).
 Use ``v2`` as it is returned.
 ``idouble = 1`` asks for two moments from each product,
 which is possible because the bra and the ket are the same vector.

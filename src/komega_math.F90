@@ -395,6 +395,41 @@ FUNCTION komega_zabsmax_comm(n, zx, lmpi0, comm0) RESULT(maxarray)
   END IF
 #endif
 END FUNCTION komega_zabsmax_comm
+!
+! The smallest nonzero absolute value of the real and imaginary parts of
+! the elements, over the processes of comm0 (if lmpi0); HUGE if there is
+! none. NaN and Inf are skipped (see komega_zabsmax_comm for them).
+!
+FUNCTION komega_zabsmin_comm(n, zx, lmpi0, comm0) RESULT(minarray)
+#if defined(__MPI)
+  USE mpi
+#endif
+  IMPLICIT NONE
+  INTEGER,INTENT(IN) :: n, comm0
+  COMPLEX(8),INTENT(IN) :: zx(n)
+  LOGICAL,INTENT(IN) :: lmpi0
+  REAL(8) minarray
+  INTEGER :: ii
+  REAL(8) :: x
+#if defined(__MPI)
+  INTEGER :: ierr
+  REAL(8) :: local_minarray
+#endif
+  minarray = HUGE(0d0)
+  DO ii = 1, n
+     x = ABS(DBLE(zx(ii)))
+     IF(x > 0d0 .AND. x < minarray) minarray = x
+     x = ABS(AIMAG(zx(ii)))
+     IF(x > 0d0 .AND. x < minarray) minarray = x
+  END DO
+#if defined(__MPI)
+  IF(lmpi0) THEN
+     local_minarray = minarray
+     CALL MPI_Allreduce(local_minarray, minarray, 1, &
+     &                  MPI_DOUBLE_PRECISION, MPI_MIN, comm0, ierr)
+  END IF
+#endif
+END FUNCTION komega_zabsmin_comm
 !>
 !! Logical AND of a flag over the processes of comm0 (see komega_finite_all)
 !!

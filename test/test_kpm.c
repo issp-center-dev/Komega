@@ -25,6 +25,11 @@
  *     lambda = 1e-20 to 800; and an eigenvalue outside the interval with a
  *     small weight, which spoils a moment before the norm test can see it
  *     (this documents a limit of that test, it is not a wanted behaviour).
+ *  8. Extreme scales: a right-hand side whose elements span more decades
+ *     than the normalization can divide away (the small ones must survive,
+ *     or status 3), and results of komega_kpm_green / komega_kpm_dos which
+ *     are representable although zeta, s, w^n or the sum are not; the
+ *     branch of the Green's function next to the real axis.
  *
  * Build as an MPI program with -DKOMEGA_TEST_MPI when the library was built
  * with -D__MPI; it can then be run on several processes.
@@ -748,6 +753,198 @@ static void test_small(void) {
   }
 }
 
+static double crel(double complex x, double complex ref) { return cabs(x - ref) / cabs(ref); }
+
+static void test_extreme(void) {
+  int status[3], ncall, n, st;
+  double err;
+  double complex mu[8];
+
+  /* --- right-hand side with a wide range of elements --- */
+  {
+    double h0[2] = {0.0, 0.0}, h[2] = {0.5, -0.5};
+    double complex r[2] = {1e300, 1e-100}, l[2] = {0.0, 1e100};
+    const double t[4] = {1.0, 0.5, -0.5, -1.0};
+    /* 1e-100 / 2**997 would be zero: mu_0 = <l|r> = 1 */
+    ncall = run_small(2, h0, r, l, -1.0, 1.0, 1, mu, status);
+    err = cabs(mu[0] - 1.0);
+    check("r = [1e300, 1e-100], l = [0, 1e100]: mu_0 = 1", status[1] == 0 && status[2] == 1
+          && ncall == 1 && err < 1e-14, err);
+    /* both elements: mu_n = T_n(1/2) + T_n(-1/2) = 2, 0, -1, 0 */
+    l[0] = 1e-300;
+    run_small(2, h, r, l, -1.0, 1.0, 4, mu, status);
+    err = fmax(fmax(cabs(mu[0] - 2.0), cabs(mu[1])), fmax(cabs(mu[2] + 1.0), cabs(mu[3])));
+    check("  l = [1e-300, 1e100], four moments", status[1] == 0 && status[2] == 4 && err < 1e-14, err);
+    /* more decades than a double has: no exponent keeps both the norm and
+     * the small element, and the failure is reported */
+    r[1] = 1e-300; l[0] = 0.0; l[1] = 1e300;
+    ncall = run_small(2, h0, r, l, -1.0, 1.0, 1, mu, status);
+    check("r = [1e300, 1e-300]: status 3, not a wrong moment", status[1] == 3 && status[0] == -1
+          && status[2] == 0 && ncall == 1 && mu[0] == 0.0, (double)status[1]);
+    r[1] = 4.94e-324;
+    run_small(2, h0, r, l, -1.0, 1.0, 1, mu, status);
+    check("r = [1e300, 4.9e-324]: status 3", status[1] == 3 && status[2] == 0, (double)status[1]);
+    r[0] = 1e200; r[1] = 1e-300;
+    run_small(2, h0, r, l, -1.0, 1.0, 1, mu, status);
+    check("r = [1e200, 1e-300]: status 3", status[1] == 3 && status[2] == 0, (double)status[1]);
+    /* a small right-hand side is multiplied, which is exact also for a
+     * subnormal element */
+    r[0] = 1e-300; r[1] = 1e-320; l[1] = 1e300;
+    run_small(2, h0, r, l, -1.0, 1.0, 1, mu, status);
+    err = crel(mu[0], creal(r[1]) * 1e300);
+    check("r = [1e-300, 1e-320 (subnormal)]: exact", status[1] == 0 && err < 1e-15, err);
+    /* doubling with the clamped exponent: mu_n = 1e300 T_n(1/2) */
+    r[0] = 1e150; r[1] = 1e-150;
+    run_small(2, h, r, NULL, -1.0, 1.0, 4, mu, status);
+    for (err = 0.0, n = 0; n < 4; ++n) err = fmax(err, cabs(mu[n] / 1e300 - t[n]));
+    check("r = [1e150, 1e-150], doubling", status[1] == 0 && status[2] == 4 && err < 1e-14, err);
+  }
+  /* the exponent taken by komega_kpm_init: that of the largest element as
+   * long as the smallest stays 2**53 above the smallest normal number */
+  {
+    int ndim = (myrank == 0) ? 2 : 0, nl = 1, nmom = 2, idouble = 0, k;
+    double emin = -1.0, emax = 1.0, margin = 0.0;
+    const double small[3] = {1e-200, 1e-290, 1e-300}, expect[3] = {0.5, 0.5, 8.0};
+    const char *name[3] = {"init: r = [8, 1e-200] is divided by 16", "init: r = [8, 1e-290] is divided by 16",
+                           "init: r = [8, 1e-300] is not divided"};
+    for (k = 0; k < 3; ++k) {
+      double complex v[2];
+      v[0] = 8.0; v[1] = small[k] * I;
+      komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, v, status, comm_ptr);
+      check(name[k], status[0] == 0 && (ndim == 0 || (creal(v[0]) == expect[k]
+            && cimag(v[1]) == small[k] * expect[k] / 8.0 && cimag(v[1]) != 0.0)), (double)status[1]);
+      komega_kpm_finalize();
+    }
+  }
+
+  /* --- komega_kpm_green --- */
+  {
+    int nl = 1, nmom = 1, nz = 1, k0 = 0, k1 = 1, i, nbad;
+    double emin = -1e-200, emax = 1e-200, margin = 0.0, kparam = 1.0;
+    double complex z[1], g[1], gr[1];
+    /* a = 1e-200, zeta = 1e300, mu / (a s) = 1e-300: (mu / s) / a was 0 */
+    mu[0] = 1e-200; z[0] = 1e100;
+    komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+    err = crel(g[0], 1e-300);
+    check("green: mu = a = 1e-200, z = 1e100: g = 1e-300", st == 0 && err < 1e-14, err);
+    /* zeta = 1e400 is not representable, g = mu / z is */
+    mu[0] = 1e-100; z[0] = 1e200;
+    komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+    err = crel(g[0], 1e-300);
+    check("green: zeta = 1e400", st == 0 && err < 1e-14, err);
+    /* with a center: g = mu / (z - b) */
+    emin = 1e-200; emax = 3e-200; mu[0] = 1e-200 * I; z[0] = 1e100 + 1e100 * I;
+    komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+    err = crel(g[0], (1e-150 * I) / (1e150 + 1e150 * I));
+    check("green: complex zeta = (1 + i) 1e300", st == 0 && err < 1e-14, err);
+    /* the result overflows / is below the range */
+    emin = -1e-200; emax = 1e-200; mu[0] = 1e300; z[0] = 1e-150;
+    komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+    check("green: mu / z = 1e450: status 3", st == 3, (double)st);
+    emin = -1.0; emax = 1.0; mu[0] = 1e-300; z[0] = 1e300;
+    komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+    check("green: mu / z = 1e-600: zero", st == 0 && g[0] == 0.0, cabs(g[0]));
+    mu[0] = 1e-300; z[0] = 1e10;
+    komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+    err = crel(g[0], 1e-310);
+    check("green: mu / z = 1e-310: subnormal", st == 0 && err < 1e-10, err);
+    /* only the second moment: g = 2 mu_1 w / s = mu_1 / zeta^2 far away */
+    nmom = 2; mu[0] = 0.0; mu[1] = 1e300; z[0] = 1e155;
+    komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+    err = crel(g[0], 1e-10);
+    check("green: mu = (0, 1e300), zeta = 1e155: g = 1e-10", st == 0 && err < 1e-13, err);
+    /* w^3 = 1.25e-361 is not representable, 2 mu_3 w^3 / s = 2.5e-173 is */
+    nmom = 4; mu[0] = mu[1] = mu[2] = 0.0; mu[3] = 1e308; z[0] = 1e120;
+    komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+    err = crel(g[0], 2.5e-173);
+    check("green: mu = (0, 0, 0, 1e308), zeta = 1e120: g = 2.5e-173", st == 0 && err < 1e-13, err);
+    z[0] = 1e120 * I; /* w = -i / (2 |zeta|), s = i |zeta|: 2 mu_3 w^3 / s = 2.5e-173 */
+    komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+    err = crel(g[0], 2.5e-173);
+    check("  the same on the imaginary axis", st == 0 && err < 1e-13, err);
+    /* many moments of one eigenvalue at 0.4: the sum is 1 / (z - 0.4), by
+     * the powers of w (100 moments) and by the Horner scheme (600, 5000) */
+    {
+      enum { NBIG = 5000 };
+      static double complex mub[NBIG];
+      const int nm[3] = {100, 600, NBIG};
+      const char *name[3] = {"green: 100 moments (powers of w)", "green: 600 moments (Horner scheme)",
+                             "green: 5000 moments (Horner scheme)"};
+      for (n = 0; n < NBIG; ++n) mub[n] = 1e250 * cos(n * acos(0.4));
+      z[0] = 3.0 + 0.5 * I;
+      for (i = 0; i < 3; ++i) {
+        nmom = nm[i];
+        komega_kpm_green(&nl, &nmom, mub, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+        err = crel(g[0], 1e250 / (z[0] - 0.4));
+        check(name[i], st == 0 && err < 1e-13, err);
+      }
+    }
+    /* next to the real axis, below it: the advanced value, i.e. the
+     * conjugate of the retarded one for real moments. (The branch was
+     * decided by a rounded |zeta + s| < 1.) */
+    nmom = 3; mu[0] = 1.0; mu[1] = 0.3; mu[2] = -0.2;
+    nbad = 0; err = 0.0;
+    for (i = 0; i < 397; ++i) { /* x = -0.99, ..., 0.99 */
+      double x = -0.99 + 0.005 * i;
+      z[0] = x;
+      komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k1, &kparam, &nz, z, gr, &st);
+      z[0] = x - 1e-20 * I;
+      komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k1, &kparam, &nz, z, g, &st);
+      if (st != 0 || !(crel(g[0], conj(gr[0])) < 1e-12)) nbad++;
+      z[0] = x + 1e-20 * I;
+      komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k1, &kparam, &nz, z, g, &st);
+      if (st != 0 || !(crel(g[0], gr[0]) < 1e-12)) nbad++;
+      err = fmax(err, crel(g[0], gr[0]));
+    }
+    check("green: Im z = -1e-20 / +1e-20 is advanced / retarded at 397 points", nbad == 0, (double)nbad);
+    /* Im z / a underflows to zero: its sign still selects the branch */
+    emin = -1e10; emax = 1e10;
+    z[0] = 3e9;
+    komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k1, &kparam, &nz, z, gr, &st);
+    z[0] = 3e9 - 1e-320 * I;
+    komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k1, &kparam, &nz, z, g, &st);
+    err = crel(g[0], conj(gr[0]));
+    check("green: Im z / a = -1e-330: advanced", st == 0 && cimag(gr[0]) < 0.0 && err < 1e-14, err);
+    z[0] = 3e9 + 1e-320 * I;
+    komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k1, &kparam, &nz, z, g, &st);
+    err = crel(g[0], gr[0]);
+    check("green: Im z / a = +1e-330: retarded", st == 0 && err < 1e-14, err);
+    /* real z outside the interval, on both sides: real g = sum / (a s) */
+    emin = -1.0; emax = 1.0; nmom = 1; mu[0] = 1.0;
+    z[0] = -3.0;
+    komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+    err = crel(g[0], -1.0 / sqrt(8.0));
+    z[0] = 3.0 - 1e-320 * I;
+    komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &nz, z, gr, &st);
+    err = fmax(err, crel(gr[0], 1.0 / sqrt(8.0)));
+    check("green: real z outside the interval, s has the sign of zeta", st == 0 && err < 1e-14, err);
+  }
+
+  /* --- komega_kpm_dos --- */
+  {
+    int nl = 1, nmom = 2, ne = 1, k0 = 0;
+    double emin = -1e10, emax = 1e10, margin = 0.0, kparam = 1.0, e[1] = {3e9};
+    double complex d[1];
+    /* 2 mu_1 = 3e308 overflows, the result does not */
+    mu[0] = 1.5e308; mu[1] = -1.5e308 * I;
+    komega_kpm_dos(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &ne, e, d, &st);
+    err = crel(d[0], (1.5e298 - 0.9e298 * I) / (PI * sqrt(0.91)));
+    check("dos: mu = 1.5e308 (1, -i), a = 1e10", st == 0 && err < 1e-14, err);
+    /* subnormal moments, small a */
+    emin = -1e-10; emax = 1e-10; e[0] = 3e-11;
+    mu[0] = 1e-310; mu[1] = 0.0;
+    komega_kpm_dos(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &ne, e, d, &st);
+    err = crel(d[0], (creal(mu[0]) * 1e10) / (PI * sqrt(0.91)));
+    check("dos: mu = 1e-310 (subnormal), a = 1e-10", st == 0 && err < 1e-14, err);
+    emin = -1e-200; emax = 1e-200; e[0] = 3e-201; mu[0] = 1e200;
+    komega_kpm_dos(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &ne, e, d, &st);
+    check("dos: mu / a = 1e400: status 3", st == 3, (double)st);
+    emin = -1e200; emax = 1e200; e[0] = 3e199; mu[0] = 1e-200;
+    komega_kpm_dos(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &ne, e, d, &st);
+    check("dos: mu / a = 1e-400: zero", st == 0 && d[0] == 0.0, cabs(d[0]));
+  }
+}
+
 int main(int argc, char **argv) {
 #ifdef KOMEGA_TEST_MPI
   int comm;
@@ -768,6 +965,7 @@ int main(int argc, char **argv) {
   test_dos();
   test_green();
   test_small();
+  test_extreme();
 #ifdef KOMEGA_TEST_MPI
   MPI_Finalize();
 #endif

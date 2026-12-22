@@ -734,6 +734,34 @@ class TestKernelPolynomial(unittest.TestCase):
                                 margin=0.0, left=np.array([[1e200]]))
         self.assertLess(np.abs(mu[0] - [1.0, 0.5]).max(), 1e-14)
 
+    def test_extreme_scales(self):
+        """Results in the range of double although intermediate values are not."""
+        # elements of b spanning 400 decades: the small one must survive
+        mu = komega.kpm_moments(np.zeros((2, 2)), np.array([1e300, 1e-100]), 1, -1.0, 1.0,
+                                margin=0.0, left=np.array([[0.0], [1e100]]))
+        self.assertLess(abs(mu[0, 0] - 1.0), 1e-14)
+        # 600 decades: no exponent keeps both the norm and the small element
+        with self.assertRaisesRegex(ValueError, "NaN or Inf"):
+            komega.kpm_moments(np.zeros((2, 2)), np.array([1e300, 1e-300]), 1, -1.0, 1.0,
+                               margin=0.0, left=np.array([[0.0], [1e300]]))
+        # g = mu / (a s) = 1e-200 / (1e-200 * 1e300); zeta = 1e400
+        g = komega.kpm_green([1e-200], -1e-200, 1e-200, [1e100], margin=0.0)
+        self.assertLess(abs(g[0] / 1e-300 - 1.0), 1e-14)
+        g = komega.kpm_green([1e-100], -1e-200, 1e-200, [1e200], margin=0.0)
+        self.assertLess(abs(g[0] / 1e-300 - 1.0), 1e-14)
+        # w^3 underflows, 2 mu_3 w^3 / s does not
+        g = komega.kpm_green([0.0, 0.0, 0.0, 1e308], -1.0, 1.0, [1e120], margin=0.0)
+        self.assertLess(abs(g[0] / 2.5e-173 - 1.0), 1e-13)
+        # 2 mu_1 overflows, the density does not
+        d = komega.kpm_dos([1.5e308, 1.5e308], -1e10, 1e10, [3e9], kernel="none", margin=0.0)
+        self.assertLess(abs(d[0] / (2.4e298 / (np.pi * np.sqrt(0.91))) - 1.0), 1e-14)
+        # just below the real axis: the advanced value
+        mu = np.array([1.0, 0.3, -0.2])
+        for x in np.linspace(-0.99, 0.99, 199):
+            gr = komega.kpm_green(mu, -1.0, 1.0, [x], kernel="jackson", margin=0.0)[0]
+            ga = komega.kpm_green(mu, -1.0, 1.0, [x - 1e-20j], kernel="jackson", margin=0.0)[0]
+            self.assertLess(abs(ga - gr.conjugate()), 1e-12 * abs(gr))
+
     def test_lorentz_kernel_small_lambda(self):
         """g_n -> 1 - n / N for lambda -> 0 (was 0 / 0)."""
         n = 8

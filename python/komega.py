@@ -528,7 +528,7 @@ def kpm_moments(H, b, nmom, emin, emax, margin=0.01, left=None, lib=None):
     with a small weight in b can spoil the higher moments undetected, so
     the bounds are the caller's responsibility. ``b`` is not modified.
     """
-    lib = lib or load()
+    lib = lib or _lib or load()
     matvec = H if callable(H) else (lambda v: H @ v)
     b = np.asarray(b)
     ndim = b.size
@@ -573,7 +573,7 @@ def kpm_moments(H, b, nmom, emin, emax, margin=0.01, left=None, lib=None):
 
 
 def _kpm_reconstruct(fname, mu, emin, emax, x, xtype, kernel, kparam, margin, lib):
-    lib = lib or load()
+    lib = lib or _lib or load()
     mu = np.asarray(mu)
     scalar = mu.ndim == 1
     mu2 = np.asfortranarray(mu.reshape(1, -1) if scalar else mu, dtype=np.complex128)
@@ -632,6 +632,7 @@ def kpm_green(mu, emin, emax, z, kernel="none", kparam=4.0, margin=0.01, lib=Non
     z : complex. Away from [emin, emax] the series converges without a
         kernel. For a real z inside the scaled interval the retarded value
         (z + i0) is returned, and a kernel is needed as for `kpm_dos`.
+        For a complex z the branch follows the sign of Im z, however small.
         At the two ends of the scaled interval the formula is singular:
         ValueError is raised if z contains one of them.
 

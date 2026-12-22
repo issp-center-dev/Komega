@@ -1359,9 +1359,25 @@ Parameters
       (the largest of the absolute values of the real and imaginary parts, over all the processes),
       so that the largest element is in :math:`[1/2, 1)`.
       The vector is normalized here, before the caller computes the first product
-      :math:`{\hat H}` ``v2``: neither the products nor the inner products overflow or underflow
-      because of the scale of :math:`{\boldsymbol r}`.
+      :math:`{\hat H}` ``v2``.
       The exponent is kept and the moments stored in ``mu`` are those of :math:`{\boldsymbol r}` itself.
+
+      What this guarantees: the squared norm and the inner products of the vectors which the library computes
+      neither overflow nor underflow because of the overall scale of :math:`{\boldsymbol r}`,
+      and the scaling itself is exact, i.e. no element of :math:`{\boldsymbol r}` is rounded or lost by it.
+      For the latter, a smaller :math:`k \ge 0` is taken if the division would bring
+      the smallest nonzero element below :math:`2^{53}` times the smallest normal number
+      (:math:`2.2 \times 10^{-308}`); this happens only if the largest element exceeds 1
+      and the elements span more than about 290 decades.
+      The largest element is then above 1, and if the elements span so many decades
+      that the squared norm overflows, ``komega_kpm_update`` returns ``status(2) = 3`` at its first call
+      and no moment is stored.
+
+      What it does not guarantee: anything about the products :math:`{\hat H}` ``v2`` and
+      the projections ``v_l``, which are computed by the caller.
+      If elements of the matrix, of the vectors :math:`{\boldsymbol l}_a` or of the returned ``v2``
+      differ by hundreds of decades, these can overflow or lose small terms by underflow,
+      and the library cannot notice the latter.
       Give this vector, as it is returned, to the first call of ``komega_kpm_update``.
       It is not changed if the routine fails.
 
@@ -1620,6 +1636,8 @@ Parameters
       and no kernel is needed (``kernel = 0``).
       For a real ``z(i)`` inside the scaled interval :math:`(b - a, b + a)`
       the retarded value (:math:`z + i0`) is returned;
+      for a complex ``z(i)`` the branch is that of the sign of its imaginary part, however small
+      (for :math:`{\rm Im}\, z < 0` next to the interval the advanced value);
       there a kernel is needed as for ``komega_kpm_dos``,
       and for real moments :math:`-{\rm Im}\, g / \pi` is the result of ``komega_kpm_dos``.
 
@@ -1630,7 +1648,10 @@ Parameters
 
       ``0`` for success, ``1`` if an argument is invalid (``g`` is not referenced),
       ``2`` if a point is exactly at an end :math:`b \pm a` of the scaled interval,
-      where the formula is singular (``0`` is stored at these points; the others are computed),
+      where the formula is singular (``0`` is stored at these points; the others are computed).
+      This is decided for the computed :math:`\zeta = (z - b) / a`:
+      its real part is :math:`\pm 1` and its imaginary part is zero, also if the latter is zero
+      because :math:`{\rm Im}\, z / a` underflows.
       ``3`` if NaN or Inf is in ``mu``, in ``z``, or in the result (overflow).
 
 Remarks
@@ -1654,5 +1675,12 @@ Remarks
    the norm of the Chebyshev vectors also varies from step to step when all the eigenvalues are inside.
 -  The test costs one inner product for each call (none in addition with ``idouble = 1``).
 -  The reconstruction routines cost ``nl*nmom`` operations for each energy.
+-  ``komega_kpm_dos`` and ``komega_kpm_green`` take the binary exponents of the moments (for each :math:`a`)
+   and of the half width out of the arithmetic, and ``komega_kpm_green`` sums the series with an exponent of its own
+   where :math:`w^n` can underflow or :math:`\zeta` is not representable.
+   Therefore a result which is in the range of ``REAL(8)`` is returned as such,
+   whatever the scales of ``mu``, ``emin``, ``emax`` and ``z``;
+   a result above the range gives ``status = 3``,
+   and one below it is returned as a subnormal number or zero with ``status = 0``.
 -  ``idouble = 1`` relies on :math:`{\hat H}` being Hermitian; the moments are then real up to the rounding error.
 -  :ref:`tutorialkpm` shows a complete program.

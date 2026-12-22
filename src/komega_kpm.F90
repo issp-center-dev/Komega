@@ -203,6 +203,111 @@ FUNCTION komega_kpm_zscale(x, iexp) RESULT(y)
   !
 END FUNCTION komega_kpm_zscale
 !>
+!! Numbers with an exponent of their own, f * 2**e (f: COMPLEX(8), e: INTEGER),
+!! for the sums and quotients of komega_kpm_green whose intermediate values
+!! leave the range of REAL(8) although the result does not.
+!! komega_kpm_xnorm brings the larger of |Re f| and |Im f| into [1/2, 1)
+!! (f = 0: e = 0).
+!!
+SUBROUTINE komega_kpm_xnorm(f, e)
+  !
+  IMPLICIT NONE
+  !
+  COMPLEX(8),INTENT(INOUT) :: f
+  INTEGER,INTENT(INOUT) :: e
+  !
+  INTEGER :: k
+  REAL(8) :: r
+  !
+  r = MAX(ABS(DBLE(f)), ABS(AIMAG(f)))
+  IF(r > 0d0 .AND. r <= HUGE(0d0)) THEN
+     k = EXPONENT(r)
+     f = komega_kpm_zscale(f, - k)
+     e = e + k
+  ELSE IF(.NOT. (r > 0d0)) THEN
+     e = 0
+  END IF
+  !
+END SUBROUTINE komega_kpm_xnorm
+!>
+!! (f1, e1) <- (f1, e1) + (f2, e2), both normalized. A term more than 200
+!! binary digits below the other does not change the sum.
+!!
+SUBROUTINE komega_kpm_xadd(f1, e1, f2, e2)
+  !
+  IMPLICIT NONE
+  !
+  COMPLEX(8),INTENT(INOUT) :: f1
+  INTEGER,INTENT(INOUT) :: e1
+  COMPLEX(8),INTENT(IN) :: f2
+  INTEGER,INTENT(IN) :: e2
+  !
+  LOGICAL :: lzero1, lzero2
+  !
+  lzero1 = DBLE(f1) == 0d0 .AND. AIMAG(f1) == 0d0
+  lzero2 = DBLE(f2) == 0d0 .AND. AIMAG(f2) == 0d0
+  IF(lzero2) RETURN
+  IF(lzero1) THEN
+     f1 = f2
+     e1 = e2
+  ELSE IF(e1 >= e2) THEN
+     IF(e1 - e2 <= 200) THEN
+        f1 = f1 + komega_kpm_zscale(f2, e2 - e1)
+        CALL komega_kpm_xnorm(f1, e1)
+     END IF
+  ELSE
+     IF(e2 - e1 <= 200) THEN
+        f1 = komega_kpm_zscale(f1, e1 - e2) + f2
+     ELSE
+        f1 = f2
+     END IF
+     e1 = e2
+     CALL komega_kpm_xnorm(f1, e1)
+  END IF
+  !
+END SUBROUTINE komega_kpm_xadd
+!>
+!! f * 2**e as a COMPLEX(8): Inf if it overflows, a subnormal number or zero
+!! if it is below the range.
+!!
+FUNCTION komega_kpm_xvalue(f, e) RESULT(y)
+  !
+  IMPLICIT NONE
+  !
+  COMPLEX(8),INTENT(IN) :: f
+  INTEGER,INTENT(IN) :: e
+  COMPLEX(8) :: y
+  !
+  y = komega_kpm_zscale(f, MAX(MIN(e, 4000), -4000))
+  !
+END FUNCTION komega_kpm_xvalue
+!>
+!! Binary exponent of the largest of |Re| and |Im| of the moments of each
+!! projection vector (0 if they are all zero): mu(il,:) / 2**iexp(il) is
+!! of the order of one.
+!!
+SUBROUTINE komega_kpm_muexp(nl, nmom, mu, iexp)
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: nl, nmom
+  COMPLEX(8),INTENT(IN) :: mu(nl,nmom)
+  INTEGER,INTENT(OUT) :: iexp(nl)
+  !
+  INTEGER :: il, imom
+  REAL(8) :: r
+  !
+  DO il = 1, nl
+     r = 0d0
+     DO imom = 1, nmom
+        r = MAX(r, ABS(DBLE(mu(il,imom))), ABS(AIMAG(mu(il,imom))))
+     END DO
+     iexp(il) = 0
+     IF(r > 0d0) iexp(il) = EXPONENT(r)
+  END DO
+  !
+END SUBROUTINE komega_kpm_muexp
+!>
 !! Record a failure: the iteration must stop
 !!
 SUBROUTINE komega_kpm_set_failure(status, code)
@@ -221,12 +326,18 @@ END SUBROUTINE komega_kpm_set_failure
 !>
 !! Start the computation of the moments.
 !!
-!! v2 : the right-hand side r on entry. On exit r / 2**k, k being the binary
-!!      exponent of its largest element (over all the processes; |Re| and
-!!      |Im| separately), so that the largest element is in [1/2, 1): every
-!!      product H v2 which the caller computes afterwards is that of a vector
-!!      of this size, and the inner products neither overflow nor underflow.
+!! v2 : the right-hand side r on entry. On exit r / 2**k, where k is the
+!!      binary exponent of its largest element (over all the processes; |Re|
+!!      and |Im| separately), so that the largest element is in [1/2, 1) and
+!!      the squared norm of the vector cannot overflow or underflow.
+!!      The division is exact: if it would bring the smallest nonzero element
+!!      below 2**DIGITS times the smallest normal number (k > 0 and the
+!!      elements of r span more than about 290 decades), a smaller k >= 0 is
+!!      taken, with which no element loses a bit; the largest element is then
+!!      above 1, and if the squared norm overflows komega_kpm_update returns
+!!      status 3 instead of moments of a truncated vector.
 !!      The exponent is kept, and the moments are those of r itself.
+!!      Nothing is guaranteed about the products H v2 of the caller.
 !!      v2 is not changed if the routine fails.
 !! status(1): 0, or -1 if it failed.
 !! status(2): 0 success, 1 invalid argument (on any of the processes),
@@ -243,7 +354,8 @@ SUBROUTINE komega_kpm_init(ndim0, nl0, nmom0, emin, emax, margin, idouble, &
 &                          v2, status, comm0) BIND(C)
   !
   USE ISO_C_BINDING
-  USE komega_math, ONLY : komega_all_comm, komega_zabsmax_comm, komega_isfinite
+  USE komega_math, ONLY : komega_all_comm, komega_zabsmax_comm, &
+  &                       komega_zabsmin_comm, komega_isfinite
   !
   IMPLICIT NONE
   !
@@ -254,8 +366,8 @@ SUBROUTINE komega_kpm_init(ndim0, nl0, nmom0, emin, emax, margin, idouble, &
   INTEGER(C_INT),INTENT(IN),OPTIONAL :: comm0
   !
   LOGICAL :: lvalid, lfree, lmpi0
-  INTEGER :: comm1, ii, iexp
-  REAL(8) :: a, b, rmax
+  INTEGER :: comm1, ii, iexp, icap
+  REAL(8) :: a, b, rmax, rmin
   !
   status(1:3) = 0
   !
@@ -304,6 +416,7 @@ SUBROUTINE komega_kpm_init(ndim0, nl0, nmom0, emin, emax, margin, idouble, &
   !
   ! The right-hand side is divided by a power of two near its largest
   ! element (reduced over the processes: they agree on k and on the failure)
+  ! (EXPONENT of HUGE, which rmin is if all the elements are zero, is fine)
   !
   rmax = komega_zabsmax_comm(ndim0, v2, lmpi0, comm1)
   IF(.NOT. komega_isfinite(rmax)) THEN
@@ -313,6 +426,19 @@ SUBROUTINE komega_kpm_init(ndim0, nl0, nmom0, emin, emax, margin, idouble, &
   END IF
   iexp = 0
   IF(rmax > 0d0) iexp = EXPONENT(rmax)
+  !
+  ! A division (iexp > 0) must not push the smallest nonzero element into
+  ! the subnormal numbers, where it would lose bits or vanish: it is kept
+  ! above 2**DIGITS times the smallest normal number (the margin leaves room
+  ! for a factor down to the rounding unit). rmin is reduced like rmax, so
+  ! that the processes take the same exponent. A multiplication
+  ! (iexp <= 0) is always exact.
+  !
+  IF(iexp > 0) THEN
+     rmin = komega_zabsmin_comm(ndim0, v2, lmpi0, comm1)
+     icap = EXPONENT(rmin) - MINEXPONENT(1d0) - DIGITS(1d0)
+     iexp = MAX(MIN(iexp, icap), 0)
+  END IF
   DO ii = 1, ndim0
      v2(ii) = komega_kpm_zscale(v2(ii), - iexp)
   END DO
@@ -512,6 +638,11 @@ END SUBROUTINE komega_kpm_finalize
 !! and 0 for |x| >= 1 (g_n: factors of the kernel; a, b: see the top of this
 !! file). emin, emax and margin must be those given to komega_kpm_init.
 !!
+!! The moments and a are used with their binary exponents taken out, so that
+!! no intermediate value overflows or underflows: a result in the range of
+!! REAL(8) is returned as such, one above it gives status 3, and one below
+!! it is returned as a subnormal number or zero.
+!!
 !! kernel : 0 none, 1 Jackson, 2 Lorentz (lambda = kparam > 0).
 !! status : 0 success, 1 invalid argument, 3 NaN or Inf in mu, in e, or in
 !!          the result (overflow). dos is not referenced if status = 1.
@@ -530,9 +661,10 @@ SUBROUTINE komega_kpm_dos(nl, nmom, mu, emin, emax, margin, kernel, kparam, &
   COMPLEX(C_DOUBLE_COMPLEX),INTENT(OUT) :: dos(*)
   INTEGER(C_INT),INTENT(OUT) :: status
   !
-  INTEGER :: ie, il, imom
+  INTEGER :: ie, il, imom, iexpa
+  INTEGER,ALLOCATABLE :: iexpmu(:)
   LOGICAL :: lvalid, lfinite
-  REAL(8) :: a, b, x, theta, sint
+  REAL(8) :: a, b, x, theta, sint, fa
   REAL(8),ALLOCATABLE :: g(:), c(:)
   COMPLEX(8) :: csum
   !
@@ -567,6 +699,13 @@ SUBROUTINE komega_kpm_dos(nl, nmom, mu, emin, emax, margin, kernel, kparam, &
      RETURN
   END IF
   !
+  ! a = fa * 2**iexpa; mu(il,:) = [numbers of the order of one] * 2**iexpmu(il)
+  !
+  ALLOCATE(iexpmu(nl))
+  CALL komega_kpm_muexp(nl, nmom, mu, iexpmu)
+  iexpa = EXPONENT(a)
+  fa = FRACTION(a)
+  !
   DO ie = 1, ne
      !
      ! (each term divided by a: e - b can overflow)
@@ -585,9 +724,10 @@ SUBROUTINE komega_kpm_dos(nl, nmom, mu, emin, emax, margin, kernel, kparam, &
      DO il = 1, nl
         csum = CMPLX(0d0, 0d0, KIND(0d0))
         DO imom = 0, nmom - 1
-           csum = csum + c(imom) * mu(imom*nl+il)
+           csum = csum + c(imom) * komega_kpm_zscale(mu(imom*nl+il), - iexpmu(il))
         END DO
-        dos((ie-1)*nl+il) = (csum / (pi * sint)) / a
+        dos((ie-1)*nl+il) = komega_kpm_zscale((csum / (pi * sint)) / fa, &
+        &                                     iexpmu(il) - iexpa)
      END DO
   END DO
   !
@@ -602,18 +742,31 @@ END SUBROUTINE komega_kpm_dos
 !! g(a,i) = (1 / (a s)) [g_0 mu(a,0) + 2 sum_(n>0) g_n mu(a,n) w^n],
 !! zeta = (z(i) - b) / a, s = sqrt(zeta^2 - 1), w = zeta - s,
 !!
-!! with the branch of the square root for which |w| <= 1. For a real zeta
-!! inside (-1, 1) it is the retarded one, z + i0 (s = i sin(theta),
-!! w = exp(-i theta)), so that for real moments (e.g. l = r) - Im g / pi is
-!! the result of komega_kpm_dos.
+!! with the branch of the square root for which |w| <= 1, i.e.
+!! s = sqrt(zeta - 1) sqrt(zeta + 1) with the principal roots: the branch is
+!! given by the sign of Im z. For a real z with zeta inside (-1, 1) it is the
+!! retarded one, z + i0 (s = i sin(theta), w = exp(-i theta)), so that for
+!! real moments (e.g. l = r) - Im g / pi is the result of komega_kpm_dos.
 !! The sum is exact for nmom -> infinity without a kernel if the eigenvalues
 !! of H are in [emin, emax]; away from this interval it converges as |w|^n,
 !! and no kernel is needed.
 !!
+!! No intermediate value decides the result by overflowing or underflowing:
+!! the moments and a are used with their binary exponents taken out; where
+!! w^(nmom-1) could underflow the sum is evaluated by the Horner scheme with
+!! an exponent of its own, and so is everything for |zeta| > 2**500 (where
+!! s = zeta and w = 1 / (2 zeta) to more than the rounding error), also when
+!! zeta itself is not representable. A result in the range of REAL(8) is
+!! returned as such, one above it gives status 3, one below it is returned
+!! as a subnormal number or zero. If Im z / a underflows to zero, its sign
+!! still selects the branch (the value is that of the limit Im z -> +0 or -0).
+!!
 !! kernel : 0 none, 1 Jackson, 2 Lorentz (lambda = kparam > 0).
 !! status : 0 success, 1 invalid argument,
 !!          2 a point is at zeta = +1 or -1, where s = 0 (0 is stored there,
-!!            the other points are computed),
+!!            the other points are computed); zeta is the computed one: its
+!!            real part is +1 or -1 and its imaginary part is zero, also by
+!!            underflow of Im z / a,
 !!          3 NaN or Inf in mu, in z, or in the result (overflow).
 !!          g is not referenced if status = 1.
 !!
@@ -631,11 +784,12 @@ SUBROUTINE komega_kpm_green(nl, nmom, mu, emin, emax, margin, kernel, kparam, &
   COMPLEX(C_DOUBLE_COMPLEX),INTENT(OUT) :: g(*)
   INTEGER(C_INT),INTENT(OUT) :: status
   !
-  INTEGER :: iz, il, imom
-  LOGICAL :: lvalid, lfinite, ledge
-  REAL(8) :: a, b, x, theta
+  INTEGER :: iz, il, imom, iexpa, iexps, iexpw, iexpz, iexpacc, isign
+  INTEGER,ALLOCATABLE :: iexpmu(:)
+  LOGICAL :: lvalid, lfinite, ledge, lhorner
+  REAL(8) :: a, b, x, y, theta, fa, big, sr
   REAL(8),ALLOCATABLE :: gk(:)
-  COMPLEX(8) :: zeta, s, w, wbig, csum
+  COMPLEX(8) :: zeta, s, w, csum, acc
   COMPLEX(8),ALLOCATABLE :: c(:)
   !
   status = 0
@@ -669,60 +823,141 @@ SUBROUTINE komega_kpm_green(nl, nmom, mu, emin, emax, margin, kernel, kparam, &
      RETURN
   END IF
   !
+  ! a = fa * 2**iexpa; mu(il,:) = [numbers of the order of one] * 2**iexpmu(il)
+  !
+  ALLOCATE(iexpmu(nl))
+  CALL komega_kpm_muexp(nl, nmom, mu, iexpmu)
+  iexpa = EXPONENT(a)
+  fa = FRACTION(a)
+  big = SCALE(1d0, 500)
+  !
   ledge = .FALSE.
   DO iz = 1, nz
      !
-     zeta = CMPLX(DBLE(z(iz)) / a - b / a, AIMAG(z(iz)) / a, KIND(0d0))
-     x = DBLE(zeta)
+     ! zeta as in komega_kpm_dos (each term divided by a). isign: sign of
+     ! Im z, which is that of Im zeta also if the latter underflows.
      !
-     IF(AIMAG(zeta) == 0d0 .AND. ABS(x) < 1d0) THEN
+     x = DBLE(z(iz)) / a - b / a
+     y = AIMAG(z(iz)) / a
+     isign = 0
+     IF(AIMAG(z(iz)) > 0d0) isign = 1
+     IF(AIMAG(z(iz)) < 0d0) isign = -1
+     lhorner = .FALSE.
+     iexps = 0
+     iexpw = 0
+     !
+     IF(.NOT. (ABS(x) <= big .AND. ABS(y) <= big)) THEN
         !
-        ! On the interval: the retarded branch
+        ! Far away (or zeta not representable): zeta with its own exponent,
+        ! s = zeta and w = 1 / (2 zeta), whose relative errors are of the
+        ! order of 1 / zeta**2 < 2**(-1000).
         !
+        zeta = z(iz)
+        iexpz = 0
+        CALL komega_kpm_xnorm(zeta, iexpz)
+        zeta = zeta / fa
+        iexpz = iexpz - iexpa
+        CALL komega_kpm_xnorm(zeta, iexpz)
+        w = CMPLX(- b / a, 0d0, KIND(0d0))
+        iexpw = 0
+        CALL komega_kpm_xnorm(w, iexpw)
+        CALL komega_kpm_xadd(zeta, iexpz, w, iexpw)
+        s = zeta
+        iexps = iexpz
+        w = CMPLX(1d0, 0d0, KIND(0d0)) / zeta
+        iexpw = - iexpz - 1
+        CALL komega_kpm_xnorm(w, iexpw)
+        lhorner = .TRUE.
+     ELSE IF(y == 0d0 .AND. ABS(x) < 1d0) THEN
+        !
+        ! On the interval: the retarded branch for a real z (and for
+        ! Im z > 0 not resolved from it), the advanced one for Im z < 0
+        !
+        sr = 1d0
+        IF(isign < 0) sr = -1d0
         theta = ACOS(x)
-        s = CMPLX(0d0, SQRT((1d0 - x) * (1d0 + x)), KIND(0d0))
-        w = CMPLX(x, - SQRT((1d0 - x) * (1d0 + x)), KIND(0d0))
+        s = CMPLX(0d0, sr * SQRT((1d0 - x) * (1d0 + x)), KIND(0d0))
         c(0) = gk(0)
         DO imom = 1, nmom - 1
            c(imom) = 2d0 * gk(imom) &
-           &       * CMPLX(COS(DBLE(imom) * theta), - SIN(DBLE(imom) * theta), KIND(0d0))
+           &       * CMPLX(COS(DBLE(imom) * theta), - sr * SIN(DBLE(imom) * theta), KIND(0d0))
         END DO
-     ELSE IF(AIMAG(zeta) == 0d0 .AND. ABS(x) == 1d0) THEN
+     ELSE IF(y == 0d0 .AND. ABS(x) == 1d0) THEN
         ledge = .TRUE.
         g((iz-1)*nl+1:iz*nl) = CMPLX(0d0, 0d0, KIND(0d0))
         CYCLE
      ELSE
         !
-        ! s = sqrt(zeta^2 - 1) without the overflow of zeta^2, and the root
-        ! with |zeta + s| >= 1: then w = zeta - s = 1 / (zeta + s) without
-        ! cancellation.
+        ! s = sqrt(zeta - 1) sqrt(zeta + 1) with the principal roots is the
+        ! root with |zeta + s| >= 1 everywhere off the interval, without the
+        ! overflow of zeta**2; w = zeta - s = 1 / (zeta + s) without
+        ! cancellation. On the real axis outside the interval s is real
+        ! with the sign of zeta.
         !
-        IF(ABS(zeta) > 2d0) THEN
-           s = zeta * SQRT(1d0 - (1d0 / zeta)**2)
+        IF(y == 0d0) THEN
+           s = CMPLX(SIGN(SQRT((ABS(x) - 1d0) * (ABS(x) + 1d0)), x), 0d0, KIND(0d0))
         ELSE
-           s = SQRT((zeta - 1d0) * (zeta + 1d0))
+           zeta = CMPLX(x, y, KIND(0d0))
+           s = SQRT(zeta - 1d0) * SQRT(zeta + 1d0)
         END IF
-        wbig = zeta + s
-        IF(ABS(wbig) < 1d0) THEN
-           s = - s
-           wbig = zeta + s
+        w = 1d0 / (CMPLX(x, y, KIND(0d0)) + s)
+        !
+        ! The powers of w are used as they are if the last one is above
+        ! 2**(-400): then every term which underflows is negligible against
+        ! the largest one. (Tested by a division: nmom - 1 times the
+        ! exponent can overflow.)
+        !
+        iexpw = EXPONENT(MAX(ABS(DBLE(w)), ABS(AIMAG(w))))
+        IF(iexpw < 0) THEN
+           IF(nmom - 1 > 400 / (- iexpw)) lhorner = .TRUE.
         END IF
-        w = 1d0 / wbig
-        c(0) = gk(0)
-        csum = CMPLX(1d0, 0d0, KIND(0d0))
-        DO imom = 1, nmom - 1
-           csum = csum * w
-           c(imom) = 2d0 * gk(imom) * csum
-        END DO
+        iexpw = 0
+        IF(lhorner) THEN
+           CALL komega_kpm_xnorm(s, iexps)
+           CALL komega_kpm_xnorm(w, iexpw)
+        ELSE
+           c(0) = gk(0)
+           csum = CMPLX(1d0, 0d0, KIND(0d0))
+           DO imom = 1, nmom - 1
+              csum = csum * w
+              c(imom) = 2d0 * gk(imom) * csum
+           END DO
+        END IF
      END IF
      !
-     DO il = 1, nl
-        csum = CMPLX(0d0, 0d0, KIND(0d0))
-        DO imom = 0, nmom - 1
-           csum = csum + c(imom) * mu(imom*nl+il)
+     IF(lhorner) THEN
+        !
+        ! sum_n c_n mu_n w**n from the last term, as acc * 2**iexpacc
+        ! (s = s * 2**iexps and w = w * 2**iexpw here)
+        !
+        DO il = 1, nl
+           acc = CMPLX(0d0, 0d0, KIND(0d0))
+           iexpacc = 0
+           DO imom = nmom - 1, 0, -1
+              acc = acc * w
+              iexpacc = iexpacc + iexpw
+              CALL komega_kpm_xnorm(acc, iexpacc)
+              IF(imom == 0) THEN
+                 csum = gk(0) * komega_kpm_zscale(mu(il), - iexpmu(il))
+              ELSE
+                 csum = 2d0 * gk(imom) * komega_kpm_zscale(mu(imom*nl+il), - iexpmu(il))
+              END IF
+              CALL komega_kpm_xadd(acc, iexpacc, csum, 0)
+           END DO
+           acc = (acc / s) / fa
+           iexpacc = iexpacc - iexps - iexpa + iexpmu(il)
+           CALL komega_kpm_xnorm(acc, iexpacc)
+           g((iz-1)*nl+il) = komega_kpm_xvalue(acc, iexpacc)
         END DO
-        g((iz-1)*nl+il) = (csum / s) / a
-     END DO
+     ELSE
+        DO il = 1, nl
+           csum = CMPLX(0d0, 0d0, KIND(0d0))
+           DO imom = 0, nmom - 1
+              csum = csum + c(imom) * komega_kpm_zscale(mu(imom*nl+il), - iexpmu(il))
+           END DO
+           g((iz-1)*nl+il) = komega_kpm_zscale((csum / s) / fa, iexpmu(il) - iexpa)
+        END DO
+     END IF
   END DO
   !
   DO iz = 1, nz

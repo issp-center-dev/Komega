@@ -198,9 +198,13 @@ void komega_ss_eig(int *nq, int *nl, double _Complex *center, double *radius,
  * idouble = 1: l = r (nl must be 1 and nmom even): two moments per call
  *   from <v|v> (nmom / 2 calls and products); v_l is not referenced.
  * komega_kpm_init divides v2 by a power of two (the exponent of the largest
- * element of r), so that the products H v2 and the inner products neither
- * overflow nor underflow; v_l is that of the vector in v2 as it is, and the
- * moments stored in mu are those of r itself.
+ * element of r), so that the inner products of the library neither overflow
+ * nor underflow because of the scale of r; v_l is that of the vector in v2
+ * as it is, and the moments stored in mu are those of r itself. The
+ * division is exact: a smaller exponent is taken if an element of r would
+ * become subnormal (elements spanning more than about 290 decades), and if
+ * the squared norm then overflows komega_kpm_update returns status 3.
+ * Nothing is guaranteed about the caller's products H v2 and v_l.
  * In an MPI program the three routines are collective: all the processes
  * must call them in the same order.
  *
@@ -227,7 +231,11 @@ void komega_ss_eig(int *nq, int *nl, double _Complex *center, double *radius,
  *   komega_kpm_dos:   dos[a + nl*i] = <l_a| delta(e[i] - H) |r>
  *     (0 outside the scaled interval (b - a, b + a)).
  *   komega_kpm_green: g[a + nl*i] = <l_a| (z[i] - H)^-1 |r> for complex z;
- *     for a real z inside the interval it is the retarded one (z + i0).
+ *     for a real z inside the interval it is the retarded one (z + i0);
+ *     otherwise the branch follows the sign of Im z, however small.
+ *   Both return a result which is in the range of double as such, whatever
+ *   the scales of mu, emin, emax and z (above the range: status 3; below
+ *   it: a subnormal number or zero).
  *   status: 0 success, 1 invalid argument, 2 (green only) a point is at an
  *     end b - a or b + a of the scaled interval, where the formula is
  *     singular (0 is stored there), 3 NaN or Inf in the input or in the
