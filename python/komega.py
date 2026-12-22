@@ -443,7 +443,12 @@ def ss_eig(g, center, radius, nmom, tol=1e-12, lib=None):
              ``g[:, b, :]`` is ``solve(..., b=v_b, left=U).x``.
     nmom   : number of block moments (2 nmom <= nq); nl*nmom must exceed the
              number of eigenvalues in and around the circle.
-    tol    : relative cut-off of the singular values of the Hankel matrix.
+    tol    : relative cut-off of the singular values of the Hankel matrix
+             (of g with its rows and columns scaled to the order one).
+             Singular values at the rounding-error level,
+             <= nl*nmom * (2*nmom+2) * eps, are dropped whatever
+             tol is: tol = 0 means that level, and a g without a pole near
+             the circle gives rank 0 and no eigenvalue.
 
     Returns `SSResult` (eig, weight, rank): ``eig`` (neig,) sorted by the
     real part, ``weight`` (nl, nl, neig) -- or (neig,) for a 1-d ``g`` -- the

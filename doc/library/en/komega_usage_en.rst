@@ -1143,9 +1143,19 @@ Parameters
 
       The singular values of the Hankel matrix which are not larger than
       ``tol`` times the largest one are dropped (:math:`0 \le` ``tol`` :math:`< 1`; e.g. ``1d-12``).
-      Whatever ``tol`` is, the singular values at the level of the rounding error
-      relative to the size of ``g`` are dropped as well
-      (without a pole near the circle, the rank and ``neig`` are 0).
+      The Hankel matrix is that of ``g(a,b,:)`` divided by
+      :math:`\sqrt{r_a c_b}`, where :math:`r_a` (:math:`c_b`) is the largest
+      absolute value of the real and imaginary parts in the row ``a`` (column ``b``) of ``g``,
+      so that the result does not depend on the lengths of
+      :math:`{\boldsymbol u}_a` and :math:`{\boldsymbol v}_b`.
+      Whatever ``tol`` is, the singular values which are not larger than
+      ``nl*nmom`` :math:`\times` ``(2*nmom+2)`` :math:`\times \varepsilon`
+      are dropped as well (:math:`\varepsilon`: the machine epsilon;
+      the largest element of the scaled ``g`` is 1).
+      This is the level of the rounding error of the moments: ``tol = 0`` means this level,
+      and without a pole near the circle the rank and ``neig`` are 0.
+      A pole whose residue is below this level relative to the rest of its row and column
+      of ``g`` cannot be found.
 
    .. code-block:: fortran
 

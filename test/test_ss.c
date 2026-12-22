@@ -190,6 +190,30 @@ static void test_arguments(void) {
   komega_ss_eig(&nq, &nl, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
   check("constant resolvent 1e308: no eigenvalue, rank 0", status[0] == 0 && status[1] == 0 && neig == 0, (double)status[1]);
 
+  /* two independent channels of very different size: G11 = 1e8 / (z - 100)
+   * (no pole inside), G22 = 1e-9 / z. The pole at 0 must not be taken for
+   * rounding noise of the large channel. Also with the channels swapped in
+   * size, and with tol = 0. */
+  {
+    int n64 = 64, two = 2, k;
+    double one = 1.0, tol0 = 0.0;
+    double complex zero = 0.0;
+    double big[2] = {1e8, 1e-8}, small[2] = {1e-9, 1e9};
+    double complex zz[64], gg[4 * 64], e2[4], w2[16];
+    komega_ss_points(&n64, &zero, &one, zz);
+    for (k = 0; k < 2; ++k) {
+      for (j = 0; j < 4 * 64; ++j) gg[j] = 0.0;
+      for (j = 0; j < 64; ++j) {
+        gg[0 + 2 * (0 + 2 * j)] = big[k] / (zz[j] - 100.0);
+        gg[1 + 2 * (1 + 2 * j)] = small[k] / zz[j];
+      }
+      komega_ss_eig(&n64, &two, &zero, &one, gg, &two, &tol0, &neig, e2, w2, status);
+      x = (neig == 1) ? fmax(cabs(e2[0]), fmax(cabs(w2[3] / small[k] - 1.0),
+                                               cabs(w2[0]) / small[k])) : 1.0;
+      check("pole in the small channel of two", status[0] == 0 && neig == 1 && status[1] == 1 && x < 1e-10, x);
+    }
+  }
+
   /* huge radius, finite residue 1 at radius / 2: radius times the quadrature
    * correction alone would overflow */
   {

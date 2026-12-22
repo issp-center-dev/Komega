@@ -129,8 +129,8 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
   !
   INTEGER :: n, nrank, iq, imom, jmom, ii, jj, kk, info, lwork
   INTEGER,ALLOCATABLE :: ipiv(:), idx(:)
-  REAL(8) :: theta, gmax, svmin
-  REAL(8),ALLOCATABLE :: sv(:), rwork(:)
+  REAL(8) :: theta, gabs, gmax, svmin
+  REAL(8),ALLOCATABLE :: sv(:), rwork(:), srow(:), scol(:)
   COMPLEX(8) :: zeta, zpow, wquery(1), vl(1,1)
   COMPLEX(8),ALLOCATABLE :: mom(:,:,:), t0(:,:), t1(:,:), u(:,:), vt(:,:), &
   &                         b(:,:), q(:,:), qlu(:,:), xi(:), xmat(:,:), &
@@ -168,13 +168,11 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
   eig(1:n) = CMPLX(0d0, 0d0, KIND(0d0))
   weight(1:nl,1:nl,1:n) = CMPLX(0d0, 0d0, KIND(0d0))
   !
-  gmax = 0d0
   DO iq = 1, nq
      DO jj = 1, nl
         DO ii = 1, nl
            IF(.NOT. (ABS(DBLE(g(ii,jj,iq))) <= HUGE(0d0) .AND. &
            &         ABS(AIMAG(g(ii,jj,iq))) <= HUGE(0d0))) status(1) = 3
-           gmax = MAX(gmax, ABS(DBLE(g(ii,jj,iq))), ABS(AIMAG(g(ii,jj,iq))))
         END DO
      END DO
   END DO
@@ -183,15 +181,48 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
   ! Moments
   !
   ALLOCATE(mom(nl,nl,0:2*nmom-1), t0(n,n), t1(n,n), u(n,n), vt(n,n), sv(n), &
-  &        rwork(5*n))
+  &        rwork(5*n), srow(nl), scol(nl))
+  !
+  ! Equilibration: g(a,b,:) is divided by srow(a) * scol(b), the square roots
+  ! of the largest element of its row a and of its column b, which amounts to
+  ! other lengths of the vectors u_a and v_b. The eigenvalues do not depend
+  ! on them, the weights are scaled back at the end, and the numerical rank
+  ! is then decided for elements of the order one whatever the sizes of the
+  ! channels are.
+  !
+  srow(1:nl) = 0d0
+  scol(1:nl) = 0d0
+  DO iq = 1, nq
+     DO jj = 1, nl
+        DO ii = 1, nl
+           gabs = MAX(ABS(DBLE(g(ii,jj,iq))), ABS(AIMAG(g(ii,jj,iq))))
+           srow(ii) = MAX(srow(ii), gabs)
+           scol(jj) = MAX(scol(jj), gabs)
+        END DO
+     END DO
+  END DO
+  DO ii = 1, nl
+     srow(ii) = SQRT(srow(ii))
+     scol(ii) = SQRT(scol(ii))
+     IF(srow(ii) == 0d0) srow(ii) = 1d0
+     IF(scol(ii) == 0d0) scol(ii) = 1d0
+  END DO
+  !
+  gmax = 0d0
   mom(1:nl,1:nl,0:2*nmom-1) = CMPLX(0d0, 0d0, KIND(0d0))
   DO iq = 1, nq
      theta = 2d0 * pi * (DBLE(iq) - 0.5d0) / DBLE(nq)
      zeta = CMPLX(COS(theta), SIN(theta), KIND(0d0))
      zpow = zeta
+     DO jj = 1, nl
+        DO ii = 1, nl
+           t0(ii,jj) = g(ii,jj,iq) / srow(ii) / scol(jj)
+           gmax = MAX(gmax, ABS(DBLE(t0(ii,jj))), ABS(AIMAG(t0(ii,jj))))
+        END DO
+     END DO
      DO imom = 0, 2 * nmom - 1
-        ! (divided by nq before the summation, which could overflow otherwise)
-        mom(1:nl,1:nl,imom) = mom(1:nl,1:nl,imom) + zpow * (g(1:nl,1:nl,iq) / DBLE(nq))
+        ! (divided by nq before the summation)
+        mom(1:nl,1:nl,imom) = mom(1:nl,1:nl,imom) + zpow * (t0(1:nl,1:nl) / DBLE(nq))
         zpow = zpow * zeta
      END DO
   END DO
@@ -237,9 +268,10 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
   nrank = 0
   !
   ! Whatever tol is, what is below the rounding error is noise: each moment
-  ! has an error of about (its order + 1) * epsilon * max|g|, and the norm of
-  ! the Hankel matrix is at most n times that. (A resolvent without a pole
-  ! near the circle gives moments which are nothing but this error.)
+  ! has an error of about (its order + 1) * epsilon * gmax (gmax: the largest
+  ! element of the equilibrated g, which is 1 unless g = 0), and
+  ! the norm of the Hankel matrix is at most n times that. (A resolvent
+  ! without a pole near the circle gives moments which are only this error.)
   !
   svmin = MAX(tol * sv(1), DBLE(n) * DBLE(2 * nmom + 2) * EPSILON(1d0) * gmax)
   IF(sv(1) > 0d0) nrank = COUNT(sv(1:n) > svmin)
@@ -327,8 +359,10 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
      kk = idx(ii)
      eig(ii) = center + radius * xi(kk)
      DO jj = 1, nl
-        ! (in this order: radius times the correction alone can overflow)
-        weight(1:nl,jj,ii) = ((lf(1:nl,kk) * xmat(kk,jj)) * (1d0 + xi(kk)**nq)) * radius
+        ! (scaled back; in this order, because the product of some of the
+        !  factors alone can overflow or underflow)
+        weight(1:nl,jj,ii) = ((((lf(1:nl,kk) * xmat(kk,jj)) * (1d0 + xi(kk)**nq)) &
+        &                     * srow(1:nl)) * radius) * scol(jj)
      END DO
   END DO
   !
