@@ -65,6 +65,10 @@ The routines of the Sakurai-Sugiura method (:ref:`ss`) are built into a separate
 A program using them is linked with ``-lkomega_ss -lkomega`` followed by LAPACK and BLAS;
 a program using only the solvers is linked as before.
 
+The shifted block BiCG method (:ref:`block`) is likewise in its own library, ``libkomega_block``,
+which needs LAPACK: link with ``-lkomega_block -lkomega`` followed by LAPACK and BLAS
+(``-lkomega_block -lkomega_ss -lkomega`` when both are used).
+
 .. _configoption:
 
 Options for configure

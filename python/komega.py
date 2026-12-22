@@ -26,6 +26,10 @@ Locating the shared libraries
                   loaded at the first call of these functions; LAPACK is not
                   needed otherwise (OpenBLAS contains it).
 
+``KOMEGA_BLOCK_LIB`` : path of libkomega_block (default: next to libkomega),
+                  for `solve_block` (shifted block BiCG method). It needs
+                  LAPACK as libkomega_ss does (``KOMEGA_LAPACK``).
+
 Only a serial library (or an MPI build used without a communicator) is
 supported: the communicator argument is always passed as a NULL pointer.
 """
@@ -38,7 +42,8 @@ from collections import namedtuple
 import numpy as np
 
 __all__ = ["METHODS", "load", "Solver", "solve", "recalc", "Result",
-           "STATUS_MESSAGE", "load_ss", "ss_points", "ss_eig", "SSResult"]
+           "STATUS_MESSAGE", "load_ss", "ss_points", "ss_eig", "SSResult",
+           "load_block", "solve_block", "BlockResult", "BLOCK_STATUS_MESSAGE"]
 
 _Spec = namedtuple("_Spec", "vec z coef shadow")
 #: vector type, shift type, alpha/beta type, uses a shadow residual
@@ -62,6 +67,7 @@ Result = namedtuple("Result", "x status iterations converged residual restart")
 _lib = None
 _lib_path = None
 _ss = None
+_block = None
 
 
 def _find_komega():
@@ -486,3 +492,131 @@ def ss_eig(g, center, radius, nmom, tol=1e-12, lib=None):
     w = weight[:, :, :neig.value].copy()
     return SSResult(eig[:neig.value].copy(), w[0, 0] if scalar else w,
                     int(status[1]))
+
+
+# ---------------------------------------------------------------------------
+# Shifted block BiCG method (libkomega_block)
+# ---------------------------------------------------------------------------
+BlockResult = namedtuple("BlockResult",
+                         "x status iterations converged residual")
+
+BLOCK_STATUS_MESSAGE = {
+    0: "converged",
+    1: "not converged within itermax",
+    2: "the Galerkin solution does not exist at this step for a shift",
+    4: "W^dagger V is singular",
+    5: "NaN or Inf",
+    6: "a block is linearly dependent",
+    7: "invalid argument, no memory, or the solver is not initialized or busy",
+}
+
+
+def load_block(path=None, lapack=None):
+    """Load libkomega_block (shifted block BiCG) and return its handle.
+
+    The libraries are looked up as in `load_ss`.
+    """
+    global _block
+    if _lib is None:
+        load()
+    lapack = lapack or os.environ.get("KOMEGA_LAPACK")
+    if lapack:
+        ctypes.CDLL(lapack, mode=ctypes.RTLD_GLOBAL)
+    path = path or os.environ.get("KOMEGA_BLOCK_LIB")
+    if not path and _lib_path:
+        d, name = os.path.split(_lib_path)
+        cand = os.path.join(d, name.replace("libkomega", "libkomega_block", 1))
+        if os.path.exists(cand):
+            path = cand
+    path = path or ctypes.util.find_library("komega_block")
+    if not path:
+        raise OSError("libkomega_block not found; set KOMEGA_BLOCK_LIB")
+    try:
+        _block = ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
+    except OSError:
+        found = None if lapack else ctypes.util.find_library("lapack")
+        if not found:
+            raise
+        ctypes.CDLL(found, mode=ctypes.RTLD_GLOBAL)
+        _block = ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
+    return _block
+
+
+def solve_block(H, B, z, left=None, shadow=None, itermax=1000,
+                threshold=1e-12, Hdag=None, lib=None):
+    """Solve ``(z_k - H) X_k = B`` for a block ``B`` (ndim, nrhs) at all shifts.
+
+    H, Hdag : matrices or callables acting on a block (ndim, nrhs);
+              ``Hdag`` defaults to the conjugate transpose of a matrix ``H``.
+    left    : (ndim, nl) projection vectors ``u_a``; default: ``B`` itself.
+    shadow  : shadow block (ndim, nrhs); default: ``B``.
+    threshold : the iteration stops when the Frobenius norm of the residual
+              block, divided by that of ``B``, is below it at all shifts.
+
+    Returns `BlockResult`: ``x[a, b, k] = u_a^dagger (z_k - H)^-1 B[:, b]``
+    (the input ``g`` of `ss_eig` when the shifts are those of `ss_points`),
+    ``status`` (3 integers, see `BLOCK_STATUS_MESSAGE` for ``status[1]``),
+    the number of iterations, ``converged`` and the relative residual norms.
+    """
+    lib = lib or _block or load_block()
+    B = np.asarray(B)
+    if B.ndim != 2:
+        raise ValueError("B must have the shape (ndim, nrhs)")
+    ndim, nrhs = B.shape
+    left = B if left is None else np.asarray(left)
+    if left.ndim != 2 or left.shape[0] != ndim:
+        raise ValueError("left must have the shape (ndim, nl)")
+    nl = left.shape[1]
+    z = np.ascontiguousarray(np.atleast_1d(z), dtype=np.complex128)
+    nz = z.size
+    for name, v in (("ndim", ndim), ("nrhs", nrhs), ("nl", nl), ("nz", nz)):
+        _ss_int(name, v)
+    if nl * nrhs * nz > _INT_MAX:
+        raise ValueError("problem too large for C int")
+    if callable(H):
+        mv = H
+        if Hdag is None:
+            raise ValueError("Hdag is needed when H is a callable")
+        mvd = Hdag if callable(Hdag) else (lambda v, a=np.asarray(Hdag): a @ v)
+    else:
+        Hm = np.asarray(H)
+        mv = lambda v: Hm @ v
+        if Hdag is None:
+            Hd = Hm.conj().T
+            mvd = lambda v: Hd @ v
+        else:
+            mvd = Hdag if callable(Hdag) else (lambda v, a=np.asarray(Hdag): a @ v)
+    Lh = np.asarray(left).conj().T
+    v2 = np.asfortranarray(B, dtype=np.complex128).copy(order="F")
+    v4 = np.asfortranarray(B if shadow is None else shadow,
+                           dtype=np.complex128).copy(order="F")
+    if v4.shape != v2.shape:
+        raise ValueError("shadow must have the shape of B")
+    v12 = np.zeros_like(v2, order="F")
+    v14 = np.zeros_like(v2, order="F")
+    x = np.zeros((nl, nrhs, nz), dtype=np.complex128, order="F")
+    r_l = np.zeros((nl, nrhs), dtype=np.complex128, order="F")
+    status = (ctypes.c_int * 3)()
+    res = np.zeros(nz)
+    lib.komega_bbicg_init(_i(ndim), _i(nrhs), _i(nl), _i(nz), _p(x), _p(z),
+                          _i(int(itermax)), ctypes.byref(ctypes.c_double(threshold)),
+                          _p(v2), _p(v4), status, None)
+    if status[1] != 0:
+        return BlockResult(x, tuple(status), 0, False, None)
+    try:
+        while True:
+            v12[...] = mv(v2)
+            v14[...] = mvd(v4)
+            r_l[...] = Lh @ v2
+            lib.komega_bbicg_update(_p(v12), _p(v2), _p(v14), _p(v4), _p(x),
+                                    _p(r_l), status)
+            if status[0] < 0:
+                break
+        if status[1] < 2:
+            lib.komega_bbicg_getresidual(_p(res))
+        else:
+            res[:] = np.nan
+        return BlockResult(x.copy(), tuple(status), abs(status[0]),
+                           status[1] == 0, res)
+    finally:
+        lib.komega_bbicg_finalize()

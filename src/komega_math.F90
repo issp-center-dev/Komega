@@ -69,6 +69,12 @@ MODULE komega_math
        INTEGER        incx,incy,n
      END SUBROUTINE zaxpy
      !
+     SUBROUTINE zgemm(transa,transb,m,n,k,alpha,a,lda,b,ldb,beta,c,ldc)
+       CHARACTER(1) transa,transb
+       INTEGER        m,n,k,lda,ldb,ldc
+       COMPLEX(8) alpha,beta,a(lda,*),b(ldb,*),c(ldc,*)
+     END SUBROUTINE zgemm
+     !
   END INTERFACE
   !
   !> .TRUE. if a scalar is finite
@@ -187,6 +193,43 @@ FUNCTION zdotuMPI(n,zx,zy) RESULT(prod)
 #endif
   !
 END FUNCTION zdotuMPI
+!>
+!! All the inner products between two sets of vectors with one MPI allreduce:
+!! prod(i,j) = zx(:,i)^* . zy(:,j) (i = 1, ..., m; j = 1, ..., k).
+!! Used by the block solver (libkomega_block).
+!!
+SUBROUTINE zgramMPI(n,m,k,zx,zy,prod)
+  !
+#if defined(__MPI)
+  USE mpi
+  USE komega_parameter, ONLY : comm, lmpi
+#endif
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: n, m, k
+  COMPLEX(8),INTENT(IN) :: zx(MAX(1,n),*), zy(MAX(1,n),*)
+  COMPLEX(8),INTENT(OUT) :: prod(m,k)
+  !
+#if defined(__MPI)
+  INTEGER :: ierr
+  COMPLEX(8) :: local_prod(m,k)
+#endif
+  !
+  IF(m < 1 .OR. k < 1) RETURN
+  !
+  CALL zgemm('C', 'N', m, k, n, CMPLX(1d0, 0d0, KIND(0d0)), zx, MAX(1,n), &
+  &          zy, MAX(1,n), CMPLX(0d0, 0d0, KIND(0d0)), prod, m)
+  !
+#if defined(__MPI)
+  IF(lmpi) THEN
+     local_prod(1:m,1:k) = prod(1:m,1:k)
+     CALL MPI_Allreduce(local_prod, prod, m*k, &
+     &                  MPI_DOUBLE_COMPLEX, MPI_SUM, comm, ierr)
+  END IF
+#endif
+  !
+END SUBROUTINE zgramMPI
 !
 ! MAXVAL with MPI allreduce (for real(8))
 !

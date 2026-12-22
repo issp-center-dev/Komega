@@ -63,6 +63,10 @@ C/C++用のヘッダファイル (``komega.h``, ``komega_wrap.h``) とFortranの
 これらを使うプログラムは ``-lkomega_ss -lkomega`` に続けてLAPACKとBLASをリンクする.
 ソルバーのみを使うプログラムのリンク方法は従来通りである.
 
+Shifted block BiCG法( :ref:`block` )も同様に, LAPACKを必要とする別のライブラリ ``libkomega_block`` に入っている.
+``-lkomega_block -lkomega`` に続けてLAPACKとBLASをリンクする
+(両方を使う場合は ``-lkomega_block -lkomega_ss -lkomega``).
+
 .. _configoption:
 
 configureのオプション

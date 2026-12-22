@@ -77,6 +77,23 @@ if `out.rank == nl * nmom`, increase it. For degenerate eigenvalues pass
 `g[a, b, j]` of shape `(nl, nl, nq)` built from `nl` right-hand sides (see
 `TestSakuraiSugiura` in `test_komega.py`).
 
+### Several right-hand sides at once (shifted block BiCG)
+
+`komega.solve_block` calls the solver of `libkomega_block`:
+
+```python
+z = komega.ss_points(48, center, radius)
+out = komega.solve_block(H, B, z, threshold=1e-13)  # B: (ndim, nrhs)
+print(out.status, out.iterations, out.residual)     # residual: relative to |B|
+ss = komega.ss_eig(out.x, center, radius, 8)        # out.x: (nl, nrhs, nz)
+```
+
+`out.x[a, b, k] = u_a^† (z_k - H)^{-1} B[:, b]` with `u = left` (default `B`).
+With `nrhs` right-hand sides an eigenvalue of multiplicity up to `nrhs` is
+returned that many times by `ss_eig`. `out.status[1]` is 0 when converged;
+6 means that the block became linearly dependent (the solver has no
+deflation; see `BLOCK_STATUS_MESSAGE` and the manual).
+
 ### Finding the shared libraries
 
 * `KOMEGA_LIB`: path of `libkomega.so` (default: `../src/.libs/` of the build
@@ -89,6 +106,10 @@ if `out.rank == nl * nmom`, increase it. For degenerate eigenvalues pass
   and `KOMEGA_LAPACK`: path of the LAPACK shared library. Both are used only
   by `ss_points` / `ss_eig` and loaded at their first call; LAPACK is looked up
   by itself when the libraries loaded so far do not contain it (OpenBLAS does).
+
+* `KOMEGA_BLOCK_LIB`: path of `libkomega_block.so` (default: next to
+  `libkomega`); needs LAPACK like `libkomega_ss` and is loaded at the first
+  call of `solve_block`.
 
 The wrapper passes no MPI communicator, i.e. it uses the library serially.
 

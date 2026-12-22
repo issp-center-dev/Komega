@@ -268,3 +268,77 @@ end do :math:`j`
 すべての求積点での線形方程式はシフトクリロフ部分空間法で同時に解かれるので,
 行列ベクトル積の回数は(最も収束の遅いシフト点についての)線形方程式1本分であり,
 求積点ごとに加わるのはスカラーと射影ベクトルの演算だけである.
+
+.. _blockalgorithm:
+
+Shifted block BiCG法
+--------------------
+
+:math:`s` 本の右辺ベクトルからなるブロック :math:`B` に対して,
+``komega_bbicg_*`` ( :ref:`block` )はブロックBiCG法のブロックLanczos形式を用いる.
+ブロック :math:`V_k`, :math:`W_k` (それぞれ :math:`s` 本の正規直交な列からなる)を,
+:math:`B = V_1 C_1` と影のブロック :math:`{\tilde B} = W_1 {\tilde C}_1` から出発して
+
+.. math::
+
+   {\hat H} V_k &= V_{k-1} B_k + V_k A_k + V_{k+1} C_{k+1},
+
+   {\hat H}^\dagger W_k &= W_{k-1} {\tilde B}_k + W_k {\tilde A}_k + W_{k+1} {\tilde C}_{k+1}
+
+により生成する.
+:math:`\delta_k = W_k^\dagger V_k` として, :math:`s \times s` の係数を
+
+.. math::
+
+   A_k = \delta_k^{-1} W_k^\dagger {\hat H} V_k, \quad
+   {\tilde A}_k = \delta_k^{-\dagger} (W_k^\dagger {\hat H} V_k)^\dagger, \quad
+   B_k = \delta_{k-1}^{-1} {\tilde C}_k^\dagger \delta_k, \quad
+   {\tilde B}_k = \delta_{k-1}^{-\dagger} C_k^\dagger \delta_k^\dagger
+
+ととると, ブロックは双直交になる(:math:`i \ne j` に対して :math:`W_i^\dagger V_j = 0`).
+:math:`V_{k+1} C_{k+1}` は
+:math:`{\hat H} V_k - V_k A_k - V_{k-1} B_k` のQR分解である
+(再直交化付きのGram-Schmidt法による. :math:`W_{k+1} {\tilde C}_{k+1}` も同様).
+プログラムでは, このブロックを :math:`W_k` と :math:`W_{k-1}` に対してもう一度直交化し,
+その補正を :math:`A_k` と :math:`B_k` に加えている
+(これを行わないと, :math:`\delta_k` の条件が良くないときに残差が減少しなくなることがある).
+:math:`k-1` より前のブロックは保存しない.
+
+これらのブロックはシフトに依存しない. 各シフト :math:`z` について,
+:math:`k` 個のブロックからなるブロックKrylov部分空間内の近似解は
+
+.. math::
+
+   X_k(z) = (V_1, \ldots, V_k) (z - T_k)^{-1} E_1 C_1
+
+である. ここで :math:`T_k` は :math:`A_j`, :math:`B_j`, :math:`C_j` からなるブロック3重対角行列,
+:math:`E_1` は単位行列の最初の :math:`s` 列である
+(残差は :math:`W_1, \ldots, W_k` に直交する).
+計算するのはベクトル :math:`{\boldsymbol u}_a` への射影 :math:`x(z) = U^\dagger X(z)` だけであり,
+:math:`z - T_k` のブロックLU分解を通して次のように求める.
+
+.. math::
+
+   u_k &= z - A_k - C_k u_{k-1}^{-1} B_k \qquad (u_1 = z - A_1),
+
+   d_k &= (U^\dagger V_k + d_{k-1} B_k) u_k^{-1} \qquad (d_0 = 0),
+
+   x_k &= x_{k-1} + d_k g_k \qquad (g_1 = C_1),
+
+   g_{k+1} &= C_{k+1} u_k^{-1} g_k .
+
+残差は :math:`B - (z - {\hat H}) X_k(z) = V_{k+1} g_{k+1}` であり,
+そのフロベニウスノルムは :math:`s \times s` 行列 :math:`g_{k+1}` のそれに等しい.
+この関係は :math:`V_k` の漸化式だけから導かれ, 双直交性には依らない.
+各シフトで必要なのは :math:`s \times s` および :math:`n_l \times s` の行列の演算だけであり,
+シード方程式もシードスイッチもない.
+:math:`s = 1` のとき, 反復解はShifted BiCG法のものと一致する.
+
+この定式化のエルミート正定値の場合が,
+S. Birk and A. Frommer, arXiv:1205.0359 のブロックLanczos法に基づく方法である.
+非エルミート行列に対するブロックLanczos過程は,
+R. W. Freund and M. Malhotra, Linear Algebra Appl. **254**, 119 (1997) のブロックQMR法で使われているものであるが,
+そこではさらに線形従属な列の除去(デフレーション)とlook-aheadが行われる.
+本ライブラリではどちらも行わない. 収束前にブロックが線形従属になった場合,
+および :math:`\delta_k` または :math:`u_k` が厳密に特異な場合には, ステータスコードを返して反復を終了する
+( :ref:`block` 参照).

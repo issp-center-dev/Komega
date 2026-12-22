@@ -168,6 +168,61 @@ void komega_ss_eig(int *nq, int *nl, double _Complex *center, double *radius,
                    double _Complex *g, int *nmom, double *tol, int *neig,
                    double _Complex *eig, double _Complex *weight, int *status);
 
+/* Shifted block BiCG method: (z[k] - H) X_k = B for a block B of nrhs
+ * right-hand sides at all the shifts, with one block Krylov subspace.
+ * These routines are in libkomega_block (link it in addition to libkomega;
+ * it needs LAPACK). As for the other solvers, only one solve can be active
+ * at a time, of any solver of the library.
+ *
+ * The arrays are stored column by column: v[i + ndim*b] is the component i
+ * of the vector b of a block, x[a + nl*(b + nrhs*k)] =
+ * u_a^dagger (z[k] - H)^{-1} B_b is the projected solution, which is the
+ * input g of komega_ss_eig when nl = nrhs and z are the points of
+ * komega_ss_points.
+ *
+ * komega_bbicg_init:
+ *   v2 : the right-hand sides B on input; an orthonormal basis V_1 of their
+ *     span on output. v4 : the shadow block on input (any block of full
+ *     rank, usually a copy of B); W_1 on output.
+ *   itermax : maximum number of iterations (0: no limit).
+ *   threshold : the iteration stops when the Frobenius norm of the residual
+ *     block divided by that of B is not larger than it at all the shifts
+ *     (relative, unlike the threshold of the other solvers).
+ *   comm : communicator (Fortran handle) or NULL.
+ *   status[0] : 0, or -1 if the solver could not be initialized;
+ *   status[1] : 0 success, 5 NaN or Inf in v2 or v4, 6 the columns of v2 or
+ *     of v4 are linearly dependent (or zero), 7 invalid argument, a solve
+ *     is already active, or no memory. Nothing stays allocated when it is
+ *     not 0, and with 7 x, v2 and v4 are not touched.
+ * komega_bbicg_update: one iteration. On input v2 = V_k and v4 = W_k (as
+ *   left by init or by the previous call), v12 = H V_k, v14 = H^dagger W_k,
+ *   r_l[a + nl*b] = u_a^dagger V_k(:,b). On output v2 = V_{k+1},
+ *   v4 = W_{k+1}; v12 and v14 are work space.
+ *   status[0] : iteration count, negative if the iteration should stop;
+ *   status[1] : 0 converged (when status[0] < 0) or going on, 1 itermax
+ *     reached, 2 the Galerkin solution does not exist at this step for the
+ *     shift status[2] (exactly singular block), 4 W_k^dagger V_k is exactly
+ *     singular, 5 NaN or Inf, 6 a block became linearly dependent, at the
+ *     level of the rounding errors, before convergence (there is no
+ *     deflation), 7 not initialized;
+ *   status[2] : the shift with the largest residual, or the shift concerned
+ *     by a failure (from 1; 0 if none).
+ *   With the codes 2, 4 and 7, and with 5 when it is found before the
+ *   solution is updated, x, v2 and v4 are not changed. After a code >= 2
+ *   every further call returns the same code.
+ * komega_bbicg_getresidual: res[k] = Frobenius norm of B - (z[k] - H) X_k
+ *   divided by that of B.
+ * komega_bbicg_finalize: releases the solver (can be called in any state).
+ */
+void komega_bbicg_init(int *ndim, int *nrhs, int *nl, int *nz, double _Complex *x,
+                       double _Complex *z, int *itermax, double *threshold,
+                       double _Complex *v2, double _Complex *v4, int *status, int *comm);
+void komega_bbicg_update(double _Complex *v12, double _Complex *v2, double _Complex *v14,
+                         double _Complex *v4, double _Complex *x, double _Complex *r_l,
+                         int *status);
+void komega_bbicg_getresidual(double *res);
+void komega_bbicg_finalize();
+
 #ifdef __cplusplus
 } // extern "C"
 #endif

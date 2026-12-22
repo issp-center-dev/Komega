@@ -313,6 +313,127 @@ exactの値は鎖模型の解析解 :math:`E_k = -2 t \cos[k \pi / (N + 1)]` で
 ``g[a + nl*(b + nl*j)]``
 :math:`= {\boldsymbol u}_a^\dagger (z_j - {\hat H})^{-1} {\boldsymbol v}_b` として格納する.
 詳細は :ref:`ss` を参照.
+Shifted block BiCG法を使えば, すべての右辺ベクトルについて1回の実行で済む.
+次節を参照.
+
+.. _tutorialblock:
+
+ブロックソルバーによる縮退した固有値 (C)
+----------------------------------------
+
+``example/c/eigen_block.c`` (同じディレクトリにインストールされる)は,
+120サイトのリングの2つのサイト :math:`i_0`, :math:`i_1` についての :math:`2 \times 2` 行列
+
+.. math::
+
+   G_{ab}(z) = \langle i_a | (z - {\hat H})^{-1} | i_b \rangle
+
+を, 円周上の求積点で, Shifted block BiCG法
+(``libkomega_block``; :ref:`block`, :ref:`blockalgorithm`)の1回の実行で計算し,
+``nl = 2`` として ``komega_ss_eig`` に渡す例である.
+リングの固有値 :math:`E_k = -2 \cos(2 \pi k / N)` は2重に縮退している
+(:math:`k` と :math:`N - k`).
+右辺ベクトルが1つの場合にはそれぞれの対は1回しか現れない(前節参照)が,
+2つの右辺ベクトルを使うと両方が得られる.
+
+ビルドと実行
+~~~~~~~~~~~~
+
+.. code-block:: bash
+
+   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas LAPACK_LIBS= run_block
+
+リンクの指定は ``-lkomega_block -lkomega_ss -lkomega $(LAPACK_LIBS) $(BLAS_LIBS)`` である
+(``libkomega_block`` は ``libkomega_ss`` と同様にLAPACKを必要とする).
+ライブラリのビルドディレクトリでの ``make check`` でも, この例がビルド・実行される.
+
+出力は次のようになる.
+
+.. code-block:: none
+
+   1. G (2 x 2) at 128 points on the circle: status 0, 60 iterations, max relative residual 1.5e-15
+   2. komega_ss_eig: status 0, 8 eigenvalues inside, rank 12 of 32
+
+   #     E (copy 1)     E (copy 2)     E (exact)   sum of weights(0,1)   exact
+     0.3128689301   0.3128689301   0.3128689301   1.485011e-02   1.485011e-02
+     0.4158233816   0.4158233816   0.4158233816   1.657536e-02   1.657536e-02
+     0.5176380902   0.5176380902   0.5176380902   1.609876e-02   1.609876e-02
+     0.6180339887   0.6180339887   0.6180339887   1.348362e-02   1.348362e-02
+   max |E - E_exact| = 2.00e-13, max |sum of weights - exact| = 6.48e-16
+   OK
+
+円 :math:`|z - 0.4667| < 0.2` の内側の固有値がそれぞれ2回ずつ現れる.
+縮退した固有値の固有ベクトルは一意ではないので, 2つの重みも一意ではない.
+その和は対への射影演算子
+:math:`(2 / N) \cos[2 \pi k (i_a - i_b) / N]` であり, 最後の2列でこれを比較している.
+最後の数桁はコンパイラやライブラリに依存する.
+
+Step 1: 行列とブロックの積
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/eigen_block.c
+   :language: c
+   :start-after: [model]
+   :end-before: [model-end]
+
+ソルバーが必要とするのは, ``NRHS`` 本のベクトルを順に並べたブロックと :math:`{\hat H}` の積である.
+
+Step 2: 初期化
+~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/eigen_block.c
+   :language: c
+   :start-after: [points]
+   :end-before: [points-end]
+
+.. literalinclude:: ../../../example/c/eigen_block.c
+   :language: c
+   :start-after: [init]
+   :end-before: [init-end]
+
+右辺ベクトルを ``v2`` に, 影のブロックを ``v4`` に入れて渡す.
+``komega_bbicg_init`` はこれらを正規直交基底で置き換える.
+他のソルバーの ``*_init`` と異なり, 失敗は ``status`` で報告される.
+右辺ベクトルが線形従属であれば ``status[1]`` は ``6`` になる.
+収束判定のしきい値は :math:`B` のノルムに対する相対値である.
+
+Step 3: ループ
+~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/eigen_block.c
+   :language: c
+   :start-after: [loop]
+   :end-before: [loop-end]
+
+ループは, ベクトルをブロックに置き換えたShifted BiCG法のものである.
+2つの積と, 現在のブロック ``v2`` の射影ベクトル(ここでは同じ2つのサイト)への射影 ``r_l`` を計算し,
+``komega_bbicg_update`` を呼ぶ.
+``status[0]`` が負になったら反復を終了する.
+
+.. literalinclude:: ../../../example/c/eigen_block.c
+   :language: c
+   :start-after: [finish]
+   :end-before: [finish-end]
+
+``status[1]`` を必ず調べること. ``0`` が収束を表す.
+``6`` は収束前にブロックが線形従属になったことを表し,
+このソルバーでは扱えない(デフレーションを行わないため). :ref:`block` の注意を参照.
+``komega_bbicg_getresidual`` は各シフトでの相対残差ノルムを返す.
+
+Step 4: 固有値
+~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/eigen_block.c
+   :language: c
+   :start-after: [eig]
+   :end-before: [eig-end]
+
+``nl = nrhs`` のとき, 射影された解の配列は ``komega_ss_eig`` の引数 ``g`` と同じ並びになる.
+``NQ`` と ``NMOM`` の選び方は前節の通りである. Hankel行列の大きさは ``nl*nmom`` である.
+
+この小さな行列はテスト用の問題であり, 実軸に近い点は全空間
+(120次元, 2本のベクトルで60反復)を使い切って初めて収束する.
+大きな行列では, 反復はそれよりずっと前に終了する.
 
 Pythonからライブラリを試す
 --------------------------
@@ -340,6 +461,8 @@ Python 3とNumPy, および共有ライブラリ(``libkomega.so``)が必要で�
    new = komega.recalc("cocg", res.restart, np.array([1.5 + 0.1j]), nl=n)
 
 第1引数で解法を選ぶ: ``"cg_r"``, ``"cg_c"``, ``"cocg"``, ``"bicg"``.
+``komega.solve_block(H, B, z)`` は右辺ベクトルのブロック ``B`` に対してShifted block BiCG法を呼び出し,
+``komega.ss_points`` / ``komega.ss_eig`` は櫻井・杉浦法のルーチンを呼び出す.
 ライブラリの場所は環境変数
 ``KOMEGA_LIB`` (``libkomega.so``)および ``KOMEGA_BLAS`` で指定できる.
 
