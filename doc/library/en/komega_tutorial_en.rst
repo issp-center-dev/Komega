@@ -40,6 +40,7 @@ With an installed library:
    $ cd work
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas run
 
+``BLAS_LIBS`` is the BLAS library of your system (the default of this ``Makefile`` is ``-lblas``).
 The object file is compiled with the C compiler and linked with the Fortran compiler
 which was used for the library, because it adds the Fortran run-time libraries.
 ``gfortran`` and ``-fopenmp`` are only the defaults of this ``Makefile``:
@@ -149,7 +150,9 @@ Always test the returned code.
 typically in the vectors returned by the callback functions;
 the breakdown codes (``KOMEGA_ALPHA_DIVERGED``, ``KOMEGA_PI_SEED_ZERO``, ``KOMEGA_SHADOW_ORTHOGONAL``)
 mean that the iteration cannot be continued with this right-hand side vector.
-``state`` is updated only for ``KOMEGA_CONVERGED`` and ``KOMEGA_ITERMAX``.
+``state`` is updated only for ``KOMEGA_CONVERGED`` and ``KOMEGA_ITERMAX``;
+otherwise it is left as it was.
+At the end, the program releases the restart data with ``komega_bicg_state_free(&state)``.
 
 Trying the library from Python
 ------------------------------

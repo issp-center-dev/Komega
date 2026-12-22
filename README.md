@@ -45,7 +45,7 @@ This package provides the solver library based on Shifted-Krylov subspace method
      * `from_file/`: Sample files to input both Hamiltonian and the right-hand side initial vector
      * `chain_real/`, `chain_complex/`: Small `from_file`-type samples (12 sites) used by `make check`; see `python/README.md`
  * `example/c/`: An example C program using the library (see the tutorial in the library manual)
- * `doc/`: The documents directory (only japanese, english version will be provided from ver.1.0)
+ * `doc/`: The documents directory (Japanese and English)
    * `index.html` : Top page for documents
    * `library/`: Directory for the document of the librariy
    * `software/`: Directory for the document of the sample program
@@ -62,8 +62,8 @@ The simplest procedure is as follows:
    the library will be stored.
  * The following objects are generated in the directory specified by `install_dir`.
    * In `install_dir/lib/`: Static and shared libraries.
-   * In `install_dir/include/`: Header file for C/C++.
-   * `install_dir/bin/Shiftk.out`: Sample program
+   * In `install_dir/include/`: Header files for C/C++ (`komega.h`, `komega_wrap.h`) and Fortran module files.
+   * `install_dir/bin/ShiftK.out`: Sample program
    * In `install_dir/share/komega/sample/`: Sample inputs for the sample program (`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`)
    * In `install_dir/share/komega/example/`: The example program using the library
 
@@ -74,7 +74,8 @@ For more details, please see the manual.
  * Change the directory to `app/sample/denovo/` or `app/sample/from_file/`.
    With an installed package, copy the directory of the same name under
    `install_dir/share/komega/sample/` to a writable place and use the copy.
- * Type the command `$ install_dir/bin/ShiftK.out namelist.def`.
+ * Type the command `$ install_dir/bin/ShiftK.out namelist.def`
+   (add `install_dir/lib` to the environment variable `LD_LIBRARY_PATH` beforehand).
  * When the software works well, the files such as `dynamicalG.dat` will be generated.
  * The details of the file format of `namelist.def` is written in the manual.
 
@@ -93,6 +94,9 @@ $ gfortran myprog.f90 -L install_dir/lib -lkomega -lblas -I install_dir/include
 $ gcc myprog.c -L install_dir/lib -lkomega -lblas -I install_dir/include
 ```
 etc.
+When the static library is used from C/C++, link with the Fortran compiler
+(e.g. `gcc -c myprog.c -I install_dir/include; gfortran myprog.o -L install_dir/lib -lkomega -lblas -fopenmp`),
+which adds the Fortran and OpenMP run-time libraries.
 
 Add the `install_dir/lib` directry to the environment
 variable `LD_LIBRARY_PATH` to execute the file with dynamic link.
@@ -103,8 +107,8 @@ variable `LD_LIBRARY_PATH` to execute the file with dynamic link.
  * Type the command `$ ./solve_cc.x < complex_freq.in`.
  * The program is normally finished when Residual vector becomes sufficiently small. 
  * You can check other programs (`solve_rc.x`, `solve_cr.x`, `solve_rr.x`) in a similar way.
-   For `solve_cr.x` and `solve_rr.x, please use `real_freq.in` as an input file.
- * The parameters in `krylov.in`(you can modify the file name freely) are as follows
+   For `solve_cr.x` and `solve_rr.x`, please use `real_freq.in` as an input file.
+ * The parameters in `complex_freq.in`(you can modify the file name freely) are as follows
    * `ndim`: The dimeinsion of the psuedo Hamiltonian
    * `nl`: This parameter is used to test the projection.
      The vectors are calculated from the target vector up to `nl(<=ndim)`th vector.

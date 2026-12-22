@@ -39,6 +39,7 @@ Shifted BiCG法(``komega_wrap.h`` が対象とする解法)にはそれを与え
    $ cd work
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas run
 
+``BLAS_LIBS`` には使用する環境のBLASライブラリを指定する(この ``Makefile`` のデフォルトは ``-lblas``).
 オブジェクトファイルはCコンパイラでコンパイルし,
 リンクはライブラリのビルドに使ったFortranコンパイラで行う
 (Fortranのランタイムライブラリが追加されるため).
@@ -148,7 +149,9 @@ Cコンパイラは ``CC=...`` で指定する.
 多くの場合コールバック関数が返したベクトルに原因がある.
 破綻を表すコード(``KOMEGA_ALPHA_DIVERGED``, ``KOMEGA_PI_SEED_ZERO``, ``KOMEGA_SHADOW_ORTHOGONAL``)
 は, この右辺ベクトルでは反復を続けられないことを表す.
-``state`` が更新されるのは ``KOMEGA_CONVERGED`` と ``KOMEGA_ITERMAX`` の場合だけである.
+``state`` が更新されるのは ``KOMEGA_CONVERGED`` と ``KOMEGA_ITERMAX`` の場合だけであり,
+それ以外の場合は元のまま残される.
+プログラムの最後では ``komega_bicg_state_free(&state)`` でリスタート用のデータを解放している.
 
 Pythonからライブラリを試す
 --------------------------

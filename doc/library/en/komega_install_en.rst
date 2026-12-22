@@ -14,7 +14,7 @@ Then, this script checks the compiler and the libraries required for the install
 and creates Makefiles.
 ``install_dir`` indicates the full path of the directory where the library is installed
 (you should replace it according to your case).
-If none is specified, ``/use/local/`` is chosen for storing libraries
+If none is specified, ``/usr/local/`` is chosen for storing libraries
 by ``make install``  (Therefore, if one is not the admin, ``install_dir`` must be specified to
 the different directory).
 ``configure`` has many options, and they are used according to the environment etc.
@@ -45,6 +45,8 @@ Then please type
    $ make install
 
 to store libraries and the sample program to ``install_dir/lib`` and ``install_dir/bin``, respectively.
+The header files for C/C++ (``komega.h``, ``komega_wrap.h``) and the Fortran module files
+are stored in ``install_dir/include``.
 The sample inputs of the sample program (the directories in ``app/sample``: ``denovo``, ``from_file``, ``chain_real`` and ``chain_complex``)
 are stored to ``install_dir/share/komega/sample``,
 and the example program of :ref:`tutorial` to ``install_dir/share/komega/example``.
@@ -73,9 +75,9 @@ They can be specified at once. E.g.
 All options and variables have default values.
 We show a part of them as follows:
 
-``---prefix``
+``--prefix``
 
-   Default: ``---prefix=/usr/local/``.
+   Default: ``--prefix=/usr/local/``.
    Specify the directory where the library etc. are installed.
 
 ``--with-mpi``

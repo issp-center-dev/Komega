@@ -155,6 +155,9 @@ def check_dir(d, tol):
         print("FAIL: %d frequencies in dynamicalG.dat, %d expected from namelist.def"
               % (out.shape[0], z.size))
         return 1
+    if not np.all(np.isfinite(out[:, :4])):
+        print("FAIL: NaN or Inf in dynamicalG.dat")
+        return 1
     zerr = np.abs(out[:, 0] + 1j * out[:, 1] - z).max()
     if zerr > 1e-4 * max(1.0, np.abs(z).max()):
         print("FAIL: frequency grid of dynamicalG.dat differs from namelist.def "
@@ -164,7 +167,8 @@ def check_dir(d, tol):
     ref = reference(H, b, z)
     err = np.abs(g - ref).max()
     scale = max(1.0, np.abs(ref).max())
-    ok = err <= tol * scale           # the file has 5 significant digits
+    # the file has 5 significant digits; a NaN error must not pass
+    ok = bool(np.isfinite(err) and err <= tol * scale)
     print("%s: ndim=%d nomega=%d max|G - G_ref| = %.3e (tolerance %.1e)"
           % ("PASS" if ok else "FAIL", b.size, z.size, err, tol * scale))
     return 0 if ok else 1

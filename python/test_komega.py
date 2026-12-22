@@ -469,6 +469,43 @@ class TestNonFinite(unittest.TestCase):
                 self.assertFalse(res.converged)
 
 
+class TestShiftkToolCheck(unittest.TestCase):
+    """shiftk_tool.check_dir must not pass on NaN in dynamicalG.dat."""
+
+    def _sample(self, tmp, spoil=None):
+        import argparse
+        import contextlib
+        import io
+        import shiftk_tool as st
+        d = os.path.join(tmp, "s")
+        with contextlib.redirect_stdout(io.StringIO()):
+            st.generate(argparse.Namespace(dir=d, ndim=6, kind="complex", seed=1, nomega=5,
+                                           omegamin=-2.0, omegamax=2.0, eta=0.2))
+        nml = st.read_namelist(os.path.join(d, "namelist.def"))
+        H = st.read_hamiltonian(os.path.join(d, nml["inham"].strip("\"'")))
+        b = st.read_vector(os.path.join(d, nml["invec"].strip("\"'")))
+        z = st.frequencies(nml)
+        g = st.reference(H, b, z)
+        out = np.column_stack([z.real, z.imag, g.real, g.imag])
+        if spoil is not None:
+            out[:, spoil] = np.nan
+        os.makedirs(os.path.join(d, "output"), exist_ok=True)
+        np.savetxt(os.path.join(d, "output", "dynamicalG.dat"), out)
+        with contextlib.redirect_stdout(io.StringIO()):
+            return st.check_dir(d, 1e-4)
+
+    def test_exact_output_passes(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self._sample(tmp), 0)
+
+    def test_nan_columns_fail(self):
+        import tempfile
+        for cols in ([0, 1], [0], [2], [3]):
+            with self.subTest(columns=cols), tempfile.TemporaryDirectory() as tmp:
+                self.assertEqual(self._sample(tmp, spoil=cols), 1)
+
+
 class TestRestartBounds(unittest.TestCase):
 
     def test_itermax_below_saved_iterations(self):

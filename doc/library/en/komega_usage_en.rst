@@ -223,7 +223,8 @@ Parameters
 
       First component(``status(1)``)
       
-         If the solution is converged or a breakdown occurs,
+         If the iteration has to stop
+         (the solution is converged, ``itermax`` is reached, a breakdown occurs, or NaN/Inf appears),
          the current total number of iteration with the minus sign is returned.
          In other cases, this routine returns the current total number of iteration.
          The calculation is continuable only when ``status(1)`` is the positive value;
@@ -233,14 +234,14 @@ Parameters
       
          ``1`` is returned if ``itermax`` is set as a finite value and the
          convergence condition is not satisfied at the ``itermax``\ -th iteration.
-         ``2`` is returned if :math:`\alpha` diverges.
          ``3`` is returned if :math:`\pi_{\rm seed}` becomes 0.
-         In the case of ``COCG_restart`` or ``BiCG_restart``,
-         ``4`` is returned if the residual vector and the shadow residual vector are orthogonal.
          ``5`` is returned if NaN or Inf is found in the saved data or appears while they are replayed.
          In other cases, ``0`` is returned.
+         (``2`` and ``4`` of :ref:`update` are not returned by this routine,
+         which only replays the saved coefficients.)
          If ``itermax`` is positive and smaller than ``iter_old``, the limit of the iterations
-         is regarded as ``iter_old``; that is, ``1`` is returned unless the calculation is converged.
+         is regarded as ``iter_old``; that is, ``1`` is returned unless the calculation is converged
+         (or ``5`` applies).
 
       Third component(``status(3)``)
       
@@ -396,7 +397,8 @@ Parameters
 
       First component (``status(1)``)
       
-         If the solution is converged or a breakdown occurs,
+         If the iteration has to stop
+         (the solution is converged, ``itermax`` is reached, a breakdown occurs, or NaN/Inf appears),
          the current total number of iteration with the minus sign is returned.
          In other cases,
          this routine returns the current total number of iteration.
@@ -851,9 +853,31 @@ the user supplies the matrix-vector products as callback functions.
 
    komega_bicg_state_free(&state);
 
--  ``komega_bicg_solve`` returns the projected solutions in
+-  Arguments: ``z`` is ``double _Complex[nz]``, ``rhs`` is ``double _Complex[ndim]``,
+   ``x`` is ``double _Complex[nl * nz]`` and ``residual`` is ``double[nz]``
+   (the 2-norm of the residual vector at each shift).
+   ``komega_bicg_solve`` returns the projected solutions in
    ``x[i + nl * k]`` (``i``: component, ``k``: shift).
-   ``state``, ``residual`` and ``iter`` can be ``NULL`` when they are not needed.
+   ``state``, ``residual`` and ``iter`` can be ``NULL`` when they are not needed
+   (``residual`` also in ``komega_bicg_recalc``).
+
+-  ``komega_bicg_solve`` starts a new run from ``rhs`` when ``state`` is ``NULL`` or empty
+   (initialized with ``= {0}``, or after ``komega_bicg_state_free``).
+   When ``state`` holds the data of a previous call, that run is continued:
+   ``rhs`` is not used, ``ndim``, ``nl`` and the projection must be those of the saved run,
+   and ``x`` is recomputed from the saved data before the iteration goes on.
+   ``p.itermax`` (at least 1) is the number of iterations of one call, and
+   ``iter`` returns the total number including those of the previous calls.
+   Call ``komega_bicg_state_free`` before using the same ``state`` for another problem,
+   and when the data are no longer needed.
+
+-  ``komega_bicg_recalc`` uses ``ndim``, ``nl``, ``nz``, ``z``, ``threshold`` and the communicator
+   of the problem description; the callbacks and ``itermax`` are not used.
+
+-  The interface uses the C99 type ``double _Complex``.
+   In C++ this type is an extension of the compiler (GCC and Clang provide it);
+   an array of ``std::complex<double>`` has the same layout
+   and can be passed with ``reinterpret_cast<double _Complex *>``.
 
 -  The returned value is one of the following.
    ``komega_status_message`` gives the corresponding message.
