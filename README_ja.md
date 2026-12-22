@@ -46,6 +46,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
      * `denovo/`: ハミルトニアンや右辺ベクトルの入力ファイルを用いない場合の例
      * `from_file/`: ハミルトニアンや右辺ベクトルの入力ファイルを用いる場合の例
      * `chain_real/`, `chain_complex/`: `make check`で使われる小規模な(12サイト)`from_file`型の例. `python/README.md`を参照
+ * `example/c/`: ライブラリを使うCプログラムの例(ライブラリのマニュアルのチュートリアルを参照)
  * `doc/`: ドキュメント用ディレクトリ
    * `index.html` : ドキュメントのトップページ
    * `library/`: ライブラリのドキュメントのディレクトリ
@@ -66,6 +67,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
    * `install_dir/include/komega.h`: C/C++用ヘッダーファイル
    * `install_dir/bin/Shiftk.out`: ミニアプリ
    * `install_dir/share/komega/sample/`: ミニアプリのサンプル入力(`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`)
+   * `install_dir/share/komega/example/`: ライブラリを使うプログラムの例
 
 詳しくはマニュアルを参照のこと.
 

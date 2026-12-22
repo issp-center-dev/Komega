@@ -34,7 +34,7 @@
 #      compiled with -fcheck=all and required to run to completion.
 #
 #   3. The C convenience layer komega_wrap.h (test_wrap.c), compared with a
-#      direct solution.
+#      direct solution, and the example program example/c/green_chain.c.
 #
 #   4. Optional Python tests of the C interface and of the ShiftK.out sample
 #      program (see the section below; skipped without python3 + numpy).
@@ -211,6 +211,28 @@ else
   fail=1
 fi
 rm -f test_wrap.o test_wrap.x test_wrap_build.log
+
+# The example program of the tutorial (example/c/green_chain.c). It checks its
+# own results against a direct solution and exits non-zero on a mismatch.
+exdir="${srcdir}/../example/c"
+if ${CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/green_chain.c" \
+     -o green_chain.o >green_chain_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o green_chain.x \
+     green_chain.o "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
+     -lm >>green_chain_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./green_chain.x 2>&1); then
+    note "PASS example/c/green_chain: $(printf '%s\n' "${out}" | grep 'recalc')"
+  else
+    note "FAIL example/c/green_chain"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL example/c/green_chain: build failed"
+  cat green_chain_build.log
+  fail=1
+fi
+rm -f green_chain.o green_chain.x green_chain_build.log
 
 # 4. Python tests (optional): the C interface driven through ctypes and compared
 # with dense direct solves (python/test_komega.py), and the ShiftK.out sample

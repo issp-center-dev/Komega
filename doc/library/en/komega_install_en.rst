@@ -46,7 +46,8 @@ Then please type
 
 to store libraries and the sample program to ``install_dir/lib`` and ``install_dir/bin``, respectively.
 The sample inputs of the sample program (the directories in ``app/sample``: ``denovo``, ``from_file``, ``chain_real`` and ``chain_complex``)
-are stored to ``install_dir/share/komega/sample``.
+are stored to ``install_dir/share/komega/sample``,
+and the example program of :ref:`tutorial` to ``install_dir/share/komega/example``.
 Although one can use libraries and the sample program without ``make install``,
 they are a little different to the installed one.
 
