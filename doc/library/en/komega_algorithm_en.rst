@@ -329,14 +329,31 @@ where :math:`y_j` is the last element of :math:`{\boldsymbol y}`. The program us
    \qquad \mu = \max_k {\rm Re} (c_n \theta_k) ,
 
 as the estimate of the error relative to the norm of the result,
-where :math:`\theta_k` are the eigenvalues of :math:`T_j`;
-the integral is computed by the Simpson rule with :math:`2 (16 + 2j)` intervals.
+where :math:`\theta_k` are the eigenvalues of :math:`T_j` and the columns of :math:`Q` its eigenvectors.
+
+The integrand, :math:`|y_j(\sigma)| e^{-\sigma \mu} = |\sum_k Q_{jk} Q_{1k} e^{\sigma (c_n \theta_k - \mu)}|`,
+is the modulus of a sum of :math:`j` exponentials whose exponents differ by at most
+:math:`w = |c_n| (\theta_{\rm max} - \theta_{\rm min})`: it oscillates or decays on the scale :math:`1/w`.
+The integral is computed by the Simpson rule with :math:`4 (8 + j + \lceil w / 2 \rceil)` intervals,
+so that the exponents advance by at most 1/2 per interval,
+and the difference from the same rule with every second point is added to the result
+as the allowance for the error of the quadrature.
+(A fixed number of points could sample an oscillating integrand only near its zeros
+and report a vanishing error for a wrong result.)
+For :math:`w > w_{\rm max} = \min(2000, 40 + j^2)` the quadrature is replaced by the bound
+:math:`|y_j(\sigma)| e^{-\sigma \mu} \le \sum_k |Q_{jk} Q_{1k}| e^{\sigma {\rm Re} (c_n \theta_k - \mu)}`,
+which is integrated analytically. It is pessimistic, and its effect is that the program adds dimensions
+or shortens the sub-step until :math:`w \le w_{\rm max}` (unless :math:`\beta_j` is so small that the bound suffices).
+Nothing is lost by this: a Krylov subspace of dimension :math:`j` is accurate only for
+:math:`w` of the order of :math:`j` in real time and of :math:`j^2` in imaginary time.
+
 For a purely imaginary :math:`c` (real-time evolution) the exponential in the integrand of the error is unitary,
-:math:`\mu = 0`, and :math:`\varepsilon_j` is an upper bound of the error in exact arithmetic
-up to the error of the quadrature.
+:math:`\mu = 0`, and :math:`\varepsilon_j` is an upper bound of the error in exact arithmetic,
+apart from the error of the quadrature: that error is not bounded rigorously,
+but the integrand is resolved as described above (for :math:`w > w_{\rm max}` there is no quadrature and the bound is rigorous).
 For other :math:`c` the norm of that exponential is replaced by its value in the Krylov subspace,
 which can be smaller than the true one: :math:`\varepsilon_j` is then an estimate and not a bound
-(in the tests of the library the actual error was up to 1.2 times the estimate).
+(in tests the actual error was up to 1.4 times the estimate).
 Rounding errors are not included in either case.
 
 **Choice of the sub-steps.** Let :math:`\rho` be the part of the interval which remains
@@ -366,7 +383,8 @@ for which :math:`|{\boldsymbol y}(1)| = 1` exactly.
 **Cost.** One product per dimension; in a sub-step of dimension :math:`m`,
 about :math:`m^2/2` inner products and vector updates of the length of the vectors
 for the orthogonalization, and :math:`O(m^3)` operations for each of the :math:`m`
-eigenvalue problems of :math:`T_j` (:math:`O(m^4)` in total, independent of the length of the vectors).
+eigenvalue problems of :math:`T_j` (:math:`O(m^4)` in total, independent of the length of the vectors),
+and at most :math:`O(j^3)` operations for each error estimate.
 The memory is ``mmax`` + 2 vectors besides :math:`{\boldsymbol \psi}`.
 For a given tolerance the number of products of a long real-time evolution is roughly proportional to
 :math:`|c| \times` (width of the spectrum of :math:`{\hat H}`), with a factor which decreases with ``mmax``

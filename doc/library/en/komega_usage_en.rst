@@ -1352,7 +1352,8 @@ Parameters
       - ``status(1) = 0``: there is nothing to do. ``status(2)`` is 0 if
         the initial vector is zero or ``coef`` is zero (``psi`` is the result as it is),
         2 for an invalid argument (``ndim < 0``, ``mmax < 2``, ``mmax > (HUGE(1)-16)/2``, ``itermax < 1``,
-        ``tol`` not positive or not finite, ``coef`` not finite)
+        ``tol`` not positive or not finite, ``coef`` not finite;
+        with a communicator also ``mmax``, ``itermax``, ``tol`` or ``coef`` not the same on all the processes)
         and 5 if ``psi`` contains NaN or Inf.
 
    .. code-block:: fortran
@@ -1362,9 +1363,15 @@ Parameters
 
       The MPI communicator over which the vectors are distributed (only in an MPI build).
       Omit it (C: ``NULL``) when the whole vectors are on this process.
-      With a communicator all the processes must call the two routines together;
+      With a communicator all the processes must call the two routines together,
+      with the same communicator and the same ``mmax``, ``itermax``, ``coef`` and ``tol``
+      (only ``ndim`` is local);
       ``status`` and ``est`` are then the same on all of them,
-      also when the invalid argument, the NaN, etc. is found on one of them only.
+      also when the invalid argument, the NaN, etc. is found on one of them only,
+      and when the arguments which must be the same are not (``status(2) = 2`` on all the processes).
+      What the library cannot check is the communicator itself:
+      passing it on some processes only, or different ones, is an error of the caller
+      and can leave processes waiting for each other.
 
 komega_expm_update
 ~~~~~~~~~~~~~~~~~~
@@ -1439,6 +1446,16 @@ Parameters
         To continue, start a new evolution of ``psi`` with the coefficient ``(1 - est(1)) * coef``.
       - 2: Invalid argument, or the work arrays are not those of a running evolution
         (not initialized, already stopped, or damaged). Nothing is done.
+        Every value stored in ``rwork`` and ``iwork`` is checked before it is used
+        (sizes, counters, flags, ranges and finiteness); the contents of ``basis`` are not.
+        With a communicator this decision is common to all the processes
+        (the damage on one process stops all of them with this code)
+        *provided that* the entries which the common decision itself needs
+        (the mark of an initialized workspace, the flag of a running evolution and the communicator)
+        are intact on every process.
+        If these are destroyed on some process, or if the processes do not call this routine together
+        for the same running evolution, that process returns alone with this code
+        and the others wait for it: this is an error of the caller which the library cannot repair.
       - 3: Not even a part of the interval can be covered within the tolerance with ``mmax`` dimensions
         (the tolerance is below what the rounding errors allow, or the required sub-step is not representable).
       - 4: The matrix is not Hermitian: its matrix elements in the Krylov basis deviate
@@ -1512,6 +1529,10 @@ The return value is ``status(2)`` above
 ``KOMEGA_EXPM_NOT_HERMITIAN``, ``KOMEGA_EXPM_NONFINITE``, ``KOMEGA_EXPM_LAPACK``),
 or ``KOMEGA_EXPM_ERR_NOMEM`` (-2) if the work arrays cannot be allocated
 (in an MPI program on any of the processes).
+A process without elements (``p.ndim = 0``) may pass ``psi = NULL``;
+a NULL ``psi`` with ``p.ndim > 0``, as any other invalid argument on one process,
+gives ``KOMEGA_EXPM_ERR_ARG`` on all the processes.
+``p`` itself must not be NULL, and ``has_comm`` / ``comm`` must be the same on all the processes.
 ``res.done`` and ``res.error`` are ``est(1)`` and ``est(2)``;
 ``res.nprod`` and ``res.nstep`` are the numbers of the products and of the sub-steps.
 See :ref:`tutorialexpm` for a complete program.

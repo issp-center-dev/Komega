@@ -129,14 +129,16 @@ static inline int komega_expm_any_(const komega_expm_problem *p, int flag) {
  *
  *   p    : problem description (see above).
  *   coef : -i dt for the real-time evolution, -tau for the imaginary time.
- *   psi  : [ndim] in: the vector; out: the result, or with
+ *   psi  : [ndim] (may be NULL if ndim = 0) in: the vector; out: the result, or with
  *          KOMEGA_EXPM_ITERMAX (and KOMEGA_EXPM_NO_STEP, ...) the vector at
  *          the part res->done of the interval. Unchanged with
  *          KOMEGA_EXPM_ERR_ARG and KOMEGA_EXPM_ERR_NOMEM.
  *   res  : what was done; may be NULL.
  *
  * Returns a komega_expm_code. In an MPI program all the processes must call
- * this together; they get the same code.
+ * this together, with a non-NULL p and the same has_comm / comm; they get the
+ * same code, also when an argument is invalid on one of them only, or when
+ * mmax, itermax, tol or coef differ between them (KOMEGA_EXPM_ERR_ARG).
  */
 static inline int komega_expm_apply(const komega_expm_problem *p, double _Complex coef,
                                     double _Complex *psi, komega_expm_result *res) {
@@ -144,6 +146,7 @@ static inline int komega_expm_apply(const komega_expm_problem *p, double _Comple
   int *comm;
   double tol, est[2] = {0.0, 0.0};
   double _Complex *basis = NULL, *v = NULL, *hv = NULL;
+  double _Complex none = 0.0;
   double *rwork = NULL;
   size_t n1;
 
@@ -153,10 +156,13 @@ static inline int komega_expm_apply(const komega_expm_problem *p, double _Comple
     res->nprod = 0;
     res->nstep = 0;
   }
-  bad = (p == NULL || psi == NULL);
-  if (bad) return KOMEGA_EXPM_ERR_ARG; /* nothing to agree with */
+  if (p == NULL) return KOMEGA_EXPM_ERR_ARG; /* no communicator to agree over */
+  /* Everything else is decided by all the processes together, also what
+   * only one of them can see (its pointers and its local size). A process
+   * without elements may pass psi = NULL. */
   bad = (p->matvec == NULL || p->ndim < 0 || p->ndim > INT_MAX || p->mmax < 2 ||
-         p->itermax < 1 || !(p->tol > 0.0) || p->mmax > (INT_MAX - 16) / 2);
+         p->itermax < 1 || !(p->tol > 0.0) || p->mmax > (INT_MAX - 16) / 2 ||
+         (psi == NULL && p->ndim != 0));
   if (!bad) {
     n1 = p->ndim > 0 ? (size_t)p->ndim : 1;
     if (n1 > SIZE_MAX / sizeof(double _Complex) / (size_t)p->mmax) bad = 1;
@@ -184,6 +190,7 @@ static inline int komega_expm_apply(const komega_expm_problem *p, double _Comple
 
   /* basis keeps the normalized copy of psi, so that psi can be the work
    * space and the result. */
+  if (psi == NULL) psi = &none; /* ndim = 0: never read or written */
   komega_expm_init(&ndim, &mmax, &itermax, &coef, &tol, psi, v, basis, rwork, iwork,
                    status, est, comm);
   while (status[0] > 0) {

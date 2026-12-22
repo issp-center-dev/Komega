@@ -20,6 +20,10 @@
  *     code: NaN from the product on the last process, and an invalid local
  *     dimension on the last process. A process left waiting in a reduction
  *     shows up as a timeout of the test.
+ *  4. Arguments which are valid on each process but not the same on all of
+ *     them (coef, mmax, itermax, tol), a NULL vector on one process (allowed
+ *     without elements, an error with elements), and damaged work arrays on
+ *     one process: the same code on all the processes, and no hang.
  */
 #include <mpi.h>
 #include <complex.h>
@@ -220,6 +224,7 @@ int main(int argc, char **argv) {
 
   /* NaN on the last process only, from the first product and later */
   for (i = 1; i <= 13; i += 12) {
+    if (i > 1 && size == 1) continue; /* (one process: finished before that) */
     setup(&loc, psi0, 0);
     p.ndim = loc.n;
     if (rank == size - 1) loc.poison = i;
@@ -243,6 +248,79 @@ int main(int argc, char **argv) {
                      status, est, &comm);
     check_same("ndim < 0 on one process (library)", status[1], 2);
     check_same("  nothing to do", status[0], 0);
+  }
+
+  /* Arguments which differ between the processes. Each value is valid by
+   * itself; without a common decision the processes would take different
+   * branches (the one with coef = 0 returns at once) and the others would
+   * wait in a reduction for ever. */
+  if (size > 1) {
+    int last = (rank == size - 1), which;
+    for (which = 0; which < 5; which++) {
+      static const char *what[] = {"coef = 0 on one process", "coef differs", "mmax differs",
+                                   "itermax differs", "tol differs"};
+      komega_expm_problem q = p;
+      setup(&loc, psi0, 0);
+      q.ndim = loc.n;
+      coef = -I;
+      if (which == 0 && last) coef = 0.0;
+      if (which == 1 && last) coef = -I + 1e-9;
+      if (which == 2 && last) q.mmax = p.mmax + 1;
+      if (which == 3 && last) q.itermax = p.itermax + 1;
+      if (which == 4 && last) q.tol = p.tol * 2.0;
+      for (i = 0; i < loc.n; i++) psi[i] = psi0[i];
+      code = komega_expm_apply(&q, coef, psi, &res);
+      check_same(what[which], code, KOMEGA_EXPM_ERR_ARG);
+      check_same("  no product", loc.ncall, 0);
+    }
+  }
+
+  /* A NULL vector: allowed on a process without elements ... */
+  setup(&loc, psi0, 1);
+  p.ndim = loc.n;
+  coef = -6.0 * I;
+  for (i = 0; i < loc.n; i++) psi[i] = psi0[i];
+  code = komega_expm_apply(&p, coef, loc.n == 0 ? NULL : psi, &res);
+  check_same("NULL vector on the process without elements", code, KOMEGA_EXPM_FINISHED);
+  err = 0.0;
+  for (i = 0; i < loc.n; i++) err = fmax(err, cabs(psi[i] - cexp(coef * loc.d[i]) * psi0[i]));
+  check_small("  result against exp(coef d) psi", err, 1e-9);
+  /* ... and an error of all the processes with elements */
+  setup(&loc, psi0, 0);
+  p.ndim = loc.n;
+  code = komega_expm_apply(&p, coef, rank == size - 1 ? NULL : psi0, &res);
+  check_same("NULL vector on one process with elements", code, KOMEGA_EXPM_ERR_ARG);
+  check_same("  no product", loc.ncall, 0);
+
+  /* Work arrays damaged on the last process only (the entries needed for
+   * the common decision are intact): all the processes get the code 2. */
+  {
+    int ndim, mmax = 4, itermax = 50, status[3], iwork[16], k;
+    int comm = (int)MPI_Comm_c2f(MPI_COMM_WORLD);
+    double tol = 1e-8, est[2], rwork[2 * 4 + 16];
+    double complex v[NLOC], hv[NLOC], basis[4 * NLOC];
+    for (k = 0; k < 3; k++) {
+      static const char *what[] = {"dimension = 0 in the work array of one process",
+                                   "NaN in the real work array of one process",
+                                   "mmax changed in the work array of one process"};
+      setup(&loc, psi0, 0);
+      ndim = loc.n;
+      coef = -6.0 * I;
+      komega_expm_init(&ndim, &mmax, &itermax, &coef, &tol, psi0, v, basis, rwork, iwork,
+                       status, est, &comm);
+      matvec(v, hv, &loc);
+      komega_expm_update(hv, v, psi0, basis, rwork, iwork, status, est);
+      check_same("  (running after one product)", status[0], 2);
+      matvec(v, hv, &loc);
+      if (rank == size - 1) {
+        if (k == 0) iwork[4] = 0;
+        if (k == 1) rwork[5] = NAN;
+        if (k == 2) iwork[2] = 5;
+      }
+      komega_expm_update(hv, v, psi0, basis, rwork, iwork, status, est);
+      check_same(what[k], status[1], 2);
+      check_same("  stopped", status[0], 0);
+    }
   }
 
   if (rank == 0) {

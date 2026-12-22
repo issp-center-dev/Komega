@@ -545,6 +545,181 @@ static void test_coexist(model_t *m) {
   free(basisb);
 }
 
+/* --- 7. oscillating error: the estimate must not be fooled ------------- */
+
+/* In two dimensions the last element of exp(s c T) e_1 is proportional to
+ * sin(s |c| gap / 2), where gap is the distance of the two eigenvalues of T.
+ * A quadrature with a fixed number of points (40 in an earlier version)
+ * samples only the zeros of it when |c| gap / 80 is a multiple of pi, takes
+ * the error for zero and returns "finished" with a wrong vector. Here such
+ * coefficients, and others around them, are tried for several matrices and
+ * Krylov dimensions: whenever the code is 0 the result must be accurate. */
+static void test_oscillating_estimate(void) {
+  static model_t m;
+  static const double tols[] = {1e-6, 1e-10};
+  static const double mult[] = {1.0, 2.0, 3.0, 0.5, 1.5, 0.999, 7.0};
+  double eig[N], gap, beta, a1, a2, err, worst = 0.0;
+  double complex psi0[N], psi[N], ref[N], w[N], w2[N];
+  komega_expm_problem p;
+  komega_expm_result res;
+  int n, i, im, it, mmax, code, ncase = 0, nfinished = 0, npart = 0, nbad = 0, ph;
+  char name[200];
+
+  for (n = 3; n <= 6; n++) {
+    if (n == 3) {
+      /* H = [[0,1,0],[1,0,1],[0,1,0]] up to phases: T_2 has the eigenvalues +-1 */
+      eig[0] = sqrt(2.0); eig[1] = 0.0; eig[2] = -sqrt(2.0);
+    } else {
+      for (i = 0; i < n; i++) eig[i] = 4.0 * lcg() - 2.0;
+    }
+    model_init(&m, n, eig);
+    for (i = 0; i < n; i++) psi0[i] = 0.0;
+    psi0[0] = 1.0;
+    /* T_2 for this vector */
+    matvec(psi0, w, &m);
+    a1 = creal(w[0]);
+    w[0] -= a1;
+    beta = norm(n, w);
+    for (i = 0; i < n; i++) w[i] /= beta;
+    matvec(w, w2, &m);
+    a2 = 0.0;
+    for (i = 0; i < n; i++) a2 += creal(conj(w[i]) * w2[i]);
+    gap = sqrt((a1 - a2) * (a1 - a2) + 4.0 * beta * beta);
+
+    for (mmax = 2; mmax <= 6; mmax++)
+      for (im = 0; im < 7; im++)
+        for (ph = 0; ph < 3; ph++)
+          for (it = 0; it < 2; it++) {
+            double complex c = 80.0 * PI * mult[im] / gap *
+                               (ph == 0 ? -I : (ph == 1 ? I : -I - 0.001));
+            p = problem(&m, mmax, 300, tols[it]);
+            memcpy(psi, psi0, sizeof(psi0));
+            code = komega_expm_apply(&p, c, psi, &res);
+            ncase++;
+            if (code == 0) {
+              nfinished++;
+              exact(&m, c, psi0, ref);
+              err = reldiff(n, psi, ref) / tols[it];
+            } else {
+              npart++;
+              exact(&m, res.done * c, psi0, ref);
+              err = (code == 1 ? reldiff(n, psi, ref) / tols[it] : 1e300);
+            }
+            if (err > worst) worst = err;
+            if (!(err <= 10.0)) {
+              nbad++;
+              sprintf(name, "n %d mmax %d coef (%g,%g) tol %.0e: code %d, error / tol", n,
+                      mmax, creal(c), cimag(c), tols[it], code);
+              check(name, 0, err);
+            }
+          }
+  }
+  sprintf(name, "oscillating error: %d cases (%d finished, %d stopped at itermax), "
+          "largest error / tol", ncase, nfinished, npart);
+  check(name, nbad == 0 && nfinished > 0 && npart > 0, worst);
+
+  /* the case of the report: 40 pi, eigenvalues of T_2 = +-1 */
+  eig[0] = sqrt(2.0); eig[1] = 0.0; eig[2] = -sqrt(2.0);
+  model_init(&m, 3, eig);
+  for (i = 0; i < 3; i++) psi0[i] = 0.0;
+  psi0[0] = 1.0;
+  memcpy(psi, psi0, sizeof(psi0));
+  p = problem(&m, 2, 1000, 1e-10);
+  code = komega_expm_apply(&p, -40.0 * PI * I, psi, &res);
+  exact(&m, res.done * (-40.0 * PI * I), psi0, ref);
+  err = reldiff(3, psi, ref);
+  check("3 sites, mmax 2, coef -40 pi i: not finished in 1000 products, state at the part done",
+        code == KOMEGA_EXPM_ITERMAX && res.done < 0.5 && err < 1e-9, err);
+}
+
+/* --- 8. damaged work arrays --------------------------------------------- */
+
+static void test_workspace(model_t *m) {
+  enum { MM = 6 };
+  int ndim = m->n, mmax = MM, itermax = 5000, status[3], st2[3], iwork[16], iw[16];
+  double tol = 1e-10, est[2], est2[2], rwork[2 * MM + 16], rw[2 * MM + 16], err;
+  double complex psi0[N], psi[N], v[N], hv[N], v2[N], hv2[N], psi2[N], ref[N];
+  double complex *basis = malloc(sizeof(double complex) * N * MM);
+  double complex c = -3.0 * I;
+  /* {array (0 = iwork, 1 = rwork), index (C), kind, value}: kind 0 sets the
+   * value, 1 adds it */
+  static const struct { int arr, idx, kind; double val; const char *what; } dmg[] = {
+    {0, 0, 0, 0, "mark"},
+    {0, 1, 0, -1, "ndim < 0"}, {0, 1, 1, 1, "ndim changed"},
+    {0, 2, 0, 1, "mmax = 1"}, {0, 2, 1, 1, "mmax changed"}, {0, 2, 0, INT_MAX, "mmax = INT_MAX"},
+    {0, 3, 0, 0, "itermax = 0"}, {0, 3, 1, 1, "itermax changed"},
+    {0, 4, 0, 0, "dimension = 0"}, {0, 4, 0, MM + 1, "dimension > mmax"},
+    {0, 4, 0, -3, "dimension < 0"}, {0, 4, 0, MM, "dimension > products + 1"},
+    {0, 5, 0, -1, "products < 0"}, {0, 5, 0, 5000, "products = itermax"},
+    {0, 6, 0, -1, "sub-steps < 0"}, {0, 6, 0, 50, "sub-steps > products"},
+    {0, 7, 0, 2, "communicator flag = 2"}, {0, 7, 0, -1, "communicator flag < 0"},
+    {0, 8, 1, 1, "communicator changed"},
+    {0, 9, 0, 0, "not running"}, {0, 9, 0, 2, "running flag = 2"},
+    {1, 0, 0, -0.1, "part done < 0"}, {1, 0, 0, 1.0, "part done = 1"}, {1, 0, 0, NAN, "part done NaN"},
+    {1, 1, 0, -1.0, "estimate < 0"}, {1, 1, 0, INFINITY, "estimate Inf"},
+    {1, 2, 0, NAN, "Re coef NaN"}, {1, 3, 0, INFINITY, "Im coef Inf"}, {1, 3, 0, 0.0, "coef = 0"},
+    {1, 4, 0, 0.0, "tol = 0"}, {1, 4, 0, NAN, "tol NaN"},
+    {1, 5, 0, INFINITY, "log norm Inf"}, {1, 5, 0, NAN, "log norm NaN"},
+    {1, 16, 0, NAN, "alpha(1) NaN"}, {1, 17, 0, INFINITY, "alpha(2) Inf"},
+    {1, 16 + MM, 0, 0.0, "beta(1) = 0"}, {1, 16 + MM, 0, -1.0, "beta(1) < 0"},
+    {1, 17 + MM, 0, NAN, "beta(2) NaN"},
+  };
+  size_t k;
+  int nbad = 0, i;
+  char name[100];
+
+  random_vector(m->n, psi0);
+  memcpy(psi, psi0, sizeof(psi0));
+  komega_expm_init(&ndim, &mmax, &itermax, &c, &tol, psi, v, basis, rwork, iwork, status, est, comm_ptr);
+  for (i = 0; i < 3 && status[0] > 0; i++) {
+    matvec(v, hv, m);
+    komega_expm_update(hv, v, psi, basis, rwork, iwork, status, est);
+  }
+  check("work arrays: three products done, dimension 4, running",
+        status[0] == 4 && iwork[4] == 4 && iwork[9] == 1, (double)status[0]);
+  matvec(v, hv, m);
+
+  for (k = 0; k < sizeof(dmg) / sizeof(dmg[0]); k++) {
+    memcpy(iw, iwork, sizeof(iwork));
+    memcpy(rw, rwork, sizeof(rwork));
+    memcpy(v2, v, sizeof(v));
+    memcpy(hv2, hv, sizeof(hv));
+    memcpy(psi2, psi, sizeof(psi));
+    if (dmg[k].arr == 0)
+      iw[dmg[k].idx] = (dmg[k].kind ? iw[dmg[k].idx] : 0) + (int)dmg[k].val;
+    else
+      rw[dmg[k].idx] = (dmg[k].kind ? rw[dmg[k].idx] : 0.0) + dmg[k].val;
+    st2[0] = st2[1] = st2[2] = -99;
+    komega_expm_update(hv2, v2, psi2, basis, rw, iw, st2, est2);
+    if (!(st2[0] == 0 && st2[1] == 2 && memcmp(v2, v, sizeof(v)) == 0 &&
+          memcmp(hv2, hv, sizeof(hv)) == 0)) {
+      nbad++;
+      sprintf(name, "work arrays: %s is rejected", dmg[k].what);
+      check(name, 0, (double)st2[1]);
+    }
+  }
+#ifndef KOMEGA_TEST_MPI
+  memcpy(iw, iwork, sizeof(iwork));
+  iw[7] = 1; /* a communicator in a library without MPI */
+  komega_expm_update(hv, v, psi, basis, rwork, iw, st2, est2);
+  if (!(st2[0] == 0 && st2[1] == 2)) nbad++;
+#endif
+  sprintf(name, "work arrays: %d kinds of damage are rejected, nothing is touched",
+          (int)(sizeof(dmg) / sizeof(dmg[0])));
+  check(name, nbad == 0, (double)nbad);
+
+  /* the intact arrays still continue to the right result */
+  komega_expm_update(hv, v, psi, basis, rwork, iwork, status, est);
+  while (status[0] > 0) {
+    matvec(v, hv, m);
+    komega_expm_update(hv, v, psi, basis, rwork, iwork, status, est);
+  }
+  exact(m, c, psi0, ref);
+  err = reldiff(m->n, psi, ref);
+  check("work arrays: the undamaged evolution continues", status[1] == 0 && err < 1e-9, err);
+  free(basis);
+}
+
 int main(int argc, char **argv) {
   static model_t m;
   double eig[N];
@@ -568,6 +743,8 @@ int main(int argc, char **argv) {
   test_itermax(&m);
   test_failures(&m);
   test_coexist(&m);
+  test_oscillating_estimate();
+  test_workspace(&m);
 
   if (nfail == 0)
     printf("test_expm: all checks passed\n");

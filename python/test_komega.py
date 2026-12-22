@@ -712,6 +712,26 @@ class TestTimeEvolution(unittest.TestCase):
         self.assertEqual((res.nprod, res.nstep, res.error), (1, 1, 0.0))
         self.assertLess(abs(res.psi[1] - 2.0 * np.exp(1e7j)), 1e-8)
 
+    def test_oscillating_error_is_not_taken_for_zero(self):
+        # In two dimensions the last element of exp(s c T) e_1 is a sine; an
+        # error estimate which samples it at its zeros would return
+        # "finished" after two products with a wrong vector.
+        h = np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]], dtype=complex)
+        psi = np.array([1.0, 0.0, 0.0], dtype=complex)
+        w, q = np.linalg.eigh(h)
+        for k in (8, 20, 40, 80, 120):
+            coef = -1j * k * np.pi
+            res = komega.expm(h, psi, coef, tol=1e-10, mmax=2, itermax=500)
+            ref = q @ (np.exp(res.done * coef * w) * (q.conj().T @ psi))
+            self.assertEqual(res.status, 1, k)
+            self.assertLess(res.done, 0.5, k)
+            self.assertLess(np.linalg.norm(res.psi - ref), 1e-9, k)
+            # with enough dimensions it finishes, correctly
+            res = komega.expm(h, psi, coef, tol=1e-10, mmax=3)
+            ref = q @ (np.exp(coef * w) * (q.conj().T @ psi))
+            self.assertTrue(res.finished, k)
+            self.assertLess(np.linalg.norm(res.psi - ref), 1e-9, k)
+
     def test_trivial_cases(self):
         h, lam, q, psi = self._system()
         res = komega.expm(h, np.zeros(len(psi)), -1j)

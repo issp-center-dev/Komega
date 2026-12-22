@@ -456,5 +456,35 @@ FUNCTION komega_all_comm(lflag0, lmpi0, comm0) RESULT(lflag)
 #endif
   !
 END FUNCTION komega_all_comm
+!>
+!! Element-wise maximum of a real array over all the processes, in place.
+!! (With x and - x in the array this gives the largest and the smallest
+!! value, i.e. whether a parameter is the same on all the processes.)
+!! The elements must not be NaN.
+!!
+SUBROUTINE komega_dmax_comm(n, x, lmpi0, comm0)
+  !
+#if defined(__MPI)
+  USE mpi
+#endif
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: n, comm0
+  REAL(8),INTENT(INOUT) :: x(n)
+  LOGICAL,INTENT(IN) :: lmpi0
+  !
+#if defined(__MPI)
+  INTEGER :: ierr
+  REAL(8) :: xloc(n)
+  !
+  IF(lmpi0) THEN
+     xloc(1:n) = x(1:n)
+     CALL MPI_Allreduce(xloc, x, n, &
+     &                  MPI_DOUBLE_PRECISION, MPI_MAX, comm0, ierr)
+  END IF
+#endif
+  !
+END SUBROUTINE komega_dmax_comm
 !
 end MODULE komega_math

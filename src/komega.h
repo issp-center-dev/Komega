@@ -194,13 +194,20 @@ void komega_ss_eig(int *nq, int *nl, double _Complex *center, double *radius,
  *             must be given, unmodified, to every call of one evolution.
  *   comm    : pointer to the Fortran handle of the communicator (MPI builds;
  *             ndim, the vectors and basis are then the local parts), or NULL.
+ *             All the processes must call the routines together, with the
+ *             same communicator, mmax, itermax, coef and tol (only ndim is
+ *             local); they get the same status and est.
  *   status[0] : > 0: compute hv = H * v and call komega_expm_update.
  *               <= 0: stopped; -status[0] products H * v were used.
  *   status[1] : 0 finished: psi = exp(coef H) psi_0.
  *               1 itermax products were used: psi = exp(est[0] coef H) psi_0;
  *                 a new evolution with (1 - est[0]) * coef continues it.
- *               2 invalid argument, or work arrays which are not those of a
- *                 running evolution; nothing was done.
+ *               2 invalid argument (also mmax, itermax, coef or tol which
+ *                 differ between the processes), or work arrays which are not
+ *                 those of a running evolution (rwork and iwork are checked
+ *                 before use); nothing was done. For damaged work arrays the
+ *                 processes decide together only if the mark, the running flag
+ *                 and the communicator in iwork are intact on all of them.
  *               3 no part of the interval can be covered within tol in mmax
  *                 dimensions (|coef| times the norm of H is too large).
  *               4 H is not Hermitian (seen in the Krylov subspace).

@@ -47,6 +47,7 @@
 !!   iwork(7)  number of completed sub-steps
 !!   iwork(8)  1 with a communicator    iwork(9)  communicator
 !!   iwork(10) 1 while running, 0 after a stop
+!!   iwork(11:14) copies of iwork(2:4) and iwork(9) (to recognize damage)
 !!   rwork(1)  part of the interval done    rwork(2)  accumulated estimate
 !!   rwork(3:4) coef    rwork(5) tol
 !!   rwork(6)  logarithm of the norm of the current vector
@@ -68,6 +69,9 @@ MODULE komega_expm
   !! largest element. (With the full orthogonalization used here the
   !! deviation of a Hermitian H is of the order of the machine epsilon.)
   REAL(8),PARAMETER :: herm_tol = 1d-8
+  !> Largest |cs| * (width of the spectrum of T) for which the integral of
+  !! the error estimate is computed by quadrature (2 * expm_wmax intervals).
+  REAL(8),PARAMETER :: expm_wmax = 2000d0
   !
   INTERFACE
      SUBROUTINE dstev(jobz, n, d, e, z, ldz, work, info)
@@ -162,8 +166,8 @@ SUBROUTINE expm_estimate(j, theta, q, ldq, cs, beta, erel, mu, ynorm, ycoef)
   COMPLEX(8),INTENT(OUT) :: ycoef(j)
   !
   INTEGER :: kk, is, ns
-  REAL(8) :: sigma, quad, wgt, big
-  COMPLEX(8) :: zk(j), ek(j), f
+  REAL(8) :: sigma, quad, quad2, wgt, big, width, a, af
+  COMPLEX(8) :: zk(j), ek(j), wk(j), f
   !
   big = HUGE(0d0)
   erel = big
@@ -191,23 +195,71 @@ SUBROUTINE expm_estimate(j, theta, q, ldq, cs, beta, erel, mu, ynorm, ycoef)
   IF(.NOT. (ynorm > 0d0 .AND. ynorm <= big)) RETURN
   ycoef(1:j) = ycoef(1:j) / ynorm
   !
-  ! int_0^1 |y_j(s')| exp(- s' mu) ds' by the Simpson rule
+  ! int_0^1 |f(s')| ds',  f(s') = y_j(s') exp(- s' mu)
+  !                             = sum_k q(j,k) q(1,k) exp(s' zk(k)).
+  ! The exponents differ by at most "width" in modulus over the interval,
+  ! which is the range of the phases and of the decay rates of the terms.
   !
-  ns = 2 * (16 + 2 * j)
-  quad = 0d0
-  DO is = 0, ns
-     sigma = DBLE(is) / DBLE(ns)
-     f = SUM(q(j,1:j) * q(1,1:j) * EXP(sigma * zk(1:j)))
-     IF(is == 0 .OR. is == ns) THEN
-        wgt = 1d0
-     ELSE IF(MOD(is, 2) == 1) THEN
-        wgt = 4d0
-     ELSE
-        wgt = 2d0
-     END IF
-     quad = quad + wgt * ABS(f)
-  END DO
-  quad = quad / (3d0 * DBLE(ns))
+  wk(1:j) = q(j,1:j) * q(1,1:j)
+  width = ABS(cs) * (MAXVAL(theta(1:j)) - MINVAL(theta(1:j)))
+  !
+  IF(width <= MIN(expm_wmax, 40d0 + DBLE(j)**2)) THEN
+     !
+     ! Simpson rule which resolves f: the exponents advance by at most 1/2
+     ! per interval (a fixed number of points would miss the oscillation of
+     ! f for a large width, and could even sample only its zeros). The same
+     ! points with twice the step give a second value; the difference is
+     ! added as the allowance for the error of the quadrature.
+     !
+     ns = 4 * (8 + j + CEILING(0.5d0 * width))
+     quad = 0d0
+     quad2 = 0d0
+     DO is = 0, ns
+        sigma = DBLE(is) / DBLE(ns)
+        f = SUM(wk(1:j) * EXP(sigma * zk(1:j)))
+        af = ABS(f)
+        IF(is == 0 .OR. is == ns) THEN
+           wgt = 1d0
+        ELSE IF(MOD(is, 2) == 1) THEN
+           wgt = 4d0
+        ELSE
+           wgt = 2d0
+        END IF
+        quad = quad + wgt * af
+        IF(MOD(is, 2) == 0) THEN
+           IF(is == 0 .OR. is == ns) THEN
+              wgt = 1d0
+           ELSE IF(MOD(is, 4) == 2) THEN
+              wgt = 4d0
+           ELSE
+              wgt = 2d0
+           END IF
+           quad2 = quad2 + wgt * af
+        END IF
+     END DO
+     quad = quad / (3d0 * DBLE(ns))
+     quad2 = quad2 / (1.5d0 * DBLE(ns))
+     quad = quad + ABS(quad - quad2)
+  ELSE
+     !
+     ! The width is beyond what a subspace of this dimension can represent
+     ! (the projection converges only for a width of the order of j in real
+     ! time and j**2 in imaginary time) unless beta is tiny, and the
+     ! quadrature would need many points: the bound
+     ! |f(s')| <= sum_k |q(j,k) q(1,k)| exp(s' Re zk(k)), integrated exactly
+     ! (int_0^1 exp(a s') ds' = (1 - exp(a)) / (- a) <= 1 for a <= 0).
+     !
+     quad = 0d0
+     DO kk = 1, j
+        a = DBLE(zk(kk))
+        IF(a < -1d-3) THEN
+           wgt = (1d0 - EXP(a)) / (- a)
+        ELSE
+           wgt = 1d0
+        END IF
+        quad = quad + ABS(wk(kk)) * wgt
+     END DO
+  END IF
   !
   erel = ((ABS(cs) * beta) * quad) / ynorm
   IF(.NOT. (erel <= big)) THEN
@@ -251,7 +303,7 @@ SUBROUTINE komega_expm_init(ndim, mmax, itermax, coef, tol, psi, v, basis, &
 &                           rwork, iwork, status, est, comm0) BIND(C)
   !
   USE ISO_C_BINDING
-  USE komega_math, ONLY : komega_all_comm, zcopy
+  USE komega_math, ONLY : komega_dmax_comm, zcopy
   !
   IMPLICIT NONE
   !
@@ -266,7 +318,7 @@ SUBROUTINE komega_expm_init(ndim, mmax, itermax, coef, tol, psi, v, basis, &
   !
   INTEGER :: comm, info
   LOGICAL :: lmpi, lvalid
-  REAL(8) :: nrm, lognrm
+  REAL(8) :: nrm, lognrm, agree(11)
   !
   status(1:3) = 0
   est(1:2) = 0d0
@@ -283,14 +335,30 @@ SUBROUTINE komega_expm_init(ndim, mmax, itermax, coef, tol, psi, v, basis, &
   IF(PRESENT(comm0)) comm = comm0
 #endif
   !
-  ! Arguments. ndim is the local size and can differ between the processes,
-  ! so that the decision is reduced. (2 * mmax + 16 must fit.)
+  ! Arguments. ndim is the local size and can differ between the processes;
+  ! the others must be the same on all of them, because the decisions below
+  ! depend on them. One reduction (maximum) tells whether any process has an
+  ! invalid argument, and gives the largest and (as the maximum of the
+  ! negative) the smallest value of each of the others.
+  ! (2 * mmax + 16 must fit.)
   !
   lvalid = ndim >= 0 .AND. mmax >= 2 .AND. itermax >= 1
   IF(lvalid) lvalid = mmax <= (HUGE(1) - 16) / 2
   IF(lvalid) lvalid = tol > 0d0 .AND. tol <= HUGE(0d0) &
   &           .AND. ABS(DBLE(coef)) <= HUGE(0d0) .AND. ABS(AIMAG(coef)) <= HUGE(0d0)
-  IF(.NOT. komega_all_comm(lvalid, lmpi, comm)) THEN
+  agree(1:11) = 0d0
+  IF(lvalid) THEN
+     agree(2) = DBLE(mmax)
+     agree(3) = DBLE(itermax)
+     agree(4) = tol
+     agree(5) = DBLE(coef)
+     agree(6) = AIMAG(coef)
+     agree(7:11) = - agree(2:6)
+  ELSE
+     agree(1) = 1d0
+  END IF
+  CALL komega_dmax_comm(11, agree, lmpi, comm)
+  IF(agree(1) /= 0d0 .OR. ANY(agree(2:6) /= - agree(7:11))) THEN
      status(2) = 2
      RETURN
   END IF
@@ -300,6 +368,8 @@ SUBROUTINE komega_expm_init(ndim, mmax, itermax, coef, tol, psi, v, basis, &
   iwork(4) = itermax
   IF(lmpi) iwork(8) = 1
   iwork(9) = comm
+  iwork(11:13) = iwork(2:4)
+  iwork(14) = comm
   rwork(1:16+2*mmax) = 0d0
   rwork(3) = DBLE(coef)
   rwork(4) = AIMAG(coef)
@@ -351,6 +421,7 @@ END SUBROUTINE komega_expm_init
 SUBROUTINE komega_expm_update(hv, v, psi, basis, rwork, iwork, status, est) BIND(C)
   !
   USE ISO_C_BINDING
+  USE komega_math, ONLY : komega_all_comm
   !
   IMPLICIT NONE
   !
@@ -363,8 +434,22 @@ SUBROUTINE komega_expm_update(hv, v, psi, basis, rwork, iwork, status, est) BIND
   REAL(C_DOUBLE),INTENT(OUT) :: est(2)
   !
   INTEGER :: mmax
+  LOGICAL :: lvalid
   !
-  IF(iwork(1) /= expm_magic .OR. iwork(10) /= 1) THEN
+  ! Is this the workspace of a running evolution? The decision is made by
+  ! all the processes together if the entries needed for that (the mark, the
+  ! flags and the communicator) are intact here; otherwise this process can
+  ! only return by itself.
+  !
+  lvalid = iwork(1) == expm_magic .AND. iwork(10) == 1 &
+  &  .AND. (iwork(8) == 0 .OR. iwork(8) == 1) .AND. iwork(9) == iwork(14)
+#if !defined(__MPI)
+  IF(iwork(8) /= 0) lvalid = .FALSE.
+#endif
+  IF(lvalid) THEN
+     lvalid = komega_all_comm(expm_workspace_ok(rwork, iwork), iwork(8) == 1, iwork(9))
+  END IF
+  IF(.NOT. lvalid) THEN
      status(1) = 0
      status(2) = 2
      status(3) = 0
@@ -376,6 +461,52 @@ SUBROUTINE komega_expm_update(hv, v, psi, basis, rwork, iwork, status, est) BIND
   &                     rwork(17), rwork(17+mmax), iwork, status, est)
   !
 END SUBROUTINE komega_expm_update
+!>
+!! Are the contents of the work arrays those which komega_expm_init and
+!! komega_expm_update leave for a running evolution? Everything which is
+!! used as an index, a size or a loop bound, and every stored scalar, is
+!! checked before it is used.
+!!
+FUNCTION expm_workspace_ok(rwork, iwork) RESULT(lok)
+  !
+  IMPLICIT NONE
+  !
+  REAL(8),INTENT(IN) :: rwork(*)
+  INTEGER,INTENT(IN) :: iwork(16)
+  LOGICAL :: lok
+  !
+  INTEGER :: mmax, j, kk
+  REAL(8) :: big
+  !
+  big = HUGE(0d0)
+  lok = .FALSE.
+  !
+  ! sizes
+  IF(iwork(2) < 0 .OR. iwork(2) /= iwork(11)) RETURN
+  mmax = iwork(3)
+  IF(mmax < 2 .OR. mmax > (HUGE(1) - 16) / 2 .OR. mmax /= iwork(12)) RETURN
+  IF(iwork(4) < 1 .OR. iwork(4) /= iwork(13)) RETURN
+  ! counters: products 0 ... itermax - 1, sub-steps, dimension 1 ... mmax
+  IF(iwork(6) < 0 .OR. iwork(6) >= iwork(4)) RETURN
+  IF(iwork(7) < 0 .OR. iwork(7) > iwork(6)) RETURN
+  j = iwork(5)
+  IF(j < 1 .OR. j > mmax .OR. j - 1 > iwork(6)) RETURN
+  ! scalars (a NaN fails every comparison)
+  IF(.NOT. (rwork(1) >= 0d0 .AND. rwork(1) < 1d0)) RETURN
+  IF(.NOT. (rwork(2) >= 0d0 .AND. rwork(2) <= big)) RETURN
+  IF(.NOT. (ABS(rwork(3)) <= big .AND. ABS(rwork(4)) <= big)) RETURN
+  IF(rwork(3) == 0d0 .AND. rwork(4) == 0d0) RETURN
+  IF(.NOT. (rwork(5) > 0d0 .AND. rwork(5) <= big)) RETURN
+  IF(.NOT. (ABS(rwork(6)) <= big)) RETURN
+  ! the part of T built so far (a zero off-diagonal element ends a sub-step)
+  DO kk = 1, j - 1
+     IF(.NOT. (ABS(rwork(16+kk)) <= big)) RETURN
+     IF(.NOT. (rwork(16+mmax+kk) > 0d0 .AND. rwork(16+mmax+kk) <= big)) RETURN
+  END DO
+  !
+  lok = .TRUE.
+  !
+END FUNCTION expm_workspace_ok
 !>
 !! The body of komega_expm_update, with the shapes of the arrays.
 !!
