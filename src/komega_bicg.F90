@@ -181,7 +181,11 @@ SUBROUTINE komega_BICG_check_shiftedeqn(status)
      CALL komega_BICG_set_failure(status, 5)
      RETURN
   END IF
-  IF(ABS(alpha_old) < almost0) THEN
+  !
+  ! alpha scales with 1/H, so a small alpha is not a breakdown by itself:
+  ! only an exact zero (a division by it follows) is.
+  !
+  IF(ABS(alpha_old) == 0d0) THEN
      CALL komega_BICG_set_failure(status, 2)
      RETURN
   END IF
@@ -522,6 +526,16 @@ SUBROUTINE komega_BICG_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, sta
   !
   resnorm = SQRT(DBLE(zdotcMPI(ndim,v2,v2)))
   !
+  ! The seed switch stopped (pi_seed = 0, or NaN/Inf): its scalars are the
+  ! same on all processes, so they all return here. The failure must not be
+  ! replaced by "converged" or "itermax reached" below.
+  !
+  IF(status(2) /= 0) THEN
+     status(1) = - iter
+     IF(ndim > 0) v12(1) = resnorm
+     RETURN
+  END IF
+  !
   DO iz = 1, nz
      IF(ABS(resnorm/pi(iz)) < threshold) lz_conv(iz) = .TRUE.
   END DO
@@ -642,7 +656,8 @@ SUBROUTINE komega_BICG_update(v12, v2, v14, v4, x, r_l, status) BIND(C)
      CALL komega_BICG_set_failure(status, 5)
      RETURN
   END IF
-  IF(ABS(alpha) < almost0) THEN
+  ! (only an exact zero: alpha scales with 1/H and may be small)
+  IF(ABS(alpha) == 0d0) THEN
      CALL komega_BICG_set_failure(status, 2)
      RETURN
   END IF

@@ -11,6 +11,10 @@
  *  4. Shadow vector orthogonal to the right-hand side: breakdown, status 4.
  *  5. NaN in the residual: status 5, and komega_bicg_getdiag reports the
  *     stage, the iteration and the scalar where it appeared.
+ *  6. A well-conditioned system with a large scale (H ~ 1e60): alpha is
+ *     tiny (~1e-61) but valid, and must not be taken for a breakdown.
+ *  7. Restart data with which the seed switch overflows: the failure must
+ *     not be replaced by "itermax reached".
  *
  * Build as an MPI program (single process) with -DKOMEGA_TEST_MPI when the
  * library was built with -D__MPI.
@@ -96,6 +100,51 @@ static void check_diag(void) {
   printf("NaN in the residual: status (%d,%d), stage %d\n", status[0], status[1], stage);
 }
 
+static void check_scaled(void) {
+  int n = 2, nl = 2, nz = 2, max_steps = 8, status[3] = {0, 0, 0}, step, i, j;
+  double threshold = 1e-12, h[2] = {1e60, 2e60}, err = 0.0;
+  double complex z[2] = {0.0, 1e59}, r[2] = {1, 1}, s[2] = {1, 1}, x[4], hr[2], hs[2], r_l[2];
+
+  komega_bicg_init(&n, &nl, &nz, x, z, &max_steps, &threshold, comm_ptr);
+  for (step = 0; step < max_steps && status[0] >= 0; ++step) {
+    for (i = 0; i < n; ++i) {
+      hr[i] = h[i] * r[i];
+      hs[i] = h[i] * s[i];
+      r_l[i] = r[i];
+    }
+    komega_bicg_update(hr, r, hs, s, x, r_l, status);
+  }
+  komega_bicg_finalize();
+  for (j = 0; j < nz; ++j)
+    for (i = 0; i < n; ++i) {
+      double complex exact = 1.0 / (z[j] - h[i]);
+      double d = cabs(x[i + n * j] - exact) / cabs(exact);
+      if (!(d <= err)) err = d;
+    }
+  if (!(status[0] < 0 && status[1] == 0 && err < 1e-10)) {
+    printf("FAILED scaled system: status (%d,%d), relative error %g\n", status[0], status[1], err);
+    nfail++;
+  }
+  printf("scaled system: status (%d,%d), relative error %.1e\n", status[0], status[1], err);
+}
+
+static void check_restart_overflow(void) {
+  int n = 1, nl = 1, nz = 1, itermax = 2, iter_old = 2, status[3] = {0, 0, 0};
+  double threshold = 1e-12;
+  double complex z[1] = {-1 + 1e-10}, x[1], z_seed = 0.0;
+  double complex alpha[2] = {1, 1}, beta[2] = {0, 0}, r_l[2] = {1, 1};
+  double complex v2[1] = {1}, v4[1] = {1}, v12[1] = {1e150}, v14[1] = {1e150};
+
+  komega_bicg_restart(&n, &nl, &nz, x, z, &itermax, &threshold, status, &iter_old,
+                      v2, v12, v4, v14, alpha, beta, &z_seed, r_l, comm_ptr);
+  komega_bicg_finalize();
+  if (!(status[0] < 0 && status[1] == 5)) {
+    printf("FAILED restart with an overflowing seed switch: status (%d,%d)\n", status[0], status[1]);
+    nfail++;
+  }
+  printf("restart with an overflowing seed switch: status (%d,%d)\n", status[0], status[1]);
+}
+
 int main(int argc, char **argv) {
 #ifdef KOMEGA_TEST_MPI
   int comm;
@@ -119,6 +168,8 @@ int main(int argc, char **argv) {
   check("singular seed", eigen, eigen, singular, 2);
   check("orthogonal shadow", right, orthogonal, z, 4);
   check_diag();
+  check_scaled();
+  check_restart_overflow();
 #ifdef KOMEGA_TEST_MPI
   MPI_Finalize();
 #endif
