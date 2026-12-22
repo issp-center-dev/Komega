@@ -574,11 +574,78 @@ Parameters
 
    .. code-block:: fortran
 
-      COMPLEX(8),INTENT(OUT) :: res(nz)
+      REAL(8),INTENT(OUT) :: res(nz)
    ..
 
       The values of 2-norm of the residual vector at each shift points are
       returned.
+
+komega_bicg_getdiag
+~~~~~~~~~~~~~~~~~~~
+
+Get the scalars of the most recent call of ``komega_bicg_update``
+(shifted BiCG only).
+It is meant for finding out where a breakdown (``status(2)`` = 2, 3, 4)
+or NaN/Inf (``status(2)`` = 5) appeared.
+No communication is done, so that it can be called on any process
+anywhere between :ref:`init` and :ref:`finalize`;
+it does not affect the calculation results.
+
+Syntax
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_bicg_getdiag(stage, iter, seed, values)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_bicg_getdiag(&stage, &iter, &seed, values);
+
+Parameters
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: stage
+   ..
+
+      How far the update went.
+      ``0``: no update yet. ``2``: :math:`\rho` was computed. ``3``: :math:`\beta`.
+      ``5``: the denominator of :math:`\alpha`. ``6``: :math:`\alpha`.
+      ``7``: the projected residual ``r_l`` and the recurrences of the shifted equations are being checked.
+      ``8``: they passed. ``9``: the data for the restart were stored and ``x`` was updated.
+      ``10``: the residual vectors were updated. ``11``: seed switching. ``13``: the norm of the residual was computed.
+      ``15``: the update was completed.
+      When the update stops with a breakdown or NaN/Inf, this is the last stage it reached.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: iter, seed
+   ..
+
+      The iteration of that update and the index of the seed frequency.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: values(14)
+   ..
+
+      (The number of the elements is ``KOMEGA_BICG_DIAG_VALUE_COUNT`` in ``komega.h``.)
+      ``values(1)``, ``values(2)``: the inner product of the shadow residual vector and the residual vector
+      (:math:`\rho`) on this process and summed over the processes.
+      ``values(3)``: :math:`\beta`.
+      ``values(4)``, ``values(5)``: the inner product of the shadow residual vector and
+      :math:`(z_{\rm seed} - H)` times the residual vector, on this process and summed.
+      ``values(6)``: the denominator of :math:`\alpha`.
+      ``values(7)``, ``values(8)``: the previous and the new :math:`\alpha`.
+      ``values(9)``, ``values(10)``: the first local element of the updated residual vector and
+      of the updated shadow residual vector.
+      ``values(11)``, ``values(12)``: the squared norm of the residual vector on this process and summed.
+      ``values(13)``, ``values(14)``: :math:`z_{\rm seed}` and :math:`\pi_{\rm seed}`.
+      Elements which were not computed before the update stopped are zero.
 
 .. _finalize:
       
