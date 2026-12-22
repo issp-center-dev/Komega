@@ -46,6 +46,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
      * `denovo/`: ハミルトニアンや右辺ベクトルの入力ファイルを用いない場合の例
      * `from_file/`: ハミルトニアンや右辺ベクトルの入力ファイルを用いる場合の例
      * `chain_real/`, `chain_complex/`: `make check`で使われる小規模な(12サイト)`from_file`型の例. `python/README.md`を参照
+ * `example/c/`: ライブラリを使うCプログラムの例(ライブラリのマニュアルのチュートリアルを参照)
  * `doc/`: ドキュメント用ディレクトリ
    * `index.html` : ドキュメントのトップページ
    * `library/`: ライブラリのドキュメントのディレクトリ
@@ -63,9 +64,10 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
    (以後各自のディレクトリ名で読み替えること).
  * `install_dir`で指定したディレクトリに以下のものが作られる.
    * `install_dir/lib/`内: 共有および静的ライブラリ
-   * `install_dir/include/komega.h`: C/C++用ヘッダーファイル
-   * `install_dir/bin/Shiftk.out`: ミニアプリ
+   * `install_dir/include/`内: C/C++用ヘッダーファイル(`komega.h`, `komega_wrap.h`)とFortranのモジュールファイル
+   * `install_dir/bin/ShiftK.out`: ミニアプリ
    * `install_dir/share/komega/sample/`: ミニアプリのサンプル入力(`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`)
+   * `install_dir/share/komega/example/`: ライブラリを使うプログラムの例
 
 詳しくはマニュアルを参照のこと.
 
@@ -74,7 +76,8 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
  * `app/sample/denovo/`もしくは`app/sample/from_file/`ディレクトリに移動する.
    インストール済みの環境では, `install_dir/share/komega/sample/`以下の同名のディレクトリを
    書き込み可能な場所にコピーして使う.
- * `install_dir/bin/ShiftK.out namelist.def`とやる.
+ * `install_dir/bin/ShiftK.out namelist.def`とやる
+   (あらかじめ環境変数`LD_LIBRARY_PATH`に`install_dir/lib`を追加しておく).
  * `dynamicalG.dat`などが作られると成功.
  * `namelist.def`の書式はマニュアル参照
 
@@ -89,10 +92,13 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
 ## ライブラリのリンク方法
 
 ``` bash
-$ gfortran myprog.f90 -L install_dir/src/shared -lshiftk -lblas -I install_dir/src/shared
-$ gcc myprog.c -L install_dir/src/shared -lshiftk -lblas -I install_dir/src/shared
+$ gfortran myprog.f90 -L install_dir/lib -lkomega -lblas -I install_dir/include
+$ gcc myprog.c -L install_dir/lib -lkomega -lblas -I install_dir/include
 ```
 など.
+静的ライブラリをC/C++から使う場合は, FortranおよびOpenMPのランタイムライブラリが追加されるように
+Fortranコンパイラでリンクする
+(例: `gcc -c myprog.c -I install_dir/include; gfortran myprog.o -L install_dir/lib -lkomega -lblas -fopenmp`).
 
 動的リンクを行ったファイルを実行するときには,
 環境変数`LD_LIBRARY_PATH`に`install_dir/lib`ディレクトリを追加しておく必要がある.

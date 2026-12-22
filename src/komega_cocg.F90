@@ -223,7 +223,7 @@ SUBROUTINE komega_COCG_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, sta
   USE komega_parameter, ONLY : iter, itermax, ndim, nl, threshold, iz_seed, lz_conv, nz, resnorm
   USE komega_vals_c, ONLY : alpha, alpha_old, alpha_save, beta, beta_save, rho, z_seed, pi
   USE komega_vecs_c, ONLY : r_l_save, v3
-  USE komega_math, ONLY : zcopy, zdotuMPI, zdotcMPI, komega_finite_r, komega_finite_c
+  USE komega_math, ONLY : zcopy, zdotuMPI, zdotcMPI, komega_finite_all, komega_finite_r, komega_finite_c
   !
   IMPLICIT NONE
   !
@@ -243,6 +243,7 @@ SUBROUTINE komega_COCG_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, sta
   COMPLEX(C_DOUBLE_COMPLEX),INTENT(INOUT) :: v2(ndim0), v12(ndim0)
   !
   INTEGER :: iz, itermax_alloc
+  LOGICAL :: lfinite
   !
   ! The saved history (iter_old iterations) has to fit into the arrays
   ! allocated for itermax iterations. With 0 < itermax0 < iter_old the
@@ -300,10 +301,16 @@ SUBROUTINE komega_COCG_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, sta
      IF(ABS(resnorm/pi(iz)) < threshold) lz_conv(iz) = .TRUE.
   END DO
   !
-  IF(.NOT. (komega_finite_r(1, (/resnorm/)) .AND. komega_finite_c(nz, pi) .AND. &
+  ! r_l_save0 and x may be distributed: take the decision collectively.
+  !
+  lfinite = komega_finite_all(komega_finite_c(nl*iter_old, r_l_save0) .AND. &
+  &                           komega_finite_c(nl*nz, x))
+  !
+  IF(.NOT. (lfinite .AND. &
+  &         komega_finite_r(1, (/resnorm/)) .AND. komega_finite_c(nz, pi) .AND. &
   &         komega_finite_c(iter_old, alpha_save0) .AND. &
   &         komega_finite_c(iter_old, beta_save0) .AND. &
-  &         komega_finite_c(nl*iter_old, r_l_save0))) THEN
+  &         komega_finite_c(1, (/rho/)))) THEN
      !
      ! NaN or Inf (in the saved data or in the replayed recurrences)
      !
@@ -348,7 +355,7 @@ SUBROUTINE komega_COCG_update(v12, v2, x, r_l, status) BIND(C)
   USE komega_vals_c, ONLY : alpha, alpha_old, alpha_save, &
   &                         beta, beta_save, rho, z_seed, pi
   USE komega_vecs_c, ONLY : r_l_save, v3
-  USE komega_math, ONLY : zdotuMPI, zcopy, zdotcMPI, komega_finite_c, komega_finite_r
+  USE komega_math, ONLY : zdotuMPI, zcopy, zdotcMPI, komega_finite_c, komega_finite_r, komega_finite_all
   !
   IMPLICIT NONE
   !
@@ -357,14 +364,16 @@ SUBROUTINE komega_COCG_update(v12, v2, x, r_l, status) BIND(C)
   INTEGER(C_INT),INTENT(INOUT) :: status(3)
   !
   INTEGER :: iz
+  LOGICAL :: lfinite
   COMPLEX(8) :: rho_old, alpha_denom
   !
   iter = iter + 1
   status(1:3) = 0
   !
-  ! Non-finite projected residual vector
+  ! Non-finite projected residual vector. r_l may be distributed, so the
+  ! decision is taken collectively.
   !
-  IF(.NOT. komega_finite_c(nl, r_l)) THEN
+  IF(.NOT. komega_finite_all(komega_finite_c(nl, r_l))) THEN
      CALL komega_COCG_nonfinite(status)
      RETURN
   END IF
@@ -428,7 +437,13 @@ SUBROUTINE komega_COCG_update(v12, v2, x, r_l, status) BIND(C)
      IF(ABS(resnorm/pi(iz)) < threshold) lz_conv(iz) = .TRUE.
   END DO
   !
-  IF(.NOT. (komega_finite_r(1, (/resnorm/)) .AND. komega_finite_c(nz, pi))) THEN
+  ! x may be distributed and can overflow although all the scalars are
+  ! finite: take the decision collectively.
+  !
+  lfinite = komega_finite_all(komega_finite_c(nl*nz, x))
+  !
+  IF(.NOT. (lfinite .AND. &
+  &         komega_finite_r(1, (/resnorm/)) .AND. komega_finite_c(nz, pi))) THEN
      !
      ! NaN or Inf
      !

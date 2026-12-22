@@ -307,6 +307,18 @@ class TestArgumentChecks(unittest.TestCase):
                 np.testing.assert_allclose(res.x, reference(H, b, z),
                                            rtol=0, atol=TOL)
 
+    def test_bad_sizes(self):
+        H, b, z = make_system("cocg", seed=19)
+        with self.assertRaises(ValueError):       # no shift: z(1) out of bounds
+            komega.solve("cocg", H, b, z[:0])
+        sol = komega.Solver("cocg")
+        for args in ((NDIM, 0, z, 5), (-1, 1, z, 5), (NDIM, 1, z, -1),
+                     (2 ** 40, 1, z, 5)):
+            with self.assertRaises(ValueError):
+                sol.init(*args, 1e-12)
+        sol.init(NDIM, 1, z, 5, 1e-12)            # still usable
+        sol.finalize()
+
     def test_restart_keeps_nl(self):
         for method, general in CASES:
             with self.subTest(method=method, general=general):
@@ -383,6 +395,68 @@ class TestNonFinite(unittest.TestCase):
                 self.assertEqual(res.status[:2], (-1, 5))
                 self.assertTrue(np.all(res.x == 0))
 
+    def test_nan_from_adjoint_in_last_iteration(self):
+        # The shadow residual is not used again after the last iteration, so
+        # NaN from H^dagger there must still be reported.
+        H, b, z = make_system("bicg", seed=18, general=True)
+        Hd = H.conj().T
+        clean = komega.solve("bicg", H, b, z)
+        self.assertTrue(clean.converged)
+        count = [0]
+
+        def adjoint(v):
+            count[0] += 1
+            out = Hd @ v
+            if count[0] == clean.iterations:
+                out[0] = np.nan
+            return out
+        res = komega.solve("bicg", lambda v: H @ v, b, z, Hdag=adjoint)
+        self.assertEqual(res.status[:2], (-clean.iterations, 5))
+        self.assertIsNone(res.restart)
+
+    def test_overflow_of_projected_solution(self):
+        # all scalars of the recurrence stay finite, x does not
+        for method in komega.METHODS:
+            with self.subTest(method=method):
+                H = np.zeros((1, 1))
+                b = np.ones(1)
+                left = np.full((1, 1), 1e308)
+                res = komega.solve(method, H, b, np.array([0.5]), left=left,
+                                   itermax=5)
+                self.assertEqual(res.status[1], 5)
+                self.assertLess(res.status[0], 0)
+                self.assertFalse(res.converged)
+
+    def test_finite_but_huge_shadow_vector_is_not_an_error(self):
+        # <v4|v4> overflows although v4 and the recurrence are finite: the
+        # check of the shadow residual must not turn this into code 5.
+        sol = komega.Solver("bicg")
+        d = np.array([1.0, 2.0], dtype=complex)
+        v2 = np.ones(2, dtype=complex)
+        v4 = 1e160 * np.ones(2, dtype=complex)
+        sol.init(2, 2, np.array([0j]), 1, 1e-12)
+        try:
+            status = sol.update(d * v2, v2, v2.copy(), d.conj() * v4, v4)
+        finally:
+            sol.finalize()
+        self.assertEqual(status[:2], (-1, 1))
+        self.assertTrue(np.all(np.isfinite(v4)))
+
+    def test_nan_in_restart_vectors(self):
+        for method, general in CASES:
+            H, b, z = make_system(method, seed=20, general=general)
+            saved = komega.solve(method, H, b, z, nl=3, itermax=5).restart
+            for key in ("v2", "v12", "v4", "v14"):
+                if saved[key] is None:
+                    continue
+                with self.subTest(method=method, general=general, vector=key):
+                    bad = {k: (v.copy() if isinstance(v, np.ndarray) else v)
+                           for k, v in saved.items()}
+                    bad[key][1] = np.nan
+                    res = komega.recalc(method, bad, z, 3)
+                    self.assertEqual(res.status[1], 5)
+                    self.assertLess(res.status[0], 0)
+
     def test_nan_in_restart_data(self):
         for method, general in CASES:
             with self.subTest(method=method, general=general):
@@ -393,6 +467,43 @@ class TestNonFinite(unittest.TestCase):
                 self.assertEqual(res.status[1], 5)
                 self.assertLess(res.status[0], 0)
                 self.assertFalse(res.converged)
+
+
+class TestShiftkToolCheck(unittest.TestCase):
+    """shiftk_tool.check_dir must not pass on NaN in dynamicalG.dat."""
+
+    def _sample(self, tmp, spoil=None):
+        import argparse
+        import contextlib
+        import io
+        import shiftk_tool as st
+        d = os.path.join(tmp, "s")
+        with contextlib.redirect_stdout(io.StringIO()):
+            st.generate(argparse.Namespace(dir=d, ndim=6, kind="complex", seed=1, nomega=5,
+                                           omegamin=-2.0, omegamax=2.0, eta=0.2))
+        nml = st.read_namelist(os.path.join(d, "namelist.def"))
+        H = st.read_hamiltonian(os.path.join(d, nml["inham"].strip("\"'")))
+        b = st.read_vector(os.path.join(d, nml["invec"].strip("\"'")))
+        z = st.frequencies(nml)
+        g = st.reference(H, b, z)
+        out = np.column_stack([z.real, z.imag, g.real, g.imag])
+        if spoil is not None:
+            out[:, spoil] = np.nan
+        os.makedirs(os.path.join(d, "output"), exist_ok=True)
+        np.savetxt(os.path.join(d, "output", "dynamicalG.dat"), out)
+        with contextlib.redirect_stdout(io.StringIO()):
+            return st.check_dir(d, 1e-4)
+
+    def test_exact_output_passes(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self._sample(tmp), 0)
+
+    def test_nan_columns_fail(self):
+        import tempfile
+        for cols in ([0, 1], [0], [2], [3]):
+            with self.subTest(columns=cols), tempfile.TemporaryDirectory() as tmp:
+                self.assertEqual(self._sample(tmp, spoil=cols), 1)
 
 
 class TestRestartBounds(unittest.TestCase):

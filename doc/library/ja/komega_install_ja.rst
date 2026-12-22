@@ -13,7 +13,7 @@
 これにより, ビルドに必要なコンパイラやライブラリ等の環境のチェックが行われ,
 Makefile等が作成される.
 ただし ``install_dir`` はインストール先のディレクトリの絶対パスとする (以後各自のディレクトリ名で読み替えること).
-なにも指定しないと ``/use/local/`` が設定され, 後述の ``make install`` で
+なにも指定しないと ``/usr/local/`` が設定され, 後述の ``make install`` で
 ``/usr/local/lib`` 内にライブラリが置かれる (したがって, 管理者権限がない場合には ``install_dir`` を
 別の場所に指定しなければならない).
 ``configure`` にはこの他にも様々なオプションがあり,必要に応じて用途や環境に合わせてそれらを使用する.
@@ -43,8 +43,11 @@ Makefile等が作成される.
    $ make install
 
 とすると, ライブラリが ``install_dir/lib`` に, ミニアプリが ``install_dir/bin`` に置かれる.
+C/C++用のヘッダファイル (``komega.h``, ``komega_wrap.h``) とFortranのモジュールファイルは
+``install_dir/include`` に置かれる.
 また, ミニアプリのサンプル入力 (``app/sample`` 以下の ``denovo``, ``from_file``, ``chain_real``, ``chain_complex``) が
-``install_dir/share/komega/sample`` に置かれる.
+``install_dir/share/komega/sample`` に,
+:ref:`tutorial` のサンプルプログラムが ``install_dir/share/komega/example`` に置かれる.
 ``make install`` をしなくても, ビルドをしたディレクトリ内にあるライブラリやミニアプリを使うことは可能であるが,
 使い勝手がやや異なる.
 
@@ -69,9 +72,9 @@ configureには多数のオプションと変数があり, それらを組み合
 
 おもなものを次に挙げる.
 
-``---prefix``
+``--prefix``
 
-   デフォルト: ``---prefix=/usr/local/``.
+   デフォルト: ``--prefix=/usr/local/``.
    ライブラリ等のインストールを行うディレクトリツリーを指定する.
 
 ``--with-mpi``
@@ -122,7 +125,7 @@ configureには多数のオプションと変数があり, それらを組み合
 ``FC``
 
    デフォルト: システムにインストールされているfortranコンパイラをスキャンして,
-   自動的に設定する. ``--with-mpiP`` を指定した時にはそれに応じたコマンド
+   自動的に設定する. ``--with-mpi`` を指定した時にはそれに応じたコマンド
    (``mpif90`` 等)を自動で探し出して設定する. 
    ``configure`` の最後に出力される ``FC`` が望んだものでは無かった場合には
    ``./configure FC=gfortran`` のように手で指定する.

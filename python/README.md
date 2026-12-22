@@ -11,7 +11,7 @@ supported Python interface. Requirements: Python 3 and NumPy.
 | `shiftk_tool.py` | writes small inputs for `ShiftK.out` and checks its `dynamicalG.dat` |
 
 `make check` runs `test_komega.py` and `shiftk_tool.py check` on the
-`app/sample/chain_*` samples when Python 3 with NumPy is available (otherwise
+`app/sample/chain_*` and `app/sample/from_file` samples when Python 3 with NumPy is available (otherwise
 the step is skipped; set `KOMEGA_REQUIRE_PYTHON=1` to make a skip an error).
 
 ## Trying the library
@@ -42,7 +42,12 @@ print(res.converged, res.iterations, res.x[:, 0])
 
 * `nl=k` keeps only the first `k` components of each solution; `left=L` returns
   `L^† x_k` instead (with `L = b` this is the Green's function of `ShiftK.out`).
-* `itermax=`, `threshold=`: as in the library.
+* `threshold=`: as in the library. `itermax=`: the maximum number of
+  iterations of this call; it must be positive (the library's `itermax = 0`,
+  no limit and no restart data, is available through the low-level
+  `Solver.init` / `Solver.restart` only). With `restart=` it counts the *additional*
+  iterations, whereas the library routine `*_restart` (and `Solver.restart`)
+  takes the total including the saved ones.
 * `res.restart` holds what `*_getcoef` / `*_getvec` return. Pass it back as
   `solve(..., restart=res.restart)` to continue an unconverged run, or to
   `komega.recalc(method, res.restart, z_new, nl)` to get the solution at other

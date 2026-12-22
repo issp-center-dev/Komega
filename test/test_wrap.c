@@ -27,6 +27,12 @@
 
 static int nfail = 0;
 
+/* max(e, d), but Inf when d is NaN/Inf: fmax() alone drops a NaN operand, and
+ * a comparison with a broken reference would pass. */
+static double worst(double e, double d) {
+  return isfinite(d) ? fmax(e, d) : INFINITY;
+}
+
 #define CHECK(cond, ...)                                  \
   do {                                                    \
     if (!(cond)) {                                        \
@@ -49,6 +55,8 @@ typedef struct {
   double complex left[NLEFT][NDIM];
   int ncall;                      /* number of H products */
   int poison;                     /* return NaN from the n-th H product on */
+  int ncall_dagger;               /* number of H^dagger products */
+  int poison_dagger;              /* return NaN from the n-th H^dagger product on */
 } system_t;
 
 static void matvec(const double complex *v, double complex *out, void *ctx) {
@@ -69,6 +77,8 @@ static void matvec_dagger(const double complex *v, double complex *out, void *ct
     out[i] = 0.0;
     for (j = 0; j < NDIM; j++) out[i] += conj(s->h[j][i]) * v[j];
   }
+  s->ncall_dagger++;
+  if (s->poison_dagger > 0 && s->ncall_dagger >= s->poison_dagger) out[0] = NAN;
 }
 
 /* r_l[i] = <left_i|v> */
@@ -121,7 +131,7 @@ static double err_first(const double complex *x, int nl, int nz,
   int i, k;
   for (k = 0; k < nz; k++)
     for (i = 0; i < nl; i++)
-      e = fmax(e, cabs(x[i + nl * k] - xref[k][i]));
+      e = worst(e, cabs(x[i + nl * k] - xref[k][i]));
   return e;
 }
 
@@ -134,7 +144,7 @@ static double err_left(const system_t *s, const double complex *x, int nz,
     for (i = 0; i < NLEFT; i++) {
       double complex t = 0.0;
       for (j = 0; j < NDIM; j++) t += conj(s->left[i][j]) * xref[k][j];
-      e = fmax(e, cabs(x[i + NLEFT * k] - t));
+      e = worst(e, cabs(x[i + NLEFT * k] - t));
     }
   return e;
 }
@@ -151,10 +161,16 @@ static komega_bicg_problem make_problem(system_t *s, const double complex *z,
   p.matvec = matvec;
   p.matvec_dagger = matvec_dagger;
   p.ctx = s;
-#ifdef KOMEGA_TEST_MPI
-  komega_bicg_set_comm(&p, MPI_COMM_WORLD);
-#endif
   return p;
+}
+
+/* Use the projection callback, and with it (in the MPI build of this test)
+ * the communicator: the default projection is refused with a communicator. */
+static void use_projection(komega_bicg_problem *p) {
+  p->project = project;
+#ifdef KOMEGA_TEST_MPI
+  komega_bicg_set_comm(p, MPI_COMM_WORLD);
+#endif
 }
 
 int main(int argc, char **argv) {
@@ -222,7 +238,7 @@ int main(int argc, char **argv) {
 
   printf("projection callback (nl = %d left vectors), saving the state\n", NLEFT);
   p = make_problem(&s, z, NZ, NLEFT, 200);
-  p.project = project;
+  use_projection(&p);
   code = komega_bicg_solve(&p, b, x, &st, NULL, &iter);
   e = err_left(&s, x, NZ, xref);
   printf("  code %d, %d iterations, max error %.3e\n", code, iter, e);
@@ -244,7 +260,7 @@ int main(int argc, char **argv) {
 
   printf("itermax reached, then resumed (nl = %d)\n", NLEFT);
   p = make_problem(&s, z, NZ, NLEFT, 5);
-  p.project = project;
+  use_projection(&p);
   code = komega_bicg_solve(&p, b, x, &st_short, NULL, &iter1);
   CHECK(code == KOMEGA_ITERMAX, "code %d", code);
   CHECK(iter1 == 5 && st_short.iter == 5, "iter %d, state %d", iter1, st_short.iter);
@@ -274,7 +290,7 @@ int main(int argc, char **argv) {
 
   printf("non-finite guard\n");
   p = make_problem(&s, z, NZ, NLEFT, 200);
-  p.project = project;
+  use_projection(&p);
   s.ncall = 0;
   s.poison = 3;
   code = komega_bicg_solve(&p, b, x, &st_nan, NULL, &iter);
@@ -283,6 +299,19 @@ int main(int argc, char **argv) {
          iter);
   CHECK(code == KOMEGA_NONFINITE, "code %d", code);
   CHECK(iter < 10, "stopped late: %d iterations", iter);
+  CHECK(st_nan.iter == 0 && st_nan.v2 == NULL, "state was written");
+
+  printf("NaN from the H^dagger product in the converging iteration\n");
+  p = make_problem(&s, z, NZ, NLEFT, 200);
+  use_projection(&p);
+  code = komega_bicg_solve(&p, b, x, NULL, NULL, &iter);
+  CHECK(code == KOMEGA_CONVERGED, "clean run: code %d", code);
+  s.ncall_dagger = 0;
+  s.poison_dagger = iter;         /* only the last product is poisoned */
+  code = komega_bicg_solve(&p, b, x, &st_nan, NULL, &i);
+  s.poison_dagger = 0;
+  printf("  clean run %d iterations; poisoned: code %d after %d\n", iter, code, i);
+  CHECK(code == KOMEGA_NONFINITE, "code %d", code);
   CHECK(st_nan.iter == 0 && st_nan.v2 == NULL, "state was written");
 
   printf("argument checks\n");
@@ -302,6 +331,35 @@ int main(int argc, char **argv) {
   /* state of a run with a different nl */
   CHECK(komega_bicg_solve(&p, NULL, x, &st, NULL, NULL) == KOMEGA_ERR_ARG, "nl");
   CHECK(komega_bicg_recalc(&p, &st, x, NULL) == KOMEGA_ERR_ARG, "recalc nl");
+
+  /* incomplete restart data (e.g. only the sizes were read back) */
+  {
+    komega_bicg_state bad = {0};
+    bad.ndim = NDIM;
+    bad.nl = NDIM;
+    bad.iter = 3;
+    CHECK(komega_bicg_solve(&p, NULL, x, &bad, NULL, NULL) == KOMEGA_ERR_ARG,
+          "solve with incomplete state");
+    CHECK(komega_bicg_recalc(&p, &bad, x, NULL) == KOMEGA_ERR_ARG,
+          "recalc with incomplete state");
+    CHECK(komega_bicg_recalc(&p, NULL, x, NULL) == KOMEGA_ERR_ARG, "recalc NULL");
+  }
+  /* a communicator needs a projection callback */
+  p = make_problem(&s, z, NZ, NDIM, 200);
+#ifdef KOMEGA_TEST_MPI
+  komega_bicg_set_comm(&p, MPI_COMM_WORLD);
+#else
+  p.has_comm = 1;   /* the handle is not used without <mpi.h> */
+#endif
+  CHECK(komega_bicg_solve(&p, b, x, NULL, NULL, NULL) == KOMEGA_ERR_ARG,
+        "comm without project");
+  /* nl * iter too large for the allocation */
+  {
+    komega_bicg_state big = {0};
+    CHECK(komega_bicg_state_alloc(&big, 0, INT_MAX, INT_MAX) != KOMEGA_CONVERGED ||
+          sizeof(size_t) > 4, "state_alloc overflow");
+    komega_bicg_state_free(&big);
+  }
 
   /* the library must be usable again after all of the above */
   p = make_problem(&s, z, NZ, NDIM, 200);

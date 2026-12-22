@@ -14,6 +14,7 @@ Welcome to :math:`K\omega`\ 's documentation!
    komega_workflow_en
    komega_install_en
    komega_usage_en
+   komega_tutorial_en
    komega_copyright_en
    komega_contact_en
    komega_ref_en
