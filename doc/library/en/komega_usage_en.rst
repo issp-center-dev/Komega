@@ -893,8 +893,11 @@ the user supplies the matrix-vector products as callback functions.
    when the returned value is ``KOMEGA_CONVERGED`` or ``KOMEGA_ITERMAX``.
    Its members are ``iter``, ``z_seed``, ``alpha[iter]``, ``beta[iter]``,
    ``r_l[nl*iter]``, ``v2[ndim]``, ``v12[ndim]``, ``v4[ndim]`` and ``v14[ndim]``;
-   to keep them in a file, write these arrays, and call
-   ``komega_bicg_state_alloc(&state, ndim, nl, iter)`` before reading them back.
+   ``ndim`` and ``nl`` are members, too.
+   To keep the data in a file, write ``ndim``, ``nl``, ``iter``, ``z_seed`` and the contents of the arrays.
+   To read them back, call ``komega_bicg_state_alloc(&state, ndim, nl, iter)``
+   (it returns ``KOMEGA_CONVERGED`` on success and sets ``ndim``, ``nl`` and ``iter``),
+   then set ``state.z_seed`` and fill the arrays.
 
 -  ``komega_bicg_recalc`` cannot extend the saved iterations.
    It returns ``KOMEGA_ITERMAX`` if a new shift is not converged with them.

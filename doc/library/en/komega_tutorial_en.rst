@@ -20,7 +20,10 @@ computes the local Green's function
 
 of a tight-binding chain of 100 sites for many frequencies :math:`\omega` at once.
 The last site has an absorbing term :math:`-i\gamma`,
-so that :math:`{\hat H}` is not Hermitian and the shifted BiCG method is needed.
+so that :math:`{\hat H}` is not Hermitian:
+:math:`{\hat H}^\dagger` differs from :math:`{\hat H}`, which is what the shifted BiCG method
+(the method ``komega_wrap.h`` covers) has to be told.
+(This :math:`{\hat H}` is still complex symmetric, so the shifted COCG method could be used as well.)
 In terms of the library,
 the shifts are :math:`z_k = \omega_k + i \eta`,
 the right-hand side vector is :math:`| i_0 \rangle`,
@@ -39,7 +42,10 @@ With an installed library:
 
 The object file is compiled with the C compiler and linked with the Fortran compiler
 which was used for the library, because it adds the Fortran run-time libraries.
-For a library built with MPI, add ``FC=mpif90``.
+``gfortran`` and ``-fopenmp`` are only the defaults of this ``Makefile``:
+give the compiler and the flags of your build of the library with ``FC=...`` and ``FCFLAGS=...``
+(for example ``FC=mpif90`` for a library built with MPI, or ``FC=ifx FCFLAGS=-qopenmp``),
+and the C compiler with ``CC=...``.
 ``make check`` in the build directory of the library also builds and runs this example.
 
 The output is

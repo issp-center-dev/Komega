@@ -115,7 +115,9 @@ static inline void komega_bicg_set_comm(komega_bicg_problem *p, MPI_Comm comm) {
 
 /* Restart data. Initialize with "= {0}"; release with komega_bicg_state_free().
  * The array sizes are given so that the data can be written to / read from a
- * file by the caller (allocate with komega_bicg_state_alloc() before reading). */
+ * file by the caller: write ndim, nl, iter, z_seed and the arrays; to read,
+ * call komega_bicg_state_alloc() (it sets ndim, nl, iter), then set z_seed
+ * and fill the arrays. */
 typedef struct {
   long ndim;
   int nl;

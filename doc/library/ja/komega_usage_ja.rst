@@ -899,8 +899,11 @@ C/C++向けの補助ヘッダ (komega_wrap.h)
    ``nl`` によらずリスタート用のデータが ``komega_bicg_state`` に保存される.
    そのメンバーは ``iter``, ``z_seed``, ``alpha[iter]``, ``beta[iter]``,
    ``r_l[nl*iter]``, ``v2[ndim]``, ``v12[ndim]``, ``v4[ndim]``, ``v14[ndim]`` である.
-   ファイルに保存する場合はこれらの配列を書き出し,
-   読み込む前に ``komega_bicg_state_alloc(&state, ndim, nl, iter)`` を呼び出す.
+   ``ndim`` と ``nl`` もメンバーである.
+   ファイルに保存する場合は ``ndim``, ``nl``, ``iter``, ``z_seed`` と各配列の内容を書き出す.
+   読み込む場合は ``komega_bicg_state_alloc(&state, ndim, nl, iter)`` を呼び出し
+   (成功すると ``KOMEGA_CONVERGED`` を返し, ``ndim``, ``nl``, ``iter`` を設定する),
+   その後 ``state.z_seed`` を設定して各配列に値を入れる.
 
 -  ``komega_bicg_recalc`` は保存された反復を延長できない.
    それらで収束しないシフト点がある場合は ``KOMEGA_ITERMAX`` を返す.
