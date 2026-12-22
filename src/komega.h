@@ -150,7 +150,8 @@ void komega_cg_c_finalize();
  *   weight[a + nl*(b + nl*i)] : residue of g at eig[i]
  *     (<u_a|phi_i><phi_i|v_b> for a Hermitian H). The copies of a degenerate
  *     eigenvalue share its residue: only their sum is meaningful.
- *   status[0] : 0 success, 1 invalid argument, 2 LAPACK failed,
+ *   status[0] : 0 success, 1 invalid argument, 2 LAPACK failed or a result
+ *     overflowed,
  *     3 NaN or Inf in the input.
  *   status[1] : numerical rank of the Hankel matrix; if it equals nl*nmom,
  *     increase nmom (or nl).

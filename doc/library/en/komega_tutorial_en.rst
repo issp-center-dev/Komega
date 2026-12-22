@@ -203,7 +203,7 @@ The output is
      0.5226438464   0.5226438464   2.229138e-03   2.229138e-03
      0.5824294245   0.5824294245   1.844972e-02   1.844972e-02
      0.6416515396   0.6416515396   1.158657e-02   1.158657e-02
-   max |E - E_exact| = 4.01e-12, max |weight - weight_exact| = 1.56e-13
+   max |E - E_exact| = 4.05e-12, max |weight - weight_exact| = 1.57e-13
    OK
 
 The exact values are the analytic ones of the chain,
@@ -246,8 +246,11 @@ Step 2: the points on the circle and the Green's function there
    :end-before: [solve-end]
 
 The projected solutions ``g[j]`` :math:`= G(z_j)` are all that ``komega_ss_eig`` needs.
-Increasing the number of the points costs no additional product
-:math:`{\hat H} {\boldsymbol v}`, because all the shifts share one Krylov subspace.
+All the shifts share one Krylov subspace, so that each iteration needs the products
+:math:`{\hat H} {\boldsymbol v}` and :math:`{\hat H}^\dagger {\boldsymbol v}` only once
+however many points there are. More points add only the work on the scalars
+and on the projected vectors of each shift; the number of the iterations is that
+needed by the slowest shift, which can change a little with the points.
 The convergence threshold is tight because the result cannot be more accurate than ``g`` is.
 
 Step 3: the eigenvalues and the weights
@@ -273,7 +276,15 @@ and each of those which are not negligible occupies one of the ``NMOM`` places.
 In this chain the eigenvalues are 0.06 apart, so that many of them lie just outside the circle.
 If there is no room for them, the result is wrong without any error code.
 Building the example with other values shows it
-(``make CFLAGS="-O2 -DNQ=32 -DNMOM=12" ...``):
+(``make`` does not notice a change of ``CFLAGS``, hence the ``clean``):
+
+.. code-block:: bash
+
+   $ make clean
+   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas LAPACK_LIBS= CFLAGS="-O2 -DNQ=32 -DNMOM=12" run_ss
+
+The program compares with the exact values and ends with ``FAILED`` (and ``make`` with an error)
+for the rows of the table whose error is not below ``1e-8``.
 
 .. csv-table::
    :header: "NQ", "NMOM", "rank", "max error of E"
@@ -283,12 +294,12 @@ Building the example with other values shows it
    32, 16, 16 of 16, 1.3e-04
    48, 16, 14 of 16, 9.7e-09
    64, 16, 12 of 16, 7.1e-11
-   96, 24, 11 of 24, 4.0e-12
+   96, 24, 11 of 24, 4.1e-12
 
 -  When the rank ``status[1]`` equals its maximum ``nl*nmom`` (the first two rows),
    the result must not be trusted: increase ``NMOM``, and ``NQ`` with it (``2*NMOM <= NQ``).
 -  A larger ``NQ`` suppresses the eigenvalues outside faster, so that fewer places are needed
-   (the rank goes down in the table), and it costs no additional matrix-vector product.
+   (the rank goes down in the table), at almost no additional cost (Step 2).
 -  A simple test of the result is to repeat the last step with other ``NMOM`` and ``NQ``
    and to compare the eigenvalues.
 -  Do not let the circle pass close to an eigenvalue.

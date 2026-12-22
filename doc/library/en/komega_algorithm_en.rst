@@ -266,4 +266,5 @@ Those with :math:`|\xi_i| < 1` give :math:`\lambda_i = \gamma + \rho \xi_i`, and
    \left[ U \Sigma^{1/2} Q \right]_{1:n_l, i} \left[ Q^{-1} \Sigma^{1/2} W^\dagger \right]_{i, 1:n_l} .
 
 The linear equations at all the quadrature points are solved at once
-by the shifted Krylov method, i.e. with the cost of a single linear solve.
+by the shifted Krylov method: the matrix-vector products are those of a single linear solve
+(of the slowest shift), and each point adds only operations on scalars and on the projected vectors.

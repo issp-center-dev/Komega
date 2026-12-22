@@ -181,6 +181,28 @@ static void test_arguments(void) {
   komega_ss_eig(&nq, &nl, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
   check("vanishing resolvent: no eigenvalue, rank 0", status[0] == 0 && status[1] == 0 && neig == 0, 0.0);
 
+  /* a constant (no pole): the moments are rounding errors only, whatever the
+   * scale; and the sums must not overflow for the largest finite values */
+  for (j = 0; j < NQ; ++j) g[j] = 0.7 - 0.2 * I;
+  komega_ss_eig(&nq, &nl, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
+  check("constant resolvent: no eigenvalue, rank 0", status[0] == 0 && status[1] == 0 && neig == 0, (double)status[1]);
+  for (j = 0; j < NQ; ++j) g[j] = 1e308;
+  komega_ss_eig(&nq, &nl, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
+  check("constant resolvent 1e308: no eigenvalue, rank 0", status[0] == 0 && status[1] == 0 && neig == 0, (double)status[1]);
+
+  /* huge radius, finite residue 1 at radius / 2: radius times the quadrature
+   * correction alone would overflow */
+  {
+    int two = 2, one = 1;
+    double big = 1.6e308;
+    double complex zz[2], gg[2], e1[1], w1[1];
+    komega_ss_points(&two, &center, &radius, zz); /* zeta on the unit circle */
+    for (j = 0; j < 2; ++j) gg[j] = (1.0 / big) / (zz[j] - 0.5);
+    komega_ss_eig(&two, &nl, &center, &big, gg, &one, &tol, &neig, e1, w1, status);
+    x = (neig == 1) ? fmax(cabs(e1[0] / big - 0.5), cabs(w1[0] - 1.0)) : 1.0;
+    check("radius 1.6e308, residue 1", status[0] == 0 && neig == 1 && x < 1e-12, x);
+  }
+
   bad = 1;
   komega_ss_eig(&bad, &nl, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
   check("nq < 2", status[0] == 1 && neig == 0, 0.0);

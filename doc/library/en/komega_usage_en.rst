@@ -1062,7 +1062,7 @@ Parameters
 
       The number of the quadrature points; 16 - 32 when the eigenvalues are well separated
       from the circle, more (e.g. 64 - 128) when many eigenvalues lie close to it.
-      More points do not increase the number of the matrix-vector products of the solver
+      More points do not increase the number of the matrix-vector products per iteration of the solver
       (see :ref:`tutorialss`).
 
    .. code-block:: fortran
@@ -1143,6 +1143,9 @@ Parameters
 
       The singular values of the Hankel matrix which are not larger than
       ``tol`` times the largest one are dropped (:math:`0 \le` ``tol`` :math:`< 1`; e.g. ``1d-12``).
+      Whatever ``tol`` is, the singular values at the level of the rounding error
+      relative to the size of ``g`` are dropped as well
+      (without a pole near the circle, the rank and ``neig`` are 0).
 
    .. code-block:: fortran
 
@@ -1176,7 +1179,7 @@ Parameters
    ..
 
       ``status(1)``: ``0`` for success, ``1`` if an argument is invalid,
-      ``2`` if LAPACK failed, and ``3`` if NaN or Inf is in the input.
+      ``2`` if LAPACK failed or a result overflowed, and ``3`` if NaN or Inf is in the input.
       ``neig`` is 0 unless ``status(1)`` is 0.
 
       ``status(2)``: the numerical rank of the Hankel matrix.

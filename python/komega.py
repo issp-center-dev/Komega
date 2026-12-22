@@ -408,7 +408,7 @@ SSResult = namedtuple("SSResult", "eig weight rank")
 
 SS_STATUS_MESSAGE = {
     1: "invalid argument",
-    2: "LAPACK failed",
+    2: "LAPACK failed or a result overflowed",
     3: "NaN or Inf in the input",
 }
 

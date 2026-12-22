@@ -129,7 +129,7 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
   !
   INTEGER :: n, nrank, iq, imom, jmom, ii, jj, kk, info, lwork
   INTEGER,ALLOCATABLE :: ipiv(:), idx(:)
-  REAL(8) :: theta
+  REAL(8) :: theta, gmax, svmin
   REAL(8),ALLOCATABLE :: sv(:), rwork(:)
   COMPLEX(8) :: zeta, zpow, wquery(1), vl(1,1)
   COMPLEX(8),ALLOCATABLE :: mom(:,:,:), t0(:,:), t1(:,:), u(:,:), vt(:,:), &
@@ -168,11 +168,13 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
   eig(1:n) = CMPLX(0d0, 0d0, KIND(0d0))
   weight(1:nl,1:nl,1:n) = CMPLX(0d0, 0d0, KIND(0d0))
   !
+  gmax = 0d0
   DO iq = 1, nq
      DO jj = 1, nl
         DO ii = 1, nl
            IF(.NOT. (ABS(DBLE(g(ii,jj,iq))) <= HUGE(0d0) .AND. &
            &         ABS(AIMAG(g(ii,jj,iq))) <= HUGE(0d0))) status(1) = 3
+           gmax = MAX(gmax, ABS(DBLE(g(ii,jj,iq))), ABS(AIMAG(g(ii,jj,iq))))
         END DO
      END DO
   END DO
@@ -188,11 +190,20 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
      zeta = CMPLX(COS(theta), SIN(theta), KIND(0d0))
      zpow = zeta
      DO imom = 0, 2 * nmom - 1
-        mom(1:nl,1:nl,imom) = mom(1:nl,1:nl,imom) + zpow * g(1:nl,1:nl,iq)
+        ! (divided by nq before the summation, which could overflow otherwise)
+        mom(1:nl,1:nl,imom) = mom(1:nl,1:nl,imom) + zpow * (g(1:nl,1:nl,iq) / DBLE(nq))
         zpow = zpow * zeta
      END DO
   END DO
-  mom(1:nl,1:nl,0:2*nmom-1) = mom(1:nl,1:nl,0:2*nmom-1) / DBLE(nq)
+  DO imom = 0, 2 * nmom - 1
+     DO jj = 1, nl
+        DO ii = 1, nl
+           IF(.NOT. (ABS(DBLE(mom(ii,jj,imom))) <= HUGE(0d0) .AND. &
+           &         ABS(AIMAG(mom(ii,jj,imom))) <= HUGE(0d0))) status(1) = 2
+        END DO
+     END DO
+  END DO
+  IF(status(1) /= 0) RETURN
   !
   ! Block Hankel matrices
   !
@@ -224,7 +235,14 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
   END IF
   !
   nrank = 0
-  IF(sv(1) > 0d0) nrank = COUNT(sv(1:n) > tol * sv(1))
+  !
+  ! Whatever tol is, what is below the rounding error is noise: each moment
+  ! has an error of about (its order + 1) * epsilon * max|g|, and the norm of
+  ! the Hankel matrix is at most n times that. (A resolvent without a pole
+  ! near the circle gives moments which are nothing but this error.)
+  !
+  svmin = MAX(tol * sv(1), DBLE(n) * DBLE(2 * nmom + 2) * EPSILON(1d0) * gmax)
+  IF(sv(1) > 0d0) nrank = COUNT(sv(1:n) > svmin)
   status(2) = nrank
   IF(nrank == 0) RETURN
   !
@@ -309,9 +327,28 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
      kk = idx(ii)
      eig(ii) = center + radius * xi(kk)
      DO jj = 1, nl
-        weight(1:nl,jj,ii) = radius * (1d0 + xi(kk)**nq) * lf(1:nl,kk) * xmat(kk,jj)
+        ! (in this order: radius times the correction alone can overflow)
+        weight(1:nl,jj,ii) = ((lf(1:nl,kk) * xmat(kk,jj)) * (1d0 + xi(kk)**nq)) * radius
      END DO
   END DO
+  !
+  ! Overflow in the results
+  !
+  DO ii = 1, neig
+     IF(.NOT. (ABS(DBLE(eig(ii))) <= HUGE(0d0) .AND. ABS(AIMAG(eig(ii))) <= HUGE(0d0))) &
+     &  status(1) = 2
+     DO jj = 1, nl
+        DO kk = 1, nl
+           IF(.NOT. (ABS(DBLE(weight(kk,jj,ii))) <= HUGE(0d0) .AND. &
+           &         ABS(AIMAG(weight(kk,jj,ii))) <= HUGE(0d0))) status(1) = 2
+        END DO
+     END DO
+  END DO
+  IF(status(1) /= 0) THEN
+     neig = 0
+     eig(1:n) = CMPLX(0d0, 0d0, KIND(0d0))
+     weight(1:nl,1:nl,1:n) = CMPLX(0d0, 0d0, KIND(0d0))
+  END IF
   !
 END SUBROUTINE komega_ss_eig
 !>
