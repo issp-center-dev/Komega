@@ -697,6 +697,17 @@ clean-local: clean-modules
 clean-modules:
 	test -z "$(FC_MODEXT)" || $(RM) *.$(FC_MODEXT)
 
+# The installed module files are by-products of compiling the sources. Tell
+# make so, or a parallel build has no rule for them ("make -j").
+komega_bicg.$(FC_MODEXT) : komega_bicg.lo
+	@:
+komega_cg_c.$(FC_MODEXT) : komega_cg_c.lo
+	@:
+komega_cg_r.$(FC_MODEXT) : komega_cg_r.lo
+	@:
+komega_cocg.$(FC_MODEXT) : komega_cocg.lo
+	@:
+
 komega_bicg.lo : komega_bicg.F90 komega_math.lo komega_vals.lo komega_vals.lo komega_vals.lo 
 komega_cg_c.lo : komega_cg_c.F90 komega_math.lo komega_vals.lo komega_vals.lo komega_vals.lo 
 komega_cg_r.lo : komega_cg_r.F90 komega_math.lo komega_vals.lo komega_vals.lo komega_vals.lo 

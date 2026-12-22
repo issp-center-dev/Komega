@@ -259,7 +259,7 @@ else
   if [ ! -x "${shiftk}" ]; then
     skip_or_fail "ShiftK.out samples: ${shiftk} not built (run make first)"
   else
-    for sample in chain_real chain_complex; do
+    for sample in chain_real chain_complex from_file; do
       if out=$("${PYTHON}" "${pydir}/shiftk_tool.py" check \
                  "${sampledir}/${sample}" --shiftk "${shiftk}" 2>&1); then
         note "PASS ShiftK.out ${sample}: $(printf '%s\n' "${out}" | tail -n 1)"
