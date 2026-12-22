@@ -153,7 +153,13 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
      status(1) = 3
      RETURN
   END IF
-  IF(2 * nmom > nq .OR. radius <= 0d0 .OR. tol < 0d0 .OR. tol >= 1d0) THEN
+  ! (nmom > nq / 2 instead of 2 * nmom > nq, and the bound on nl * nmom:
+  ! the products below must not overflow the default integer)
+  IF(nmom > nq / 2 .OR. radius <= 0d0 .OR. tol < 0d0 .OR. tol >= 1d0) THEN
+     status(1) = 1
+     RETURN
+  END IF
+  IF(nl > (HUGE(1) / 8) / nmom) THEN
      status(1) = 1
      RETURN
   END IF
@@ -204,6 +210,10 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
      status(1) = 2
      RETURN
   END IF
+  IF(.NOT. (DBLE(wquery(1)) < DBLE(HUGE(1)))) THEN
+     status(1) = 2
+     RETURN
+  END IF
   lwork = MAX(1, INT(DBLE(wquery(1))))
   ALLOCATE(work(lwork))
   CALL zgesvd('S', 'S', n, n, t0, n, sv, u, n, vt, n, work, lwork, rwork, info)
@@ -226,7 +236,8 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
   &                           CONJG(TRANSPOSE(vt(1:nrank,1:n))))
   DO jj = 1, nrank
      DO ii = 1, nrank
-        b(ii,jj) = b(ii,jj) / SQRT(sv(ii) * sv(jj))
+        ! (not SQRT(sv(ii) * sv(jj)): the product can overflow or underflow)
+        b(ii,jj) = b(ii,jj) / SQRT(sv(ii)) / SQRT(sv(jj))
      END DO
   END DO
   !
@@ -234,6 +245,10 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
   !
   CALL zgeev('N', 'V', nrank, b, nrank, xi, vl, 1, q, nrank, wquery, -1, rwork, info)
   IF(info /= 0) THEN
+     status(1) = 2
+     RETURN
+  END IF
+  IF(.NOT. (DBLE(wquery(1)) < DBLE(HUGE(1)))) THEN
      status(1) = 2
      RETURN
   END IF

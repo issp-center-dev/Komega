@@ -1060,7 +1060,10 @@ Parameters
       INTEGER,INTENT(IN) :: nq
    ..
 
-      The number of the quadrature points. Typically 16 - 32.
+      The number of the quadrature points; 16 - 32 when the eigenvalues are well separated
+      from the circle, more (e.g. 64 - 128) when many eigenvalues lie close to it.
+      More points do not increase the number of the matrix-vector products of the solver
+      (see :ref:`tutorialss`).
 
    .. code-block:: fortran
 
@@ -1121,6 +1124,8 @@ Parameters
    ..
 
       ``g(a,b,j)`` :math:`= {\boldsymbol u}_a^\dagger (z_j - {\hat H})^{-1} {\boldsymbol v}_b`.
+      In C/C++ (indices from 0) this element is ``g[a + nl*(b + nl*j)]``,
+      and ``weight(a,b,i)`` below is ``weight[a + nl*(b + nl*i)]``.
 
    .. code-block:: fortran
 
@@ -1188,3 +1193,7 @@ Remarks
    Choose the circle so that its boundary does not pass close to an eigenvalue.
 -  The eigenvectors are not computed.
 -  The accuracy is limited by that of ``g``: use a tight convergence threshold in the solver.
+-  No error code tells that ``nmom`` or ``nq`` is too small.
+   The result must not be trusted when ``status(2)`` equals ``nl*nmom``;
+   compare the eigenvalues obtained with other ``nmom`` and ``nq``.
+   :ref:`tutorialss` shows this with an example.

@@ -22,6 +22,7 @@
 #include <mpi.h>
 #endif
 #include <complex.h>
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include "komega.h"
@@ -50,8 +51,11 @@ static void test_points(void) {
   check("quadrature points", err < 1e-14, err);
 }
 
-/* nl = 1: three poles inside the circle |z - 0.1| < 1 and two outside */
-static void test_scalar(void) {
+/* nl = 1: three poles inside the circle |z - 0.1| < 1 and two outside.
+ * The eigenvalues must not depend on the scale of the resolvent, and the
+ * weights are proportional to it (scale = 1e200, 1e-200: no overflow or
+ * underflow in the normalization by the singular values). */
+static void test_scalar(double scale) {
   enum { NQ = 32, NP = 5, NMOM = 8 };
   int nq = NQ, nl = 1, nmom = NMOM, neig = -1, status[2], i, j;
   double complex center = 0.1, z[NQ], g[NQ], eig[NMOM], weight[NMOM];
@@ -59,20 +63,24 @@ static void test_scalar(void) {
   double complex res[NP] = {0.5, 1.0 - 0.2 * I, 2.0, 3.0, 1.5};
   int order[3] = {0, 1, 2}; /* inside, sorted by the real part */
   double radius = 1.0, tol = 1e-10, err = 0.0;
+  char name[80];
 
   komega_ss_points(&nq, &center, &radius, z);
   for (j = 0; j < nq; ++j) {
     g[j] = 0;
     for (i = 0; i < NP; ++i) g[j] += res[i] / (z[j] - pole[i]);
+    g[j] *= scale;
   }
   komega_ss_eig(&nq, &nl, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
   if (neig == 3)
     for (i = 0; i < 3; ++i) {
-      double d = fmax(cabs(eig[i] - pole[order[i]]), cabs(weight[i] - res[order[i]]));
+      double d = fmax(cabs(eig[i] - pole[order[i]]), cabs(weight[i] / scale - res[order[i]]));
       if (!(d <= err)) err = d;
     }
-  check("poles and residues, nl = 1", status[0] == 0 && neig == 3 && err < 1e-9, err);
-  check("rank = number of poles", status[1] == NP, (double)status[1]);
+  sprintf(name, "poles and residues, nl = 1, scale %.0e", scale);
+  check(name, status[0] == 0 && neig == 3 && err < 1e-9, err);
+  sprintf(name, "rank = number of poles, scale %.0e", scale);
+  check(name, status[1] == NP, (double)status[1]);
 }
 
 /* nl = 2: eigenvalue 0.3 with a rank-2 residue (doubly degenerate), a simple
@@ -184,6 +192,14 @@ static void test_arguments(void) {
   bad = NQ / 2 + 1;
   komega_ss_eig(&nq, &nl, &center, &radius, g, &bad, &tol, &neig, eig, weight, status);
   check("2 nmom > nq", status[0] == 1 && neig == 0, 0.0);
+  /* sizes whose products do not fit into an int: rejected before g, eig and
+   * weight are touched */
+  bad = 1073741825; /* 2 * bad wraps to 2 */
+  komega_ss_eig(&nq, &nl, &center, &radius, g, &bad, &tol, &neig, eig, weight, status);
+  check("2 nmom overflows", status[0] == 1 && neig == 0, 0.0);
+  bad = INT_MAX;
+  komega_ss_eig(&nq, &bad, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
+  check("nl nmom overflows", status[0] == 1 && neig == 0, 0.0);
   x = 0.0;
   komega_ss_eig(&nq, &nl, &center, &x, g, &nmom, &tol, &neig, eig, weight, status);
   check("radius = 0", status[0] == 1 && neig == 0, 0.0);
@@ -212,7 +228,9 @@ int main(int argc, char **argv) {
   (void)argv;
 #endif
   test_points();
-  test_scalar();
+  test_scalar(1.0);
+  test_scalar(1e200);
+  test_scalar(1e-200);
   test_block();
   test_chain();
   test_arguments();

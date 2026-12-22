@@ -324,6 +324,27 @@ else
 fi
 rm -f green_chain.o green_chain.x green_chain_build.log
 
+# The example of the Sakurai-Sugiura routines (example/c/eigen_ss.c), which
+# compares its results with the analytic eigenvalues of the chain.
+if ${CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/eigen_ss.c" \
+     -o eigen_ss.o >eigen_ss_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o eigen_ss.x \
+     eigen_ss.o "${top_builddir}/src/libkomega_ss.la" "${top_builddir}/src/libkomega.la" \
+     ${LAPACK_LIBS} ${BLAS_LIBS} -lm >>eigen_ss_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./eigen_ss.x 2>&1); then
+    note "PASS example/c/eigen_ss: $(printf '%s\n' "${out}" | grep 'max |E')"
+  else
+    note "FAIL example/c/eigen_ss"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL example/c/eigen_ss: build failed"
+  cat eigen_ss_build.log
+  fail=1
+fi
+rm -f eigen_ss.o eigen_ss.x eigen_ss_build.log
+
 # 4. Python tests (optional): the C interface driven through ctypes and compared
 # with dense direct solves (python/test_komega.py), and the ShiftK.out sample
 # program run on the small "chain" samples (python/shiftk_tool.py check).

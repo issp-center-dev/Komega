@@ -1063,7 +1063,10 @@ komega_ss_points
       INTEGER,INTENT(IN) :: nq
    ..
 
-      求積点の数. 16 - 32 程度.
+      求積点の数. 固有値が円周から十分離れていれば16 - 32程度,
+      円周の近くに多くの固有値がある場合はより多く(たとえば64 - 128)とる.
+      点を増やしてもソルバーの行列ベクトル積の回数は増えない
+      (:ref:`tutorialss` を参照).
 
    .. code-block:: fortran
 
@@ -1124,6 +1127,8 @@ komega_ss_eig
    ..
 
       ``g(a,b,j)`` :math:`= {\boldsymbol u}_a^\dagger (z_j - {\hat H})^{-1} {\boldsymbol v}_b`.
+      C/C++ (添字は0から)ではこの要素は ``g[a + nl*(b + nl*j)]`` であり,
+      後述の ``weight(a,b,i)`` は ``weight[a + nl*(b + nl*i)]`` である.
 
    .. code-block:: fortran
 
@@ -1191,3 +1196,7 @@ komega_ss_eig
    円周が固有値の近くを通らないように円を選ぶこと.
 -  固有ベクトルは計算されない.
 -  精度は ``g`` の精度で決まるので, ソルバーの収束判定の閾値は小さくとること.
+-  ``nmom`` や ``nq`` が小さすぎることを知らせるエラーコードはない.
+   ``status(2)`` が ``nl*nmom`` に等しい場合は結果を信用してはならない.
+   別の ``nmom``, ``nq`` で得た固有値と比べること.
+   :ref:`tutorialss` に実例がある.
