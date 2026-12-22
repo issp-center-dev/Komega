@@ -64,12 +64,15 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
    * `install_dir/lib/`内: 共有および静的ライブラリ
    * `install_dir/include/komega.h`: C/C++用ヘッダーファイル
    * `install_dir/bin/Shiftk.out`: ミニアプリ
+   * `install_dir/share/komega/sample/`: ミニアプリのサンプル入力(`denovo/`, `from_file/`)
 
 詳しくはマニュアルを参照のこと.
 
 # ミニアプリのテスト
 
  * `app/sample/denovo/`もしくは`app/sample/from_file/`ディレクトリに移動する.
+   インストール済みの環境では, `install_dir/share/komega/sample/`以下の同名のディレクトリを
+   書き込み可能な場所にコピーして使う.
  * `install_dir/bin/ShiftK.out namelist.def`とやる.
  * `dynamicalG.dat`などが作られると成功.
  * `namelist.def`の書式はマニュアル参照

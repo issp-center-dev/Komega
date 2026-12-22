@@ -43,6 +43,8 @@ Makefile等が作成される.
    $ make install
 
 とすると, ライブラリが ``install_dir/lib`` に, ミニアプリが ``install_dir/bin`` に置かれる.
+また, ミニアプリのサンプル入力 (``app/sample/denovo`` および ``app/sample/from_file``) が
+``install_dir/share/komega/sample`` に置かれる.
 ``make install`` をしなくても, ビルドをしたディレクトリ内にあるライブラリやミニアプリを使うことは可能であるが,
 使い勝手がやや異なる.
 

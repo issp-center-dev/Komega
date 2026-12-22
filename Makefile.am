@@ -1,8 +1,43 @@
 ACLOCAL_AMFLAGS         = -I config/m4
 MAINTAINERCLEANFILES    = Makefile.in aclocal.m4 configure
 
-EXTRA_DIST = doc
+EXTRA_DIST = doc app/sample
 SUBDIRS = src test app/src
+
+# Sample inputs (and reference outputs) of ShiftK.out. They are shipped in the
+# release tarball and installed to $(pkgdatadir)/sample (i.e.
+# PREFIX/share/komega/sample) so that users of a pre-installed Komega can run
+# the samples without the source tree.
+sampledir = $(pkgdatadir)/sample
+SAMPLE_FILES = denovo/namelist.def \
+               denovo/output/ResVec.dat0 \
+               denovo/output/TriDiagComp.dat \
+               denovo/output/dynamicalG.dat \
+               from_file/namelist.def \
+               from_file/zvo_Excited.dat \
+               from_file/zvo_Ham.dat \
+               from_file/output/ResVec.dat0 \
+               from_file/output/TriDiagComp.dat \
+               from_file/output/dynamicalG.dat
+SAMPLE_DIRS = denovo/output denovo from_file/output from_file
+
+install-data-local:
+	@for f in $(SAMPLE_FILES); do \
+	  d=`dirname "$$f"`; \
+	  $(MKDIR_P) "$(DESTDIR)$(sampledir)/$$d" || exit 1; \
+	  echo " $(INSTALL_DATA) $(srcdir)/app/sample/$$f $(DESTDIR)$(sampledir)/$$f"; \
+	  $(INSTALL_DATA) "$(srcdir)/app/sample/$$f" "$(DESTDIR)$(sampledir)/$$f" || exit 1; \
+	done
+
+uninstall-local:
+	@for f in $(SAMPLE_FILES); do \
+	  rm -f "$(DESTDIR)$(sampledir)/$$f"; \
+	done; \
+	for d in $(SAMPLE_DIRS); do \
+	  rmdir "$(DESTDIR)$(sampledir)/$$d" 2>/dev/null || :; \
+	done; \
+	rmdir "$(DESTDIR)$(sampledir)" 2>/dev/null || :; \
+	rmdir "$(DESTDIR)$(pkgdatadir)" 2>/dev/null || :
 
 docs:
 	cd doc/library/ja/;make latexpdfja; make html
