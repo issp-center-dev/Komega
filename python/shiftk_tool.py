@@ -96,6 +96,8 @@ def frequencies(nml):
     nomega = int(nml.get("nomega", 10))
     zmin = _fcomplex(nml["omegamin"]) if "omegamin" in nml else complex(0.0, 0.01)
     zmax = _fcomplex(nml["omegamax"]) if "omegamax" in nml else complex(1.0, 0.01)
+    if nomega == 1:
+        return np.array([zmin])     # as ShiftK.out does
     return zmin + (zmax - zmin) * np.arange(nomega) / (nomega - 1)
 
 
@@ -174,7 +176,14 @@ def check(args):
     exe = os.path.abspath(args.shiftk)
     with tempfile.TemporaryDirectory() as tmp:
         work = os.path.join(tmp, "run")
-        shutil.copytree(args.dir, work, ignore=shutil.ignore_patterns("output"))
+        # Copy only the file contents: the sample directory may be read-only
+        # (make distcheck, an installed copy), and copytree would carry the
+        # directory mode over.
+        os.mkdir(work)
+        for name in os.listdir(args.dir):
+            src = os.path.join(args.dir, name)
+            if os.path.isfile(src):
+                shutil.copyfile(src, os.path.join(work, name))
         os.mkdir(os.path.join(work, "output"))
         run = subprocess.run([exe, "namelist.def"], cwd=work, text=True,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)

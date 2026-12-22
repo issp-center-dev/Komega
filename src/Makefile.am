@@ -3,7 +3,7 @@
 #
 MAINTAINERCLEANFILES = Makefile.in
 
-include_HEADERS = komega.h
+include_HEADERS = komega.h komega_wrap.h
 nodist_include_HEADERS = komega_bicg.$(FC_MODEXT) komega_cg_c.$(FC_MODEXT) \
 						 komega_cg_r.$(FC_MODEXT) komega_cocg.$(FC_MODEXT)
 

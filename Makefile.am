@@ -4,7 +4,7 @@ MAINTAINERCLEANFILES    = Makefile.in aclocal.m4 configure
 EXTRA_DIST = doc app/sample \
              python/komega.py python/test_komega.py \
              python/shiftk_tool.py python/README.md
-SUBDIRS = src test app/src
+SUBDIRS = src app/src test
 
 # Sample inputs (and reference outputs) of ShiftK.out. They are shipped in the
 # release tarball and installed to $(pkgdatadir)/sample (i.e.

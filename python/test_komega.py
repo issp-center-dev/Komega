@@ -275,6 +275,74 @@ class TestLifecycle(unittest.TestCase):
         c = komega.solve("bicg", H, b, z)
         np.testing.assert_array_equal(a.x, c.x)
 
+    def test_only_one_active_solver(self):
+        # The four methods share module state; a second init would abort the
+        # process inside the library, so the wrapper must refuse it.
+        z = np.array([1.0, 2.0])
+        for first in komega.METHODS:
+            for second in komega.METHODS:
+                with self.subTest(first=first, second=second):
+                    a = komega.Solver(first)
+                    a.init(6, 6, z, 5, 1e-8)
+                    try:
+                        with self.assertRaises(RuntimeError):
+                            komega.Solver(second).init(6, 6, z, 5, 1e-8)
+                    finally:
+                        a.finalize()
+                    b = komega.Solver(second)
+                    b.init(6, 6, z, 5, 1e-8)
+                    b.finalize()
+
+
+class TestArgumentChecks(unittest.TestCase):
+
+    def test_real_methods_reject_complex_shifts(self):
+        for method in ("cg_r", "cg_c"):
+            with self.subTest(method=method):
+                H, b, z = make_system(method, seed=11)
+                with self.assertRaises(ValueError):
+                    komega.solve(method, H, b, z + 0.3j)
+                # complex dtype with zero imaginary part is fine
+                res = komega.solve(method, H, b, z.astype(complex))
+                np.testing.assert_allclose(res.x, reference(H, b, z),
+                                           rtol=0, atol=TOL)
+
+    def test_restart_keeps_nl(self):
+        for method, general in CASES:
+            with self.subTest(method=method, general=general):
+                H, b, z = make_system(method, seed=12, general=general)
+                first = komega.solve(method, H, b, z, nl=3, itermax=5)
+                self.assertFalse(first.converged)
+                res = komega.solve(method, H, b, z, restart=first.restart)
+                self.assertTrue(res.converged, res.status)
+                self.assertEqual(res.x.shape, (3, z.size))
+                np.testing.assert_allclose(res.x, reference(H, b, z)[:3],
+                                           rtol=0, atol=TOL)
+
+    def test_restart_rejects_mismatched_data(self):
+        H, b, z = make_system("bicg", seed=13, general=True)
+        saved = komega.solve("bicg", H, b, z, nl=3, itermax=5).restart
+        with self.assertRaises(ValueError):       # other nl
+            komega.solve("bicg", H, b, z, nl=NDIM, restart=saved)
+        with self.assertRaises(ValueError):
+            komega.recalc("bicg", saved, z, NDIM)
+        with self.assertRaises(ValueError):       # other dimension
+            komega.solve("bicg", H[:-1, :-1], b[:-1], z, restart=saved)
+        with self.assertRaises(ValueError):       # non-positive itermax
+            komega.solve("bicg", H, b, z, restart=saved, itermax=0)
+        Hr, br, zr = make_system("cg_r", seed=13)
+        real = komega.solve("cg_r", Hr, br, zr, nl=3, itermax=5).restart
+        with self.assertRaises(ValueError):       # real data into a complex solver
+            komega.recalc("cocg", real, z, 3)
+        with self.assertRaises(ValueError):       # complex data into a real solver
+            komega.recalc("cg_r", saved, zr, 3)
+        sol = komega.Solver("bicg")
+        with self.assertRaises(ValueError):       # 0 < itermax < saved iterations
+            sol.restart(NDIM, 3, z, 2, 1e-12, saved)
+        # nothing above may leave a solver active
+        res = komega.solve("bicg", H, b, z, restart=saved)
+        self.assertTrue(res.converged, res.status)
+
 
 if __name__ == "__main__":
     unittest.main()

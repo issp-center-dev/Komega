@@ -100,7 +100,7 @@ Allocate :math:`{\boldsymbol v}_{1 2}`, :math:`{\boldsymbol v}_{1 3}`,
    allocate arrays to store :math:`\alpha`, :math:`\beta`,
    and:math:`{\bf r}^{\rm L}` at each iteration.
 
-   :math:`{\boldsymbol v}_4 = {\boldsymbol v}_2^*` (an arbitrary vector),
+   :math:`{\boldsymbol v}_4 = {\boldsymbol v}_2` (an arbitrary vector with :math:`{\boldsymbol v}_4^* \cdot {\boldsymbol v}_2 \neq 0`),
    :math:`{\boldsymbol v}_3 = {\boldsymbol v}_5 = {\bf 0}`,
 
    :math:`{\bf p}_{k} = {\bf x}_k = {\bf 0}(k=1 \cdots N_z),\; \pi_k=\pi_k^{\rm old} = 1(k=1 \cdots N_z)`

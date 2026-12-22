@@ -94,10 +94,13 @@ def _i(v):
 class Solver:
     """Thin object wrapper of one solver family (``komega_<method>_*``).
 
-    The library keeps its state in module variables, so only one ``Solver`` of
-    a given method can be between ``init``/``restart`` and ``finalize`` at a
-    time.
+    The library keeps its state in module variables which are shared by all
+    four methods, so only one ``Solver`` (of any method) can be between
+    ``init``/``restart`` and ``finalize`` at a time.  A second one raises
+    `RuntimeError` instead of aborting inside the library.
     """
+
+    _current = None     # the Solver between init/restart and finalize
 
     def __init__(self, method, lib=None):
         if method not in METHODS:
@@ -114,9 +117,16 @@ class Solver:
         return f
 
     def _setup(self, ndim, nl, z, itermax, threshold):
-        if self.active:
-            raise RuntimeError("init/restart called twice without finalize")
+        if Solver._current is not None:
+            raise RuntimeError(
+                "a %s solver is still active (finalize it first); the library "
+                "can run only one solver at a time" % Solver._current.method)
         self.ndim, self.nl, self.itermax = int(ndim), int(nl), int(itermax)
+        z = np.asarray(z)
+        if np.iscomplexobj(z) and not np.iscomplexobj(np.zeros(0, self.spec.z)):
+            if np.any(z.imag != 0):
+                raise ValueError("%s needs real shifts" % self.method)
+            z = z.real
         self.z = np.ascontiguousarray(z, dtype=self.spec.z)
         self.nz = self.z.size
         self.threshold = ctypes.c_double(threshold)
@@ -129,19 +139,46 @@ class Solver:
                         _i(itermax), ctypes.byref(self.threshold), None)
         self.iter = 0
         self.active = True
+        Solver._current = self
 
     def restart(self, ndim, nl, z, itermax, threshold, saved):
         """Restart from ``saved`` (the ``restart`` field of a `Result`).
 
         ``saved["v2"]`` (and ``"v4"``) are overwritten by the library.
-        Returns the status triple.
+        Returns the status triple.  ``itermax`` is the total number of
+        iterations (0, or at least ``saved["iter"]``).  `ValueError` is raised
+        when ``saved`` does not fit ``ndim``, ``nl`` or the method; the library
+        itself does not check and would read or write out of bounds.
         """
-        self._setup(ndim, nl, z, itermax, threshold)
         s = self.spec
         iter_old = int(saved["iter"])
-        alpha = np.ascontiguousarray(saved["alpha"], dtype=s.coef)
-        beta = np.ascontiguousarray(saved["beta"], dtype=s.coef)
-        r_l_save = np.asfortranarray(saved["r_l_save"], dtype=s.vec)
+        if iter_old < 1:
+            raise ValueError("restart data without iterations")
+        if int(itermax) != 0 and int(itermax) < iter_old:
+            raise ValueError("itermax (%d) must be 0 or >= the %d saved "
+                             "iterations" % (itermax, iter_old))
+        alpha, beta, r_l_save = (np.asarray(saved[k])
+                                 for k in ("alpha", "beta", "r_l_save"))
+        if alpha.shape != (iter_old,) or beta.shape != (iter_old,):
+            raise ValueError("alpha/beta do not have %d entries" % iter_old)
+        if r_l_save.shape != (int(nl), iter_old):
+            raise ValueError("restart data are for nl = %s, not nl = %d"
+                             % (r_l_save.shape[:1], nl))
+        cplx = np.iscomplexobj(np.zeros(0, s.vec))
+        if (np.iscomplexobj(r_l_save) and not cplx) or \
+                (np.iscomplexobj(alpha) and not np.iscomplexobj(np.zeros(0, s.coef))):
+            raise ValueError("restart data are not from a %s run" % self.method)
+        for key in ("v2", "v12") + (("v4", "v14") if s.shadow else ()):
+            v = saved.get(key)
+            if not isinstance(v, np.ndarray) or v.dtype != np.dtype(s.vec) \
+                    or v.shape != (int(ndim),) or not v.flags.c_contiguous \
+                    or not v.flags.writeable:
+                raise ValueError("restart vector %r must be a writable %s array "
+                                 "of length %d" % (key, np.dtype(s.vec), ndim))
+        self._setup(ndim, nl, z, itermax, threshold)
+        alpha = np.ascontiguousarray(alpha, dtype=s.coef)
+        beta = np.ascontiguousarray(beta, dtype=s.coef)
+        r_l_save = np.asfortranarray(r_l_save, dtype=s.vec)
         z_seed = np.array([saved["z_seed"]], dtype=s.z)
         args = [_i(ndim), _i(nl), _i(self.nz), _p(self.x), _p(self.z),
                 _i(itermax), ctypes.byref(self.threshold), _p(self._status),
@@ -152,6 +189,7 @@ class Solver:
         self._f("restart")(*args)
         self.iter = iter_old
         self.active = True
+        Solver._current = self
         return tuple(int(v) for v in self._status)
 
     def update(self, v12, v2, r_l, v14=None, v4=None):
@@ -196,6 +234,7 @@ class Solver:
         if self.active:
             self._f("finalize")()
             self.active = False
+            Solver._current = None
 
 
 def _matvec(H):
@@ -256,14 +295,16 @@ def solve(method, H, b, z, nl=None, left=None, itermax=1000, threshold=1e-12,
     if left is not None:
         left = np.asarray(left).reshape(ndim, -1)
         nl = left.shape[1]
-    nl = ndim if nl is None else nl
+    if nl is None:
+        # a restarted run keeps the projection size of the saved run
+        nl = ndim if restart is None else np.asarray(restart["r_l_save"]).shape[0]
+    if itermax <= 0:
+        raise ValueError("itermax must be positive")
     if s.shadow and Hdag is None:
         if callable(H):
             raise ValueError("bicg with a callable H needs Hdag")
         Hdag = H.conj().T
     if restart is None:
-        if itermax <= 0:
-            raise ValueError("itermax must be positive")
         v2 = np.array(b, dtype=s.vec)
         v4 = v2.copy() if s.shadow else None  # rho = <b,b>, nonzero for b != 0
         sol.init(ndim, nl, z, itermax, threshold)

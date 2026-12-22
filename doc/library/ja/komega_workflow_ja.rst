@@ -95,7 +95,7 @@ Allocate :math:`{\boldsymbol v}_{1 2}`, :math:`{\boldsymbol v}_{1 3}`,
    ``itermax`` :math:`\neq` ``0`` ならば :math:`\alpha`,
    :math:`\beta`, :math:`{\bf r}^{\rm L}` を保存する配列を確保する.
 
-   :math:`{\boldsymbol v}_4 = {\boldsymbol v}_2^*` (任意),
+   :math:`{\boldsymbol v}_4 = {\boldsymbol v}_2` (:math:`{\boldsymbol v}_4^* \cdot {\boldsymbol v}_2 \neq 0` であれば任意),
    :math:`{\boldsymbol v}_3 = {\boldsymbol v}_5 = {\bf 0}`,
 
    :math:`{\bf p}_{k} = {\bf x}_k = {\bf 0}(k=1 \cdots N_z),\; \pi_k=\pi_k^{\rm old} = 1(k=1 \cdots N_z)`

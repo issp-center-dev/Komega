@@ -33,7 +33,10 @@
 #   2. The komega_CG_R lz_conv itermax==0 lifecycle regression (test_lzconv),
 #      compiled with -fcheck=all and required to run to completion.
 #
-#   3. Optional Python tests of the C interface and of the ShiftK.out sample
+#   3. The C convenience layer komega_wrap.h (test_wrap.c), compared with a
+#      direct solution.
+#
+#   4. Optional Python tests of the C interface and of the ShiftK.out sample
 #      program (see the section below; skipped without python3 + numpy).
 #
 # Exit status is non-zero if any check fails, so "make check" fails the build.
@@ -47,6 +50,8 @@ srcdir=${srcdir:-.}
 top_builddir=${top_builddir:-..}
 FC=${FC:-gfortran}
 FCFLAGS=${FCFLAGS:-}
+CC=${CC:-cc}
+CFLAGS=${CFLAGS:-}
 LAPACK_LIBS=${LAPACK_LIBS:-}
 BLAS_LIBS=${BLAS_LIBS:-}
 LIBTOOL=${LIBTOOL:-${top_builddir}/libtool}
@@ -170,7 +175,44 @@ else
 fi
 rm -f test_lzconv.x test_lzconv_build.log
 
-# 3. Python tests (optional): the C interface driven through ctypes and compared
+# 3. C convenience layer (komega_wrap.h).
+# The object is compiled with the C compiler and linked with the Fortran
+# compiler, which knows the Fortran (and MPI) run-time libraries libkomega
+# needs.  When the library is built with MPI and an MPI C compiler is found,
+# the test is built as an MPI program so that the MPI_Comm entry
+# (komega_bicg_set_comm) is exercised as well; it runs as a single process.
+note "----- C wrapper (komega_wrap.h) -----"
+WRAP_CC=${CC}
+WRAP_DEFS=""
+case " ${FCFLAGS} " in
+  *" -D__MPI "*)
+    MPICC=${MPICC:-mpicc}
+    if command -v "${MPICC}" >/dev/null 2>&1; then
+      WRAP_CC=${MPICC}
+      WRAP_DEFS="-DKOMEGA_TEST_MPI"
+    fi
+    ;;
+esac
+if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
+     -c "${srcdir}/test_wrap.c" -o test_wrap.o >test_wrap_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_wrap.x \
+     test_wrap.o "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
+     -lm >>test_wrap_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./test_wrap.x 2>&1); then
+    note "PASS test_wrap (${WRAP_CC}${WRAP_DEFS:+ ${WRAP_DEFS}}): $(printf '%s\n' "${out}" | tail -n 1)"
+  else
+    note "FAIL test_wrap"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL test_wrap: build failed"
+  cat test_wrap_build.log
+  fail=1
+fi
+rm -f test_wrap.o test_wrap.x test_wrap_build.log
+
+# 4. Python tests (optional): the C interface driven through ctypes and compared
 # with dense direct solves (python/test_komega.py), and the ShiftK.out sample
 # program run on the small "chain" samples (python/shiftk_tool.py check).
 # They need python3 + numpy and the shared libkomega; when one of these is
