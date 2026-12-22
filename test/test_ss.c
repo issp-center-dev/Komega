@@ -1,0 +1,225 @@
+/*
+ * ISSP Math Library - A library for solving linear systems in materials science
+ * Copyright (C) 2016 Mitsuaki Kawamura
+ *
+ * Tests of the Sakurai-Sugiura routines komega_ss_points / komega_ss_eig
+ * (libkomega_ss; run by "make check", see run_tests.sh):
+ *
+ *  1. Quadrature points.
+ *  2. Resolvent made of known poles and residues, some of them outside the
+ *     circle (nl = 1): eigenvalues, weights, and the rank (= number of poles).
+ *  3. Block version (nl = 2) with a doubly degenerate eigenvalue: both copies
+ *     are found, and their weights add up to the residue.
+ *  4. End to end: tight-binding chain, resolvent at the quadrature points
+ *     from komega_bicg; eigenvalues 2 cos(k pi / (n+1)) inside the circle and
+ *     weights |<phi_k|b>|^2.
+ *  5. Invalid arguments, NaN in the input, and a vanishing resolvent.
+ *
+ * Build as an MPI program (single process) with -DKOMEGA_TEST_MPI when the
+ * library was built with -D__MPI.
+ */
+#ifdef KOMEGA_TEST_MPI
+#include <mpi.h>
+#endif
+#include <complex.h>
+#include <math.h>
+#include <stdio.h>
+#include "komega.h"
+
+#define PI 3.14159265358979323846
+
+static int *comm_ptr = NULL;
+static int nfail = 0;
+
+static void check(const char *name, int ok, double err) {
+  if (!ok) nfail++;
+  printf("%s %s (error %.1e)\n", ok ? "ok    " : "FAILED", name, err);
+  fflush(stdout);
+}
+
+static void test_points(void) {
+  int nq = 4, j;
+  double complex center = 1.0 + 2.0 * I, z[4];
+  double radius = 0.5, err = 0.0;
+  komega_ss_points(&nq, &center, &radius, z);
+  for (j = 0; j < nq; ++j) {
+    double th = 2 * PI * (j + 0.5) / nq;
+    double d = cabs(z[j] - (center + radius * (cos(th) + I * sin(th))));
+    if (!(d <= err)) err = d;
+  }
+  check("quadrature points", err < 1e-14, err);
+}
+
+/* nl = 1: three poles inside the circle |z - 0.1| < 1 and two outside */
+static void test_scalar(void) {
+  enum { NQ = 32, NP = 5, NMOM = 8 };
+  int nq = NQ, nl = 1, nmom = NMOM, neig = -1, status[2], i, j;
+  double complex center = 0.1, z[NQ], g[NQ], eig[NMOM], weight[NMOM];
+  double complex pole[NP] = {-0.6, 0.2 + 0.3 * I, 0.7, 1.4, -1.5 - 0.5 * I};
+  double complex res[NP] = {0.5, 1.0 - 0.2 * I, 2.0, 3.0, 1.5};
+  int order[3] = {0, 1, 2}; /* inside, sorted by the real part */
+  double radius = 1.0, tol = 1e-10, err = 0.0;
+
+  komega_ss_points(&nq, &center, &radius, z);
+  for (j = 0; j < nq; ++j) {
+    g[j] = 0;
+    for (i = 0; i < NP; ++i) g[j] += res[i] / (z[j] - pole[i]);
+  }
+  komega_ss_eig(&nq, &nl, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
+  if (neig == 3)
+    for (i = 0; i < 3; ++i) {
+      double d = fmax(cabs(eig[i] - pole[order[i]]), cabs(weight[i] - res[order[i]]));
+      if (!(d <= err)) err = d;
+    }
+  check("poles and residues, nl = 1", status[0] == 0 && neig == 3 && err < 1e-9, err);
+  check("rank = number of poles", status[1] == NP, (double)status[1]);
+}
+
+/* nl = 2: eigenvalue 0.3 with a rank-2 residue (doubly degenerate), a simple
+ * one at -0.4, and one outside the circle |z| < 1 */
+static void test_block(void) {
+  enum { NQ = 32, NMOM = 6, NL = 2 };
+  int nq = NQ, nl = NL, nmom = NMOM, neig = -1, status[2], i, j, a, b, ndeg = 0;
+  double complex center = 0.0, z[NQ], g[NL * NL * NQ], eig[NL * NMOM], weight[NL * NL * NL * NMOM];
+  double complex rdeg[4] = {2.0, 0.5 - 0.5 * I, 0.5 + 0.5 * I, 1.0};  /* rank 2, [a + 2 b] */
+  double complex u1[2] = {1.0, 0.5 * I}, uo[2] = {0.3, 1.0};          /* rank 1: u u^dagger */
+  double complex sum[4] = {0, 0, 0, 0}, simple[4] = {0, 0, 0, 0};
+  double radius = 1.0, tol = 1e-10, err = 0.0, d;
+
+  komega_ss_points(&nq, &center, &radius, z);
+  for (j = 0; j < nq; ++j)
+    for (b = 0; b < 2; ++b)
+      for (a = 0; a < 2; ++a)
+        g[a + 2 * (b + 2 * j)] = rdeg[a + 2 * b] / (z[j] - 0.3)
+                               + u1[a] * conj(u1[b]) / (z[j] + 0.4)
+                               + uo[a] * conj(uo[b]) / (z[j] - 1.3);
+  komega_ss_eig(&nq, &nl, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
+  for (i = 0; i < neig && neig <= NL * NMOM; ++i) {
+    if (cabs(eig[i] - 0.3) < 1e-7) {
+      ndeg++;
+      for (a = 0; a < 4; ++a) sum[a] += weight[a + 4 * i];
+    } else if (cabs(eig[i] + 0.4) < 1e-7) {
+      for (a = 0; a < 4; ++a) simple[a] += weight[a + 4 * i];
+    }
+  }
+  for (b = 0; b < 2; ++b)
+    for (a = 0; a < 2; ++a) {
+      d = cabs(sum[a + 2 * b] - rdeg[a + 2 * b]);
+      if (!(d <= err)) err = d;
+      d = cabs(simple[a + 2 * b] - u1[a] * conj(u1[b]));
+      if (!(d <= err)) err = d;
+    }
+  check("degenerate eigenvalue, nl = 2", status[0] == 0 && neig == 3 && ndeg == 2 && err < 1e-9, err);
+}
+
+/* Chain of N sites with hopping -1; g(z) = <b|(z - H)^{-1}|b> from komega_bicg */
+static void test_chain(void) {
+  enum { N = 12, NQ = 32, NMOM = 12 };
+  int n = N, nq = NQ, nl = 1, nmom = NMOM, itermax = 200, neig = -1, status[2];
+  int st[3] = {0, 0, 0}, i, k, step, nin = 0;
+  double complex center = 0.3, z[NQ], g[NQ], eig[NMOM], weight[NMOM];
+  double complex r[N], s[N], hr[N], hs[N], r_l[1];
+  double b[N], exact_e[N], exact_w[N], radius = 0.45, tol = 1e-12, threshold = 1e-13;
+  double err_e = 0.0, err_w = 0.0;
+
+  for (i = 0; i < N; ++i) {
+    b[i] = 1.0 / (1.0 + i) + 0.1 * ((i * 7) % 5);
+    r[i] = s[i] = b[i];
+  }
+  komega_ss_points(&nq, &center, &radius, z);
+  komega_bicg_init(&n, &nl, &nq, g, z, &itermax, &threshold, comm_ptr);
+  for (step = 0; step < itermax && st[0] >= 0; ++step) {
+    for (i = 0; i < N; ++i) {
+      hr[i] = -(i > 0 ? r[i - 1] : 0) - (i < N - 1 ? r[i + 1] : 0);
+      hs[i] = -(i > 0 ? s[i - 1] : 0) - (i < N - 1 ? s[i + 1] : 0);
+    }
+    r_l[0] = 0;
+    for (i = 0; i < N; ++i) r_l[0] += b[i] * r[i];
+    komega_bicg_update(hr, r, hs, s, g, r_l, st);
+  }
+  komega_bicg_finalize();
+  check("chain: komega_bicg converged at the quadrature points", st[0] < 0 && st[1] == 0, (double)st[1]);
+
+  /* exact eigenvalues inside the circle, in ascending order */
+  for (k = N; k >= 1; --k) {
+    double e = 2 * cos(k * PI / (N + 1)), c = 0;
+    if (fabs(e - creal(center)) >= radius) continue;
+    /* the eigenvector of the hopping -1 chain with the eigenvalue e */
+    for (i = 0; i < N; ++i)
+      c += sqrt(2.0 / (N + 1)) * sin((i + 1) * (N + 1 - k) * PI / (N + 1)) * b[i];
+    exact_e[nin] = e;
+    exact_w[nin] = c * c;
+    nin++;
+  }
+  komega_ss_eig(&nq, &nl, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
+  if (neig == nin)
+    for (i = 0; i < nin; ++i) {
+      double d = cabs(eig[i] - exact_e[i]);
+      if (!(d <= err_e)) err_e = d;
+      d = cabs(weight[i] - exact_w[i]);
+      if (!(d <= err_w)) err_w = d;
+    }
+  check("chain: eigenvalues inside the circle", status[0] == 0 && nin == 2 && neig == nin && err_e < 1e-8, err_e);
+  check("chain: weights |<phi|b>|^2", neig == nin && err_w < 1e-8, err_w);
+}
+
+static void test_arguments(void) {
+  enum { NQ = 8, NMOM = 2 };
+  int nq = NQ, nl = 1, nmom = NMOM, neig = -1, status[2], bad, j;
+  double complex center = 0.0, g[NQ], eig[NMOM], weight[NMOM];
+  double radius = 1.0, tol = 1e-10, x;
+
+  for (j = 0; j < NQ; ++j) g[j] = 0;
+  komega_ss_eig(&nq, &nl, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
+  check("vanishing resolvent: no eigenvalue, rank 0", status[0] == 0 && status[1] == 0 && neig == 0, 0.0);
+
+  bad = 1;
+  komega_ss_eig(&bad, &nl, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
+  check("nq < 2", status[0] == 1 && neig == 0, 0.0);
+  bad = 0;
+  komega_ss_eig(&nq, &bad, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
+  check("nl < 1", status[0] == 1 && neig == 0, 0.0);
+  komega_ss_eig(&nq, &nl, &center, &radius, g, &bad, &tol, &neig, eig, weight, status);
+  check("nmom < 1", status[0] == 1 && neig == 0, 0.0);
+  bad = NQ / 2 + 1;
+  komega_ss_eig(&nq, &nl, &center, &radius, g, &bad, &tol, &neig, eig, weight, status);
+  check("2 nmom > nq", status[0] == 1 && neig == 0, 0.0);
+  x = 0.0;
+  komega_ss_eig(&nq, &nl, &center, &x, g, &nmom, &tol, &neig, eig, weight, status);
+  check("radius = 0", status[0] == 1 && neig == 0, 0.0);
+  x = 1.0;
+  komega_ss_eig(&nq, &nl, &center, &radius, g, &nmom, &x, &neig, eig, weight, status);
+  check("tol = 1", status[0] == 1 && neig == 0, 0.0);
+  x = NAN;
+  komega_ss_eig(&nq, &nl, &center, &x, g, &nmom, &tol, &neig, eig, weight, status);
+  check("radius = NaN", status[0] == 3 && neig == 0, 0.0);
+  g[3] = NAN;
+  komega_ss_eig(&nq, &nl, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
+  check("NaN in g", status[0] == 3 && neig == 0, 0.0);
+  g[3] = INFINITY * I;
+  komega_ss_eig(&nq, &nl, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
+  check("Inf in g", status[0] == 3 && neig == 0, 0.0);
+}
+
+int main(int argc, char **argv) {
+#ifdef KOMEGA_TEST_MPI
+  int comm;
+  MPI_Init(&argc, &argv);
+  comm = (int)MPI_Comm_c2f(MPI_COMM_WORLD);
+  comm_ptr = &comm;
+#else
+  (void)argc;
+  (void)argv;
+#endif
+  test_points();
+  test_scalar();
+  test_block();
+  test_chain();
+  test_arguments();
+#ifdef KOMEGA_TEST_MPI
+  MPI_Finalize();
+#endif
+  if (nfail == 0) printf("test_ss: all checks passed\n");
+  else printf("test_ss: %d checks FAILED\n", nfail);
+  return nfail != 0;
+}

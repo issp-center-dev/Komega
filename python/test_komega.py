@@ -534,5 +534,96 @@ class TestRestartBounds(unittest.TestCase):
                     x, komega.recalc(method, saved, z, 3).x)
 
 
+class TestSakuraiSugiura(unittest.TestCase):
+    """Eigenvalues inside a circle and their weights, against numpy.eigh."""
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            komega.load_ss()
+        except OSError as exc:           # no libkomega_ss or no LAPACK
+            raise unittest.SkipTest("libkomega_ss not loadable: %s" % exc)
+
+    @staticmethod
+    def _hermitian(n=NDIM, seed=5):
+        rng = np.random.default_rng(seed)
+        q = _unitary(rng, n, True)
+        lam = np.linspace(0.5, 2.0, n)
+        lam[9] = lam[8]                  # doubly degenerate
+        return (q * lam) @ q.conj().T, lam, q, rng
+
+    def test_points(self):
+        z = komega.ss_points(6, 1.0 + 0.5j, 0.25)
+        ref = 1.0 + 0.5j + 0.25 * np.exp(2j * np.pi * (np.arange(6) + 0.5) / 6)
+        self.assertLess(np.abs(z - ref).max(), 1e-14)
+
+    def test_eigenvalues_and_weights_bicg(self):
+        h, lam, q, rng = self._hermitian()
+        b = rng.standard_normal(NDIM) + 1j * rng.standard_normal(NDIM)
+        center, radius = lam[4] + 0.01, 0.1
+        z = komega.ss_points(32, center, radius)
+        res = komega.solve("bicg", h, b, z, left=b, threshold=1e-13)
+        self.assertTrue(res.converged)
+        out = komega.ss_eig(res.x[0], center, radius, 12)
+        inside = np.abs(lam - center) < radius
+        self.assertEqual(inside.sum(), 3)
+        self.assertEqual(out.eig.size, 3)
+        self.assertLess(np.abs(out.eig - lam[inside]).max(), 1e-8)
+        w_ref = np.abs(q[:, inside].conj().T @ b) ** 2
+        self.assertLess(np.abs(out.weight - w_ref).max(), 1e-8)
+        self.assertLess(out.rank, 12)
+
+    def test_block_resolves_degeneracy(self):
+        h, lam, q, rng = self._hermitian()
+        nl = 2
+        v = rng.standard_normal((NDIM, nl)) + 1j * rng.standard_normal((NDIM, nl))
+        center, radius = lam[8], 0.1
+        z = komega.ss_points(32, center, radius)
+        g = np.zeros((nl, nl, z.size), dtype=complex)
+        for ib in range(nl):
+            res = komega.solve("bicg", h, v[:, ib], z, left=v, threshold=1e-13)
+            self.assertTrue(res.converged)
+            g[:, ib, :] = res.x
+        out = komega.ss_eig(g, center, radius, 8)
+        inside = np.abs(lam - center) < radius
+        self.assertEqual(inside.sum(), 3)          # two of them degenerate
+        self.assertEqual(out.eig.size, 3)
+        self.assertLess(np.abs(np.sort(out.eig.real) - lam[inside]).max(), 1e-8)
+        for value in np.unique(lam[inside]):
+            sel = np.abs(lam - value) < 1e-12
+            proj = (v.conj().T @ q[:, sel]) @ (q[:, sel].conj().T @ v)
+            found = np.abs(out.eig - value) < 1e-6
+            self.assertEqual(found.sum(), sel.sum())
+            self.assertLess(np.abs(out.weight[:, :, found].sum(axis=2) - proj).max(), 1e-8)
+
+    def test_scalar_method_merges_degenerate_pair(self):
+        h, lam, q, rng = self._hermitian()
+        b = rng.standard_normal(NDIM) + 1j * rng.standard_normal(NDIM)
+        center, radius = lam[8], 0.1
+        z = komega.ss_points(32, center, radius)
+        g = np.array([b.conj() @ np.linalg.solve(zj * np.eye(NDIM) - h, b) for zj in z])
+        out = komega.ss_eig(g, center, radius, 12)
+        self.assertEqual(out.eig.size, 2)          # the pair appears once
+        i = np.argmin(np.abs(out.eig - lam[8]))
+        w_ref = (np.abs(q[:, 8:10].conj().T @ b) ** 2).sum()
+        self.assertLess(abs(out.weight[i] - w_ref), 1e-8)
+
+    def test_argument_checks(self):
+        g = np.ones(8, dtype=complex)
+        with self.assertRaises(ValueError):
+            komega.ss_eig(g, 0.0, 1.0, 5)           # 2 nmom > nq
+        with self.assertRaises(ValueError):
+            komega.ss_eig(g, 0.0, -1.0, 2)
+        with self.assertRaises(ValueError):
+            komega.ss_eig(g, 0.0, 1.0, 0)
+        with self.assertRaises(ValueError):
+            komega.ss_eig(np.ones((2, 3, 8)), 0.0, 1.0, 2)
+        g[2] = np.nan
+        with self.assertRaises(ValueError):
+            komega.ss_eig(g, 0.0, 1.0, 2)
+        with self.assertRaises(ValueError):
+            komega.ss_points(0, 0.0, 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()

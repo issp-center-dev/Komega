@@ -218,3 +218,52 @@ do :math:`j = 1 \cdots N_R`
 
 end do :math:`j`
 
+
+.. _ssalgorithm:
+
+Sakurai-Sugiura method
+----------------------
+
+The projected resolvent obtained by the shifted solvers,
+
+.. math::
+
+   G_{ab}(z) = {\boldsymbol u}_a^\dagger (z - {\hat H})^{-1} {\boldsymbol v}_b
+   = \sum_i \frac{R^{(i)}_{ab}}{z - \lambda_i},
+
+has its poles at the eigenvalues :math:`\lambda_i` of :math:`{\hat H}`
+(:math:`R^{(i)}_{ab} = \langle {\boldsymbol u}_a | \phi_i \rangle \langle \phi_i | {\boldsymbol v}_b \rangle`
+for a Hermitian :math:`{\hat H}`).
+The Sakurai-Sugiura method extracts the poles inside a circle
+(center :math:`\gamma`, radius :math:`\rho`) from the moments of :math:`G` on the circle.
+With the :math:`n_q` quadrature points :math:`z_j = \gamma + \rho \zeta_j`,
+:math:`\zeta_j = \exp[2 \pi i (j - 1/2) / n_q]`, the moments are
+
+.. math::
+
+   M_k = \frac{1}{n_q} \sum_{j=1}^{n_q} \zeta_j^{k+1} G(z_j)
+   = \sum_i \frac{R^{(i)}}{\rho (1 + \xi_i^{n_q})} \xi_i^k
+   \qquad (k = 0, \ldots, 2 m - 1),
+
+where :math:`\xi_i = (\lambda_i - \gamma) / \rho`.
+The factor :math:`1/(1 + \xi_i^{n_q})` comes from the quadrature;
+it is almost 1 inside the circle and decays outside.
+:math:`\xi_i` are the eigenvalues of the pencil of the (block) Hankel matrices
+
+.. math::
+
+   T_0 = (M_{i+j-2})_{i,j=1}^m, \qquad T_1 = (M_{i+j-1})_{i,j=1}^m,
+   \qquad T_1 {\boldsymbol y} = \xi T_0 {\boldsymbol y} .
+
+:math:`T_0` is truncated with its singular value decomposition
+:math:`T_0 \approx U \Sigma W^\dagger`, and the eigenvalues :math:`\xi_i` and the
+right eigenvectors :math:`Q` of :math:`\Sigma^{-1/2} U^\dagger T_1 W \Sigma^{-1/2}` are computed.
+Those with :math:`|\xi_i| < 1` give :math:`\lambda_i = \gamma + \rho \xi_i`, and
+
+.. math::
+
+   R^{(i)} = \rho (1 + \xi_i^{n_q})
+   \left[ U \Sigma^{1/2} Q \right]_{1:n_l, i} \left[ Q^{-1} \Sigma^{1/2} W^\dagger \right]_{i, 1:n_l} .
+
+The linear equations at all the quadrature points are solved at once
+by the shifted Krylov method, i.e. with the cost of a single linear solve.

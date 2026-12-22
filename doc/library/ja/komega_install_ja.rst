@@ -58,6 +58,11 @@ C/C++用のヘッダファイル (``komega.h``, ``komega_wrap.h``) とFortranの
 
    $ export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:install_dir/lib
 
+櫻井・杉浦法のルーチン( :ref:`ss` )は別のライブラリ ``libkomega_ss`` に入っている.
+``libkomega`` のソルバーはBLASのみを必要とするのに対し, これらはLAPACKを必要とするためである.
+これらを使うプログラムは ``-lkomega_ss -lkomega`` に続けてLAPACKとBLASをリンクする.
+ソルバーのみを使うプログラムのリンク方法は従来通りである.
+
 .. _configoption:
 
 configureのオプション

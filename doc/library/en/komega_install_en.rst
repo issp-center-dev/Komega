@@ -60,6 +60,11 @@ search path of the dynamically linked program (environment variable ``LD_LIBRARY
 
    $ export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:install_dir/lib
 
+The routines of the Sakurai-Sugiura method (:ref:`ss`) are built into a separate library,
+``libkomega_ss``, because they need LAPACK while the solvers in ``libkomega`` need only BLAS.
+A program using them is linked with ``-lkomega_ss -lkomega`` followed by LAPACK and BLAS;
+a program using only the solvers is linked as before.
+
 .. _configoption:
 
 Options for configure

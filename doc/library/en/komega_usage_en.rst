@@ -1009,3 +1009,182 @@ the user supplies the matrix-vector products as callback functions.
 -  Only one calculation of this library (of any of the four methods) can be active at a time
    because the library keeps its state in global variables shared by them.
    The callbacks must not call any routine of this library.
+
+.. _ss:
+
+Sakurai-Sugiura method (libkomega_ss)
+-------------------------------------
+
+The following two routines compute the eigenvalues of :math:`{\hat H}` inside a circle
+on the complex plane and their weights
+from the projected solutions of the shifted solvers (see :ref:`ssalgorithm`).
+They are in a separate library, ``libkomega_ss``, which has to be linked
+in addition to ``libkomega`` (``-lkomega_ss -lkomega``) and which needs LAPACK.
+The Fortran module is ``komega_ss``; the prototypes for C/C++ are in ``komega.h``.
+These routines keep no internal state and do not communicate:
+they can be called at any time and, in an MPI program, on any process
+(the input ``g`` must be the globally reduced projection).
+
+The procedure is as follows.
+
+#. Get the quadrature points ``z(1:nq)`` on the circle with ``komega_ss_points``.
+#. Solve :math:`(z_j - {\hat H}) {\boldsymbol x}_j = {\boldsymbol v}_b` for all the points at once
+   with ``komega_bicg_*`` or ``komega_cocg_*`` (``nz = nq``, the shifts are ``z``),
+   with the projection ``r_l(a)`` :math:`= {\boldsymbol u}_a^\dagger {\boldsymbol r}` (``a = 1, ..., nl``).
+   For the block version (``nl > 1``) repeat this for the right-hand sides
+   :math:`{\boldsymbol v}_1, \ldots, {\boldsymbol v}_{nl}`.
+   The projected solutions ``x(1:nl,1:nq)`` are ``g(1:nl,b,1:nq)``.
+#. Call ``komega_ss_eig``.
+
+komega_ss_points
+~~~~~~~~~~~~~~~~
+
+Syntax
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_ss_points(nq, center, radius, z)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_ss_points(&nq, &center, &radius, z);
+
+Parameters
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nq
+   ..
+
+      The number of the quadrature points. Typically 16 - 32.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(IN) :: center
+      REAL(8),INTENT(IN) :: radius
+   ..
+
+      The center :math:`\gamma` and the radius :math:`\rho` of the circle.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: z(nq)
+   ..
+
+      The quadrature points
+      :math:`z_j = \gamma + \rho \exp[2 \pi i (j - 1/2) / n_q]`.
+
+komega_ss_eig
+~~~~~~~~~~~~~
+
+Syntax
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight, status)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_ss_eig(&nq, &nl, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
+
+Parameters
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nq
+      COMPLEX(8),INTENT(IN) :: center
+      REAL(8),INTENT(IN) :: radius
+   ..
+
+      The same values as those given to ``komega_ss_points``.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nl
+   ..
+
+      The number of the projection vectors and of the right-hand sides.
+      ``1`` is the ordinary method. With ``nl > 1`` (block version),
+      eigenvalues up to ``nl``-fold degeneracy are resolved.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(IN) :: g(nl,nl,nq)
+   ..
+
+      ``g(a,b,j)`` :math:`= {\boldsymbol u}_a^\dagger (z_j - {\hat H})^{-1} {\boldsymbol v}_b`.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nmom
+   ..
+
+      The number of the (block) moments. The size of the Hankel matrices is ``nl*nmom``,
+      which must be larger than the number of the eigenvalues inside and near the circle.
+      ``2*nmom`` must not exceed ``nq``.
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(IN) :: tol
+   ..
+
+      The singular values of the Hankel matrix which are not larger than
+      ``tol`` times the largest one are dropped (:math:`0 \le` ``tol`` :math:`< 1`; e.g. ``1d-12``).
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: neig
+   ..
+
+      The number of the eigenvalues found inside the circle.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: eig(nl*nmom)
+   ..
+
+      The eigenvalues (the first ``neig`` elements) in the ascending order of the real part.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: weight(nl,nl,nl*nmom)
+   ..
+
+      ``weight(a,b,i)`` is the residue of ``g(a,b)`` at ``eig(i)``;
+      for a Hermitian :math:`{\hat H}` it is
+      :math:`\langle {\boldsymbol u}_a | \phi_i \rangle \langle \phi_i | {\boldsymbol v}_b \rangle`
+      with the eigenvector :math:`\phi_i`.
+      A degenerate eigenvalue appears as many times as it is resolved
+      (once with ``nl = 1``), and only the sum of the weights of its copies is meaningful.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: status(2)
+   ..
+
+      ``status(1)``: ``0`` for success, ``1`` if an argument is invalid,
+      ``2`` if LAPACK failed, and ``3`` if NaN or Inf is in the input.
+      ``neig`` is 0 unless ``status(1)`` is 0.
+
+      ``status(2)``: the numerical rank of the Hankel matrix.
+      If it equals ``nl*nmom``, the Hankel matrix may be too small
+      and ``nmom`` (or ``nl``) should be increased.
+
+Remarks
+
+-  An eigenvalue outside the circle at the scaled distance
+   :math:`|\xi| = |\lambda - \gamma| / \rho > 1` still enters the moments
+   with the factor :math:`1 / (1 + \xi^{n_q})`.
+   Those close to the circle therefore use up a part of the ``nl*nmom`` dimensions;
+   they are computed as well and then discarded.
+   Choose the circle so that its boundary does not pass close to an eigenvalue.
+-  The eigenvectors are not computed.
+-  The accuracy is limited by that of ``g``: use a tight convergence threshold in the solver.
