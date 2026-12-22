@@ -24,13 +24,14 @@ solve_rr.o : solve_rr.F90 mathlib.o
 # distributed so the test directory builds and "make check" works from a
 # release tarball.
 EXTRA_DIST = mathlib.F90 make_ham.F90 diagonalize.F90 \
-             run_tests.sh test_lzconv.F90 \
+             run_tests.sh test_lzconv.F90 test_wrap.c \
              regression_real.in regression_complex.in \
              check_configure_zdot.sh
 
 check-local: all-am
 	srcdir='$(srcdir)' top_builddir='$(top_builddir)' \
 	FC='$(FC)' FCFLAGS='$(FCFLAGS)' \
+	CC='$(CC)' CFLAGS='$(CFLAGS)' \
 	LAPACK_LIBS='$(LAPACK_LIBS)' BLAS_LIBS='$(BLAS_LIBS)' \
 	LIBTOOL='$(top_builddir)/libtool' \
 	$(SHELL) $(srcdir)/run_tests.sh

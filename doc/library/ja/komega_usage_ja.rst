@@ -798,3 +798,112 @@ Shifted BiCGライブラリを使用したソースコードの例
      !
    END PROGRAM my_prog
 
+
+.. _cwrapper:
+
+C/C++向けの補助ヘッダ (komega_wrap.h)
+-------------------------------------
+
+``komega_wrap.h`` は, C/C++のプログラムからShifted BiCGライブラリを使うための
+ヘッダのみの補助層である.
+上記のルーチンを呼び出す ``static inline`` 関数だけからなるので, 追加でリンクするライブラリはない.
+:ref:`init` (もしくは :ref:`restart`), :ref:`update`,
+:ref:`getcoef`, :ref:`getvec`, :ref:`finalize` の一連の呼び出しを行い,
+行列ベクトル積はユーザーがコールバック関数として与える.
+
+.. code-block:: c
+
+   #include <mpi.h>          /* MPIプログラムの場合のみ. komega_wrap.h より前に置く */
+   #include "komega_wrap.h"
+
+   /* out = H v および out = H^dagger v (シフトを含まない積) */
+   void my_matvec(const double _Complex *v, double _Complex *out, void *ctx);
+   void my_matvec_dagger(const double _Complex *v, double _Complex *out, void *ctx);
+   /* r_l[i] = <l_i|v>, i = 0, ..., nl-1 */
+   void my_project(const double _Complex *v, double _Complex *r_l, void *ctx);
+
+   komega_bicg_problem p = {0};
+   komega_bicg_state state = {0};   /* リスタート用データ. 省略可能 */
+   int code, iter;
+
+   p.ndim = ndim;                   /* long. intの範囲に収まるか検査される */
+   p.nl = nl;
+   p.nz = nz;
+   p.z = z;
+   p.itermax = itermax;
+   p.threshold = threshold;
+   p.matvec = my_matvec;
+   p.matvec_dagger = my_matvec_dagger;
+   p.project = my_project;          /* NULL: 先頭のnl成分 */
+   p.ctx = &my_data;                /* コールバックに渡される */
+   komega_bicg_set_comm(&p, MPI_COMM_WORLD);   /* MPIプログラムの場合のみ */
+
+   code = komega_bicg_solve(&p, rhs, x, &state, residual, &iter);
+   if (code != KOMEGA_CONVERGED)
+     printf("%s\n", komega_status_message(code));
+
+   /* 同じ計算を最大 p.itermax 回の反復だけ続ける */
+   code = komega_bicg_solve(&p, NULL, x, &state, residual, &iter);
+
+   /* 行列ベクトル積なしで別のシフト点での解を求める */
+   p.nz = nz_new;
+   p.z = z_new;
+   code = komega_bicg_recalc(&p, &state, x_new, residual_new);
+
+   komega_bicg_state_free(&state);
+
+-  ``komega_bicg_solve`` は射影された解を
+   ``x[i + nl * k]`` (``i``: 成分, ``k``: シフト点)に返す.
+   ``state``, ``residual``, ``iter`` は不要であれば ``NULL`` としてよい.
+
+-  戻り値は次のいずれかである.
+   ``komega_status_message`` で対応するメッセージが得られる.
+
+   .. list-table::
+      :header-rows: 1
+
+      * - 名前
+        - 値
+        - 意味
+      * - ``KOMEGA_CONVERGED``
+        - 0
+        - 収束した.
+      * - ``KOMEGA_ITERMAX``
+        - 1
+        - ``itermax`` 回の反復で収束しなかった.
+      * - ``KOMEGA_ALPHA_DIVERGED``
+        - 2
+        - 破綻: :math:`\alpha` が発散した.
+      * - ``KOMEGA_PI_SEED_ZERO``
+        - 3
+        - 破綻: :math:`\pi_{\rm seed}` が0になった.
+      * - ``KOMEGA_SHADOW_ORTHOGONAL``
+        - 4
+        - 破綻: 残差ベクトルと影の残差ベクトルが直交した.
+      * - ``KOMEGA_NONFINITE``
+        - 5
+        - NaNもしくはInfが現れた(``komega_bicg_update`` ではなくこの補助層が検出する).
+      * - ``KOMEGA_ERR_ARG``
+        - -1
+        - 引数が不正である(``ndim`` が ``INT_MAX`` を超えるなど). ライブラリは呼び出されない.
+      * - ``KOMEGA_ERR_NOMEM``
+        - -2
+        - メモリの確保に失敗した.
+
+-  戻り値が ``KOMEGA_CONVERGED`` もしくは ``KOMEGA_ITERMAX`` のとき,
+   ``nl`` によらずリスタート用のデータが ``komega_bicg_state`` に保存される.
+   そのメンバーは ``iter``, ``z_seed``, ``alpha[iter]``, ``beta[iter]``,
+   ``r_l[nl*iter]``, ``v2[ndim]``, ``v12[ndim]``, ``v4[ndim]``, ``v14[ndim]`` である.
+   ファイルに保存する場合はこれらの配列を書き出し,
+   読み込む前に ``komega_bicg_state_alloc(&state, ndim, nl, iter)`` を呼び出す.
+
+-  ``komega_bicg_recalc`` は保存された反復を延長できない.
+   それらで収束しないシフト点がある場合は ``KOMEGA_ITERMAX`` を返す.
+
+-  MPIプログラムでは, ``ndim`` はローカルな次元であり,
+   コールバックはベクトルのローカルな部分に作用する.
+   射影のコールバック(``NULL`` にはできない)は全プロセスで集約した値を返さなければならない.
+
+-  同時に実行できるShifted BiCGの計算は1つだけである
+   (ライブラリが状態を大域変数に保持しているため).
+   また, コールバックの中から ``komega_bicg_*`` を呼んではならない.

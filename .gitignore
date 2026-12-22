@@ -430,3 +430,6 @@ stamp-h1
 *.lo
 *.so.*
 *.lai
+
+# Python byte code (python/ tests run by make check)
+__pycache__/
