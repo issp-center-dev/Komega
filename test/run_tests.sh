@@ -212,6 +212,26 @@ else
 fi
 rm -f test_wrap.o test_wrap.x test_wrap_build.log
 
+# First iteration of the shifted BiCG solver and komega_bicg_getdiag.
+if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
+     -c "${srcdir}/test_bicg_diag.c" -o test_bicg_diag.o >test_bicg_diag_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_bicg_diag.x \
+     test_bicg_diag.o "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
+     -lm >>test_bicg_diag_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./test_bicg_diag.x 2>&1); then
+    note "PASS test_bicg_diag: $(printf '%s\n' "${out}" | tail -n 1)"
+  else
+    note "FAIL test_bicg_diag"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL test_bicg_diag: build failed"
+  cat test_bicg_diag_build.log
+  fail=1
+fi
+rm -f test_bicg_diag.o test_bicg_diag.x test_bicg_diag_build.log
+
 # The same layer on several processes (MPI build only): a failure on one
 # process must stop all of them. A process left waiting in a reduction shows
 # up as a timeout, so the run is put under "timeout" when that exists.

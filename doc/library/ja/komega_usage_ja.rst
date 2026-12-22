@@ -577,10 +577,77 @@ C/C++で書かれたプログラムから呼び出すときには、
 
    .. code-block:: fortran
 
-      COMPLEX(8),INTENT(OUT) :: res(nz)
+      REAL(8),INTENT(OUT) :: res(nz)
    ..
 
       各シフト点での残差ベクトルの2-ノルム.
+
+komega_bicg_getdiag
+~~~~~~~~~~~~~~~~~~~
+
+直前の ``komega_bicg_update`` の呼び出しで計算されたスカラー量を取得する
+(Shifted BiCG法のみ).
+計算の破綻 (``status(2)`` = 2, 3, 4) やNaN/Inf (``status(2)`` = 5) が
+どこで起きたかを調べるためのルーチンである.
+通信を行わないので, :ref:`init` と :ref:`finalize` の間であれば
+どのプロセスでも任意の場所で呼び出すことができる.
+計算結果には影響を与えない.
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_bicg_getdiag(stage, iter, seed, values)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_bicg_getdiag(&stage, &iter, &seed, values);
+
+パラメーター
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: stage
+   ..
+
+      updateがどこまで進んだかを表す.
+      ``0``: まだupdateが呼ばれていない. ``2``: :math:`\rho` を計算した. ``3``: :math:`\beta`.
+      ``5``: :math:`\alpha` の分母. ``6``: :math:`\alpha`.
+      ``7``: 射影された残差 ``r_l`` およびシフト方程式の漸化式を検査中.
+      ``8``: 検査を通過した. ``9``: リスタート用のデータを保存し, ``x`` を更新した.
+      ``10``: 残差ベクトルを更新した. ``11``: シード切り替え. ``13``: 残差のノルムを計算した.
+      ``15``: updateが完了した.
+      破綻やNaN/Infでupdateが止まった場合は, 最後に到達した段階が返される.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: iter, seed
+   ..
+
+      そのupdateの反復回数と, シード点のインデックス.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: values(14)
+   ..
+
+      (要素数は ``komega.h`` の ``KOMEGA_BICG_DIAG_VALUE_COUNT`` である.)
+      ``values(1)``, ``values(2)``: 影の残差ベクトルと残差ベクトルの内積
+      (:math:`\rho`) の, このプロセスでの値と全プロセスで和をとった値.
+      ``values(3)``: :math:`\beta`.
+      ``values(4)``, ``values(5)``: 影の残差ベクトルと, 残差ベクトルに
+      :math:`(z_{\rm seed} - H)` を掛けたものとの内積の, このプロセスでの値と和をとった値.
+      ``values(6)``: :math:`\alpha` の分母.
+      ``values(7)``, ``values(8)``: 前回および今回の :math:`\alpha`.
+      ``values(9)``, ``values(10)``: 更新後の残差ベクトルおよび影の残差ベクトルの,
+      このプロセスでの最初の要素.
+      ``values(11)``, ``values(12)``: 残差ベクトルのノルムの2乗の, このプロセスでの値と和をとった値.
+      ``values(13)``, ``values(14)``: :math:`z_{\rm seed}` と :math:`\pi_{\rm seed}`.
+      updateが止まるまでに計算されなかった要素は0である.
 
 .. _finalize:
       

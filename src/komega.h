@@ -101,6 +101,25 @@ void komega_cg_c_getvec(double _Complex *r_old);
 void komega_cg_r_getvec(double *r_old);
 
 void komega_bicg_getresidual(double *res);
+/*
+ * Scalars of the last komega_bicg_update call, for diagnosing a breakdown
+ * or a non-finite status. No communication is done: this can be called on
+ * any process at any time between init and finalize.
+ *   stage : how far the update went (1 ... 15; 15 = completed, 0 = no update yet)
+ *   iter  : iteration of that update
+ *   seed  : index of the seed frequency (1-based)
+ *   values[ 0], [ 1] : <shadow r|r> on this process / reduced over the processes (rho)
+ *   values[ 2]       : beta
+ *   values[ 3], [ 4] : <shadow r|(z_seed - H) r> on this process / reduced
+ *   values[ 5]       : denominator of alpha
+ *   values[ 6], [ 7] : previous alpha / alpha
+ *   values[ 8], [ 9] : first local element of the new residual / shadow residual
+ *   values[10], [11] : <r|r> on this process / reduced
+ *   values[12], [13] : z_seed / pi of the seed
+ */
+#define KOMEGA_BICG_DIAG_VALUE_COUNT 14
+void komega_bicg_getdiag(int *stage, int *iter, int *seed,
+                         double _Complex values[KOMEGA_BICG_DIAG_VALUE_COUNT]);
 void komega_cocg_getresidual(double *res);
 void komega_cg_c_getresidual(double *res);
 void komega_cg_r_getresidual(double *res);
