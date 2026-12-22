@@ -19,7 +19,12 @@
  *     "itermax reached".
  *  6. NaN in the residual vector: status 5; x is not touched and the restart
  *     data of that iteration are zero.
- *  7. (cocg) r^T r = 0 for a non-zero r: breakdown (status 4).
+ *  7. Small scales (right-hand side ~ 1e-30, or H ~ 1e-30): the inner
+ *     products are ~ 1e-60 but valid, and must not be taken for a breakdown.
+ *  8. The projected solution overflows after the residual vector was
+ *     updated: status 5, the residual norm is returned in v12(1) and the
+ *     restart data of the iteration are kept.
+ *  9. (cocg) r^T r = 0 for a non-zero r: breakdown (status 4).
  *
  * Build as an MPI program (single process) with -DKOMEGA_TEST_MPI when the
  * library was built with -D__MPI.
@@ -118,6 +123,40 @@ static void report(const char *solver, const char *name, int ok, const int *stat
            status[0] < 0 && status[1] == 5, status, 0.0);                                 \
   }                                                                                       \
                                                                                           \
+  /* one step solves the 1x1 system (z - h) x = b exactly */                               \
+  static void NAME##_small(const char *name, double h, double b, double threshold) {      \
+    int n = 1, nl = 1, nz = 1, itermax = 4, status[3] = {0, 0, 0}, step;                  \
+    double err;                                                                           \
+    ST z[1] = {0.0};                                                                      \
+    VT x[1], r[1], hr[1], r_l[1];                                                         \
+    r[0] = b;                                                                             \
+    komega_##NAME##_init(&n, &nl, &nz, x, z, &itermax, &threshold, comm_ptr);             \
+    for (step = 0; step < itermax && status[0] >= 0; ++step) {                            \
+      hr[0] = h * r[0];                                                                   \
+      r_l[0] = r[0];                                                                      \
+      komega_##NAME##_update(hr, r, x, r_l, status);                                      \
+    }                                                                                     \
+    komega_##NAME##_finalize();                                                           \
+    err = cabs(x[0] + b / h) / fabs(b / h);                                               \
+    report(#NAME, name, status[0] < 0 && status[1] == 0 && err < 1e-12, status, err);     \
+  }                                                                                       \
+                                                                                          \
+  static void NAME##_late_overflow(void) {                                                \
+    int n = 2, nl = 1, nz = 1, itermax = 4, status[3] = {0, 0, 0};                        \
+    double threshold = 1e-12, err;                                                        \
+    ST z[1] = {0.0}, z_seed = 1.0, alpha[1] = {0}, beta[1] = {7};                         \
+    VT x[1], r[2] = {1, 1}, hr[2] = {0.1, 0.2}, r_l[1] = {1e308}, r_l_save[1] = {0};      \
+    komega_##NAME##_init(&n, &nl, &nz, x, z, &itermax, &threshold, comm_ptr);             \
+    komega_##NAME##_update(hr, r, x, r_l, status);                                        \
+    komega_##NAME##_getcoef(alpha, beta, &z_seed, r_l_save);                              \
+    komega_##NAME##_finalize();                                                           \
+    /* r_1 = r - alpha (z - H) r with alpha = -2 / 0.3: (1/3, -1/3) */                    \
+    err = cabs(hr[0] - sqrt(2.0) / 3.0);                                                  \
+    report(#NAME, "overflow of the projected solution",                                   \
+           status[0] == -1 && status[1] == 5 && err < 1e-14 &&                            \
+           cabs(alpha[0] + 2 / 0.3) < 1e-13 && cabs(r_l_save[0]) == 1e308, status, err);  \
+  }                                                                                       \
+                                                                                          \
   static void NAME##_nan(void) {                                                          \
     int n = 2, nl = 1, nz = 1, itermax = 4, status[3] = {0, 0, 0};                        \
     double threshold = 1e-12, err;                                                        \
@@ -179,6 +218,9 @@ int main(int argc, char **argv) {
   cg_r_scaled();
   cg_r_restart_overflow();
   cg_r_nan();
+  cg_r_small("small right-hand side", 1.0, 1e-30, 1e-40);
+  cg_r_small("small matrix", 1e-30, 1.0, 1e-12);
+  cg_r_late_overflow();
 
   cg_c_dimer("near eigenvector", almost_c, z_r, 0, 1e-12);
   cg_c_dimer("near pole", eigen_c, pole_r, 0, 1e-12);
@@ -186,6 +228,9 @@ int main(int argc, char **argv) {
   cg_c_scaled();
   cg_c_restart_overflow();
   cg_c_nan();
+  cg_c_small("small right-hand side", 1.0, 1e-30, 1e-40);
+  cg_c_small("small matrix", 1e-30, 1.0, 1e-12);
+  cg_c_late_overflow();
 
   cocg_dimer("near eigenvector", almost_c, z_c, 0, 1e-12);
   cocg_dimer("near pole", eigen_c, pole_c, 0, 1e-12);
@@ -193,6 +238,9 @@ int main(int argc, char **argv) {
   cocg_scaled();
   cocg_restart_overflow();
   cocg_nan();
+  cocg_small("small right-hand side", 1.0, 1e-30, 1e-40);
+  cocg_small("small matrix", 1e-30, 1.0, 1e-12);
+  cocg_late_overflow();
   cocg_rho_zero();
 #ifdef KOMEGA_TEST_MPI
   MPI_Finalize();

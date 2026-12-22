@@ -537,7 +537,8 @@ SUBROUTINE komega_COCG_update(v12, v2, x, r_l, status) BIND(C)
   IF(iter == 1) THEN
      beta = CMPLX(0d0, 0d0, KIND(0d0))
   ELSE
-     IF(ABS(rho_old) < almost0) THEN
+     ! (an exact zero only: rho scales with the square of the right-hand side)
+     IF(ABS(rho_old) == 0d0) THEN
         CALL komega_COCG_set_failure(status, 4, .FALSE.)
         RETURN
      END IF
@@ -565,7 +566,7 @@ SUBROUTINE komega_COCG_update(v12, v2, x, r_l, status) BIND(C)
   ! - alpha (mu r - H r), which is formed directly.
   !
   centered_first_step = .FALSE.
-  IF(iter == 1 .AND. ABS(rho) >= almost0) THEN
+  IF(iter == 1 .AND. ABS(rho) > 0d0) THEN
      alpha_inner = zdotuMPI(ndim,v2,v12)
      rayleigh = alpha_inner / rho
      ! Near a pole the detuning can be lost in the quotient or the first
@@ -588,10 +589,16 @@ SUBROUTINE komega_COCG_update(v12, v2, x, r_l, status) BIND(C)
      CALL komega_COCG_set_failure(status, 5, .FALSE.)
      RETURN
   END IF
-  IF(ABS(alpha_denom) < almost0) THEN
+  !
+  ! The denominator and rho scale with the matrix and with the square of the
+  ! right-hand side, so they are not compared with an absolute threshold:
+  ! only an exact zero is a breakdown here, and a quotient which is not
+  ! finite is caught below.
+  !
+  IF(ABS(alpha_denom) == 0d0) THEN
      CALL komega_COCG_set_failure(status, 2, .FALSE.)
      RETURN
-  ELSE IF(ABS(rho) < almost0) THEN
+  ELSE IF(ABS(rho) == 0d0) THEN
      CALL komega_COCG_set_failure(status, 4, .FALSE.)
      RETURN
   END IF
@@ -649,36 +656,45 @@ SUBROUTINE komega_COCG_update(v12, v2, x, r_l, status) BIND(C)
   END IF
   resnorm = SQRT(resnorm2)
   !
+  ! From here on the residual norm is known: it is returned in v12(1) also
+  ! when the iteration stops with a failure.
+  !
   DO iz = 1, nz
      IF(.NOT. komega_isfinite(pi(iz))) THEN
         status(3) = iz
         CALL komega_COCG_set_failure(status, 5, .TRUE.)
-        RETURN
+        EXIT
      END IF
      IF(lz_conv(iz)) cycle
      IF(ABS(pi(iz)) < almost0) THEN
         status(3) = iz
         CALL komega_COCG_set_failure(status, 3, .TRUE.)
-        RETURN
+        EXIT
      END IF
      res_shift = ABS(resnorm/pi(iz))
      IF(.NOT. komega_isfinite(res_shift)) THEN
         status(3) = iz
         CALL komega_COCG_set_failure(status, 5, .TRUE.)
-        RETURN
+        EXIT
      END IF
      IF(res_shift < threshold) lz_conv(iz) = .TRUE.
   END DO
   !
   ! The projected solution can overflow while every scalar above is finite.
-  ! It may differ between the processes: the decision is reduced over them.
+  ! It may differ between the processes: the decision is reduced over them
+  ! (status(2) is the same on all of them at this point).
   !
-  IF(.NOT. komega_finite_all(komega_finite_c(nl*nz, x))) THEN
-     CALL komega_COCG_set_failure(status, 5, .TRUE.)
-     RETURN
+  IF(status(2) == 0) THEN
+     IF(.NOT. komega_finite_all(komega_finite_c(nl*nz, x))) &
+     &  CALL komega_COCG_set_failure(status, 5, .TRUE.)
   END IF
   !
-  IF(resnorm < threshold) THEN
+  IF(status(2) /= 0) THEN
+     !
+     ! Stopped by one of the checks above
+     !
+     CONTINUE
+  ELSE IF(resnorm < threshold) THEN
      !
      ! Converged
      !
