@@ -30,6 +30,11 @@
  *     or status 3), and results of komega_kpm_green / komega_kpm_dos which
  *     are representable although zeta, s, w^n or the sum are not; the
  *     branch of the Green's function next to the real axis.
+ *  9. One arithmetic for all z in komega_kpm_green: moments of very
+ *     different sizes in one sum, each of them dominating in turn; zeros
+ *     between them; channels of different sizes; a scan over 400 decades
+ *     of |z|; kernel factors below the range of double. The references
+ *     are evaluated in long double where its exponent range allows it.
  *
  * Build as an MPI program with -DKOMEGA_TEST_MPI when the library was built
  * with -D__MPI; it can then be run on several processes.
@@ -39,6 +44,7 @@
 #endif
 #include <complex.h>
 #include <limits.h>
+#include <float.h>
 #include <stdlib.h>
 #include <math.h>
 #include <stdio.h>
@@ -561,7 +567,10 @@ static void test_green(void) {
     scale = fmax(scale, cabs(dos[i]));
   }
   err /= scale;
-  check("green: - Im g / pi = dos on the interval (retarded)", k == 0 && status == 0 && err < 1e-13
+  /* (the two routines evaluate the same sum in different ways, with
+   * cos(n theta) and by the Horner scheme in w, each to the order of nmom
+   * rounding errors: 600 * 1.1e-16 here) */
+  check("green: - Im g / pi = dos on the interval (retarded)", k == 0 && status == 0 && err < 1e-11
         && creal(dos[M / 2]) > 0.0, err);
   err = 0.0;
   for (m = 1; m < NMOM; ++m) {
@@ -863,13 +872,12 @@ static void test_extreme(void) {
     err = crel(g[0], 2.5e-173);
     check("  the same on the imaginary axis", st == 0 && err < 1e-13, err);
     /* many moments of one eigenvalue at 0.4: the sum is 1 / (z - 0.4), by
-     * the powers of w (100 moments) and by the Horner scheme (600, 5000) */
+     * w^n which stays in the range of double (100 moments) or not */
     {
       enum { NBIG = 5000 };
       static double complex mub[NBIG];
       const int nm[3] = {100, 600, NBIG};
-      const char *name[3] = {"green: 100 moments (powers of w)", "green: 600 moments (Horner scheme)",
-                             "green: 5000 moments (Horner scheme)"};
+      const char *name[3] = {"green: 100 moments", "green: 600 moments", "green: 5000 moments"};
       for (n = 0; n < NBIG; ++n) mub[n] = 1e250 * cos(n * acos(0.4));
       z[0] = 3.0 + 0.5 * I;
       for (i = 0; i < 3; ++i) {
@@ -945,6 +953,217 @@ static void test_extreme(void) {
   }
 }
 
+#if LDBL_MAX_EXP >= 16384
+/* the formula of komega_kpm_green without a kernel, in long double (its
+ * exponent range is +-4932 decades: nothing underflows in these tests) */
+static long double complex green_ref(int nmom, const double complex *mu, int stride, double a, double b,
+                                     double complex z) {
+  long double complex zeta = ((long double complex)z - b) / a;
+  long double complex s = csqrtl(zeta - 1.0L) * csqrtl(zeta + 1.0L);
+  long double complex w = 1.0L / (zeta + s), sum = 0.0L, wn = 1.0L;
+  int n;
+  for (n = 0; n < nmom; ++n) {
+    sum += (n ? 2.0L : 1.0L) * (long double complex)mu[stride * n] * wn;
+    wn *= w;
+  }
+  return sum / s / a;
+}
+#endif
+
+static void test_uniform(void) {
+  int st, n, i;
+  double err;
+  int nl = 1, nmom, nz = 1, k0 = 0, k2 = 2;
+  double emin = -1.0, emax = 1.0, margin = 0.0, kparam = 1.0;
+  double complex mu[8], z[1], g[4];
+
+  /* mu_0 + 2 mu_1 w = 1e-200 + 1e-150: the second term must not be dropped
+   * as "200 binary digits below" the first */
+  nmom = 2; mu[0] = 1e-200; mu[1] = 1.0; z[0] = 1e150;
+  komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+  err = crel(g[0], 1e-300);
+  check("green: mu = (1e-200, 1), z = 1e150: g = 1e-300", st == 0 && err < 1e-14, err);
+  /* a = 1e-200, zeta = 1e410: (mu_0 + mu_1 / zeta) / (a zeta) = 1.01e-310;
+   * mu_0 is 408 decades below mu_1 and dominates */
+  emin = -1e-200; emax = 1e-200; mu[0] = 1e-100; mu[1] = 1e308; z[0] = 1e210;
+  komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+  err = crel(g[0], 1.01e-310);
+  check("green: mu = (1e-100, 1e308), a = 1e-200, z = 1e210: g = 1.01e-310 (subnormal)",
+        st == 0 && err < 1e-10, err);
+  emin = -1.0; emax = 1.0;
+
+#if LDBL_MAX_EXP >= 16384
+  /* mu_n zeta^(-n) for mu = (1e-50, 1e100, 1e220, 1e300): the term n = 3
+   * is the largest at zeta = 1e50, n = 2 at 1e100, n = 1 at 1e140, n = 0 at
+   * 1e200; 1e110 and 1e120 are the crossings */
+  {
+    const double zabs[7] = {1e50, 1e100, 1e110, 1e120, 1e140, 1e200, 3.0};
+    int nbad = 0;
+    nmom = 4; mu[0] = 1e-50; mu[1] = -1e100 * I; mu[2] = 1e220; mu[3] = 1e300 + 1e300 * I;
+    err = 0.0;
+    for (i = 0; i < 7; ++i)
+      for (n = 0; n < 3; ++n) {
+        double complex ref;
+        z[0] = zabs[i] * (n == 0 ? 1.0 : n == 1 ? -0.6 + 0.8 * I : -1.0 * I);
+        ref = (double complex)green_ref(nmom, mu, 1, 1.0, 0.0, z[0]);
+        komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+        if (st != 0 || !(crel(g[0], ref) < 1e-13)) nbad++;
+        err = fmax(err, crel(g[0], ref));
+      }
+    check("green: each of four moments 100 decades apart dominates in turn", nbad == 0, err);
+    /* zeros between them */
+    mu[1] = 0.0; mu[2] = 0.0; nbad = 0; err = 0.0;
+    for (i = 0; i < 7; ++i) {
+      double complex ref;
+      z[0] = zabs[i] * (0.6 - 0.8 * I);
+      ref = (double complex)green_ref(nmom, mu, 1, 1.0, 0.0, z[0]);
+      komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+      if (st != 0 || !(crel(g[0], ref) < 1e-13)) nbad++;
+      err = fmax(err, crel(g[0], ref));
+    }
+    check("green: mu = (1e-50, 0, 0, 1e300 (1 + i))", nbad == 0, err);
+    mu[0] = 0.0; mu[3] = 0.0; mu[2] = 1e-300; z[0] = 1e-3 * I; /* only the third, small */
+    komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+    err = crel(g[0], (double complex)green_ref(nmom, mu, 1, 1.0, 0.0, z[0]));
+    check("green: mu = (0, 0, 1e-300, 0)", st == 0 && err < 1e-13, err);
+  }
+  /* a scan over |z|: 30 moments of one eigenvalue at 0.4 a, a = 1e-100,
+   * zeta = 10 ... 1e400; g = 1 / (z - 0.4 a) to the rounding error, since
+   * |w|^30 < 1e-39. No step anywhere. */
+  {
+    enum { NS = 30 };
+    double complex mus[NS];
+    int nbad = 0, nmax = 0;
+    double a = 1e-100;
+    emin = -a; emax = a; nmom = NS;
+    for (n = 0; n < NS; ++n) mus[n] = cos(n * acos(0.4));
+    err = 0.0;
+    for (i = 0; i <= 1560; ++i) {
+      double complex ref;
+      z[0] = pow(10.0, -99.0 + 0.25 * i) * ((i % 3 == 0) ? 1.0 : (i % 3 == 1) ? 0.8 + 0.6 * I : -I);
+      if (!(cabs(z[0]) < 1e290)) break;
+      ref = (double complex)green_ref(NS, mus, 1, a, 0.0, z[0]);
+      komega_kpm_green(&nl, &nmom, mus, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+      if (st != 0 || !(crel(g[0], ref) < 1e-13) || !(crel(g[0], 1.0 / (z[0] - 0.4 * a)) < 1e-13)) nbad++;
+      err = fmax(err, crel(g[0], ref));
+      nmax++;
+    }
+    check("green: scan of |zeta| from 10 to 1e390, 4 points per decade", nbad == 0 && nmax > 1500, err);
+    emin = -1.0; emax = 1.0;
+  }
+#else
+  if (myrank == 0) printf("skip   green: references in long double (its range is that of double here)\n");
+#endif
+
+  /* channels of the sizes 1e300 and 1e-300, and one which is zero */
+  {
+    enum { NC = 60 };
+    static double complex mu3[3 * NC];
+    double complex ex;
+    int nl3 = 3;
+    nmom = NC;
+    for (n = 0; n < NC; ++n) {
+      mu3[3 * n] = 1e300 * cos(n * acos(0.4));
+      mu3[3 * n + 1] = 0.0;
+      mu3[3 * n + 2] = 1e-300 * I * cos(n * acos(0.4));
+    }
+    z[0] = 3.0 + 0.5 * I;
+    ex = 1.0 / (z[0] - 0.4);
+    komega_kpm_green(&nl3, &nmom, mu3, &emin, &emax, &margin, &k0, &kparam, &nz, z, g, &st);
+    err = fmax(crel(g[0], 1e300 * ex), crel(g[2], 1e-300 * I * ex));
+    check("green: channels 1e300, 0 and 1e-300 i", st == 0 && err < 1e-13 && g[1] == 0.0, err);
+    {
+      double e1[1] = {0.3};
+      double complex d[3];
+      int ne = 1, k1 = 1;
+      komega_kpm_dos(&nl3, &nmom, mu3, &emin, &emax, &margin, &k1, &kparam, &ne, e1, d, &st);
+      check("dos: channels 1e300, 0 and 1e-300 i", st == 0 && d[1] == 0.0 && creal(d[0]) > 1e299
+            && crel(d[2] * 1e300, I * (d[0] * 1e-300)) < 1e-14, crel(d[2] * 1e300, I * (d[0] * 1e-300)));
+    }
+  }
+
+  /* Lorentz kernel with factors below the range of double:
+   * g_1 = sinh(lambda / 2) / sinh(lambda) for nmom = 2 */
+  {
+    double e1[1];
+    double complex d[1];
+    int ne = 1;
+    nmom = 2;
+    /* the factor exp(-1500) is erased, the result is mu_0 / (pi a) */
+    emin = -1e-300; emax = 1e-300; kparam = 3000.0; e1[0] = 0.0;
+    mu[0] = 1e-300; mu[1] = 1e308;
+    komega_kpm_dos(&nl, &nmom, mu, &emin, &emax, &margin, &k2, &kparam, &ne, e1, d, &st);
+    err = crel(d[0], 1.0 / PI);
+    check("dos: Lorentz, lambda = 3000: 1e-300 + 2 exp(-1500) 1e308 cos = 1e-300", st == 0 && err < 1e-14, err);
+#if LDBL_MAX_EXP >= 16384
+    {
+      const double lam[9] = {199.0, 199.999999, 200.0, 200.000001, 201.0, 800.0, 2000.0, 3000.0, 10990.0};
+      int nbad = 0;
+      err = 0.0;
+      /* only mu_1: 2 g_1 mu_1 x / (pi a sqrt(1 - x^2)) with x = 1/2; the
+       * factor is evaluated in two ways below and above lambda / 2 = 100 */
+      e1[0] = 5e-301; mu[0] = 0.0; mu[1] = 1.0;
+      for (i = 0; i < 9; ++i) {
+        long double l = lam[i], g1 = expl(-0.5L * l) * (-expm1l(-l)) / (-expm1l(-2.0L * l));
+        long double ref = 2.0L * g1 * 0.5L / (3.14159265358979323846264338327950288L * 1e-300L * sqrtl(0.75L));
+        kparam = lam[i];
+        komega_kpm_dos(&nl, &nmom, mu, &emin, &emax, &margin, &k2, &kparam, &ne, e1, d, &st);
+        if (ref < 1e-320L) { /* below the range: zero */
+          if (st != 0 || cabs(d[0]) > 1e-300) nbad++;
+        } else {
+          if (st != 0 || !(crel(d[0], (double)ref) < 2e-12)) nbad++;
+          err = fmax(err, crel(d[0], (double)ref));
+        }
+        z[0] = 3e-300 + 1e-300 * I;
+        komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k2, &kparam, &nz, z, g, &st);
+        {
+          long double complex zeta = 3.0L + 1.0L * I, s = csqrtl(zeta - 1.0L) * csqrtl(zeta + 1.0L);
+          long double complex gr = 2.0L * g1 / (zeta + s) / s / 1e-300L;
+          if (cabsl(gr) >= 1e-320L) {
+            if (st != 0 || !(crel(g[0], (double complex)gr) < 2e-12)) nbad++;
+            err = fmax(err, crel(g[0], (double complex)gr));
+          }
+        }
+      }
+      check("dos, green: Lorentz factor exp(-lambda / 2) for lambda = 199 ... 10990", nbad == 0, err);
+    }
+#endif
+    /* a kernel factor of 2**(-137) on a moment of 2**150: the product is
+     * 5.5e3 against mu_0 = 1, and both count (a term must enter the sum
+     * with the exponent of the product, not with that of the moment) */
+    {
+      double g1 = exp(-95.0);
+      double complex zeta = 3.0 + 1.0 * I, sq = csqrt(zeta - 1.0) * csqrt(zeta + 1.0);
+      emin = -1.0; emax = 1.0; kparam = 190.0; e1[0] = 0.5;
+      mu[0] = 1.0; mu[1] = 1e45;
+      komega_kpm_dos(&nl, &nmom, mu, &emin, &emax, &margin, &k2, &kparam, &ne, e1, d, &st);
+      err = crel(d[0], (1.0 + 2.0 * g1 * 1e45 * 0.5) / (PI * sqrt(0.75)));
+      z[0] = zeta;
+      komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k2, &kparam, &nz, z, g, &i);
+      err = fmax(err, crel(g[0], (1.0 + 2.0 * g1 * 1e45 / (zeta + sq)) / sq));
+      check("dos, green: Lorentz factor exp(-95) on mu_1 = 1e45, mu_0 = 1", st == 0 && i == 0 && err < 1e-13, err);
+    }
+    /* the same in the middle of the sum of komega_kpm_green: three moments,
+     * 2 g_1 mu_1 w and 2 g_2 mu_2 w^2 of the same size */
+    {
+      double ga = exp(-285.0 * (1.0 / 3.0)), gb = exp(-285.0 * (2.0 / 3.0));
+      double complex zeta = 3.0 + 1.0 * I, sq = csqrt(zeta - 1.0) * csqrt(zeta + 1.0), w = 1.0 / (zeta + sq);
+      nmom = 3; kparam = 285.0;
+      mu[0] = 0.0; mu[1] = 1e45; mu[2] = 1e87 * I;
+      z[0] = zeta;
+      komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &k2, &kparam, &nz, z, g, &st);
+      err = crel(g[0], (2.0 * ga * mu[1] * w + 2.0 * gb * mu[2] * w * w) / sq);
+      check("green: Lorentz factors exp(-95), exp(-190) on mu = (0, 1e45, 1e87 i)", st == 0 && err < 1e-12, err);
+      nmom = 2;
+    }
+    /* the largest lambda: every factor but g_0 = 1 is zero */
+    kparam = 1.7e308; mu[0] = 2.0; mu[1] = 1e308; emin = -1.0; emax = 1.0; e1[0] = 0.5;
+    komega_kpm_dos(&nl, &nmom, mu, &emin, &emax, &margin, &k2, &kparam, &ne, e1, d, &st);
+    err = crel(d[0], 2.0 / (PI * sqrt(0.75)));
+    check("dos: Lorentz, lambda = 1.7e308", st == 0 && err < 1e-14, err);
+  }
+}
+
 int main(int argc, char **argv) {
 #ifdef KOMEGA_TEST_MPI
   int comm;
@@ -966,6 +1185,7 @@ int main(int argc, char **argv) {
   test_green();
   test_small();
   test_extreme();
+  test_uniform();
 #ifdef KOMEGA_TEST_MPI
   MPI_Finalize();
 #endif

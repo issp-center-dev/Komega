@@ -1649,9 +1649,9 @@ Parameters
       ``0`` for success, ``1`` if an argument is invalid (``g`` is not referenced),
       ``2`` if a point is exactly at an end :math:`b \pm a` of the scaled interval,
       where the formula is singular (``0`` is stored at these points; the others are computed).
-      This is decided for the computed :math:`\zeta = (z - b) / a`:
-      its real part is :math:`\pm 1` and its imaginary part is zero, also if the latter is zero
-      because :math:`{\rm Im}\, z / a` underflows.
+      This is decided for the computed :math:`\zeta = z / a - b / a`:
+      its real part is :math:`\pm 1` and its imaginary part is zero or lost,
+      which it is when it is smaller than the real part by more than a factor :math:`2^{1074}`.
       ``3`` if NaN or Inf is in ``mu``, in ``z``, or in the result (overflow).
 
 Remarks
@@ -1675,12 +1675,21 @@ Remarks
    the norm of the Chebyshev vectors also varies from step to step when all the eigenvalues are inside.
 -  The test costs one inner product for each call (none in addition with ``idouble = 1``).
 -  The reconstruction routines cost ``nl*nmom`` operations for each energy.
--  ``komega_kpm_dos`` and ``komega_kpm_green`` take the binary exponents of the moments (for each :math:`a`)
-   and of the half width out of the arithmetic, and ``komega_kpm_green`` sums the series with an exponent of its own
-   where :math:`w^n` can underflow or :math:`\zeta` is not representable.
-   Therefore a result which is in the range of ``REAL(8)`` is returned as such,
-   whatever the scales of ``mu``, ``emin``, ``emax`` and ``z``;
+-  ``komega_kpm_dos`` and ``komega_kpm_green`` do all their arithmetic on numbers which carry
+   a binary exponent of their own: each moment, each kernel factor, the half width,
+   :math:`\zeta`, :math:`s` and :math:`w` enter with their exponents,
+   every product and sum is renormalized, and only the final result is converted to ``COMPLEX(8)``.
+   ``komega_kpm_green`` uses the same evaluation for all ``z``
+   (the Horner scheme in :math:`w`, from the last moment).
+   Therefore no intermediate value overflows or underflows,
+   whatever the sizes of the individual moments, of ``emin``, ``emax``, ``kparam`` and of ``z``:
+   a result which is in the range of ``REAL(8)`` is returned as such,
    a result above the range gives ``status = 3``,
    and one below it is returned as a subnormal number or zero with ``status = 0``.
+   The accuracy is that of double precision arithmetic relative to the modulus of the complex result:
+   the sum is evaluated to the order of ``nmom`` rounding errors of its largest term,
+   and a real or imaginary part which is smaller than the other by more than about 290 decades can lose digits.
+   On the interval ``- Im g / pi`` and the result of ``komega_kpm_dos`` are evaluated in different ways
+   (powers of :math:`w` and :math:`\cos n \theta`) and agree to this accuracy, not to the last bit.
 -  ``idouble = 1`` relies on :math:`{\hat H}` being Hermitian; the moments are then real up to the rounding error.
 -  :ref:`tutorialkpm` shows a complete program.

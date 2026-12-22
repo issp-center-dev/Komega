@@ -762,6 +762,185 @@ class TestKernelPolynomial(unittest.TestCase):
             ga = komega.kpm_green(mu, -1.0, 1.0, [x - 1e-20j], kernel="jackson", margin=0.0)[0]
             self.assertLess(abs(ga - gr.conjugate()), 1e-12 * abs(gr))
 
+    # ---- independent references in decimal arithmetic (60 or 700 digits,
+    #      no limit of the exponent that matters here) ----
+    @staticmethod
+    def _dec(x):
+        from decimal import Decimal
+        return Decimal(x)
+
+    @staticmethod
+    def _dec_ab(emin, emax):
+        """a, b as the library computes them (margin = 0), as exact decimals."""
+        from decimal import Decimal
+        return Decimal(0.5 * emax - 0.5 * emin), Decimal(0.5 * emax + 0.5 * emin)
+
+    @staticmethod
+    def _dec_green(mu, a, b, z):
+        """[mu_0 + 2 sum mu_n w^n] / (a s) and sum |terms| / (a |s|), with
+        700 digits; the root with |w| <= 1 is found by comparing
+        |zeta - s| and |zeta + s|, the retarded one for a real zeta in (-1, 1)."""
+        from decimal import Decimal, getcontext
+        # 700 digits: next to the real axis |zeta + s| and |zeta - s| differ
+        # by Im zeta, which is down to 1e-300 here
+        getcontext().prec = 700
+        D = Decimal
+
+        def mul(p, q):
+            return (p[0] * q[0] - p[1] * q[1], p[0] * q[1] + p[1] * q[0])
+
+        def div(p, q):
+            d = q[0] * q[0] + q[1] * q[1]
+            return ((p[0] * q[0] + p[1] * q[1]) / d, (p[1] * q[0] - p[0] * q[1]) / d)
+
+        def cabs(p):
+            return (p[0] * p[0] + p[1] * p[1]).sqrt()
+
+        def csqrt(p):
+            m = cabs(p)
+            if m == 0:
+                return (D(0), D(0))
+            re = ((m + abs(p[0])) / 2).sqrt()
+            im = abs(p[1]) / (2 * re)
+            if p[0] < 0:
+                re, im = im, re
+            return (re, -im if p[1] < 0 else im)
+
+        zeta = ((D(z.real) - b) / a, D(z.imag) / a)
+        if zeta[1] == 0 and abs(zeta[0]) < 1:
+            s = (D(0), (1 - zeta[0] * zeta[0]).sqrt())
+        else:
+            s = csqrt((zeta[0] * zeta[0] - zeta[1] * zeta[1] - 1, 2 * zeta[0] * zeta[1]))
+            if cabs((zeta[0] + s[0], zeta[1] + s[1])) < cabs((zeta[0] - s[0], zeta[1] - s[1])):
+                s = (-s[0], -s[1])
+        # w = zeta - s as 1 / (zeta + s): the difference cancels far away
+        w = div((D(1), D(0)), (zeta[0] + s[0], zeta[1] + s[1]))
+        total, size, wn = (D(0), D(0)), D(0), (D(1), D(0))
+        for n, m in enumerate(mu):
+            t = mul((D(m.real), D(m.imag)), wn)
+            c = 1 if n == 0 else 2
+            total = (total[0] + c * t[0], total[1] + c * t[1])
+            size += c * cabs(t)
+            wn = mul(wn, w)
+        den = (s[0] * a, s[1] * a)
+        return div(total, den), size / cabs(den)
+
+    def _check_against_decimal(self, func, mu, emin, emax, x, ref, size, label):
+        """func(mu, ..., [x]) must be ref to 1e-11 size, or report the
+        overflow, or be below the range if ref is."""
+        from decimal import Decimal
+        big, tiny = Decimal(2) ** 1024, Decimal(2) ** -1022
+        mag = (ref[0] * ref[0] + ref[1] * ref[1]).sqrt()
+        if max(abs(ref[0]), abs(ref[1])) >= big * (1 - Decimal(10) ** -10):
+            if max(abs(ref[0]), abs(ref[1])) > big * (1 + Decimal(10) ** -10):
+                with self.assertRaisesRegex(ValueError, "NaN or Inf", msg=label):
+                    func(mu, emin, emax, [x], kernel="none", margin=0.0)
+            return "overflow"
+        got = func(mu, emin, emax, [x], kernel="none", margin=0.0)[0]
+        err = ((Decimal(got.real) - ref[0]) ** 2 + (Decimal(got.imag) - ref[1]) ** 2).sqrt()
+        # 1e-11 of the sum of the moduli of the terms (cancellation between
+        # them is not the routine's), plus one unit of the subnormal numbers
+        self.assertLessEqual(err, Decimal(10) ** -11 * size + Decimal(2) ** -1073, msg=label)
+        return "subnormal" if mag < tiny else "normal"
+
+    def test_green_random_against_decimal(self):
+        """200 random (mu, a, b, z) with extreme exponents: same result as
+        an evaluation with 700 digits, or the overflow is reported."""
+        rng = np.random.default_rng(20261223)
+        kinds = {"normal": 0, "subnormal": 0, "overflow": 0}
+        ncase = 0
+        while ncase < 200:
+            a0 = 10.0 ** rng.uniform(-250, 250)
+            b0 = a0 * rng.uniform(-3, 3) * rng.integers(0, 2)
+            emin, emax = b0 - a0, b0 + a0
+            a, b = self._dec_ab(emin, emax)
+            kind = ncase % 5
+            if kind == 0:        # far away, any direction
+                zeta = 10.0 ** rng.uniform(0.5, 300) * np.exp(2j * np.pi * rng.uniform())
+            elif kind == 1:      # near the interval
+                zeta = rng.uniform(1.1, 3) * np.exp(2j * np.pi * rng.uniform())
+            elif kind == 2:      # on it
+                zeta = complex(rng.uniform(-0.99, 0.99))
+            elif kind == 3:      # next to the real axis, either side, inside and outside
+                zeta = complex(rng.uniform(-3, 3),
+                               10.0 ** rng.uniform(-300, -5) * rng.choice([-1, 1]))
+            else:                # real, outside
+                zeta = complex(rng.choice([-1, 1]) * 10.0 ** rng.uniform(0.05, 200))
+            with np.errstate(over="ignore", invalid="ignore"):
+                z = complex(float(a) * zeta.real + float(b), float(a) * zeta.imag)
+            x = float((self._dec(z.real) - b) / a)
+            if not (np.isfinite(z.real) and np.isfinite(z.imag)) or abs(abs(x) - 1) < 0.01:
+                continue
+            nmom = int(rng.integers(1, 13))
+            mu = np.zeros(nmom, dtype=complex)
+            for n in range(nmom):
+                if rng.uniform() < 0.3:
+                    continue
+                mu[n] = 10.0 ** rng.uniform(-300, 300) * rng.choice([-1, 1])
+                if rng.uniform() < 0.5:
+                    mu[n] *= np.exp(2j * np.pi * rng.uniform())
+            ref, size = self._dec_green(mu, a, b, z)
+            kinds[self._check_against_decimal(
+                komega.kpm_green, mu, emin, emax, z, ref, size,
+                "case %d: mu=%r emin=%r emax=%r z=%r" % (ncase, mu.tolist(), emin, emax, z))] += 1
+            ncase += 1
+        # all three outcomes occur
+        self.assertGreater(kinds["normal"], 50)
+        self.assertGreater(kinds["overflow"], 5)
+
+    def test_dos_random_against_decimal(self):
+        """The same for kpm_dos, with T_n(x) from the recurrence in decimals."""
+        from decimal import Decimal, getcontext
+        getcontext().prec = 60
+        rng = np.random.default_rng(20261224)
+        pi = Decimal("3.14159265358979323846264338327950288419716939937510582097494")
+        kinds = {"normal": 0, "subnormal": 0, "overflow": 0}
+        for ncase in range(200):
+            a0 = 10.0 ** rng.uniform(-250, 250)
+            b0 = a0 * rng.uniform(-3, 3) * rng.integers(0, 2)
+            emin, emax = b0 - a0, b0 + a0
+            a, b = self._dec_ab(emin, emax)
+            e = float(b) + float(a) * rng.uniform(-0.99, 0.99)
+            # the library takes x = e / a - b / a in double precision
+            x = Decimal(e / float(a) - float(b) / float(a))
+            nmom = int(rng.integers(1, 13))
+            mu = np.zeros(nmom, dtype=complex)
+            for n in range(nmom):
+                if rng.uniform() < 0.3:
+                    continue
+                mu[n] = 10.0 ** rng.uniform(-300, 300) * np.exp(2j * np.pi * rng.uniform())
+            t0, t1 = Decimal(1), x
+            re = im = size = Decimal(0)
+            for n in range(nmom):
+                c = (1 if n == 0 else 2) * t0
+                re += c * Decimal(mu[n].real)
+                im += c * Decimal(mu[n].imag)
+                size += abs(c) * (Decimal(mu[n].real) ** 2 + Decimal(mu[n].imag) ** 2).sqrt()
+                t0, t1 = t1, 2 * x * t1 - t0
+            den = pi * a * (1 - x * x).sqrt()
+            kinds[self._check_against_decimal(
+                komega.kpm_dos, mu, emin, emax, e, (re / den, im / den), size / den,
+                "case %d: mu=%r emin=%r emax=%r e=%r" % (ncase, mu.tolist(), emin, emax, e))] += 1
+        self.assertGreater(kinds["normal"], 50)
+        self.assertGreater(kinds["overflow"], 5)
+
+    def test_green_moments_of_different_sizes(self):
+        """The cases of the review: a smaller moment or a later term dominates."""
+        g = komega.kpm_green([1e-200, 1.0], -1.0, 1.0, [1e150], margin=0.0)
+        self.assertLess(abs(g[0] / 1e-300 - 1.0), 1e-14)
+        g = komega.kpm_green([1e-100, 1e308], -1e-200, 1e-200, [1e210], margin=0.0)
+        self.assertLess(abs(g[0] - 1.01e-310), 1e-320)
+        # Lorentz factor exp(-1500) on a moment of 1e308: representable
+        d = komega.kpm_dos([0.0, 1e308], -1e-300, 1e-300, [5e-301], kernel="lorentz",
+                           kparam=3000.0, margin=0.0)
+        # 2 exp(-1500) 1e308 (1/2) / (pi 1e-300 sqrt(3/4)), compared by the logarithms
+        logref = -1500.0 + 608 * np.log(10.0) - np.log(np.pi * np.sqrt(0.75))
+        self.assertEqual(d[0].imag, 0.0)
+        self.assertLess(abs(np.log(d[0].real) - logref), 1e-11)
+        d = komega.kpm_dos([1e-300, 1e308], -1e-300, 1e-300, [0.0], kernel="lorentz",
+                           kparam=3000.0, margin=0.0)
+        self.assertLess(abs(d[0] * np.pi - 1.0), 1e-14)
+
     def test_lorentz_kernel_small_lambda(self):
         """g_n -> 1 - n / N for lambda -> 0 (was 0 / 0)."""
         n = 8

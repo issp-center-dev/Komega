@@ -233,9 +233,12 @@ void komega_ss_eig(int *nq, int *nl, double _Complex *center, double *radius,
  *   komega_kpm_green: g[a + nl*i] = <l_a| (z[i] - H)^-1 |r> for complex z;
  *     for a real z inside the interval it is the retarded one (z + i0);
  *     otherwise the branch follows the sign of Im z, however small.
- *   Both return a result which is in the range of double as such, whatever
- *   the scales of mu, emin, emax and z (above the range: status 3; below
- *   it: a subnormal number or zero).
+ *   Both do their arithmetic on numbers with a binary exponent of their own
+ *   (each moment and kernel factor separately) and return a result which is
+ *   in the range of double as such, whatever the sizes of the moments, of
+ *   emin, emax, kparam and z (above the range: status 3; below it: a
+ *   subnormal number or zero). Accuracy: relative to the modulus of the
+ *   complex result.
  *   status: 0 success, 1 invalid argument, 2 (green only) a point is at an
  *     end b - a or b + a of the scaled interval, where the formula is
  *     singular (0 is stored there), 3 NaN or Inf in the input or in the

@@ -371,7 +371,7 @@ The output is
    max |rho - rho_exact| = 7.81e-05
 
    3. komega_kpm_green: status 0
-      G(0.5+0.3i) = 0.2117558453 -0.8305420008i, |G - G_exact| = 2.24e-16
+      G(0.5+0.3i) = 0.2117558453 -0.8305420008i, |G - G_exact| = 1.57e-16
    OK
 
 The exact values are those of the semi-infinite chain,
