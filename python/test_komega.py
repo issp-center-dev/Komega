@@ -427,6 +427,36 @@ class TestNonFinite(unittest.TestCase):
                 self.assertLess(res.status[0], 0)
                 self.assertFalse(res.converged)
 
+    def test_finite_but_huge_shadow_vector_is_not_an_error(self):
+        # <v4|v4> overflows although v4 and the recurrence are finite: the
+        # check of the shadow residual must not turn this into code 5.
+        sol = komega.Solver("bicg")
+        d = np.array([1.0, 2.0], dtype=complex)
+        v2 = np.ones(2, dtype=complex)
+        v4 = 1e160 * np.ones(2, dtype=complex)
+        sol.init(2, 2, np.array([0j]), 1, 1e-12)
+        try:
+            status = sol.update(d * v2, v2, v2.copy(), d.conj() * v4, v4)
+        finally:
+            sol.finalize()
+        self.assertEqual(status[:2], (-1, 1))
+        self.assertTrue(np.all(np.isfinite(v4)))
+
+    def test_nan_in_restart_vectors(self):
+        for method, general in CASES:
+            H, b, z = make_system(method, seed=20, general=general)
+            saved = komega.solve(method, H, b, z, nl=3, itermax=5).restart
+            for key in ("v2", "v12", "v4", "v14"):
+                if saved[key] is None:
+                    continue
+                with self.subTest(method=method, general=general, vector=key):
+                    bad = {k: (v.copy() if isinstance(v, np.ndarray) else v)
+                           for k, v in saved.items()}
+                    bad[key][1] = np.nan
+                    res = komega.recalc(method, bad, z, 3)
+                    self.assertEqual(res.status[1], 5)
+                    self.assertLess(res.status[0], 0)
+
     def test_nan_in_restart_data(self):
         for method, general in CASES:
             with self.subTest(method=method, general=general):

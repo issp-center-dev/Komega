@@ -366,13 +366,17 @@ SUBROUTINE komega_BICG_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, sta
   !
   ! r_l_save0 and x may be distributed: take the decision collectively.
   !
+  ! The shadow residual v4 enters none of the scalars tested below.
+  !
   lfinite = komega_finite_all(komega_finite_c(nl*iter_old, r_l_save0) .AND. &
-  &                           komega_finite_c(nl*nz, x))
+  &                           komega_finite_c(nl*nz, x) .AND. &
+  &                           komega_finite_c(ndim, v4))
   !
   IF(.NOT. (lfinite .AND. &
   &         komega_finite_r(1, (/resnorm/)) .AND. komega_finite_c(nz, pi) .AND. &
   &         komega_finite_c(iter_old, alpha_save0) .AND. &
-  &         komega_finite_c(iter_old, beta_save0))) THEN
+  &         komega_finite_c(iter_old, beta_save0) .AND. &
+  &         komega_finite_c(1, (/rho/)))) THEN
      !
      ! NaN or Inf (in the saved data or in the replayed recurrences)
      !
@@ -514,7 +518,8 @@ SUBROUTINE komega_BICG_update(v12, v2, v14, v4, x, r_l, status) BIND(C)
   ! so NaN in it (from the H^dagger product) would go unnoticed.
   !
   IF(lfinite .AND. (resnorm < threshold .OR. iter == itermax)) THEN
-     lfinite = komega_finite_c(1, (/zdotcMPI(ndim,v4,v4)/))
+     ! (tested element by element: <v4|v4> could overflow for finite v4)
+     lfinite = komega_finite_all(komega_finite_c(ndim, v4))
   END IF
   !
   IF(.NOT. (lfinite .AND. &

@@ -309,7 +309,8 @@ SUBROUTINE komega_CG_R_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, sta
   IF(.NOT. (lfinite .AND. &
   &         komega_finite_r(1, (/resnorm/)) .AND. komega_finite_r(nz, pi) .AND. &
   &         komega_finite_r(iter_old, alpha_save0) .AND. &
-  &         komega_finite_r(iter_old, beta_save0))) THEN
+  &         komega_finite_r(iter_old, beta_save0) .AND. &
+  &         komega_finite_r(1, (/rho/)))) THEN
      !
      ! NaN or Inf (in the saved data or in the replayed recurrences)
      !

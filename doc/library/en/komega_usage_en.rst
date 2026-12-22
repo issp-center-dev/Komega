@@ -902,6 +902,10 @@ the user supplies the matrix-vector products as callback functions.
 -  In an MPI program, ``ndim`` is the local dimension,
    the callbacks act on the local part of the vectors,
    and the projection callback (which must not be ``NULL``) has to return the globally reduced values.
+   All processes have to call the functions together.
+   An invalid argument or a failed allocation on one process is reported on all of them
+   (``KOMEGA_ERR_ARG`` / ``KOMEGA_ERR_NOMEM``), and none of them enters the solver;
+   this needs ``<mpi.h>`` to be included before ``komega_wrap.h``.
 
 -  Only one calculation of this library (of any of the four methods) can be active at a time
    because the library keeps its state in global variables shared by them.

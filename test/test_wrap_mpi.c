@@ -28,6 +28,8 @@ typedef struct {
   double complex d[NLOC];   /* local part of the diagonal of H */
   int ncall;
   int poison;               /* this process returns NaN from the n-th product on */
+  int nproj;
+  int poison_proj;          /* this process alone spoils r_l from the n-th projection on */
 } local_t;
 
 static void matvec(const double complex *v, double complex *out, void *ctx) {
@@ -46,11 +48,14 @@ static void matvec_dagger(const double complex *v, double complex *out, void *ct
 
 /* r_l[0] = sum over all processes of v (left vector = (1, ..., 1)) */
 static void project(const double complex *v, double complex *r_l, void *ctx) {
+  local_t *c = (local_t *)ctx;
   double complex s = 0.0;
   int i;
-  (void)ctx;
   for (i = 0; i < NLOC; i++) s += v[i];
   MPI_Allreduce(&s, r_l, 1, MPI_C_DOUBLE_COMPLEX, MPI_SUM, MPI_COMM_WORLD);
+  /* a faulty projection: the value differs between the processes */
+  c->nproj++;
+  if (c->poison_proj > 0 && c->nproj >= c->poison_proj) r_l[0] = NAN;
 }
 
 /* All processes must hold the same code. */
@@ -80,6 +85,8 @@ int main(int argc, char **argv) {
 
   loc.ncall = 0;
   loc.poison = 0;
+  loc.nproj = 0;
+  loc.poison_proj = 0;
   for (i = 0; i < NLOC; i++) {
     int g = rank * NLOC + i;                 /* global index */
     loc.d[i] = 0.3 * (g + 1) + 0.1 * I * (g % 3);
@@ -129,6 +136,20 @@ int main(int argc, char **argv) {
   code = komega_bicg_solve(&p, rhs, x, NULL, NULL, &iter);
   loc.poison = 0;
   check_code("NaN on one process", code, KOMEGA_NONFINITE);
+
+  /* 3b. r_l is NaN on the last process only (the other processes hold a
+   *     finite value): the decision to stop must still be common */
+  loc.nproj = 0;
+  loc.poison_proj = (rank == size - 1) ? 2 : 0;
+  code = komega_bicg_solve(&p, rhs, x, NULL, NULL, &iter);
+  loc.poison_proj = 0;
+  check_code("NaN in r_l on one process", code, KOMEGA_NONFINITE);
+
+  /* 3c. missing output array on the last process only */
+  code = komega_bicg_solve(&p, rhs, rank == size - 1 ? NULL : x, NULL, NULL, &iter);
+  check_code("x == NULL on one process", code, KOMEGA_ERR_ARG);
+  code = komega_bicg_recalc(&p, &state, rank == size - 1 ? NULL : x, NULL);
+  check_code("recalc, x == NULL on one process", code, KOMEGA_ERR_ARG);
 
   /* 4. invalid local dimension on the last process only: nobody may enter
    *    the solver */

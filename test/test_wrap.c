@@ -346,7 +346,11 @@ int main(int argc, char **argv) {
   }
   /* a communicator needs a projection callback */
   p = make_problem(&s, z, NZ, NDIM, 200);
-  p.has_comm = 1;
+#ifdef KOMEGA_TEST_MPI
+  komega_bicg_set_comm(&p, MPI_COMM_WORLD);
+#else
+  p.has_comm = 1;   /* the handle is not used without <mpi.h> */
+#endif
   CHECK(komega_bicg_solve(&p, b, x, NULL, NULL, NULL) == KOMEGA_ERR_ARG,
         "comm without project");
   /* nl * iter too large for the allocation */
