@@ -6,14 +6,14 @@ MAINTAINERCLEANFILES = Makefile.in
 include_HEADERS = komega.h komega_wrap.h
 nodist_include_HEADERS = komega_bicg.$(FC_MODEXT) komega_cg_c.$(FC_MODEXT) \
 						 komega_cg_r.$(FC_MODEXT) komega_cocg.$(FC_MODEXT) \
-						 komega_ss.$(FC_MODEXT)
+						 komega_ss.$(FC_MODEXT) komega_kpm.$(FC_MODEXT)
 
 # komega_ss needs LAPACK, which libkomega does not: it is a library of its
 # own, so that programs using only the solvers link as before.
 lib_LTLIBRARIES = libkomega.la libkomega_ss.la
 
 libkomega_la_SOURCES = komega_bicg.F90 komega_cg_r.F90 komega_cg_c.F90 komega_cocg.F90 \
-                       komega_math.F90 komega_vals.F90
+                       komega_math.F90 komega_vals.F90 komega_kpm.F90
 libkomega_ss_la_SOURCES = komega_ss.F90
 
 # Clean up modules.
@@ -33,6 +33,8 @@ komega_cocg.$(FC_MODEXT) : komega_cocg.lo
 	@:
 komega_ss.$(FC_MODEXT) : komega_ss.lo
 	@:
+komega_kpm.$(FC_MODEXT) : komega_kpm.lo
+	@:
 
 komega_bicg.lo : komega_bicg.F90 komega_math.lo komega_vals.lo komega_vals.lo komega_vals.lo 
 komega_cg_c.lo : komega_cg_c.F90 komega_math.lo komega_vals.lo komega_vals.lo komega_vals.lo 
@@ -41,4 +43,5 @@ komega_cocg.lo : komega_cocg.F90 komega_math.lo komega_vals.lo komega_vals.lo ko
 komega_math.lo : komega_math.F90 komega_vals.lo 
 komega_vals.lo : komega_vals.F90 
 komega_ss.lo : komega_ss.F90 
+komega_kpm.lo : komega_kpm.F90 komega_math.lo 
 

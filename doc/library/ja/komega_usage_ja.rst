@@ -1214,3 +1214,400 @@ komega_ss_eig
    ``status(2)`` が ``nl*nmom`` に等しい場合は結果を信用してはならない.
    別の ``nmom``, ``nq`` で得た固有値と比べること.
    :ref:`tutorialss` に実例がある.
+
+.. _kpm:
+
+カーネル多項式法
+----------------
+
+以下のルーチンは, エルミート行列 :math:`{\hat H}` のチェビシェフモーメント
+
+.. math::
+
+   \mu_n^{(a)} = \langle {\boldsymbol l}_a | T_n({\tilde H}) | {\boldsymbol r} \rangle ,
+   \qquad {\tilde H} = \frac{{\hat H} - b}{a}
+
+を計算し, それからスペクトル関数
+:math:`\langle {\boldsymbol l}_a | \delta(E - {\hat H}) | {\boldsymbol r} \rangle`
+およびグリーン関数
+:math:`\langle {\boldsymbol l}_a | (z - {\hat H})^{-1} | {\boldsymbol r} \rangle` を再構成する
+( :ref:`kpmalgorithm` 参照).
+これらは ``libkomega`` に入っており, BLASのみを必要とする.
+Fortranのモジュール名は ``komega_kpm`` であり, C/C++用のプロトタイプは ``komega.h`` にある.
+
+エネルギーは
+
+.. math::
+
+   a = \frac{(E_{\rm max} - E_{\rm min}) (1 + \epsilon)}{2}, \qquad
+   b = \frac{E_{\rm max} + E_{\rm min}}{2}
+
+によりスケールされる.
+``emin``, ``emax``, ``margin`` (:math:`\epsilon \ge 0`)はユーザーが与える.
+:math:`{\hat H}` **のすべての固有値が** ``[emin, emax]`` **に入っていなければならない**.
+この範囲は, たとえば数回のLanczosステップやGershgorinの円から見積もることができる.
+厳密である必要はないが, エネルギー分解能は :math:`a` に比例する.
+
+``komega_kpm_init``, ``komega_kpm_update``, ``komega_kpm_finalize`` は,
+ソルバーと同様にリバースコミュニケーションでモーメントを計算する.
+これらの内部状態はソルバーのものとは独立であり,
+ソルバーの使用中(その ``*_init`` と ``*_finalize`` の間)にも使うことができる.
+ただし, 同時に計算できるモーメントは1組だけである
+(ライブラリを ``--enable-threadsafe`` でビルドした場合はスレッドごとに1組).
+``komega_kpm_dos`` と ``komega_kpm_green`` は内部状態を持たず, 通信も行わない.
+モーメントを保存しておけば, 後から任意のエネルギー, 任意のカーネルで使うことができる.
+
+ベクトルは ``COMPLEX(8)`` である. 実対称行列の場合も複素ベクトルを用いる.
+
+手順は次の通りである.
+
+.. code-block:: fortran
+
+   CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, status)
+   IF(status(1) < 0) STOP "invalid argument"
+   v2(1:ndim) = r(1:ndim)                 ! 右辺ベクトル
+   DO
+      v_l(1:nl) = [ projection of v2 ]     ! idouble = 1 では不要
+      v12(1:ndim) = [ H v2 ]               ! idouble = 0 の最後の呼び出しでは不要
+      CALL komega_kpm_update(v12, v2, v_l, mu, status)
+      IF(status(1) < 0) EXIT
+   END DO
+   CALL komega_kpm_finalize()
+   IF(status(2) /= 0) STOP "failed"
+   CALL komega_kpm_dos(nl, nmom, mu, emin, emax, margin, kernel, kparam, ne, e, dos, istat)
+
+komega_kpm_init
+~~~~~~~~~~~~~~~
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, status)
+       CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, status, comm)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, status, &comm);
+
+パラメーター
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: ndim
+   ..
+
+      ベクトルの次元(MPIプログラムではそのプロセスが持つ次元). ``ndim >= 0``.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nl
+   ..
+
+      ベクトル :math:`{\boldsymbol l}_a` の数. ``nl >= 1``.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nmom
+   ..
+
+      モーメントの数(:math:`n = 0, \ldots,` ``nmom-1``). ``nmom >= 1``.
+      エネルギー分解能は ``1/nmom`` に比例する(``komega_kpm_dos`` を参照).
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(IN) :: emin, emax, margin
+   ..
+
+      すべての固有値を含む区間と, 相対的な余裕 :math:`\epsilon` (例: ``0.01``).
+      後者は, 再構成が特異になるスケール後の区間の両端から固有値を離すためのものである.
+      ``emin < emax``, ``margin >= 0``.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: idouble
+   ..
+
+      ``0``: ``komega_kpm_update`` の1回の呼び出しでモーメントを1つ得る
+      (呼び出しは ``nmom`` 回, 行列ベクトル積は ``nmom-1`` 回).
+
+      ``1``: :math:`{\boldsymbol l} = {\boldsymbol r}` の場合のみ
+      (``nl`` は1, ``nmom`` は偶数でなければならない).
+      チェビシェフベクトルの内積から, 1回の呼び出しでモーメントを2つ得る
+      (呼び出しと行列ベクトル積は ``nmom/2`` 回). ``v_l`` は使われない.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: status(3)
+   ..
+
+      ``status(1)``: 成功した場合は ``0``, 失敗した場合は ``-1``.
+
+      ``status(2)``: 成功した場合は ``0``, 引数が不正な場合(いずれかのプロセスで不正な場合)は ``1``,
+      ``komega_kpm_finalize`` を呼ばずに ``komega_kpm_init`` を再度呼んだ場合は ``4``.
+
+      ``status(3)``: ``0``.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN),OPTIONAL :: comm
+   ..
+
+      オプショナル引数. 内積の和をとるMPIコミュニケーター.
+      ソルバーと同様である(C/C++ではFortranのハンドルへのポインター. MPIを使わない場合は ``NULL``).
+
+komega_kpm_update
+~~~~~~~~~~~~~~~~~
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_kpm_update(v12, v2, v_l, mu, status)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_kpm_update(v12, v2, v_l, mu, status);
+
+パラメーター
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(INOUT) :: v12(ndim)
+   ..
+
+      入力: :math:`{\hat H}` と ``v2`` の積.
+      ``idouble = 0`` の最後の呼び出し(最後のモーメントを格納する呼び出し)では参照されないので,
+      この積は省略できる.
+      最初の呼び出しでは ``v2`` と同じ2の冪が掛けられる(後述). それ以外では変更されない.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(INOUT) :: v2(ndim)
+   ..
+
+      入力: 最初の呼び出しでは右辺ベクトル :math:`{\boldsymbol r}`.
+      2回目以降は前回の呼び出しで返されたベクトル.
+      出力: 次に :math:`{\hat H}` を掛けるベクトル.
+      これらのベクトルは :math:`{\boldsymbol r} / 2^k` のチェビシェフベクトルである.
+      ここで :math:`k` は :math:`{\boldsymbol r}` の最大の要素の2進指数であり,
+      これにより内積がオーバーフローもアンダーフローもしない.
+      ``mu`` に格納されるモーメントは :math:`{\boldsymbol r}` そのものに対するものである.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(IN) :: v_l(nl)
+   ..
+
+      入力時の ``v2`` に対する ``v_l(a)`` :math:`= {\boldsymbol l}_a^\dagger` ``v2``
+      (MPIプログラムでは全プロセスで和をとったもの).
+      ``idouble = 1`` では参照されない.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(INOUT) :: mu(nl,nmom)
+   ..
+
+      モーメント. ``mu(a,n+1)`` :math:`= \mu_n^{(a)}`
+      (C/C++では ``mu[a + nl*n]``).
+      すべての呼び出しに同じ配列を渡すこと.
+      1回の呼び出しで1列(``idouble = 1`` では2列)が格納される.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: status(3)
+   ..
+
+      ``status(1)``: これまでの呼び出しの回数.
+      ループを抜けるべきとき(すべてのモーメントが格納されたとき, もしくは失敗したとき)は負の値になる.
+
+      ``status(2)``: 成功した場合は ``0``.
+      ``2``: チェビシェフベクトルのノルムが :math:`{\boldsymbol r}` のノルムを超えた.
+      すなわち :math:`{\hat H}` が ``[emin, emax]`` の外に固有値を持つ
+      (もしくはエルミートでない).
+      ``3``: ベクトル, ``v_l``, もしくはモーメントにNaNもしくはInfが現れた
+      (モーメントがオーバーフローした場合を含む).
+      ``4``: ``komega_kpm_init`` の前, もしくは終了後に呼ばれた.
+
+      ``status(3)``: これまでに ``mu`` に格納されたモーメントの数.
+      失敗した場合でも, これらは正しい値である.
+
+      MPIプログラムでは, ``status`` はすべてのプロセスで同じ値になる.
+
+komega_kpm_finalize
+~~~~~~~~~~~~~~~~~~~
+
+``komega_kpm_init`` が確保した作業用ベクトル(``ndim`` 要素のベクトル1本)を解放する.
+失敗の後を含め, いつでも呼ぶことができる.
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_kpm_finalize()
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_kpm_finalize();
+
+komega_kpm_dos
+~~~~~~~~~~~~~~
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_kpm_dos(nl, nmom, mu, emin, emax, margin, kernel, kparam, ne, e, dos, status)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_kpm_dos(&nl, &nmom, mu, &emin, &emax, &margin, &kernel, &kparam, &ne, e, dos, &status);
+
+パラメーター
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nl, nmom
+      COMPLEX(8),INTENT(IN) :: mu(nl,nmom)
+   ..
+
+      ``komega_kpm_update`` で計算したモーメント.
+      計算時より小さい ``nmom`` を与えてもよい(最初の ``nmom`` 列が使われる).
+      その場合, 分解能は低くなる.
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(IN) :: emin, emax, margin
+   ..
+
+      ``komega_kpm_init`` に与えた値.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: kernel
+      REAL(8),INTENT(IN) :: kparam
+   ..
+
+      カーネル, すなわちモーメントを減衰させる因子 :math:`g_n` の種類
+      (:math:`N =` ``nmom``).
+
+      ``0``: なし(:math:`g_n = 1`). 打ち切られた級数はピークの周りで振動し, 正とは限らない.
+
+      ``1``: Jacksonカーネル. :math:`{\boldsymbol l} = {\boldsymbol r}` の場合に結果は非負であり,
+      各固有値は幅 :math:`\sigma \approx (\pi a / N) \sqrt{1 - x^2}`
+      (区間の中央では :math:`\pi a / N`. :math:`x = (E - b) / a`)
+      のガウス関数に近いピークとして現れる. ``kparam`` は使われない.
+
+      ``2``: Lorentzカーネル. :math:`\lambda =` ``kparam`` :math:`> 0` (例: ``4``).
+      各固有値は半値半幅 :math:`\lambda a \sqrt{1 - x^2} / N` のローレンツ関数に近いピークとして現れる.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: ne
+      REAL(8),INTENT(IN) :: e(ne)
+   ..
+
+      エネルギー. ``ne >= 0``.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: dos(nl,ne)
+   ..
+
+      ``dos(a,i)`` :math:`\approx \langle {\boldsymbol l}_a | \delta(` ``e(i)`` :math:`- {\hat H}) | {\boldsymbol r} \rangle`
+      (C/C++では ``dos[a + nl*i]``).
+      :math:`{\boldsymbol l}_a = {\boldsymbol r}` の場合は, 丸め誤差を除いて実数である.
+      スケール後の区間 :math:`(b - a, b + a)` の内側にないエネルギーでは ``0`` になる.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: status
+   ..
+
+      成功した場合は ``0``, 引数が不正な場合は ``1`` (``dos`` は参照されない),
+      ``mu``, ``e``, もしくは結果にNaNもしくはInfがある場合(オーバーフロー)は ``3``.
+
+komega_kpm_green
+~~~~~~~~~~~~~~~~
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_kpm_green(nl, nmom, mu, emin, emax, margin, kernel, kparam, nz, z, g, status)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &kernel, &kparam, &nz, z, g, &status);
+
+パラメーター
+
+   ``nl``, ``nmom``, ``mu``, ``emin``, ``emax``, ``margin``, ``kernel``, ``kparam``
+   は ``komega_kpm_dos`` と同じである.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nz
+      COMPLEX(8),INTENT(IN) :: z(nz)
+   ..
+
+      複素エネルギー. ``nz >= 0``.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: g(nl,nz)
+   ..
+
+      ``g(a,i)`` :math:`\approx \langle {\boldsymbol l}_a | (` ``z(i)`` :math:`- {\hat H})^{-1} | {\boldsymbol r} \rangle`
+      (C/C++では ``g[a + nl*i]``).
+      区間 ``[emin, emax]`` から離れたところでは級数は等比級数的に収束するので,
+      カーネルは不要である(``kernel = 0``).
+      スケール後の区間 :math:`(b - a, b + a)` の内側の実数の ``z(i)`` に対しては,
+      遅延グリーン関数(:math:`z + i0`)の値が返される.
+      そこでは ``komega_kpm_dos`` と同様にカーネルが必要であり,
+      モーメントが実数の場合 :math:`-{\rm Im}\, g / \pi` は ``komega_kpm_dos`` の結果に等しい.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: status
+   ..
+
+      成功した場合は ``0``, 引数が不正な場合は ``1`` (``g`` は参照されない),
+      スケール後の区間の端 :math:`b \pm a` にちょうど一致する点がある場合は ``2``
+      (そこでは式が特異になる. その点には ``0`` が格納され, 他の点は計算される),
+      ``mu``, ``z``, もしくは結果にNaNもしくはInfがある場合(オーバーフロー)は ``3``.
+
+注意
+
+-  ``komega_kpm_update`` の ``status(2) = 2`` は, チェビシェフベクトルのノルムの2乗が
+   :math:`{\boldsymbol r}` のそれを相対的に :math:`\sqrt{\varepsilon} \approx 1.5 \times 10^{-8}`
+   (:math:`\varepsilon`: 計算機イプシロン)以上超えた場合に返される.
+   すべての固有値が区間の内側にあれば, これは起こりえない.
+   区間の外側の固有値であっても, その固有ベクトルの :math:`{\boldsymbol r}` における重みが非常に小さい場合や,
+   区間のごく近くにある場合は, ``nmom`` が小さいと検出されないことがある.
+   その場合, 格納されたモーメントへの寄与はこの水準以下である.
+-  この検査のために呼び出しごとに内積を1回計算する(``idouble = 1`` では追加の内積はない).
+-  再構成のルーチンの演算量は, エネルギー1点あたり ``nl*nmom`` である.
+-  ``idouble = 1`` は :math:`{\hat H}` がエルミートであることを利用している.
+   このときモーメントは丸め誤差を除いて実数である.
+-  :ref:`tutorialkpm` にプログラムの全体がある.

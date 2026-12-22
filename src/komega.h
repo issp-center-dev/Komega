@@ -168,6 +168,72 @@ void komega_ss_eig(int *nq, int *nl, double _Complex *center, double *radius,
                    double _Complex *g, int *nmom, double *tol, int *neig,
                    double _Complex *eig, double _Complex *weight, int *status);
 
+/* Kernel polynomial method (in libkomega; only BLAS is needed).
+ *
+ * Chebyshev moments mu[a + nl*n] = <l_a| T_n(H~) |r> of a Hermitian H,
+ * H~ = (H - b) / a with a = (emax - emin) (1 + margin) / 2 and
+ * b = (emax + emin) / 2: all the eigenvalues of H must be in [emin, emax]
+ * (margin >= 0, e.g. 0.01, keeps them away from the ends).
+ *
+ * komega_kpm_init / _update / _finalize have a state of their own: they can
+ * be used while one of the shifted solvers is active, but only one set of
+ * moments at a time.
+ *
+ *   komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble,
+ *                   status, comm);            comm: as for the solvers
+ *   v2 = r;
+ *   for (;;) {
+ *     v_l[a] = <l_a|v2>;                      (not with idouble = 1)
+ *     v12 = H v2;                             (not needed at the last call
+ *                                              with idouble = 0)
+ *     komega_kpm_update(v12, v2, v_l, mu, status);
+ *     if (status[0] < 0) break;
+ *   }
+ *   komega_kpm_finalize();
+ *
+ * idouble = 0: one moment per call (nmom calls, nmom - 1 products).
+ * idouble = 1: l = r (nl must be 1 and nmom even): two moments per call
+ *   from <v|v> (nmom / 2 calls and products); v_l is not referenced.
+ * The vectors returned in v2 are those of r divided by a power of two (the
+ * exponent of its largest element); the moments are those of r itself.
+ *
+ * status[3] of komega_kpm_init and komega_kpm_update:
+ *   status[0]: number of the calls of komega_kpm_update; negative when the
+ *              caller must stop (the end, or a failure). -1 if init failed.
+ *   status[1]: 0 success, 1 invalid argument (init),
+ *              2 the norm of the Chebyshev vector exceeds that of r: an
+ *                eigenvalue of H is outside [emin, emax] (or H is not
+ *                Hermitian),
+ *              3 NaN or Inf appeared (also the overflow of a moment),
+ *              4 wrong order of the calls (init twice, update without init
+ *                or after the end).
+ *   status[2]: number of the moments stored in mu so far (valid also after a
+ *              failure).
+ *
+ * komega_kpm_dos and komega_kpm_green keep no state and do not communicate;
+ * emin, emax and margin must be those of komega_kpm_init.
+ *   kernel: 0 none, 1 Jackson, 2 Lorentz with lambda = kparam (> 0; e.g. 4).
+ *   komega_kpm_dos:   dos[a + nl*i] = <l_a| delta(e[i] - H) |r>
+ *     (0 outside the scaled interval (b - a, b + a)).
+ *   komega_kpm_green: g[a + nl*i] = <l_a| (z[i] - H)^-1 |r> for complex z;
+ *     for a real z inside the interval it is the retarded one (z + i0).
+ *   status: 0 success, 1 invalid argument, 2 (green only) a point is at an
+ *     end b - a or b + a of the scaled interval, where the formula is
+ *     singular (0 is stored there), 3 NaN or Inf in the input or in the
+ *     result.
+ */
+void komega_kpm_init(int *ndim, int *nl, int *nmom, double *emin, double *emax,
+                     double *margin, int *idouble, int *status, int *comm);
+void komega_kpm_update(double _Complex *v12, double _Complex *v2,
+                       double _Complex *v_l, double _Complex *mu, int *status);
+void komega_kpm_finalize();
+void komega_kpm_dos(int *nl, int *nmom, double _Complex *mu, double *emin,
+                    double *emax, double *margin, int *kernel, double *kparam,
+                    int *ne, double *e, double _Complex *dos, int *status);
+void komega_kpm_green(int *nl, int *nmom, double _Complex *mu, double *emin,
+                      double *emax, double *margin, int *kernel, double *kparam,
+                      int *nz, double _Complex *z, double _Complex *g, int *status);
+
 #ifdef __cplusplus
 } // extern "C"
 #endif

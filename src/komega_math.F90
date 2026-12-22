@@ -323,4 +323,100 @@ FUNCTION komega_isfinite_c(val) RESULT(lfinite)
   !
 END FUNCTION komega_isfinite_c
 !
+!
+! Reductions over a communicator given by the caller, for the modules which
+! do not use the state of komega_parameter (komega_kpm). lmpi0 = .FALSE.:
+! no communication.
+!
+!>
+!! zdotc with MPI allreduce over comm0
+!!
+FUNCTION komega_zdotc_comm(n, zx, zy, lmpi0, comm0) RESULT(prod)
+#if defined(__MPI)
+  USE mpi
+#endif
+  IMPLICIT NONE
+  INTEGER,INTENT(IN) :: n, comm0
+  COMPLEX(8),INTENT(IN) :: zx(n), zy(n)
+  LOGICAL,INTENT(IN) :: lmpi0
+  COMPLEX(8) prod
+#if defined(__MPI)
+  INTEGER :: ierr
+  COMPLEX(8) :: local_prod
+#endif
+#if defined(__NO_ZDOT)
+  prod = DOT_PRODUCT(zx(1:n), zy(1:n))
+#else
+  prod = zdotc(n,zx,1,zy,1)
+#endif
+#if defined(__MPI)
+  IF(lmpi0) THEN
+     local_prod = prod
+     CALL MPI_Allreduce(local_prod, prod, 1, &
+     &                  MPI_DOUBLE_COMPLEX, MPI_SUM, comm0, ierr)
+  END IF
+#endif
+END FUNCTION komega_zdotc_comm
+!>
+!! The largest absolute value of the real and imaginary parts of the
+!! elements, with MPI allreduce over comm0. NaN or Inf in an element gives a
+!! result which is not finite (Inf) on every process.
+!!
+FUNCTION komega_zabsmax_comm(n, zx, lmpi0, comm0) RESULT(maxarray)
+#if defined(__MPI)
+  USE mpi
+#endif
+  IMPLICIT NONE
+  INTEGER,INTENT(IN) :: n, comm0
+  COMPLEX(8),INTENT(IN) :: zx(n)
+  LOGICAL,INTENT(IN) :: lmpi0
+  REAL(8) maxarray
+  INTEGER :: ii
+#if defined(__MPI)
+  INTEGER :: ierr
+  REAL(8) :: local_maxarray
+#endif
+  maxarray = 0d0
+  DO ii = 1, n
+     ! A comparison with NaN is false: NaN is turned into Inf here,
+     ! because MAX and MPI_MAX may drop it.
+     IF(ABS(DBLE(zx(ii))) <= HUGE(0d0) .AND. ABS(AIMAG(zx(ii))) <= HUGE(0d0)) THEN
+        maxarray = MAX(maxarray, ABS(DBLE(zx(ii))), ABS(AIMAG(zx(ii))))
+     ELSE
+        maxarray = HUGE(0d0)
+        maxarray = maxarray * 2d0
+     END IF
+  END DO
+#if defined(__MPI)
+  IF(lmpi0) THEN
+     local_maxarray = maxarray
+     CALL MPI_Allreduce(local_maxarray, maxarray, 1, &
+     &                  MPI_DOUBLE_PRECISION, MPI_MAX, comm0, ierr)
+  END IF
+#endif
+END FUNCTION komega_zabsmax_comm
+!>
+!! Logical AND of a flag over the processes of comm0 (see komega_finite_all)
+!!
+FUNCTION komega_all_comm(lflag0, lmpi0, comm0) RESULT(lflag)
+#if defined(__MPI)
+  USE mpi
+#endif
+  IMPLICIT NONE
+  LOGICAL,INTENT(IN) :: lflag0, lmpi0
+  INTEGER,INTENT(IN) :: comm0
+  LOGICAL :: lflag
+#if defined(__MPI)
+  INTEGER :: iflag, iflag_all, ierr
+  iflag = 0
+  IF(lflag0) iflag = 1
+  iflag_all = iflag
+  IF(lmpi0) &
+  &  CALL MPI_Allreduce(iflag, iflag_all, 1, &
+  &                     MPI_INTEGER, MPI_MIN, comm0, ierr)
+  lflag = (iflag_all == 1)
+#else
+  lflag = lflag0
+#endif
+END FUNCTION komega_all_comm
 end MODULE komega_math

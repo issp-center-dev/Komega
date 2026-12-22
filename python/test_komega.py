@@ -625,5 +625,124 @@ class TestSakuraiSugiura(unittest.TestCase):
             komega.ss_points(0, 0.0, 1.0)
 
 
+class TestKernelPolynomial(unittest.TestCase):
+    """Chebyshev moments, spectral function and Green's function (KPM)."""
+
+    EMIN, EMAX = 0.4, 2.1                # the eigenvalues are in [0.5, 2]
+
+    @staticmethod
+    def _hermitian(n=NDIM, seed=7):
+        rng = np.random.default_rng(seed)
+        q = _unitary(rng, n, True)
+        lam = np.linspace(0.5, 2.0, n)
+        b = rng.standard_normal(n) + 1j * rng.standard_normal(n)
+        left = rng.standard_normal((n, 2)) + 1j * rng.standard_normal((n, 2))
+        return (q * lam) @ q.conj().T, lam, q, b, left
+
+    def _exact(self, lam, q, b, left, nmom, margin=0.01):
+        a = 0.5 * (self.EMAX - self.EMIN) * (1 + margin)
+        c = 0.5 * (self.EMAX + self.EMIN)
+        t = np.cos(np.outer(np.arange(nmom), np.arccos((lam - c) / a)))   # (nmom, n)
+        return ((left.conj().T @ q) * (q.conj().T @ b)) @ t.T            # (nl, nmom)
+
+    def test_moments_against_eigendecomposition(self):
+        h, lam, q, b, left = self._hermitian()
+        mu = komega.kpm_moments(h, b, 40, self.EMIN, self.EMAX, left=left)
+        ref = self._exact(lam, q, b, left, 40)
+        self.assertEqual(mu.shape, (2, 40))
+        self.assertLess(np.abs(mu - ref).max(), 1e-12 * np.abs(ref).max())
+
+    def test_doubling_and_callable(self):
+        h, lam, q, b, _ = self._hermitian()
+        count = [0]
+
+        def matvec(v):
+            count[0] += 1
+            return h @ v
+
+        ref = self._exact(lam, q, b, b.reshape(-1, 1), 41)[0]
+        mu = komega.kpm_moments(matvec, b, 40, self.EMIN, self.EMAX)
+        self.assertEqual(count[0], 20)                 # two moments per product
+        self.assertLess(np.abs(mu - ref[:40]).max(), 1e-12 * np.abs(ref).max())
+        count[0] = 0
+        mu = komega.kpm_moments(matvec, b, 41, self.EMIN, self.EMAX)   # odd: no doubling
+        self.assertEqual(count[0], 40)
+        self.assertLess(np.abs(mu - ref).max(), 1e-12 * np.abs(ref).max())
+
+    def test_eigenvalue_outside_interval(self):
+        h, _, _, b, _ = self._hermitian()
+        with self.assertRaisesRegex(ValueError, "outside"):
+            komega.kpm_moments(h, b, 400, self.EMIN, 1.8)
+        # and the library is usable again
+        komega.kpm_moments(h, b, 4, self.EMIN, self.EMAX)
+
+    def test_coexists_with_a_solver(self):
+        h, lam, q, b, left = self._hermitian()
+        z = CMPLX_Z
+        sol = komega.Solver("bicg")
+        sol.init(NDIM, NDIM, z, 100, 1e-12)
+        try:
+            mu = komega.kpm_moments(h, b, 16, self.EMIN, self.EMAX, left=left)
+        finally:
+            sol.finalize()
+        ref = self._exact(lam, q, b, left, 16)
+        self.assertLess(np.abs(mu - ref).max(), 1e-12 * np.abs(ref).max())
+        res = komega.solve("bicg", h, b, z)
+        self.assertLess(np.abs(res.x - reference(h, b, z)).max(), TOL)
+
+    def test_green_off_axis_is_the_resolvent(self):
+        h, lam, q, b, left = self._hermitian()
+        mu = komega.kpm_moments(h, b, 300, self.EMIN, self.EMAX, left=left)
+        z = np.array([1.0 + 0.4j, 1.7 - 0.3j, 3.0, -0.5, 0.2 + 0.2j])
+        g = komega.kpm_green(mu, self.EMIN, self.EMAX, z)
+        ref = left.conj().T @ reference(h, b, z)
+        self.assertLess(np.abs(g - ref).max(), 1e-9 * np.abs(ref).max())
+
+    def test_dos_integrates_to_the_weights(self):
+        h, lam, q, b, _ = self._hermitian()
+        mu = komega.kpm_moments(h, b, 64, self.EMIN, self.EMAX)
+        a = 0.5 * (self.EMAX - self.EMIN) * 1.01
+        c = 0.5 * (self.EMAX + self.EMIN)
+        m = 4000
+        th = np.pi * (np.arange(m) + 0.5) / m
+        e = c + a * np.cos(th)
+        for kernel in ("jackson", "lorentz", "none"):
+            dos = komega.kpm_dos(mu, self.EMIN, self.EMAX, e, kernel=kernel)
+            self.assertLess(np.abs(dos.imag).max(), 1e-10 * np.abs(dos).max())
+            # Chebyshev-Gauss quadrature of the integral over the energy
+            total = (np.pi * a * np.sin(th) * dos.real).sum() / m
+            self.assertAlmostEqual(total, np.vdot(b, b).real, places=10)
+        dos = komega.kpm_dos(mu, self.EMIN, self.EMAX, e, kernel="jackson")
+        self.assertGreater(dos.real.min(), -1e-12 * dos.real.max())
+        g = komega.kpm_green(mu, self.EMIN, self.EMAX, e, kernel="jackson")
+        self.assertLess(np.abs(-g.imag / np.pi - dos.real).max(), 1e-12 * dos.real.max())
+        self.assertEqual(komega.kpm_dos(mu, self.EMIN, self.EMAX, [10.0, -10.0]).tolist(), [0, 0])
+
+    def test_argument_checks(self):
+        h, _, _, b, left = self._hermitian()
+        with self.assertRaises(ValueError):
+            komega.kpm_moments(h, b, 8, 2.0, 1.0)
+        with self.assertRaises(ValueError):
+            komega.kpm_moments(h, b, 0, self.EMIN, self.EMAX)
+        with self.assertRaises(ValueError):
+            komega.kpm_moments(h, b, 8, self.EMIN, self.EMAX, margin=-1.0)
+        bad = b.copy()
+        bad[3] = np.nan
+        with self.assertRaisesRegex(ValueError, "NaN"):
+            komega.kpm_moments(h, bad, 8, self.EMIN, self.EMAX)
+        mu = komega.kpm_moments(h, b, 8, self.EMIN, self.EMAX)
+        with self.assertRaises(ValueError):
+            komega.kpm_dos(mu, self.EMIN, self.EMAX, [1.0], kernel="gauss")
+        with self.assertRaises(ValueError):
+            komega.kpm_dos(mu, self.EMIN, self.EMAX, [1.0], kernel="lorentz", kparam=0.0)
+        with self.assertRaises(ValueError):
+            komega.kpm_dos(mu, self.EMIN, self.EMAX, [np.nan])
+        a = 0.5 * (self.EMAX - self.EMIN) * 1.01
+        c = 0.5 * (self.EMAX + self.EMIN)
+        with self.assertRaisesRegex(ValueError, "singular"):
+            komega.kpm_green(mu, self.EMIN, self.EMAX, [c + a])
+        self.assertEqual(komega.kpm_green(mu, self.EMIN, self.EMAX, []).shape, (0,))
+
+
 if __name__ == "__main__":
     unittest.main()
