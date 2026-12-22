@@ -197,10 +197,42 @@ FUNCTION dabsmax(array, n) RESULT(maxarray)
   !
 END FUNCTION dabsmax
 !>
+!! Logical AND of a flag over all processes (the flag itself without MPI).
+!! A decision to stop the iteration must be the same on every process;
+!! otherwise the remaining processes wait forever in the next reduction.
+!! Use this for a test on data which may differ between processes
+!! (e.g. the projected vectors r_l and x when they are distributed).
+!!
+FUNCTION komega_finite_all(lfinite0) RESULT(lfinite)
+  !
+#if defined(__MPI)
+  use mpi, only : MPI_IN_PLACE, MPI_INTEGER, MPI_MIN
+  USE komega_parameter, ONLY : comm, lmpi
+#endif
+  !
+  IMPLICIT NONE
+  !
+  LOGICAL,INTENT(IN) :: lfinite0
+  LOGICAL :: lfinite
+  !
+#if defined(__MPI)
+  INTEGER :: iflag, ierr
+  !
+  iflag = 0
+  IF(lfinite0) iflag = 1
+  IF(lmpi) &
+  &  call MPI_allREDUCE(MPI_IN_PLACE, iflag, 1, &
+  &                  MPI_INTEGER, MPI_MIN, comm, ierr)
+  lfinite = (iflag == 1)
+#else
+  lfinite = lfinite0
+#endif
+  !
+END FUNCTION komega_finite_all
+!>
 !! .TRUE. if all the elements are finite (neither NaN nor Inf).
-!! Only scalars which are identical on all processes (results of the
-!! reductions above, coefficients, projected vectors) are tested with this,
-!! so every process takes the same decision.
+!! This is a local test: on data which may differ between processes,
+!! combine it with komega_finite_all.
 !!
 FUNCTION komega_finite_r(n, array) RESULT(lfinite)
   !

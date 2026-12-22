@@ -43,6 +43,7 @@ For more details, See 'COPYING.LESSER' in the root directory of this library.
 #define KOMEGA_WRAP_H
 
 #include <limits.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include "komega.h"
@@ -98,7 +99,7 @@ typedef struct {
   double threshold;          /* convergence threshold for the residual 2-norm */
   komega_matvec_fn matvec;         /* H v */
   komega_matvec_fn matvec_dagger;  /* H^dagger v; the same as matvec only for Hermitian H */
-  komega_project_fn project; /* NULL: the first nl components (serial only) */
+  komega_project_fn project; /* NULL: the first nl components (not with has_comm) */
   void *ctx;                 /* passed to the callbacks */
   int has_comm;              /* non-zero: pass comm to the library */
   int comm;                  /* Fortran communicator handle, MPI_Comm_c2f(comm) */
@@ -146,6 +147,9 @@ static inline int komega_bicg_state_alloc(komega_bicg_state *s, long ndim, int n
                                           int iter) {
   if (s == NULL || ndim < 0 || ndim > INT_MAX || nl < 0 || iter < 0)
     return KOMEGA_ERR_ARG;
+  /* nl * iter elements must be representable (matters where size_t is 32 bit) */
+  if (iter > 0 && (size_t)nl > SIZE_MAX / sizeof(double _Complex) / (size_t)iter)
+    return KOMEGA_ERR_NOMEM;
   komega_bicg_state_free(s);
   s->alpha = komega_zalloc_((size_t)iter);
   s->beta = komega_zalloc_((size_t)iter);
@@ -173,11 +177,38 @@ static inline int komega_all_finite_(const double _Complex *a, size_t n) {
   return 1;
 }
 
+/* Checks which give the same answer on every process of an MPI program. */
 static inline int komega_bicg_check_(const komega_bicg_problem *p) {
   if (p == NULL || p->z == NULL) return KOMEGA_ERR_ARG;
-  if (p->ndim < 0 || p->ndim > INT_MAX) return KOMEGA_ERR_ARG;
   if (p->nl < 1 || p->nz < 1) return KOMEGA_ERR_ARG;
+  /* The default projection takes local components; with MPI the projection
+   * must be reduced over the processes by the caller. */
+  if (p->has_comm && p->project == NULL) return KOMEGA_ERR_ARG;
   return KOMEGA_CONVERGED;
+}
+
+/* 1 if *s holds restart data (all arrays present) for this ndim and nl. */
+static inline int komega_bicg_state_ok_(const komega_bicg_state *s, long ndim,
+                                        int nl) {
+  return s != NULL && s->iter >= 1 && s->ndim == ndim && s->nl == nl &&
+         s->alpha && s->beta && s->r_l && s->v2 && s->v12 && s->v4 && s->v14;
+}
+
+/* The smallest value of "code" over the processes, so that all of them leave
+ * (or enter) the solver together: local dimensions and allocations can fail
+ * on one process only, and the others would wait forever in a reduction.
+ * Without <mpi.h>, or without a communicator, this is the identity. */
+static inline int komega_agree_(const komega_bicg_problem *p, int code) {
+#ifdef MPI_VERSION
+  if (p->has_comm) {
+    int all = code;
+    MPI_Allreduce(&code, &all, 1, MPI_INT, MPI_MIN, MPI_Comm_f2c((MPI_Fint)p->comm));
+    return all;
+  }
+#else
+  (void)p;
+#endif
+  return code;
 }
 
 /*
@@ -215,31 +246,38 @@ static inline int komega_bicg_solve(const komega_bicg_problem *p,
   if (komega_bicg_check_(p) != KOMEGA_CONVERGED) return KOMEGA_ERR_ARG;
   if (x == NULL || p->matvec == NULL || p->matvec_dagger == NULL) return KOMEGA_ERR_ARG;
   if (p->itermax < 1) return KOMEGA_ERR_ARG;
-  if (p->project == NULL && (long)p->nl > p->ndim) return KOMEGA_ERR_ARG;
-  if (resume) {
-    if (state->ndim != p->ndim || state->nl != p->nl) return KOMEGA_ERR_ARG;
-    if (p->itermax > INT_MAX - state->iter) return KOMEGA_ERR_ARG;
-  } else if (rhs == NULL) {
-    return KOMEGA_ERR_ARG;
-  }
+
+  /* From here on the checks depend on local data (dimension, state, memory):
+   * collect the result and let all processes agree before going on. */
+  code = KOMEGA_CONVERGED;
+  v2 = v12 = v4 = v14 = r_l = NULL;
+  if (p->ndim < 0 || p->ndim > INT_MAX) code = KOMEGA_ERR_ARG;
+  else if (p->project == NULL && (long)p->nl > p->ndim) code = KOMEGA_ERR_ARG;
+  else if (resume && (!komega_bicg_state_ok_(state, p->ndim, p->nl) ||
+                      p->itermax > INT_MAX - state->iter)) code = KOMEGA_ERR_ARG;
+  else if (!resume && rhs == NULL) code = KOMEGA_ERR_ARG;
 
   ndim = (int)p->ndim;
   nl = p->nl;
   nz = p->nz;
-  n = (size_t)ndim;
+  n = (size_t)(code == KOMEGA_CONVERGED ? ndim : 0);
   threshold = p->threshold;
   /* The library declares its arguments INTENT(IN) but the prototypes are not
    * const-qualified. */
   comm = p->has_comm ? (int *)&p->comm : NULL;
 
-  v2 = komega_zalloc_(n);
-  v12 = komega_zalloc_(n);
-  v4 = komega_zalloc_(n);
-  v14 = komega_zalloc_(n);
-  r_l = komega_zalloc_((size_t)nl);
-  if (!v2 || !v12 || !v4 || !v14 || !r_l) {
+  if (code == KOMEGA_CONVERGED) {
+    v2 = komega_zalloc_(n);
+    v12 = komega_zalloc_(n);
+    v4 = komega_zalloc_(n);
+    v14 = komega_zalloc_(n);
+    r_l = komega_zalloc_((size_t)nl);
+    if (!v2 || !v12 || !v4 || !v14 || !r_l) code = KOMEGA_ERR_NOMEM;
+  }
+  code = komega_agree_(p, code);
+  if (code != KOMEGA_CONVERGED) {
     free(v2); free(v12); free(v4); free(v14); free(r_l);
-    return KOMEGA_ERR_NOMEM;
+    return code;
   }
 
   if (resume) {
@@ -323,29 +361,39 @@ static inline int komega_bicg_recalc(const komega_bicg_problem *p,
   int *comm;
   size_t n;
 
-  if (komega_bicg_check_(p) != KOMEGA_CONVERGED || x == NULL) return KOMEGA_ERR_ARG;
-  if (state == NULL || state->iter < 1) return KOMEGA_ERR_ARG;
-  if (state->ndim != p->ndim || state->nl != p->nl) return KOMEGA_ERR_ARG;
+  if (p == NULL || p->z == NULL || p->nl < 1 || p->nz < 1 || x == NULL)
+    return KOMEGA_ERR_ARG;
+
+  /* Local checks and allocations; all processes agree before going on. */
+  code = KOMEGA_CONVERGED;
+  v2 = v12 = v4 = v14 = NULL;
+  res = NULL;
+  if (p->ndim < 0 || p->ndim > INT_MAX ||
+      !komega_bicg_state_ok_(state, p->ndim, p->nl)) code = KOMEGA_ERR_ARG;
 
   ndim = (int)p->ndim;
   nl = p->nl;
   nz = p->nz;
-  n = (size_t)ndim;
+  n = (size_t)(code == KOMEGA_CONVERGED ? ndim : 0);
   threshold = p->threshold;
   comm = p->has_comm ? (int *)&p->comm : NULL;
-  iter_old = state->iter;
-  z_seed = state->z_seed;
 
   /* komega_bicg_restart overwrites its vector arguments. */
-  v2 = komega_zalloc_(n);
-  v12 = komega_zalloc_(n);
-  v4 = komega_zalloc_(n);
-  v14 = komega_zalloc_(n);
-  res = (double *)calloc((size_t)nz, sizeof(double));
-  if (!v2 || !v12 || !v4 || !v14 || !res) {
-    free(v2); free(v12); free(v4); free(v14); free(res);
-    return KOMEGA_ERR_NOMEM;
+  if (code == KOMEGA_CONVERGED) {
+    v2 = komega_zalloc_(n);
+    v12 = komega_zalloc_(n);
+    v4 = komega_zalloc_(n);
+    v14 = komega_zalloc_(n);
+    res = (double *)calloc((size_t)nz, sizeof(double));
+    if (!v2 || !v12 || !v4 || !v14 || !res) code = KOMEGA_ERR_NOMEM;
   }
+  code = komega_agree_(p, code);
+  if (code != KOMEGA_CONVERGED) {
+    free(v2); free(v12); free(v4); free(v14); free(res);
+    return code;
+  }
+  iter_old = state->iter;
+  z_seed = state->z_seed;
   memcpy(v2, state->v2, n * sizeof(*v2));
   memcpy(v12, state->v12, n * sizeof(*v12));
   memcpy(v4, state->v4, n * sizeof(*v4));

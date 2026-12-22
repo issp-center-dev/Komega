@@ -93,7 +93,11 @@ static double max_error(const chain_t *c, const double complex *z,
                         const double complex *g, int nz) {
   double err = 0.0;
   int k;
-  for (k = 0; k < nz; k++) err = fmax(err, cabs(g[k] - direct(c, z[k])));
+  for (k = 0; k < nz; k++) {
+    double d = cabs(g[k] - direct(c, z[k]));
+    if (!isfinite(d)) return INFINITY;   /* fmax() would drop a NaN */
+    err = fmax(err, d);
+  }
   return err;
 }
 

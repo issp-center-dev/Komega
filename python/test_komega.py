@@ -307,6 +307,18 @@ class TestArgumentChecks(unittest.TestCase):
                 np.testing.assert_allclose(res.x, reference(H, b, z),
                                            rtol=0, atol=TOL)
 
+    def test_bad_sizes(self):
+        H, b, z = make_system("cocg", seed=19)
+        with self.assertRaises(ValueError):       # no shift: z(1) out of bounds
+            komega.solve("cocg", H, b, z[:0])
+        sol = komega.Solver("cocg")
+        for args in ((NDIM, 0, z, 5), (-1, 1, z, 5), (NDIM, 1, z, -1),
+                     (2 ** 40, 1, z, 5)):
+            with self.assertRaises(ValueError):
+                sol.init(*args, 1e-12)
+        sol.init(NDIM, 1, z, 5, 1e-12)            # still usable
+        sol.finalize()
+
     def test_restart_keeps_nl(self):
         for method, general in CASES:
             with self.subTest(method=method, general=general):
@@ -382,6 +394,38 @@ class TestNonFinite(unittest.TestCase):
                 res = komega.solve(method, H, b, z, left=left, itermax=50)
                 self.assertEqual(res.status[:2], (-1, 5))
                 self.assertTrue(np.all(res.x == 0))
+
+    def test_nan_from_adjoint_in_last_iteration(self):
+        # The shadow residual is not used again after the last iteration, so
+        # NaN from H^dagger there must still be reported.
+        H, b, z = make_system("bicg", seed=18, general=True)
+        Hd = H.conj().T
+        clean = komega.solve("bicg", H, b, z)
+        self.assertTrue(clean.converged)
+        count = [0]
+
+        def adjoint(v):
+            count[0] += 1
+            out = Hd @ v
+            if count[0] == clean.iterations:
+                out[0] = np.nan
+            return out
+        res = komega.solve("bicg", lambda v: H @ v, b, z, Hdag=adjoint)
+        self.assertEqual(res.status[:2], (-clean.iterations, 5))
+        self.assertIsNone(res.restart)
+
+    def test_overflow_of_projected_solution(self):
+        # all scalars of the recurrence stay finite, x does not
+        for method in komega.METHODS:
+            with self.subTest(method=method):
+                H = np.zeros((1, 1))
+                b = np.ones(1)
+                left = np.full((1, 1), 1e308)
+                res = komega.solve(method, H, b, np.array([0.5]), left=left,
+                                   itermax=5)
+                self.assertEqual(res.status[1], 5)
+                self.assertLess(res.status[0], 0)
+                self.assertFalse(res.converged)
 
     def test_nan_in_restart_data(self):
         for method, general in CASES:

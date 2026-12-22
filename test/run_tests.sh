@@ -212,6 +212,37 @@ else
 fi
 rm -f test_wrap.o test_wrap.x test_wrap_build.log
 
+# The same layer on several processes (MPI build only): a failure on one
+# process must stop all of them. A process left waiting in a reduction shows
+# up as a timeout, so the run is put under "timeout" when that exists.
+if [ -n "${WRAP_DEFS}" ]; then
+  MPIRUN=${MPIRUN:-mpirun}
+  NPROCS=${KOMEGA_TEST_NPROCS:-2}
+  if ! command -v "${MPIRUN}" >/dev/null 2>&1; then
+    note "SKIP test_wrap_mpi: ${MPIRUN} not found"
+  elif ${WRAP_CC} ${CFLAGS} -I"${srcdir}/../src" -c "${srcdir}/test_wrap_mpi.c" \
+         -o test_wrap_mpi.o >test_wrap_mpi_build.log 2>&1 &&
+       "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_wrap_mpi.x \
+         test_wrap_mpi.o "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} \
+         ${BLAS_LIBS} -lm >>test_wrap_mpi_build.log 2>&1; then
+    TIMEOUT=""
+    if command -v timeout >/dev/null 2>&1; then TIMEOUT="timeout 120"; fi
+    if out=$(${TIMEOUT} "${LIBTOOL}" --mode=execute "${MPIRUN}" ${MPIRUN_FLAGS:-} \
+               -np "${NPROCS}" ./test_wrap_mpi.x 2>&1); then
+      note "PASS test_wrap_mpi (${NPROCS} processes): $(printf '%s\n' "${out}" | tail -n 1)"
+    else
+      note "FAIL test_wrap_mpi (${NPROCS} processes; exit status 124 = timeout = hang)"
+      printf '%s\n' "${out}" | tail -n 20
+      fail=1
+    fi
+  else
+    note "FAIL test_wrap_mpi: build failed"
+    cat test_wrap_mpi_build.log
+    fail=1
+  fi
+  rm -f test_wrap_mpi.o test_wrap_mpi.x test_wrap_mpi_build.log
+fi
+
 # The example program of the tutorial (example/c/green_chain.c). It checks its
 # own results against a direct solution and exits non-zero on a mismatch.
 exdir="${srcdir}/../example/c"

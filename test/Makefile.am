@@ -24,7 +24,7 @@ solve_rr.o : solve_rr.F90 mathlib.o
 # distributed so the test directory builds and "make check" works from a
 # release tarball.
 EXTRA_DIST = mathlib.F90 make_ham.F90 diagonalize.F90 \
-             run_tests.sh test_lzconv.F90 test_wrap.c \
+             run_tests.sh test_lzconv.F90 test_wrap.c test_wrap_mpi.c \
              regression_real.in regression_complex.in \
              check_configure_zdot.sh
 

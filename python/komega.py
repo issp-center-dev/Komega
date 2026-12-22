@@ -83,6 +83,9 @@ def load(path=None, blas=None):
     return _lib
 
 
+_INT_MAX = 2 ** (8 * ctypes.sizeof(ctypes.c_int) - 1) - 1
+
+
 def _p(a):
     return a.ctypes.data_as(ctypes.c_void_p)
 
@@ -122,7 +125,16 @@ class Solver:
                 "a %s solver is still active (finalize it first); the library "
                 "can run only one solver at a time" % Solver._current.method)
         self.ndim, self.nl, self.itermax = int(ndim), int(nl), int(itermax)
-        z = np.asarray(z)
+        z = np.atleast_1d(np.asarray(z))
+        # The library does not check its arguments: no shift, for example,
+        # makes *_init read z(1) out of bounds.
+        if z.ndim != 1 or z.size < 1:
+            raise ValueError("z must be a non-empty one-dimensional array")
+        if self.ndim < 0 or self.nl < 1 or self.itermax < 0:
+            raise ValueError("need ndim >= 0, nl >= 1 and itermax >= 0")
+        for v in (self.ndim, self.nl, self.itermax, z.size):
+            if v > _INT_MAX:
+                raise ValueError("%d does not fit in a C int" % v)
         if np.iscomplexobj(z) and not np.iscomplexobj(np.zeros(0, self.spec.z)):
             if np.any(z.imag != 0):
                 raise ValueError("%s needs real shifts" % self.method)
