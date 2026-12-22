@@ -252,16 +252,16 @@ Parameters
 
    .. code-block:: fortran
 
-      REAL(8),INTENT(IN) :: v2(ndim) ! (for "CG_R_restart")
-      COMPLEX(8),INTENT(IN) :: v2(ndim) ! (Other)
+      REAL(8),INTENT(INOUT) :: v2(ndim) ! (for "CG_R_restart")
+      COMPLEX(8),INTENT(INOUT) :: v2(ndim) ! (Other)
    ..
    
       The residual vector at the last step for the previous calculation.
 
    .. code-block:: fortran
 
-      REAL(8),INTENT(IN) :: v12(ndim) ! (for "CG_R_restart")
-      COMPLEX(8),INTENT(IN) :: v12(ndim) ! (Other)
+      REAL(8),INTENT(INOUT) :: v12(ndim) ! (for "CG_R_restart")
+      COMPLEX(8),INTENT(INOUT) :: v12(ndim) ! (Other)
    ..
 
       The residual vector at the second from the last step for the previous calculation.
@@ -302,19 +302,22 @@ Parameters
 
    .. code-block:: fortran
 
-      REAL(8),INTENT(IN) :: v4(ndim) ! (for "CG_R_restart")
-      COMPLEX(8),INTENT(IN) :: v4(ndim) ! (Other)
+      COMPLEX(8),INTENT(INOUT) :: v4(ndim) ! BiCG only
    ..
    
       The shadow residual vector at the last step for the previous calculation.
 
    .. code-block:: fortran
 
-      REAL(8),INTENT(IN) :: v14(ndim) ! (for "CG_R_restart")
-      COMPLEX(8),INTENT(IN) :: v14(ndim) ! (Other)
+      COMPLEX(8),INTENT(INOUT) :: v14(ndim) ! BiCG only
    ..
 
       The shadow residual vector at the second last step for the previous calculation.
+
+   For BiCG, save all four residual vectors along with the coefficients.
+   In restart, v12 and v14 are the previous residuals returned by getvec,
+   not matrix-vector products. With itermax=0, only replay is performed;
+   new shifts can remain unconverged. Inspect status and residual estimates.
 
 .. _update:
       
@@ -367,16 +370,16 @@ Parameters
 
    .. code-block:: fortran
 
-      REAL(8),INTENT(IN) :: v14(ndim) ! (for "CG_R_update")
-      COMPLEX(8),INTENT(IN) :: v14(ndim) ! (Other)
+      COMPLEX(8),INTENT(INOUT) :: v14(ndim) ! BiCG only
    ..
 
-      The product of the shadow residual vector (``v4``) and the matrix is input.
+      For BiCG, on entry v14 must contain the adjoint product
+      :math:`H^\dagger v_4` (not the shifted product). It is overwritten.
+      For Hermitian H only, this is equal to :math:`Hv_4`.
 
    .. code-block:: fortran
 
-      REAL(8),INTENT(INOUT) :: v4(ndim) ! (for "CG_R_update")
-      COMPLEX(8),INTENT(INOUT) :: v4(ndim) ! (Other)
+      COMPLEX(8),INTENT(INOUT) :: v4(ndim) ! BiCG only
    ..
 
       The shadow residual vector is input and the updated vector is output.
@@ -696,11 +699,10 @@ As a typical example, the usage of shifted BiCG library is shown below.
         ! Generate Right Hand Side Vector
         !
         v2(1:ndim) = rhs(1:ndim)
-        v4(1:ndim) = CONJG(v2(1:ndim))
-        !v4(1:ndim) = v2(1:ndim)
+        v4(1:ndim) = v2(1:ndim)
         !
         IF(restart_out) THEN
-           CALL komega_bicg_init(ndim, nl, nz, x, z, termax, threshold)
+           CALL komega_bicg_init(ndim, nl, nz, x, z, itermax, threshold)
         ELSE
            CALL komega_bicg_init(ndim, nl, nz, x, z, 0, threshold)
         END IF
@@ -723,6 +725,8 @@ As a typical example, the usage of shifted BiCG library is shown below.
         ! Matrix-vector product
         !
         CALL hamiltonian_prod(Ham, v2, v12)
+        ! This example assumes Hermitian Ham. For general Ham,
+        ! replace the next call by the adjoint product H^dagger*v4.
         CALL hamiltonian_prod(Ham, v4, v14)
         !
         ! Update result x with BiCG

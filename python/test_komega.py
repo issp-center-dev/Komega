@@ -30,7 +30,7 @@ def _unitary(rng, n, cplx):
 
 
 def make_system(method, seed=1, n=NDIM, general=False):
-    """Return (H, b, z) suited to ``method``; eigenvalues of H lie in [0.5, 2]."""
+    """Return (H, b, z); the unperturbed H has eigenvalues in [0.5, 2]."""
     rng = np.random.default_rng(seed)
     lam = np.linspace(0.5, 2.0, n)
     if method == "cg_r":
@@ -112,6 +112,83 @@ class TestSolve(unittest.TestCase):
                 res = komega.solve(method, H, b, z[:1])
                 np.testing.assert_allclose(res.x, reference(H, b, z[:1]),
                                            rtol=0, atol=TOL)
+
+
+class TestNonHermitianBiCG(unittest.TestCase):
+
+    def assert_solution(self, H, b, z, result):
+        self.assertTrue(result.converged, result.status)
+        self.assertTrue(np.all(np.isfinite(result.x)))
+        self.assertTrue(np.all(np.isfinite(result.residual)))
+        np.testing.assert_allclose(result.x, reference(H, b, z),
+                                   rtol=TOL, atol=TOL)
+        residual = np.linalg.norm(b[:, None] - z[None, :] * result.x
+                                  + H @ result.x, axis=0) / np.linalg.norm(b)
+        self.assertLess(np.max(residual), TOL)
+
+    def test_adjoint_and_multiple_shifts(self):
+        H, b, _ = make_system("bicg", seed=4, general=True)
+        z = np.array([-2 + 0.4j, 0.8 + 0.35j, 1.2 - 0.45j,
+                      2.5 + 0.1j, -0.5 + 0.3j])
+        self.assertGreater(np.linalg.norm(H - H.conj().T), 0.1)
+        self.assertGreater(np.linalg.norm(H - H.T), 0.1)
+        for shifts in (z, z[::-1], z[1:2]):
+            with self.subTest(shifts=shifts):
+                r = komega.solve("bicg", lambda v: H @ v, b, shifts,
+                                 Hdag=lambda v: H.conj().T @ v)
+                self.assert_solution(H, b, shifts, r)
+
+    def test_wrong_adjoint(self):
+        # Use a fixed budget on a general complex matrix. This is a test
+        # of this fixture, not a claim that every wrong operator fails.
+        H, b, _ = make_system("bicg", seed=4, general=True)
+        z = np.array([0.8 + 0.35j])
+        good = komega.solve("bicg", H, b, z, itermax=72)
+        self.assert_solution(H, b, z, good)
+        for wrong in (H, H.T, H.conj()):
+            with self.subTest(operator=wrong):
+                r = komega.solve("bicg", H, b, z, Hdag=wrong,
+                                 itermax=72, save=False)
+                residual = np.linalg.norm(b[:, None] - z * r.x + H @ r.x)
+                self.assertFalse(np.isfinite(residual)
+                                 and residual / np.linalg.norm(b) < TOL,
+                                 (r.status, residual))
+
+    def test_nonzero_initial_inner_product(self):
+        # b.T @ b == 0, but b.conj().T @ b > 0: conjugating b to
+        # initialize the shadow residual causes an initial breakdown.
+        H = np.diag([1., 2.]).astype(complex)
+        b = np.array([1., 1j])
+        z = np.array([-1 + 0.4j])
+        self.assertEqual(b.T @ b, 0)
+        self.assert_solution(H, b, z, komega.solve("bicg", H, b, z))
+
+    def test_replay_insufficient_history(self):
+        for method, general in CASES:
+            with self.subTest(method=method, general=general):
+                H, b, z = make_system(method, seed=4, general=general)
+                partial = komega.solve(method, H, b, z, itermax=2)
+                self.assertFalse(partial.converged)
+                replay = komega.recalc(method, partial.restart, z, nl=b.size)
+                self.assertFalse(replay.converged, replay.status)
+                true_residual = np.linalg.norm(
+                    b[:, None] - z * replay.x + H @ replay.x, axis=0)
+                self.assertGreater(np.max(true_residual) / np.linalg.norm(b), TOL)
+
+    def test_restart_replay_full_vectors(self):
+        H, b, z = make_system("bicg", seed=8, general=True)
+        first = komega.solve("bicg", H, b, z, itermax=4)
+        self.assertFalse(first.converged)
+        saved = {k: v.copy() for k, v in first.restart.items()
+                 if isinstance(v, np.ndarray)}
+        continued = komega.solve("bicg", H, b, z, restart=first.restart)
+        self.assert_solution(H, b, z, continued)
+        for k, v in saved.items():
+            np.testing.assert_array_equal(first.restart[k], v)
+        # Choose new shifts away from the spectrum; no further matvecs.
+        z_new = np.array([-2 + 0.5j, -1 - 0.6j, -0.5 + 0.4j])
+        replay = komega.recalc("bicg", continued.restart, z_new, nl=b.size)
+        self.assert_solution(H, b, z_new, replay)
 
 
 class TestStatus(unittest.TestCase):

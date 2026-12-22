@@ -1,22 +1,19 @@
 アルゴリズム
 ============
 
-このライブラリは,
-:math:`{\hat H}` および :math:`z` が複素数であるか実数であるかに応じて,
-次の4種類の計算をサポートする( :math:`{\hat H}` は複素数の場合はエルミート行列,
-実数の場合は実対称行列).
+行列の対称性およびシフトの型に応じて次の4種類の手法を選択する.
 
--  :math:`{\hat H}` も :math:`z` も両方複素数の場合 : Shifted
-   Bi-Conjugate Gradient(BiCG)法 :ref:`[1] <ref>`
+-  一般の複素行列 :math:`H` と複素シフト: Shifted BiCG :ref:`[1] <ref>`.
+-  複素対称行列 :math:`H^T=H` (実対称行列を含む) と複素シフト: Shifted COCG.
+-  エルミート行列と実シフト: Shifted CG (複素ベクトル).
+-  実対称行列と実シフト: Shifted CG (実ベクトル).
 
--  :math:`{\hat H}` が実数で :math:`z` が複素数の場合 : Shifted
-   Conjugate Orthogonal Conjugate Gradient(COCG)法 :ref:`[2] <ref>`
-
--  :math:`{\hat H}` が複素数で :math:`z` が実数の場合 : Shifted
-   Conjugate Gradient(CG)法 (複素ベクトル)
-
--  :math:`{\hat H}` も :math:`z` も両方実数の場合 : Shifted Conjugate
-   Gradient(CG)法 (実ベクトル)
+BiCGではリバース・コミュニケーションにより利用者が :math:`Hv` と
+:math:`H^\dagger v` の両方を計算する. 同一の行列ベクトル積を利用できる
+のは :math:`H=H^\dagger` の場合に限る. 一般の非エルミート行列で収束が
+保証されるわけではなく, breakdown が起こり得る. CGの通常の収束保証には
+シフト後の係数行列の定値性 (全体の符号反転を含む) が必要である.
+付属のサンプルプログラム ShiftK.out は引き続きエルミート行列を対象とする.
 
 いずれの場合も Seed switching :ref:`[2] <ref>` を行う. 左ベクトルが :math:`N_L` 個,
 右ベクトルが :math:`N_R` 個(典型的には1個)あるとする. 以下,
@@ -70,7 +67,7 @@ do :math:`j = 1 \cdots N_R`
 
       :math:`{\boldsymbol q} = \left( 1 + \frac{\alpha \beta}{\alpha^{\rm old}} \right) {\boldsymbol r} - \alpha {\boldsymbol q} - \frac{\alpha \beta}{\alpha^{\rm old}} {\boldsymbol r}^{\rm old},\; {\boldsymbol r}^{\rm old} = {\boldsymbol r},\; {\boldsymbol r} = {\boldsymbol q}`
 
-      :math:`{\boldsymbol q} = (z_{\rm seed}^* {\hat I} - {\hat H}) {\tilde {\boldsymbol r}},\; {\boldsymbol q} = \left( 1 + \frac{\alpha^* \beta^*}{\alpha^{{\rm old}*}} \right) {\tilde {\boldsymbol r}} - \alpha^* {\boldsymbol q} - \frac{\alpha^* \beta^*}{\alpha^{{\rm old} *}} {\tilde {\boldsymbol r}}^{\rm old},\; {\tilde {\boldsymbol r}}^{\rm old} = {\tilde {\boldsymbol r}},\; {\tilde {\boldsymbol r}} = {\boldsymbol q}`
+      :math:`{\boldsymbol q} = (z_{\rm seed}^* {\hat I} - {\hat H}^\dagger) {\tilde {\boldsymbol r}},\; {\boldsymbol q} = \left( 1 + \frac{\alpha^* \beta^*}{\alpha^{{\rm old}*}} \right) {\tilde {\boldsymbol r}} - \alpha^* {\boldsymbol q} - \frac{\alpha^* \beta^*}{\alpha^{{\rm old} *}} {\tilde {\boldsymbol r}}^{\rm old},\; {\tilde {\boldsymbol r}}^{\rm old} = {\tilde {\boldsymbol r}},\; {\tilde {\boldsymbol r}} = {\boldsymbol q}`
 
       :math:`\circ` Seed switch
 
