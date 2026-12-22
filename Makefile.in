@@ -346,7 +346,7 @@ MAINTAINERCLEANFILES = Makefile.in aclocal.m4 configure
 EXTRA_DIST = doc app/sample \
              python/komega.py python/test_komega.py \
              python/shiftk_tool.py python/README.md
-SUBDIRS = src test app/src
+SUBDIRS = src app/src test
 all: config.h
 	$(MAKE) $(AM_MAKEFLAGS) all-recursive
 

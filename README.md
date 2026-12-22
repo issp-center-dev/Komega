@@ -43,6 +43,7 @@ This package provides the solver library based on Shifted-Krylov subspace method
      * `Shiftk.nb`: The mathmatica note book to test the software (for developers)
      * `denovo/`: Sample files not to input either Hamiltonian and the right-hand side initial vector
      * `from_file/`: Sample files to input both Hamiltonian and the right-hand side initial vector
+     * `chain_real/`, `chain_complex/`: Small `from_file`-type samples (12 sites) used by `make check`; see `python/README.md`
  * `doc/`: The documents directory (only japanese, english version will be provided from ver.1.0)
    * `index.html` : Top page for documents
    * `library/`: Directory for the document of the librariy
@@ -62,7 +63,7 @@ The simplest procedure is as follows:
    * In `install_dir/lib/`: Static and shared libraries.
    * In `install_dir/include/`: Header file for C/C++.
    * `install_dir/bin/Shiftk.out`: Sample program
-   * In `install_dir/share/komega/sample/`: Sample inputs for the sample program (`denovo/`, `from_file/`)
+   * In `install_dir/share/komega/sample/`: Sample inputs for the sample program (`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`)
 
 For more details, please see the manual.
 

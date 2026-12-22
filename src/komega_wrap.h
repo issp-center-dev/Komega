@@ -34,9 +34,9 @@ For more details, See 'COPYING.LESSER' in the root directory of this library.
  *   - komega_bicg_set_comm(): takes an MPI_Comm (only when <mpi.h> has been
  *     included before this header).
  *
- * The library keeps its state in global variables: only one shifted BiCG
- * solve can be active at a time, and the callbacks must not call komega_bicg_*
- * themselves.
+ * The library keeps its state in global variables shared by all four solvers
+ * (cg_r, cg_c, cocg, bicg): only one solve of any kind can be active at a
+ * time, and the callbacks must not call any komega_* routine.
  */
 
 #ifndef KOMEGA_WRAP_H

@@ -897,6 +897,6 @@ the user supplies the matrix-vector products as callback functions.
    the callbacks act on the local part of the vectors,
    and the projection callback (which must not be ``NULL``) has to return the globally reduced values.
 
--  Only one shifted BiCG calculation can be active at a time
-   (the library keeps its state in global variables),
-   and the callbacks must not call ``komega_bicg_*``.
+-  Only one calculation of this library (of any of the four methods) can be active at a time
+   because the library keeps its state in global variables shared by them.
+   The callbacks must not call any routine of this library.
