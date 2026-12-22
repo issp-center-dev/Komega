@@ -29,9 +29,99 @@ MODULE komega_cg_r
   &      komega_CG_R_getvec, komega_CG_R_finalize, komega_CG_R_getresidual
   !
 CONTAINS
-!
-! Shifted Part
-!
+!>
+!! Stop the iteration with a breakdown (status(2) = 2, 3, 4) or because NaN
+!! or Inf appeared (status(2) = 5).
+!! lstored = .FALSE.: the iteration stopped before its restart data were
+!! stored, and defined values are left there.
+!!
+SUBROUTINE komega_CG_R_set_failure(status, code, lstored)
+  !
+  USE komega_parameter, ONLY : iter, itermax, nl, iz_seed
+  USE komega_vals_r, ONLY : alpha_save, beta_save
+  USE komega_vecs_r, ONLY : r_l_save
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(INOUT) :: status(3)
+  INTEGER,INTENT(IN) :: code
+  LOGICAL,INTENT(IN) :: lstored
+  !
+  status(1) = - iter
+  status(2) = code
+  IF(status(3) == 0) status(3) = iz_seed
+  !
+  IF(.NOT. lstored .AND. itermax > 0 .AND. iter >= 1 .AND. iter <= itermax) THEN
+     alpha_save(iter) = 0d0
+     beta_save(iter) = 0d0
+     r_l_save(1:nl,iter) = 0d0
+  END IF
+  !
+END SUBROUTINE komega_CG_R_set_failure
+!>
+!! Check the recurrences of the shifted equations before they are applied,
+!! so that x is not touched when they break down.
+!!
+SUBROUTINE komega_CG_R_check_shiftedeqn(status)
+  !
+  USE komega_parameter, ONLY : nz, almost0, lz_conv
+  USE komega_vals_r, ONLY : alpha, alpha_old, beta, pi, pi_old, z, z_seed
+  USE komega_math, ONLY : komega_isfinite
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(INOUT) :: status(3)
+  !
+  INTEGER :: iz
+  REAL(8) :: pi_new
+  !
+  IF(.NOT. (komega_isfinite(alpha) .AND. komega_isfinite(alpha_old) .AND. &
+  &         komega_isfinite(beta))) THEN
+     CALL komega_CG_R_set_failure(status, 5, .FALSE.)
+     RETURN
+  END IF
+  !
+  ! alpha scales with 1/H, so a small alpha is not a breakdown by itself:
+  ! only an exact zero (a division by it follows) is.
+  !
+  IF(ABS(alpha_old) == 0d0) THEN
+     CALL komega_CG_R_set_failure(status, 2, .FALSE.)
+     RETURN
+  END IF
+  !
+  DO iz = 1, nz
+     !
+     IF(lz_conv(iz)) cycle
+     !
+     IF(.NOT. (komega_isfinite(pi(iz)) .AND. komega_isfinite(pi_old(iz)))) THEN
+        status(3) = iz
+        CALL komega_CG_R_set_failure(status, 5, .FALSE.)
+        RETURN
+     END IF
+     IF(ABS(pi(iz)) < almost0) THEN
+        status(3) = iz
+        CALL komega_CG_R_set_failure(status, 3, .FALSE.)
+        RETURN
+     END IF
+     pi_new = (1d0 + alpha * (z(iz) - z_seed)) * pi(iz) &
+     &      - alpha * beta / alpha_old * (pi_old(iz) - pi(iz))
+     IF(.NOT. komega_isfinite(pi_new)) THEN
+        status(3) = iz
+        CALL komega_CG_R_set_failure(status, 5, .FALSE.)
+        RETURN
+     END IF
+     IF(ABS(pi_new) < almost0) THEN
+        status(3) = iz
+        CALL komega_CG_R_set_failure(status, 3, .FALSE.)
+        RETURN
+     END IF
+     !
+  END DO
+  !
+END SUBROUTINE komega_CG_R_check_shiftedeqn
+!>
+!! Shifted Part
+!!
 SUBROUTINE komega_CG_R_shiftedeqn(r_l, x)
   !
   USE komega_parameter, ONLY : iter, itermax, nl, nz, lz_conv
@@ -55,7 +145,7 @@ SUBROUTINE komega_CG_R_shiftedeqn(r_l, x)
      &      - alpha * beta / alpha_old * (pi_old(iz) - pi(iz))
      p(1:nl,iz) = r_l(1:nl) / pi(iz) &
      &          + (pi_old(iz) / pi(iz))**2 * beta * p(1:nl,iz)
-     CALL daxpy(nl, pi(iz)/ pi_new * alpha, p(1:nl,iz), 1, x(1:nl,iz), 1)
+     CALL daxpy(nl, pi(iz) / pi_new * alpha, p(1:nl,iz), 1, x(1:nl,iz), 1)
      pi_old(iz) = pi(iz)
      pi(iz) = pi_new
      !
@@ -64,38 +154,91 @@ SUBROUTINE komega_CG_R_shiftedeqn(r_l, x)
   END DO
   !
 END SUBROUTINE komega_CG_R_shiftedeqn
-!
-! Seed Switching
-!
-SUBROUTINE komega_CG_R_seed_switch(v2,status)
+!>
+!! Seed Switching.
+!! Every quantity is checked before anything is rescaled: on a failure the
+!! seed, the vectors and the restart data are those of the old seed.
+!!
+SUBROUTINE komega_CG_R_seed_switch(v2, status)
   !
-  USE komega_parameter, ONLY : iter, itermax, ndim, nl, nz, iz_seed, almost0, lz_conv
+  USE komega_parameter, ONLY : iter, itermax, ndim, nz, nl, iz_seed, almost0, lz_conv
   USE komega_vals_r, ONLY : alpha, alpha_save, beta_save, pi, pi_old, &
-  &                               pi_save, rho, z, z_seed
+  &                         pi_save, rho, z, z_seed
   USE komega_vecs_r, ONLY : v3, r_l_save
-  USE komega_math, ONLY : dscal
+  USE komega_math, ONLY : dscal, zscal, komega_isfinite
   !
   IMPLICIT NONE
   !
   REAL(8),INTENT(INOUT) :: v2(ndim)
   INTEGER,INTENT(INOUT) :: status(3)
   !
-  INTEGER :: jter
-  REAL(8) :: scale
+  INTEGER :: iz, jter, new_seed
+  REAL(8) :: scale, alpha_new, rho_new
   !
-  status(3) = MINLOC(ABS(pi(1:nz)), 1, .NOT. lz_conv(1:nz))
+  ! Nothing is left to iterate: keep the seed.
   !
-  IF(ABS(pi(status(3))) < almost0) THEN
-     status(2) = 3
+  IF(ALL(lz_conv(1:nz))) THEN
+     status(3) = iz_seed
+     RETURN
   END IF
   !
-  IF(status(3) /= iz_seed) THEN
+  DO iz = 1, nz
+     IF(lz_conv(iz)) cycle
+     IF(.NOT. (komega_isfinite(pi(iz)) .AND. komega_isfinite(pi_old(iz)))) THEN
+        status(3) = iz
+        CALL komega_CG_R_set_failure(status, 5, .TRUE.)
+        RETURN
+     END IF
+  END DO
+  !
+  new_seed = MINLOC(ABS(pi(1:nz)), 1, .NOT. lz_conv(1:nz))
+  status(3) = new_seed
+  !
+  IF(ABS(pi(new_seed)) < almost0) THEN
+     CALL komega_CG_R_set_failure(status, 3, .TRUE.)
+     RETURN
+  END IF
+  !
+  IF(new_seed /= iz_seed) THEN
      !
-     iz_seed = status(3)
+     IF(.NOT. (komega_isfinite(alpha) .AND. komega_isfinite(rho))) THEN
+        CALL komega_CG_R_set_failure(status, 5, .TRUE.)
+        RETURN
+     END IF
+     IF(ABS(pi_old(new_seed)) < almost0) THEN
+        CALL komega_CG_R_set_failure(status, 3, .TRUE.)
+        RETURN
+     END IF
+     alpha_new = alpha * pi_old(new_seed) / pi(new_seed)
+     rho_new = rho / pi_old(new_seed)**2
+     IF(.NOT. (komega_isfinite(alpha_new) .AND. komega_isfinite(rho_new))) THEN
+        CALL komega_CG_R_set_failure(status, 5, .TRUE.)
+        RETURN
+     END IF
+     !
+     ! For restarting
+     !
+     IF(itermax > 0) THEN
+        DO jter = 1, iter
+           IF(.NOT. (komega_isfinite(pi_save(new_seed, jter - 2)) .AND. &
+           &         komega_isfinite(pi_save(new_seed, jter - 1)) .AND. &
+           &         komega_isfinite(pi_save(new_seed, jter)))) THEN
+              CALL komega_CG_R_set_failure(status, 5, .TRUE.)
+              RETURN
+           END IF
+           IF(ABS(pi_save(new_seed, jter - 1)) < almost0 .OR. &
+           &  ABS(pi_save(new_seed, jter)) < almost0) THEN
+              CALL komega_CG_R_set_failure(status, 3, .TRUE.)
+              RETURN
+           END IF
+        END DO
+     END IF
+     !
+     iz_seed = new_seed
      z_seed = z(iz_seed)
      !
-     alpha = alpha * pi_old(iz_seed) / pi(iz_seed)
-     rho = rho / pi_old(iz_seed)**2
+     alpha = alpha_new
+     rho = rho_new
      !
      scale = 1d0 / pi(iz_seed)
      CALL dscal(ndim, scale, v2, 1)
@@ -111,12 +254,12 @@ SUBROUTINE komega_CG_R_seed_switch(v2,status)
         DO jter = 1, iter
            !
            alpha_save(jter) = alpha_save(jter) &
-           &                * pi_save(iz_seed, jter - 1) / pi_save(iz_seed,jter) 
+           &                * pi_save(iz_seed, jter - 1) / pi_save(iz_seed,jter)
            beta_save(jter) = beta_save(jter) &
-           &               * (pi_save(iz_seed, jter - 2) / pi_save(iz_seed,jter - 1))**2 
+           &               * (pi_save(iz_seed, jter - 2) / pi_save(iz_seed,jter - 1))**2
            !
            scale = 1d0 / pi_save(iz_seed, jter - 1)
-           CALL dscal(nl, scale, r_l_save(1:nl,jter),1)
+           CALL dscal(nl, scale, r_l_save(1:nl,jter), 1)
            !
         END DO
         !
@@ -131,44 +274,17 @@ SUBROUTINE komega_CG_R_seed_switch(v2,status)
   !
 END SUBROUTINE komega_CG_R_seed_switch
 !>
-!! Stop the iteration because NaN or Inf appeared (status(2) = 5).
-!! A breakdown code that is already set is kept.
+!! Allocate & initialize variables
 !!
-SUBROUTINE komega_CG_R_nonfinite(status)
-  !
-  USE komega_parameter, ONLY : iter, itermax, nl, iz_seed
-  USE komega_vals_r, ONLY : alpha_save, beta_save
-  USE komega_vecs_r, ONLY : r_l_save
-  !
-  IMPLICIT NONE
-  !
-  INTEGER,INTENT(INOUT) :: status(3)
-  !
-  status(1) = - iter
-  IF(status(2) == 0) status(2) = 5
-  status(3) = iz_seed
-  !
-  ! This iteration was not done: leave defined values in the restart data.
-  !
-  IF(itermax > 0 .AND. iter >= 1 .AND. iter <= itermax) THEN
-     alpha_save(iter) = 0d0
-     beta_save(iter) = 0d0
-     r_l_save(1:nl,iter) = 0d0
-  END IF
-  !
-END SUBROUTINE komega_CG_R_nonfinite
-!
-! Allocate & initialize variables
-!
 SUBROUTINE komega_CG_R_init(ndim0, nl0, nz0, x, z0, itermax0, threshold0, comm0) BIND(C)
   !
   USE ISO_C_BINDING
   USE komega_parameter, ONLY : iter, itermax, ndim, nl, nz, &
   &                            threshold, iz_seed, lz_conv, lmpi, comm
   USE komega_vals_r, ONLY : alpha, alpha_save, beta, beta_save, pi, &
-  &                               pi_old, pi_save, rho, z, z_seed 
+  &                         pi_old, pi_save, rho, z, z_seed
   USE komega_vecs_r, ONLY : p, r_l_save, v3
-  USE komega_math, ONLY : dcopy
+  USE komega_math, ONLY : dcopy, zcopy
   !
   IMPLICIT NONE
   !
@@ -213,9 +329,9 @@ SUBROUTINE komega_CG_R_init(ndim0, nl0, nz0, x, z0, itermax0, threshold0, comm0)
   END IF
   !
 END SUBROUTINE komega_CG_R_init
-!
-! Restart by input
-!
+!>
+!! Restart by input
+!!
 SUBROUTINE komega_CG_R_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, status, &
 & iter_old, v2, v12, alpha_save0, beta_save0, z_seed0, r_l_save0, comm0) BIND(C)
   !
@@ -223,7 +339,7 @@ SUBROUTINE komega_CG_R_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, sta
   USE komega_parameter, ONLY : iter, itermax, ndim, nl, threshold, iz_seed, lz_conv, nz, resnorm
   USE komega_vals_r, ONLY : alpha, alpha_old, alpha_save, beta, beta_save, rho, z_seed, pi
   USE komega_vecs_r, ONLY : r_l_save, v3
-  USE komega_math, ONLY : dcopy, ddotMPI, dabsmax, komega_finite_all, komega_finite_r
+  USE komega_math, ONLY : ddotMPI, dcopy, komega_finite_all, komega_finite_r, komega_finite_c, komega_isfinite
   !
   IMPLICIT NONE
   !
@@ -284,7 +400,7 @@ SUBROUTINE komega_CG_R_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, sta
   !
   ! Rewind
   !
-  iter = iter_old 
+  iter = iter_old
   !
   CALL dcopy(ndim,v12,1,v3,1)
   rho = ddotMPI(ndim,v3,v3)
@@ -295,27 +411,38 @@ SUBROUTINE komega_CG_R_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, sta
   !
   ! Convergence check
   !
-  resnorm = SQRT(ddotMPI(ndim, v2, v2))
+  resnorm = SQRT(ddotMPI(ndim,v2,v2))
+  !
+  ! The seed switch stopped (pi_seed = 0, or NaN/Inf): its scalars are the
+  ! same on all processes, so they all return here. The failure must not be
+  ! replaced by "converged" or "itermax reached" below.
+  !
+  IF(status(2) /= 0) THEN
+     status(1) = - iter
+     IF(ndim > 0) v12(1) = resnorm
+     RETURN
+  END IF
   !
   DO iz = 1, nz
      IF(ABS(resnorm/pi(iz)) < threshold) lz_conv(iz) = .TRUE.
   END DO
   !
-  ! r_l_save0 and x may be distributed: take the decision collectively.
+  ! NaN or Inf in the saved data, or produced while they are replayed.
+  ! r_l_save0 and x may differ between the processes, so the decision is
+  ! reduced over them; the scalars are the same everywhere.
   !
   lfinite = komega_finite_all(komega_finite_r(nl*iter_old, r_l_save0) .AND. &
   &                           komega_finite_r(nl*nz, x))
-  !
-  IF(.NOT. (lfinite .AND. &
-  &         komega_finite_r(1, (/resnorm/)) .AND. komega_finite_r(nz, pi) .AND. &
+  lfinite = lfinite .AND. komega_isfinite(resnorm) .AND. &
+  &         komega_isfinite(rho) .AND. komega_finite_r(nz, pi) .AND. &
   &         komega_finite_r(iter_old, alpha_save0) .AND. &
-  &         komega_finite_r(iter_old, beta_save0) .AND. &
-  &         komega_finite_r(1, (/rho/)))) THEN
+  &         komega_finite_r(iter_old, beta_save0)
+  !
+  IF(.NOT. lfinite) THEN
      !
-     ! NaN or Inf (in the saved data or in the replayed recurrences)
+     ! Non-finite data
      !
-     status(1) = - iter
-     status(2) = 5
+     CALL komega_CG_R_set_failure(status, 5, .TRUE.)
   ELSE IF(resnorm < threshold) THEN
      !
      ! Converged
@@ -328,11 +455,6 @@ SUBROUTINE komega_CG_R_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, sta
      !
      status(1) = - iter
      status(2) = 1
-  ELSE IF(status(2) == 3) THEN
-     !
-     ! pi_seed becomes zero
-     !
-     status(1) = - iter
   ELSE
      !
      ! Continue
@@ -344,64 +466,114 @@ SUBROUTINE komega_CG_R_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, sta
   IF(ndim > 0) v12(1) = resnorm
   !
 END SUBROUTINE komega_CG_R_restart
-!
-! Update x, p, r
-!
+!>
+!! Update x, p, r
+!!
 SUBROUTINE komega_CG_R_update(v12, v2, x, r_l, status) BIND(C)
   !
   USE ISO_C_BINDING
-  USE komega_parameter, ONLY : iter, itermax, ndim, nl, nz, &
+  USE komega_parameter, ONLY : iter, itermax, ndim, nl, nz, iz_seed, &
   &                            threshold, almost0, lz_conv, resnorm
   USE komega_vals_r, ONLY : alpha, alpha_old, alpha_save, &
-  &                         beta, beta_save, rho, z_seed, pi
+  &                         beta, beta_save, rho, z, z_seed, pi
   USE komega_vecs_r, ONLY : r_l_save, v3
-  USE komega_math, ONLY : ddotMPI, dcopy, dabsmax, komega_finite_r, komega_finite_all
+  USE komega_math, ONLY : ddotMPI, dcopy, komega_finite_all, komega_finite_r, komega_finite_c, komega_isfinite
   !
   IMPLICIT NONE
   !
   REAL(C_DOUBLE),INTENT(INOUT) :: v12(ndim), v2(ndim), x(nl,nz)
   REAL(C_DOUBLE),INTENT(IN) :: r_l(nl)
-  INTEGER(C_INT),INTENT(OUT) :: status(3)
+  INTEGER(C_INT),INTENT(INOUT) :: status(3)
   !
   INTEGER :: iz
-  LOGICAL :: lfinite
-  REAL(8) :: rho_old, alpha_denom
+  REAL(8) :: res_shift, resnorm2
+  REAL(8) :: rho_old, alpha_inner, alpha_denom, rayleigh
+  LOGICAL :: centered_first_step
   !
   iter = iter + 1
   status(1:3) = 0
+  status(3) = iz_seed
   !
-  ! Non-finite projected residual vector. r_l may be distributed, so the
-  ! decision is taken collectively.
-  !
-  IF(.NOT. komega_finite_all(komega_finite_r(nl, r_l))) THEN
-     CALL komega_CG_R_nonfinite(status)
-     RETURN
-  END IF
+  ! Every scalar is checked as soon as it is computed, and the iteration
+  ! stops before x, the residual vector and the restart data are modified.
+  ! The scalars are reduced over the processes, so all of them return at the
+  ! same place.
   !
   rho_old = rho
   rho = ddotMPI(ndim,v2,v2)
+  IF(.NOT. komega_isfinite(rho)) THEN
+     CALL komega_CG_R_set_failure(status, 5, .FALSE.)
+     RETURN
+  END IF
   IF(iter == 1) THEN
      beta = 0d0
   ELSE
      beta = rho / rho_old
+     IF(.NOT. komega_isfinite(beta)) THEN
+        CALL komega_CG_R_set_failure(status, 5, .FALSE.)
+        RETURN
+     END IF
   END IF
-  v12(1:ndim) = z_seed * v2(1:ndim) - v12(1:ndim)
   alpha_old = alpha
-  alpha_denom = ddotMPI(ndim,v2,v12) - beta * rho / alpha
-  !
-  IF(ABS(alpha_denom) < almost0) THEN
-     status(2) = 2
-  END IF
-  alpha = rho / alpha_denom
-  !
-  ! NaN or Inf (e.g. from the matrix-vector product, or a vanishing
-  ! denominator): stop before x, the residual vectors and the restart data
-  ! are modified.
-  !
-  IF(.NOT. komega_finite_r(4, (/rho, beta, alpha_denom, alpha/))) THEN
-     CALL komega_CG_R_nonfinite(status)
+  IF(.NOT. komega_isfinite(alpha)) THEN
+     CALL komega_CG_R_set_failure(status, 5, .FALSE.)
      RETURN
   END IF
+  ! (only an exact zero: alpha scales with 1/H and may be small)
+  IF(ABS(alpha) == 0d0) THEN
+     CALL komega_CG_R_set_failure(status, 2, .FALSE.)
+     RETURN
+  END IF
+  !
+  ! First iteration (beta = 0): r - alpha (z_seed - H) r is a difference of
+  ! nearly equal vectors when r is close to an eigenvector, and the seed
+  ! switch amplifies its rounding error. With the Rayleigh quotient
+  ! mu = <r|H r>/<r|r>, alpha = 1 / (z_seed - mu) and the same residual is
+  ! - alpha (mu r - H r), which is formed directly.
+  !
+  centered_first_step = .FALSE.
+  IF(iter == 1 .AND. ABS(rho) >= almost0) THEN
+     alpha_inner = ddotMPI(ndim,v2,v12)
+     rayleigh = alpha_inner / rho
+     ! Near a pole the detuning can be lost in the quotient or the first
+     ! shift factor. Retain the direct shifted product for such grids.
+     IF(komega_isfinite(rayleigh)) THEN
+        centered_first_step = ALL(ABS(z - rayleigh) > SQRT(EPSILON(1d0)) * &
+        & MAX(ABS(z_seed), ABS(rayleigh), ABS(z_seed - rayleigh)))
+     END IF
+  END IF
+  IF(centered_first_step) THEN
+     alpha_inner = (z_seed - rayleigh) * rho
+     v12(1:ndim) = rayleigh * v2(1:ndim) - v12(1:ndim)
+  ELSE
+     v12(1:ndim) = z_seed * v2(1:ndim) - v12(1:ndim)
+     alpha_inner = ddotMPI(ndim,v2,v12)
+  END IF
+  alpha_denom = alpha_inner - beta * rho / alpha
+  !
+  IF(.NOT. komega_isfinite(alpha_denom)) THEN
+     CALL komega_CG_R_set_failure(status, 5, .FALSE.)
+     RETURN
+  END IF
+  IF(ABS(alpha_denom) < almost0) THEN
+     CALL komega_CG_R_set_failure(status, 2, .FALSE.)
+     RETURN
+  END IF
+  alpha = rho / alpha_denom
+  IF(.NOT. komega_isfinite(alpha)) THEN
+     CALL komega_CG_R_set_failure(status, 5, .FALSE.)
+     RETURN
+  END IF
+  !
+  ! r_l can differ between the processes when the projection is distributed:
+  ! the decision to stop is reduced over them.
+  !
+  IF(.NOT. komega_finite_all(komega_finite_r(nl, r_l))) THEN
+     CALL komega_CG_R_set_failure(status, 5, .FALSE.)
+     RETURN
+  END IF
+  CALL komega_CG_R_check_shiftedeqn(status)
+  IF(status(2) /= 0) RETURN
   !
   ! For restarting
   !
@@ -417,37 +589,60 @@ SUBROUTINE komega_CG_R_update(v12, v2, x, r_l, status) BIND(C)
   !
   ! Update residual
   !
-  v12(1:ndim) = (1d0 + alpha * beta / alpha_old) * v2(1:ndim) &
-  &           - alpha * v12(1:ndim) &
-  &           - alpha * beta / alpha_old * v3(1:ndim)
+  IF(centered_first_step) THEN
+     v12(1:ndim) = - alpha * v12(1:ndim)
+  ELSE
+     v12(1:ndim) = (1d0 + alpha * beta / alpha_old) * v2(1:ndim) &
+     &           - alpha * v12(1:ndim) &
+     &           - alpha * beta / alpha_old * v3(1:ndim)
+  END IF
   CALL dcopy(ndim,v2,1,v3,1)
   CALL dcopy(ndim,v12,1,v2,1)
   !
   ! Seed Switching
   !
   CALL komega_CG_R_seed_switch(v2,status)
+  IF(status(2) /= 0) RETURN
   !
   ! Convergence check
   !
-  resnorm = SQRT(ddotMPI(ndim, v2, v2))
+  resnorm2 = ddotMPI(ndim,v2,v2)
+  IF(.NOT. komega_isfinite(resnorm2) .OR. resnorm2 < 0d0) THEN
+     CALL komega_CG_R_set_failure(status, 5, .TRUE.)
+     RETURN
+  END IF
+  resnorm = SQRT(resnorm2)
   !
   DO iz = 1, nz
-     IF(ABS(resnorm/pi(iz)) < threshold) lz_conv(iz) = .TRUE.
+     IF(.NOT. komega_isfinite(pi(iz))) THEN
+        status(3) = iz
+        CALL komega_CG_R_set_failure(status, 5, .TRUE.)
+        RETURN
+     END IF
+     IF(lz_conv(iz)) cycle
+     IF(ABS(pi(iz)) < almost0) THEN
+        status(3) = iz
+        CALL komega_CG_R_set_failure(status, 3, .TRUE.)
+        RETURN
+     END IF
+     res_shift = ABS(resnorm/pi(iz))
+     IF(.NOT. komega_isfinite(res_shift)) THEN
+        status(3) = iz
+        CALL komega_CG_R_set_failure(status, 5, .TRUE.)
+        RETURN
+     END IF
+     IF(res_shift < threshold) lz_conv(iz) = .TRUE.
   END DO
   !
-  ! x may be distributed and can overflow although all the scalars are
-  ! finite: take the decision collectively.
+  ! The projected solution can overflow while every scalar above is finite.
+  ! It may differ between the processes: the decision is reduced over them.
   !
-  lfinite = komega_finite_all(komega_finite_r(nl*nz, x))
+  IF(.NOT. komega_finite_all(komega_finite_r(nl*nz, x))) THEN
+     CALL komega_CG_R_set_failure(status, 5, .TRUE.)
+     RETURN
+  END IF
   !
-  IF(.NOT. (lfinite .AND. &
-  &         komega_finite_r(1, (/resnorm/)) .AND. komega_finite_r(nz, pi))) THEN
-     !
-     ! NaN or Inf
-     !
-     status(1) = - iter
-     status(2) = 5
-  ELSE IF(resnorm < threshold) THEN
+  IF(resnorm < threshold) THEN
      !
      ! Converged
      !
@@ -459,16 +654,6 @@ SUBROUTINE komega_CG_R_update(v12, v2, x, r_l, status) BIND(C)
      !
      status(1) = - iter
      status(2) = 1
-  ELSE IF(status(2) == 2) THEN
-     !
-     ! alpha becomes infinite
-     !
-     status(1) = - iter
-  ELSE IF(status(2) == 3) THEN
-     !
-     ! pi_seed becomes zero
-     !
-     status(1) = - iter
   ELSE
      !
      ! Continue
@@ -480,16 +665,16 @@ SUBROUTINE komega_CG_R_update(v12, v2, x, r_l, status) BIND(C)
   IF(ndim > 0) v12(1) = resnorm
   !
 END SUBROUTINE komega_CG_R_update
-!
-! Return saved alpha, beta, r_l
-!
+!>
+!! Return saved alpha, beta, r_l
+!!
 SUBROUTINE komega_CG_R_getcoef(alpha_save0, beta_save0, z_seed0, r_l_save0) BIND(C)
   !
   USE ISO_C_BINDING
   USE komega_parameter, ONLY : iter, nl
   USE komega_vals_r, ONLY : alpha_save, beta_save, z_seed
   USE komega_vecs_r, ONLY : r_l_save
-  USE komega_math, ONLY : dcopy
+  USE komega_math, ONLY : dcopy, zcopy
   !
   IMPLICIT NONE
   !
@@ -502,9 +687,9 @@ SUBROUTINE komega_CG_R_getcoef(alpha_save0, beta_save0, z_seed0, r_l_save0) BIND
   CALL dcopy(nl*iter,r_l_save,1,r_l_save0,1)
   !
 END SUBROUTINE komega_CG_R_getcoef
-!
-! Return r_old
-!
+!>
+!! Return r_old
+!!
 SUBROUTINE komega_CG_R_getvec(r_old) BIND(C)
   !
   USE ISO_C_BINDING
@@ -519,9 +704,9 @@ SUBROUTINE komega_CG_R_getvec(r_old) BIND(C)
   CALL dcopy(ndim,v3,1,r_old,1)
   !
 END SUBROUTINE komega_CG_R_getvec
-!
-! Return Residual Norm
-!
+!>
+!! Return Residual Norm
+!!
 SUBROUTINE komega_CG_R_getresidual(res) BIND(C)
   !
   USE ISO_C_BINDING
@@ -535,14 +720,14 @@ SUBROUTINE komega_CG_R_getresidual(res) BIND(C)
   res(1:nz) = resnorm / ABS(pi(1:nz))
   !
 END SUBROUTINE komega_CG_R_getresidual
-!
-! Deallocate private arrays
-!
+!>
+!! Deallocate private arrays
+!!
 SUBROUTINE komega_CG_R_finalize() BIND(C)
   !
   USE komega_parameter, ONLY : itermax, lz_conv
   USE komega_vals_r, ONLY : alpha_save, beta_save, &
-  &                                 pi, pi_old, pi_save, z
+  &                         pi, pi_old, pi_save, z
   USE komega_vecs_r, ONLY : p, r_l_save, v3
   !
   IMPLICIT NONE

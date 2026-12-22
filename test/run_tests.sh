@@ -232,6 +232,26 @@ else
 fi
 rm -f test_bicg_diag.o test_bicg_diag.x test_bicg_diag_build.log
 
+# The same for the other three solvers (first iteration, breakdowns, NaN).
+if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
+     -c "${srcdir}/test_solver_guards.c" -o test_solver_guards.o >test_solver_guards_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_solver_guards.x \
+     test_solver_guards.o "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
+     -lm >>test_solver_guards_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./test_solver_guards.x 2>&1); then
+    note "PASS test_solver_guards: $(printf '%s\n' "${out}" | tail -n 1)"
+  else
+    note "FAIL test_solver_guards"
+    printf '%s\n' "${out}" | grep FAILED | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL test_solver_guards: build failed"
+  cat test_solver_guards_build.log
+  fail=1
+fi
+rm -f test_solver_guards.o test_solver_guards.x test_solver_guards_build.log
+
 # The same layer on several processes (MPI build only): a failure on one
 # process must stop all of them. A process left waiting in a reduction shows
 # up as a timeout, so the run is put under "timeout" when that exists.
