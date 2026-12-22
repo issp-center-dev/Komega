@@ -320,8 +320,10 @@ Parameters
 
    For BiCG, save all four residual vectors along with the coefficients.
    In restart, v12 and v14 are the previous residuals returned by getvec,
-   not matrix-vector products. With itermax=0, only replay is performed;
-   new shifts can remain unconverged. Inspect status and residual estimates.
+   not matrix-vector products. The restart routine itself only replays the saved
+   iterations, so new shifts can remain unconverged: inspect status and the residual estimates.
+   When ``status(1)`` is positive (this includes ``itermax=0``, which as in :ref:`init`
+   means no limit and no storage of restart data), the iteration can be continued with :ref:`update`.
 
 .. _update:
       
@@ -920,6 +922,7 @@ the user supplies the matrix-vector products as callback functions.
    ``ndim`` and ``nl`` are members, too.
    To keep the data in a file, write ``ndim``, ``nl``, ``iter``, ``z_seed`` and the contents of the arrays.
    To read them back, call ``komega_bicg_state_alloc(&state, ndim, nl, iter)``
+   for a ``state`` which was initialized with ``= {0}``
    (it returns ``KOMEGA_CONVERGED`` on success and sets ``ndim``, ``nl`` and ``iter``),
    then set ``state.z_seed`` and fill the arrays.
 

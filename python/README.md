@@ -44,7 +44,8 @@ print(res.converged, res.iterations, res.x[:, 0])
   `L^† x_k` instead (with `L = b` this is the Green's function of `ShiftK.out`).
 * `threshold=`: as in the library. `itermax=`: the maximum number of
   iterations of this call; it must be positive (the library's `itermax = 0`,
-  no limit and no restart data, is available through `Solver.init` only). With `restart=` it counts the *additional*
+  no limit and no restart data, is available through the low-level
+  `Solver.init` / `Solver.restart` only). With `restart=` it counts the *additional*
   iterations, whereas the library routine `*_restart` (and `Solver.restart`)
   takes the total including the saved ones.
 * `res.restart` holds what `*_getcoef` / `*_getvec` return. Pass it back as
