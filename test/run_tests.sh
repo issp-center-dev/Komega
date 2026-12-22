@@ -34,7 +34,8 @@
 #      compiled with -fcheck=all and required to run to completion.
 #
 #   3. The C convenience layer komega_wrap.h (test_wrap.c), compared with a
-#      direct solution, and the example program example/c/green_chain.c.
+#      direct solution, and the example programs example/c/green_chain.c and
+#      example/c/eigen_ss.c.
 #
 #   4. Optional Python tests of the C interface and of the ShiftK.out sample
 #      program (see the section below; skipped without python3 + numpy).
@@ -251,6 +252,25 @@ else
   fail=1
 fi
 rm -f test_solver_guards.o test_solver_guards.x test_solver_guards_build.log
+# Sakurai-Sugiura routines (libkomega_ss, which needs LAPACK).
+if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
+     -c "${srcdir}/test_ss.c" -o test_ss.o >test_ss_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_ss.x test_ss.o \
+     "${top_builddir}/src/libkomega_ss.la" "${top_builddir}/src/libkomega.la" \
+     ${LAPACK_LIBS} ${BLAS_LIBS} -lm >>test_ss_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./test_ss.x 2>&1); then
+    note "PASS test_ss: $(printf '%s\n' "${out}" | tail -n 1)"
+  else
+    note "FAIL test_ss"
+    printf '%s\n' "${out}" | grep -v '^ok' | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL test_ss: build failed"
+  cat test_ss_build.log
+  fail=1
+fi
+rm -f test_ss.o test_ss.x test_ss_build.log
 
 # The same layer on several processes (MPI build only): a failure on one
 # process must stop all of them. A process left waiting in a reduction shows
@@ -304,6 +324,27 @@ else
   fail=1
 fi
 rm -f green_chain.o green_chain.x green_chain_build.log
+
+# The example of the Sakurai-Sugiura routines (example/c/eigen_ss.c), which
+# compares its results with the analytic eigenvalues of the chain.
+if ${CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/eigen_ss.c" \
+     -o eigen_ss.o >eigen_ss_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o eigen_ss.x \
+     eigen_ss.o "${top_builddir}/src/libkomega_ss.la" "${top_builddir}/src/libkomega.la" \
+     ${LAPACK_LIBS} ${BLAS_LIBS} -lm >>eigen_ss_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./eigen_ss.x 2>&1); then
+    note "PASS example/c/eigen_ss: $(printf '%s\n' "${out}" | grep 'max |E')"
+  else
+    note "FAIL example/c/eigen_ss"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL example/c/eigen_ss: build failed"
+  cat eigen_ss_build.log
+  fail=1
+fi
+rm -f eigen_ss.o eigen_ss.x eigen_ss_build.log
 
 # 4. Python tests (optional): the C interface driven through ctypes and compared
 # with dense direct solves (python/test_komega.py), and the ShiftK.out sample

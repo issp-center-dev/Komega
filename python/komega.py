@@ -20,6 +20,12 @@ Locating the shared libraries
                   global symbol visibility (default: openblas / blas found by
                   ``ctypes.util.find_library``).
 
+``KOMEGA_SS_LIB`` : path of libkomega_ss (default: next to libkomega) and
+``KOMEGA_LAPACK`` : path of the LAPACK shared library, both only for
+                  `ss_points` / `ss_eig` (Sakurai-Sugiura method). They are
+                  loaded at the first call of these functions; LAPACK is not
+                  needed otherwise (OpenBLAS contains it).
+
 Only a serial library (or an MPI build used without a communicator) is
 supported: the communicator argument is always passed as a NULL pointer.
 """
@@ -32,7 +38,7 @@ from collections import namedtuple
 import numpy as np
 
 __all__ = ["METHODS", "load", "Solver", "solve", "recalc", "Result",
-           "STATUS_MESSAGE"]
+           "STATUS_MESSAGE", "load_ss", "ss_points", "ss_eig", "SSResult"]
 
 _Spec = namedtuple("_Spec", "vec z coef shadow")
 #: vector type, shift type, alpha/beta type, uses a shadow residual
@@ -54,6 +60,8 @@ STATUS_MESSAGE = {
 Result = namedtuple("Result", "x status iterations converged residual restart")
 
 _lib = None
+_lib_path = None
+_ss = None
 
 
 def _find_komega():
@@ -67,7 +75,7 @@ def _find_komega():
 
 def load(path=None, blas=None):
     """Load libkomega (and BLAS before it) and return the ctypes handle."""
-    global _lib
+    global _lib, _lib_path
     blas = blas or os.environ.get("KOMEGA_BLAS")
     if blas is None:
         for name in ("openblas", "blas"):
@@ -80,7 +88,41 @@ def load(path=None, blas=None):
     if not path:
         raise OSError("libkomega not found; set KOMEGA_LIB")
     _lib = ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
+    _lib_path = path
     return _lib
+
+
+def load_ss(path=None, lapack=None):
+    """Load libkomega_ss (Sakurai-Sugiura routines) and return its handle.
+
+    BLAS is loaded through `load`. LAPACK is loaded first when given
+    (``lapack`` or ``KOMEGA_LAPACK``); otherwise it is looked up only if the
+    libraries loaded so far do not provide it.
+    """
+    global _ss
+    if _lib is None:
+        load()
+    lapack = lapack or os.environ.get("KOMEGA_LAPACK")
+    if lapack:
+        ctypes.CDLL(lapack, mode=ctypes.RTLD_GLOBAL)
+    path = path or os.environ.get("KOMEGA_SS_LIB")
+    if not path and _lib_path:
+        d, name = os.path.split(_lib_path)
+        cand = os.path.join(d, name.replace("libkomega", "libkomega_ss", 1))
+        if os.path.exists(cand):
+            path = cand
+    path = path or ctypes.util.find_library("komega_ss")
+    if not path:
+        raise OSError("libkomega_ss not found; set KOMEGA_SS_LIB")
+    try:
+        _ss = ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
+    except OSError:
+        found = None if lapack else ctypes.util.find_library("lapack")
+        if not found:
+            raise
+        ctypes.CDLL(found, mode=ctypes.RTLD_GLOBAL)
+        _ss = ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
+    return _ss
 
 
 _INT_MAX = 2 ** (8 * ctypes.sizeof(ctypes.c_int) - 1) - 1
@@ -357,3 +399,90 @@ def recalc(method, restart, z, nl, threshold=1e-12, lib=None):
                       residual, None)
     finally:
         sol.finalize()
+
+
+# ---------------------------------------------------------------------------
+# Sakurai-Sugiura method (libkomega_ss)
+# ---------------------------------------------------------------------------
+SSResult = namedtuple("SSResult", "eig weight rank")
+
+SS_STATUS_MESSAGE = {
+    1: "invalid argument",
+    2: "LAPACK failed or a result overflowed",
+    3: "NaN or Inf in the input",
+}
+
+
+def _ss_int(name, v):
+    if isinstance(v, bool) or int(v) != v or not 0 < int(v) <= _INT_MAX:
+        raise ValueError("%s must be a positive integer that fits a C int" % name)
+    return int(v)
+
+
+def ss_points(nq, center, radius, lib=None):
+    """Quadrature points ``center + radius exp(2 pi i (j + 1/2) / nq)``.
+
+    Use them as the shifts ``z`` of `solve` ("bicg" or "cocg"); the projected
+    solutions are the input of `ss_eig`.
+    """
+    lib = lib or _ss or load_ss()
+    nq = _ss_int("nq", nq)
+    z = np.zeros(nq, dtype=np.complex128)
+    lib.komega_ss_points(_i(nq), ctypes.byref((ctypes.c_double * 2)(
+        complex(center).real, complex(center).imag)),
+        ctypes.byref(ctypes.c_double(radius)), _p(z))
+    return z
+
+
+def ss_eig(g, center, radius, nmom, tol=1e-12, lib=None):
+    """Eigenvalues inside the circle and their weights (Sakurai-Sugiura).
+
+    g      : ``g[a, b, j] = u_a^dagger (z_j - H)^-1 v_b`` at the points of
+             `ss_points`, shape (nl, nl, nq); a 1-d array of length nq is
+             taken as nl = 1. For the right-hand side ``v_b``,
+             ``g[:, b, :]`` is ``solve(..., b=v_b, left=U).x``.
+    nmom   : number of block moments (2 nmom <= nq); nl*nmom must exceed the
+             number of eigenvalues in and around the circle.
+    tol    : relative cut-off of the singular values of the Hankel matrix
+             (of g with its rows and columns scaled by powers of two so that
+             the non-zero elements are of the order one). Singular values at
+             the rounding-error level, <= nl*nmom * (2*nmom+2) * eps *
+             (largest element of the scaled g), are dropped whatever tol is:
+             tol = 0 means that level. If all the moments are below it (e.g.
+             g is a constant), the rank is 0 and there is no eigenvalue.
+
+    Returns `SSResult` (eig, weight, rank): ``eig`` (neig,) sorted by the
+    real part, ``weight`` (nl, nl, neig) -- or (neig,) for a 1-d ``g`` -- the
+    residues of g (``<u_a|phi><phi|v_b>`` for a Hermitian H; the copies of a
+    degenerate eigenvalue share its residue), and the numerical rank of the
+    Hankel matrix (if it equals nl*nmom, increase nmom).
+    """
+    lib = lib or _ss or load_ss()
+    g = np.asarray(g)
+    scalar = g.ndim == 1
+    if scalar:
+        g = g.reshape(1, 1, -1)
+    if g.ndim != 3 or g.shape[0] != g.shape[1]:
+        raise ValueError("g must have the shape (nl, nl, nq) or (nq,)")
+    nl, nq = _ss_int("nl", g.shape[0]), _ss_int("nq", g.shape[2])
+    nmom = _ss_int("nmom", nmom)
+    if nl * nmom > _INT_MAX or nl * nl * max(nq, nl * nmom) > _INT_MAX:
+        raise ValueError("problem too large for C int")
+    g = np.asfortranarray(g, dtype=np.complex128)
+    n = nl * nmom
+    eig = np.zeros(n, dtype=np.complex128)
+    weight = np.zeros((nl, nl, n), dtype=np.complex128, order="F")
+    neig = ctypes.c_int(0)
+    status = (ctypes.c_int * 2)(0, 0)
+    lib.komega_ss_eig(_i(nq), _i(nl), ctypes.byref((ctypes.c_double * 2)(
+        complex(center).real, complex(center).imag)),
+        ctypes.byref(ctypes.c_double(radius)), _p(g), _i(nmom),
+        ctypes.byref(ctypes.c_double(tol)), ctypes.byref(neig), _p(eig),
+        _p(weight), status)
+    if status[0] != 0:
+        err = ValueError if status[0] in (1, 3) else RuntimeError
+        raise err("komega_ss_eig: " + SS_STATUS_MESSAGE.get(
+            status[0], "status %d" % status[0]))
+    w = weight[:, :, :neig.value].copy()
+    return SSResult(eig[:neig.value].copy(), w[0, 0] if scalar else w,
+                    int(status[1]))

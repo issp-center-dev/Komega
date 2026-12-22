@@ -1011,3 +1011,206 @@ C/C++向けの補助ヘッダ (komega_wrap.h)
 -  本ライブラリの計算は(4種類の解法のどれであっても)同時に1つしか実行できない
    (ライブラリが4種類の解法で共有される大域変数に状態を保持しているため).
    また, コールバックの中から本ライブラリのルーチンを呼んではならない.
+
+.. _ss:
+
+櫻井・杉浦法 (libkomega_ss)
+---------------------------
+
+以下の2つのルーチンは, 複素平面上の円の内部にある :math:`{\hat H}` の固有値とその重みを,
+シフト線形方程式ソルバーの射影された解から計算する( :ref:`ssalgorithm` 参照).
+これらは別のライブラリ ``libkomega_ss`` に入っており,
+``libkomega`` に加えてリンクする必要がある(``-lkomega_ss -lkomega``).
+また, LAPACKを必要とする.
+Fortranのモジュール名は ``komega_ss`` であり, C/C++用のプロトタイプは ``komega.h`` にある.
+これらのルーチンは内部状態を持たず, 通信も行わないので, いつでも呼び出すことができる.
+MPIプログラムではどのプロセスで呼んでもよい
+(入力 ``g`` は全プロセスで和をとった射影でなければならない).
+
+手順は次の通りである.
+
+#. ``komega_ss_points`` で円周上の求積点 ``z(1:nq)`` を得る.
+#. ``komega_bicg_*`` もしくは ``komega_cocg_*`` で, すべての求積点について
+   :math:`(z_j - {\hat H}) {\boldsymbol x}_j = {\boldsymbol v}_b` を同時に解く
+   (``nz = nq`` とし, シフト点を ``z`` とする).
+   射影は ``r_l(a)`` :math:`= {\boldsymbol u}_a^\dagger {\boldsymbol r}` (``a = 1, ..., nl``) とする.
+   ブロック版 (``nl > 1``) では, これを右辺ベクトル
+   :math:`{\boldsymbol v}_1, \ldots, {\boldsymbol v}_{nl}` のそれぞれについて行う.
+   射影された解 ``x(1:nl,1:nq)`` が ``g(1:nl,b,1:nq)`` である.
+#. ``komega_ss_eig`` を呼び出す.
+
+komega_ss_points
+~~~~~~~~~~~~~~~~
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_ss_points(nq, center, radius, z)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_ss_points(&nq, &center, &radius, z);
+
+パラメーター
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nq
+   ..
+
+      求積点の数. 固有値が円周から十分離れていれば16 - 32程度,
+      円周の近くに多くの固有値がある場合はより多く(たとえば64 - 128)とる.
+      点を増やしてもソルバーの1反復あたりの行列ベクトル積の回数は増えない
+      (:ref:`tutorialss` を参照).
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(IN) :: center
+      REAL(8),INTENT(IN) :: radius
+   ..
+
+      円の中心 :math:`\gamma` と半径 :math:`\rho`.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: z(nq)
+   ..
+
+      求積点
+      :math:`z_j = \gamma + \rho \exp[2 \pi i (j - 1/2) / n_q]`.
+
+komega_ss_eig
+~~~~~~~~~~~~~
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight, status)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_ss_eig(&nq, &nl, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
+
+パラメーター
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nq
+      COMPLEX(8),INTENT(IN) :: center
+      REAL(8),INTENT(IN) :: radius
+   ..
+
+      ``komega_ss_points`` に与えたものと同じ値.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nl
+   ..
+
+      射影ベクトルおよび右辺ベクトルの数.
+      ``1`` が通常の方法である. ``nl > 1`` (ブロック版)では,
+      ``nl`` 重までの縮退した固有値を分離できる.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(IN) :: g(nl,nl,nq)
+   ..
+
+      ``g(a,b,j)`` :math:`= {\boldsymbol u}_a^\dagger (z_j - {\hat H})^{-1} {\boldsymbol v}_b`.
+      C/C++ (添字は0から)ではこの要素は ``g[a + nl*(b + nl*j)]`` であり,
+      後述の ``weight(a,b,i)`` は ``weight[a + nl*(b + nl*i)]`` である.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nmom
+   ..
+
+      (ブロック)モーメントの数. Hankel行列の次元は ``nl*nmom`` であり,
+      これは円の内部およびその近くにある固有値の数より大きくなければならない.
+      ``2*nmom`` は ``nq`` を超えてはならない.
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(IN) :: tol
+   ..
+
+      Hankel行列の特異値のうち, 最大のものの ``tol`` 倍以下のものは捨てられる
+      (:math:`0 \le` ``tol`` :math:`< 1`. 例: ``1d-12``).
+      Hankel行列は, ``g(a,b,:)`` に :math:`2^{p_a + q_b}` を掛けたものから作られる.
+      整数 :math:`p_a`, :math:`q_b` は, 0でない要素の大きさが1程度になるように選ばれる
+      (:math:`|g_{ab}|` を ``g(a,b,:)`` の最大の要素として,
+      :math:`(\log_2 |g_{ab}| + p_a + q_b)^2` の和を最小にするものを整数に丸める).
+      これにより, 結果は :math:`{\boldsymbol u}_a`, :math:`{\boldsymbol v}_b` の長さによらない.
+      また ``tol`` の値によらず,
+      ``nl*nmom`` :math:`\times` ``(2*nmom+2)`` :math:`\times \varepsilon \times g_{\rm max}`
+      以下の特異値も捨てられる(:math:`\varepsilon`: 計算機イプシロン,
+      :math:`g_{\rm max}`: スケールした ``g`` の最大の要素).
+      これはモーメントの丸め誤差の水準であり, ``tol = 0`` はこの水準を意味する.
+      すべてのモーメントがこの水準を下回る場合(たとえば ``g`` が定数の場合),
+      ランクと ``neig`` は0になる.
+      円の外側にあっても無視できない固有値(「注意」を参照)は, ランクに数えられる.
+      留数が, スケールした ``g`` の他の要素に対してこの水準を下回る極は検出できない.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: neig
+   ..
+
+      円の内部に見つかった固有値の数.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: eig(nl*nmom)
+   ..
+
+      固有値(最初の ``neig`` 要素). 実部の昇順に並ぶ.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: weight(nl,nl,nl*nmom)
+   ..
+
+      ``weight(a,b,i)`` は ``g(a,b)`` の ``eig(i)`` における留数である.
+      :math:`{\hat H}` がエルミートの場合には, 固有ベクトル :math:`\phi_i` を用いて
+      :math:`\langle {\boldsymbol u}_a | \phi_i \rangle \langle \phi_i | {\boldsymbol v}_b \rangle`
+      となる.
+      縮退した固有値は分離できた数だけ現れ(``nl = 1`` では1回),
+      それらの重みは和のみが意味を持つ.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: status(2)
+   ..
+
+      ``status(1)``: 成功した場合は ``0``, 引数が不正な場合は ``1``,
+      LAPACKが失敗した場合や結果がオーバーフローした場合は ``2``, 入力にNaNもしくはInfが含まれる場合は ``3``.
+      ``status(1)`` が0でない場合, ``neig`` は0である.
+
+      ``status(2)``: Hankel行列の数値的なランク.
+      これが ``nl*nmom`` に等しい場合はHankel行列が小さすぎる可能性があるので,
+      ``nmom`` (もしくは ``nl``)を増やすこと.
+
+注意
+
+-  円の外側にあり, スケールした距離が
+   :math:`|\xi| = |\lambda - \gamma| / \rho > 1` である固有値も,
+   :math:`1 / (1 + \xi^{n_q})` 倍されてモーメントに寄与する.
+   そのため, 円に近い固有値は ``nl*nmom`` 個の次元の一部を消費する
+   (それらも計算された上で捨てられる).
+   円周が固有値の近くを通らないように円を選ぶこと.
+-  固有ベクトルは計算されない.
+-  精度は ``g`` の精度で決まるので, ソルバーの収束判定の閾値は小さくとること.
+-  ``nmom`` や ``nq`` が小さすぎることを知らせるエラーコードはない.
+   ``status(2)`` が ``nl*nmom`` に等しい場合は結果を信用してはならない.
+   別の ``nmom``, ``nq`` で得た固有値と比べること.
+   :ref:`tutorialss` に実例がある.

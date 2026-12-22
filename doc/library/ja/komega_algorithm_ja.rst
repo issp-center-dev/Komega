@@ -213,3 +213,58 @@ do :math:`j = 1 \cdots N_R`
 
 end do :math:`j`
 
+
+.. _ssalgorithm:
+
+櫻井・杉浦法
+------------
+
+シフト線形方程式ソルバーで得られる射影されたレゾルベント
+
+.. math::
+
+   G_{ab}(z) = {\boldsymbol u}_a^\dagger (z - {\hat H})^{-1} {\boldsymbol v}_b
+   = \sum_i \frac{R^{(i)}_{ab}}{z - \lambda_i}
+
+は :math:`{\hat H}` の固有値 :math:`\lambda_i` に極を持つ
+(:math:`{\hat H}` がエルミートの場合,
+:math:`R^{(i)}_{ab} = \langle {\boldsymbol u}_a | \phi_i \rangle \langle \phi_i | {\boldsymbol v}_b \rangle`).
+櫻井・杉浦法では, 円(中心 :math:`\gamma`, 半径 :math:`\rho`)の内部にある極を,
+円周上での :math:`G` のモーメントから取り出す.
+:math:`n_q` 個の求積点を :math:`z_j = \gamma + \rho \zeta_j`,
+:math:`\zeta_j = \exp[2 \pi i (j - 1/2) / n_q]` とすると, モーメントは
+
+.. math::
+
+   M_k = \frac{1}{n_q} \sum_{j=1}^{n_q} \zeta_j^{k+1} G(z_j)
+   = \sum_i \frac{R^{(i)}}{\rho (1 + \xi_i^{n_q})} \xi_i^k
+   \qquad (k = 0, \ldots, 2 m - 1)
+
+となる. ここで :math:`\xi_i = (\lambda_i - \gamma) / \rho` である.
+因子 :math:`1/(1 + \xi_i^{n_q})` は数値積分に由来し,
+円の内部ではほぼ1, 外部では減衰する.
+:math:`\xi_i` は(ブロック)Hankel行列
+
+.. math::
+
+   T_0 = (M_{i+j-2})_{i,j=1}^m, \qquad T_1 = (M_{i+j-1})_{i,j=1}^m,
+   \qquad T_1 {\boldsymbol y} = \xi T_0 {\boldsymbol y}
+
+の一般化固有値である.
+プログラムでは, まず :math:`g` の各行・各列に2の冪を掛けて, 0でない要素の大きさが1程度になるようにする
+(A. R. Curtis, J. K. Reidの最小二乗スケーリング, J. Inst. Math. Appl. **10**, 118 (1972). :math:`{\boldsymbol u}_a`, :math:`{\boldsymbol v}_b` の長さを変えることに相当し, 重みを求める際に元に戻す).
+これにより, 以下の打ち切りはこれらの長さによらない.
+:math:`T_0` を特異値分解 :math:`T_0 \approx U \Sigma W^\dagger` で打ち切り,
+:math:`\Sigma^{-1/2} U^\dagger T_1 W \Sigma^{-1/2}` の固有値 :math:`\xi_i` と
+右固有ベクトル :math:`Q` を求める.
+:math:`|\xi_i| < 1` のものから :math:`\lambda_i = \gamma + \rho \xi_i` が得られ,
+
+.. math::
+
+   R^{(i)} = \rho (1 + \xi_i^{n_q})
+   \left[ U \Sigma^{1/2} Q \right]_{1:n_l, i} \left[ Q^{-1} \Sigma^{1/2} W^\dagger \right]_{i, 1:n_l}
+
+となる.
+すべての求積点での線形方程式はシフトクリロフ部分空間法で同時に解かれるので,
+行列ベクトル積の回数は(最も収束の遅いシフト点についての)線形方程式1本分であり,
+求積点ごとに加わるのはスカラーと射影ベクトルの演算だけである.

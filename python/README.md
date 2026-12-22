@@ -60,6 +60,23 @@ print(res.converged, res.iterations, res.x[:, 0])
 For `"bicg"` with a non-Hermitian `H`, the shadow vector must be multiplied by
 `H^†` (`v14 = H^† v4`); `solve` does this (pass `Hdag=` when `H` is a callable).
 
+### Eigenvalues inside a circle (Sakurai-Sugiura method)
+
+`komega.ss_points` / `komega.ss_eig` call the routines of `libkomega_ss`:
+
+```python
+center, radius = 1.0, 0.1
+z = komega.ss_points(32, center, radius)           # quadrature points = shifts
+res = komega.solve("bicg", H, b, z, left=b, threshold=1e-13)
+out = komega.ss_eig(res.x[0], center, radius, 12)  # g_j = <b|(z_j - H)^-1|b>
+print(out.eig, out.weight, out.rank)               # weight = |<phi|b>|^2
+```
+
+`nmom` (12 above) must exceed the number of eigenvalues in and near the circle;
+if `out.rank == nl * nmom`, increase it. For degenerate eigenvalues pass
+`g[a, b, j]` of shape `(nl, nl, nq)` built from `nl` right-hand sides (see
+`TestSakuraiSugiura` in `test_komega.py`).
+
 ### Finding the shared libraries
 
 * `KOMEGA_LIB`: path of `libkomega.so` (default: `../src/.libs/` of the build
@@ -67,6 +84,11 @@ For `"bicg"` with a non-Hermitian `H`, the shadow vector must be multiplied by
 * `KOMEGA_BLAS`: path of the BLAS shared library. `libkomega` does not record
   its BLAS dependency, so BLAS is loaded first (default: `openblas` or `blas`
   as found by the system; add its directory to `LD_LIBRARY_PATH` if needed).
+
+* `KOMEGA_SS_LIB`: path of `libkomega_ss.so` (default: next to `libkomega`),
+  and `KOMEGA_LAPACK`: path of the LAPACK shared library. Both are used only
+  by `ss_points` / `ss_eig` and loaded at their first call; LAPACK is looked up
+  by itself when the libraries loaded so far do not contain it (OpenBLAS does).
 
 The wrapper passes no MPI communicator, i.e. it uses the library serially.
 
