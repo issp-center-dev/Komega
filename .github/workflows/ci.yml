@@ -34,7 +34,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev
+          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev python3-numpy
           if [ "${{ matrix.fc }}" = "mpif90" ]; then
             sudo apt-get install -y libopenmpi-dev openmpi-bin
           fi
@@ -58,6 +58,10 @@ jobs:
 
       - name: Run regression tests (make check)
         run: make check
+        env:
+          # Do not let the Python tests (C interface via ctypes, ShiftK.out
+          # samples) be skipped silently.
+          KOMEGA_REQUIRE_PYTHON: "1"
 
   configure-zdot-smoke:
     name: configure zdot autodetect smoke test
@@ -68,7 +72,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev
+          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev python3-numpy
 
       # check_configure_zdot.sh exports pristine trees via "git archive" (which
       # gives all files a uniform mtime), so no maintainer-rebuild refresh is

@@ -1,0 +1,298 @@
+"""Minimal ctypes wrapper of the Komega library (libkomega) for testing.
+
+The library is called through its C interface (the BIND(C) symbols declared in
+``src/komega.h``), i.e. exactly the way a C program such as HPhi calls it.
+
+Typical use::
+
+    import numpy as np
+    import komega
+
+    res = komega.solve("bicg", H, b, z)          # x[i, k] = ((z_k - H)^-1 b)_i
+    print(res.x, res.converged, res.iterations)
+
+Locating the shared libraries
+-----------------------------
+``KOMEGA_LIB``  : path of libkomega.so / .dylib (default: looked up in
+                  ``<repo>/src/.libs`` and then with the system loader).
+``KOMEGA_BLAS`` : path of the BLAS shared library.  libkomega does not record
+                  its BLAS dependency, so BLAS has to be loaded first with
+                  global symbol visibility (default: openblas / blas found by
+                  ``ctypes.util.find_library``).
+
+Only a serial library (or an MPI build used without a communicator) is
+supported: the communicator argument is always passed as a NULL pointer.
+"""
+import ctypes
+import ctypes.util
+import glob
+import os
+from collections import namedtuple
+
+import numpy as np
+
+__all__ = ["METHODS", "load", "Solver", "solve", "recalc", "Result",
+           "STATUS_MESSAGE"]
+
+_Spec = namedtuple("_Spec", "vec z coef shadow")
+#: vector type, shift type, alpha/beta type, uses a shadow residual
+METHODS = {
+    "cg_r": _Spec(np.float64, np.float64, np.float64, False),
+    "cg_c": _Spec(np.complex128, np.float64, np.float64, False),
+    "cocg": _Spec(np.complex128, np.complex128, np.complex128, False),
+    "bicg": _Spec(np.complex128, np.complex128, np.complex128, True),
+}
+
+STATUS_MESSAGE = {
+    0: "converged",
+    1: "not converged within itermax",
+    2: "alpha becomes infinity",
+    3: "pi_seed becomes zero",
+    4: "residual and shadow residual are orthogonal",
+}
+
+Result = namedtuple("Result", "x status iterations converged residual restart")
+
+_lib = None
+
+
+def _find_komega():
+    here = os.path.dirname(os.path.abspath(__file__))
+    for pat in ("libkomega.so", "libkomega.dylib", "libkomega.so.*"):
+        hits = sorted(glob.glob(os.path.join(here, "..", "src", ".libs", pat)))
+        if hits:
+            return hits[0]
+    return ctypes.util.find_library("komega")
+
+
+def load(path=None, blas=None):
+    """Load libkomega (and BLAS before it) and return the ctypes handle."""
+    global _lib
+    blas = blas or os.environ.get("KOMEGA_BLAS")
+    if blas is None:
+        for name in ("openblas", "blas"):
+            blas = ctypes.util.find_library(name)
+            if blas:
+                break
+    if blas:
+        ctypes.CDLL(blas, mode=ctypes.RTLD_GLOBAL)
+    path = path or os.environ.get("KOMEGA_LIB") or _find_komega()
+    if not path:
+        raise OSError("libkomega not found; set KOMEGA_LIB")
+    _lib = ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
+    return _lib
+
+
+def _p(a):
+    return a.ctypes.data_as(ctypes.c_void_p)
+
+
+def _i(v):
+    return ctypes.byref(ctypes.c_int(int(v)))
+
+
+class Solver:
+    """Thin object wrapper of one solver family (``komega_<method>_*``).
+
+    The library keeps its state in module variables, so only one ``Solver`` of
+    a given method can be between ``init``/``restart`` and ``finalize`` at a
+    time.
+    """
+
+    def __init__(self, method, lib=None):
+        if method not in METHODS:
+            raise ValueError("unknown method %r" % (method,))
+        self.method = method
+        self.spec = METHODS[method]
+        self.lib = lib or _lib or load()
+        self.iter = 0
+        self.active = False
+
+    def _f(self, name):
+        f = getattr(self.lib, "komega_%s_%s" % (self.method, name))
+        f.restype = None
+        return f
+
+    def _setup(self, ndim, nl, z, itermax, threshold):
+        if self.active:
+            raise RuntimeError("init/restart called twice without finalize")
+        self.ndim, self.nl, self.itermax = int(ndim), int(nl), int(itermax)
+        self.z = np.ascontiguousarray(z, dtype=self.spec.z)
+        self.nz = self.z.size
+        self.threshold = ctypes.c_double(threshold)
+        self.x = np.zeros((self.nl, self.nz), dtype=self.spec.vec, order="F")
+        self._status = np.zeros(3, dtype=np.intc)
+
+    def init(self, ndim, nl, z, itermax, threshold):
+        self._setup(ndim, nl, z, itermax, threshold)
+        self._f("init")(_i(ndim), _i(nl), _i(self.nz), _p(self.x), _p(self.z),
+                        _i(itermax), ctypes.byref(self.threshold), None)
+        self.iter = 0
+        self.active = True
+
+    def restart(self, ndim, nl, z, itermax, threshold, saved):
+        """Restart from ``saved`` (the ``restart`` field of a `Result`).
+
+        ``saved["v2"]`` (and ``"v4"``) are overwritten by the library.
+        Returns the status triple.
+        """
+        self._setup(ndim, nl, z, itermax, threshold)
+        s = self.spec
+        iter_old = int(saved["iter"])
+        alpha = np.ascontiguousarray(saved["alpha"], dtype=s.coef)
+        beta = np.ascontiguousarray(saved["beta"], dtype=s.coef)
+        r_l_save = np.asfortranarray(saved["r_l_save"], dtype=s.vec)
+        z_seed = np.array([saved["z_seed"]], dtype=s.z)
+        args = [_i(ndim), _i(nl), _i(self.nz), _p(self.x), _p(self.z),
+                _i(itermax), ctypes.byref(self.threshold), _p(self._status),
+                _i(iter_old), _p(saved["v2"]), _p(saved["v12"])]
+        if s.shadow:
+            args += [_p(saved["v4"]), _p(saved["v14"])]
+        args += [_p(alpha), _p(beta), _p(z_seed), _p(r_l_save), None]
+        self._f("restart")(*args)
+        self.iter = iter_old
+        self.active = True
+        return tuple(int(v) for v in self._status)
+
+    def update(self, v12, v2, r_l, v14=None, v4=None):
+        """One iteration; ``v12 = H v2`` (and ``v14 = H^dagger v4``) on entry."""
+        if self.spec.shadow:
+            self._f("update")(_p(v12), _p(v2), _p(v14), _p(v4), _p(self.x),
+                              _p(r_l), _p(self._status))
+        else:
+            self._f("update")(_p(v12), _p(v2), _p(self.x), _p(r_l),
+                              _p(self._status))
+        self.iter = abs(int(self._status[0]))
+        return tuple(int(v) for v in self._status)
+
+    def getresidual(self):
+        res = np.zeros(self.nz, dtype=np.float64)
+        self._f("getresidual")(_p(res))
+        return res
+
+    def getcoef(self):
+        """Return (alpha, beta, z_seed, r_l_save); needs ``itermax > 0``."""
+        if self.itermax <= 0:
+            raise RuntimeError("getcoef needs itermax > 0")
+        s, n = self.spec, max(self.iter, 1)
+        alpha = np.zeros(n, dtype=s.coef)
+        beta = np.zeros(n, dtype=s.coef)
+        z_seed = np.zeros(1, dtype=s.z)
+        r_l_save = np.zeros((self.nl, n), dtype=s.vec, order="F")
+        self._f("getcoef")(_p(alpha), _p(beta), _p(z_seed), _p(r_l_save))
+        k = self.iter
+        return alpha[:k], beta[:k], z_seed[0], r_l_save[:, :k]
+
+    def getvec(self):
+        r_old = np.zeros(self.ndim, dtype=self.spec.vec)
+        if self.spec.shadow:
+            r_tilde_old = np.zeros(self.ndim, dtype=self.spec.vec)
+            self._f("getvec")(_p(r_old), _p(r_tilde_old))
+            return r_old, r_tilde_old
+        self._f("getvec")(_p(r_old))
+        return r_old, None
+
+    def finalize(self):
+        if self.active:
+            self._f("finalize")()
+            self.active = False
+
+
+def _matvec(H):
+    return H if callable(H) else (lambda v: H @ v)
+
+
+def _run(sol, H, Hdag, left, v2, v4, status):
+    """Reverse-communication loop; returns the last status."""
+    s = sol.spec
+    mv = _matvec(H)
+    mvh = _matvec(Hdag) if s.shadow else None
+    v12 = np.zeros(sol.ndim, dtype=s.vec)
+    v14 = np.zeros(sol.ndim, dtype=s.vec) if s.shadow else None
+    r_l = np.zeros(sol.nl, dtype=s.vec)
+    while status is None or status[0] >= 0:
+        # projection of the residual onto the nl "left" vectors
+        r_l[:] = v2[:sol.nl] if left is None else left.conj().T @ v2
+        v12[:] = mv(v2)
+        if s.shadow:
+            v14[:] = mvh(v4)
+        status = sol.update(v12, v2, r_l, v14, v4)
+    return status
+
+
+def _finish(sol, status, v2, v4, save):
+    restart = None
+    if save and sol.itermax > 0 and sol.iter > 0:
+        alpha, beta, z_seed, r_l_save = sol.getcoef()
+        r_old, r_tilde_old = sol.getvec()
+        restart = dict(iter=sol.iter, alpha=alpha.copy(), beta=beta.copy(),
+                       z_seed=z_seed, r_l_save=r_l_save.copy(),
+                       v2=v2.copy(), v12=r_old,
+                       v4=None if v4 is None else v4.copy(), v14=r_tilde_old)
+    res = Result(sol.x.copy(), status, sol.iter,
+                 status[0] < 0 and status[1] == 0, sol.getresidual(), restart)
+    sol.finalize()
+    return res
+
+
+def solve(method, H, b, z, nl=None, left=None, itermax=1000, threshold=1e-12,
+          Hdag=None, restart=None, save=True, lib=None):
+    """Solve ``(z_k I - H) x_k = b`` for all shifts ``z_k`` at once.
+
+    H      : matrix (anything supporting ``H @ v``) or a callable ``v -> H v``.
+    left   : optional (ndim, nl) array L; the result is ``L^dagger x_k``.
+             Default: the first ``nl`` components of ``x_k`` (nl = ndim).
+    Hdag   : ``H^dagger`` for "bicg" when H is a callable (default: computed
+             from the matrix).
+    restart: the ``restart`` field of an earlier, unconverged `Result`;
+             ``itermax`` then counts the *additional* iterations.
+
+    Returns `Result`; ``x`` has shape (nl, nz).
+    """
+    sol = Solver(method, lib)
+    s = sol.spec
+    b = np.asarray(b)
+    ndim = b.size
+    if left is not None:
+        left = np.asarray(left).reshape(ndim, -1)
+        nl = left.shape[1]
+    nl = ndim if nl is None else nl
+    if s.shadow and Hdag is None:
+        if callable(H):
+            raise ValueError("bicg with a callable H needs Hdag")
+        Hdag = H.conj().T
+    if restart is None:
+        if itermax <= 0:
+            raise ValueError("itermax must be positive")
+        v2 = np.array(b, dtype=s.vec)
+        v4 = v2.conj().copy() if s.shadow else None
+        sol.init(ndim, nl, z, itermax, threshold)
+        status = None
+    else:
+        saved = {k: (v.copy() if isinstance(v, np.ndarray) else v)
+                 for k, v in restart.items()}
+        v2, v4 = saved["v2"], saved["v4"]
+        status = sol.restart(ndim, nl, z, saved["iter"] + itermax, threshold,
+                             saved)
+    try:
+        status = _run(sol, H, Hdag, left, v2, v4, status)
+        return _finish(sol, status, v2, v4, save)
+    finally:
+        sol.finalize()
+
+
+def recalc(method, restart, z, nl, threshold=1e-12, lib=None):
+    """Recompute x at (possibly new) shifts ``z`` from saved coefficients.
+
+    No matrix-vector product is done (``itermax = 0`` restart).  The same
+    projection (``nl`` / ``left``) as in the original run is implied.
+    """
+    sol = Solver(method, lib)
+    saved = {k: (v.copy() if isinstance(v, np.ndarray) else v)
+             for k, v in restart.items()}
+    try:
+        status = sol.restart(saved["v2"].size, nl, z, 0, threshold, saved)
+        return Result(sol.x.copy(), status, sol.iter, status[1] == 0,
+                      sol.getresidual(), None)
+    finally:
+        sol.finalize()

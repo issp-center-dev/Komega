@@ -1,0 +1,88 @@
+# Python helpers for testing Kω
+
+Small tools to try the library and the sample program on small problems and to
+compare the results with dense direct solves. They are test tools, not a
+supported Python interface. Requirements: Python 3 and NumPy.
+
+| File | Purpose |
+|---|---|
+| `komega.py` | `ctypes` wrapper of `libkomega`, calling the same C interface (`komega.h`) that C programs such as HΦ use |
+| `test_komega.py` | `unittest` tests of the four solvers against `numpy.linalg.solve` |
+| `shiftk_tool.py` | writes small inputs for `ShiftK.out` and checks its `dynamicalG.dat` |
+
+`make check` runs `test_komega.py` and `shiftk_tool.py check` on the
+`app/sample/chain_*` samples when Python 3 with NumPy is available (otherwise
+the step is skipped; set `KOMEGA_REQUIRE_PYTHON=1` to make a skip an error).
+
+## Trying the library
+
+Build the library as a shared library first (`./configure; make`).
+
+```python
+import numpy as np
+import komega                      # run in this directory, or add it to PYTHONPATH
+
+n = 8
+H = np.diag(np.arange(1.0, n + 1)) + 0.1 * (np.eye(n, k=1) + np.eye(n, k=-1))
+b = np.ones(n)
+z = np.array([0.5 + 0.1j, 2.5 + 0.1j])
+
+res = komega.solve("cocg", H, b, z)          # x[:, k] = (z_k - H)^-1 b
+print(res.converged, res.iterations, res.x[:, 0])
+```
+
+`solve(method, H, b, z, ...)` runs the reverse-communication loop:
+
+| `method` | `H` | `z` |
+|---|---|---|
+| `"cg_r"` | real symmetric | real |
+| `"cg_c"` | complex Hermitian | real |
+| `"cocg"` | real or complex symmetric | complex |
+| `"bicg"` | general complex | complex |
+
+* `nl=k` keeps only the first `k` components of each solution; `left=L` returns
+  `L^† x_k` instead (with `L = b` this is the Green's function of `ShiftK.out`).
+* `itermax=`, `threshold=`: as in the library.
+* `res.restart` holds what `*_getcoef` / `*_getvec` return. Pass it back as
+  `solve(..., restart=res.restart)` to continue an unconverged run, or to
+  `komega.recalc(method, res.restart, z_new, nl)` to get the solution at other
+  shifts without any further `H` products.
+* `komega.Solver(method)` exposes the raw `init` / `restart` / `update` /
+  `getcoef` / `getvec` / `getresidual` / `finalize` calls.
+
+For `"bicg"` with a non-Hermitian `H`, the shadow vector must be multiplied by
+`H^†` (`v14 = H^† v4`); `solve` does this (pass `Hdag=` when `H` is a callable).
+
+### Finding the shared libraries
+
+* `KOMEGA_LIB`: path of `libkomega.so` (default: `../src/.libs/` of the build
+  tree, then the system loader).
+* `KOMEGA_BLAS`: path of the BLAS shared library. `libkomega` does not record
+  its BLAS dependency, so BLAS is loaded first (default: `openblas` or `blas`
+  as found by the system; add its directory to `LD_LIBRARY_PATH` if needed).
+
+The wrapper passes no MPI communicator, i.e. it uses the library serially.
+
+## Running the tests
+
+```sh
+python3 python/test_komega.py -v
+```
+
+## Small samples for ShiftK.out
+
+```sh
+# write a 12-dimensional sample (real -> COCG, complex -> BiCG)
+python3 python/shiftk_tool.py generate mysample --ndim 12 --kind complex --seed 2
+
+# run ShiftK.out on it (in a temporary copy) and compare with a dense solve
+python3 python/shiftk_tool.py check mysample --shiftk app/src/ShiftK.out
+
+# or check an output/dynamicalG.dat that already exists
+python3 python/shiftk_tool.py check mysample
+```
+
+`check` compares `G(z) = <b|(z - H)^{-1}|b>` on the frequency grid given in
+`namelist.def`; it needs `inham` and `invec`, so it does not apply to the
+`denovo` sample. `app/sample/chain_real` and `app/sample/chain_complex` were
+written by `generate` with `--seed 1` and `--kind complex --seed 2`.

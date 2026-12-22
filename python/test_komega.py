@@ -1,0 +1,203 @@
+"""Tests of libkomega through its C interface, against dense direct solves.
+
+Run from anywhere (needs numpy and a built shared libkomega)::
+
+    python3 python/test_komega.py -v
+
+See komega.py for the KOMEGA_LIB / KOMEGA_BLAS environment variables.
+All matrices are generated from fixed seeds, so the runs are reproducible.
+"""
+import os
+import sys
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import komega  # noqa: E402
+
+NDIM = 24
+TOL = 1e-9
+REAL_Z = np.array([-0.2, -0.7, -1.5, -3.0])           # below the spectrum
+CMPLX_Z = np.array([-0.5 + 0.3j, 0.8 + 0.2j, 1.2 + 0.5j, 2.5 + 0.1j, 1.0 - 0.4j])
+
+
+def _unitary(rng, n, cplx):
+    a = rng.standard_normal((n, n))
+    if cplx:
+        a = a + 1j * rng.standard_normal((n, n))
+    return np.linalg.qr(a)[0]
+
+
+def make_system(method, seed=1, n=NDIM, general=False):
+    """Return (H, b, z) suited to ``method``; eigenvalues of H lie in [0.5, 2]."""
+    rng = np.random.default_rng(seed)
+    lam = np.linspace(0.5, 2.0, n)
+    if method == "cg_r":
+        q = _unitary(rng, n, False)
+        return (q * lam) @ q.T, rng.standard_normal(n), REAL_Z
+    b = rng.standard_normal(n) + 1j * rng.standard_normal(n)
+    if method == "cg_c":
+        q = _unitary(rng, n, True)
+        return (q * lam) @ q.conj().T, b, REAL_Z
+    if method == "cocg":
+        q = _unitary(rng, n, False)
+        h = ((q * lam) @ q.T).astype(complex)
+        if general:                      # complex symmetric, non-Hermitian
+            s = rng.standard_normal((n, n))
+            h = h + 0.05j * (s + s.T)
+        return h, b, CMPLX_Z
+    q = _unitary(rng, n, True)
+    h = (q * lam) @ q.conj().T
+    if general:                          # non-Hermitian
+        h = h + 0.05 * (rng.standard_normal((n, n))
+                        + 1j * rng.standard_normal((n, n)))
+    return h, b, CMPLX_Z
+
+
+def reference(H, b, z):
+    """Dense solution, shape (ndim, nz)."""
+    n = b.size
+    return np.stack([np.linalg.solve(zk * np.eye(n) - H, b) for zk in z], axis=1)
+
+
+CASES = [("cg_r", False), ("cg_c", False), ("cocg", False), ("cocg", True),
+         ("bicg", False), ("bicg", True)]
+
+
+class TestSolve(unittest.TestCase):
+
+    def test_full_solution(self):
+        for method, general in CASES:
+            with self.subTest(method=method, general=general):
+                H, b, z = make_system(method, general=general)
+                res = komega.solve(method, H, b, z)
+                self.assertTrue(res.converged, res.status)
+                self.assertLessEqual(res.iterations, 3 * NDIM)
+                np.testing.assert_allclose(res.x, reference(H, b, z),
+                                           rtol=0, atol=TOL)
+                self.assertTrue(np.all(res.residual < 1e-8))
+
+    def test_projection_first_components(self):
+        for method, general in CASES:
+            with self.subTest(method=method, general=general):
+                H, b, z = make_system(method, seed=2, general=general)
+                res = komega.solve(method, H, b, z, nl=3)
+                self.assertEqual(res.x.shape, (3, z.size))
+                np.testing.assert_allclose(res.x, reference(H, b, z)[:3],
+                                           rtol=0, atol=TOL)
+
+    def test_projection_left_vectors(self):
+        # x = L^dagger (z - H)^-1 b; with L = b this is the Green's function
+        # <b|(z - H)^-1|b> computed by the ShiftK sample program.
+        for method, general in CASES:
+            with self.subTest(method=method, general=general):
+                H, b, z = make_system(method, seed=3, general=general)
+                rng = np.random.default_rng(30)
+                left = np.stack([b, rng.standard_normal(b.size)], axis=1)
+                res = komega.solve(method, H, b, z, left=left)
+                np.testing.assert_allclose(
+                    res.x, left.conj().T @ reference(H, b, z), rtol=0, atol=TOL)
+
+    def test_callable_matvec(self):
+        H, b, z = make_system("bicg", seed=4, general=True)
+        res = komega.solve("bicg", lambda v: H @ v, b, z,
+                           Hdag=lambda v: H.conj().T @ v)
+        np.testing.assert_allclose(res.x, reference(H, b, z), rtol=0, atol=TOL)
+
+    def test_single_shift(self):
+        for method, general in CASES:
+            with self.subTest(method=method, general=general):
+                H, b, z = make_system(method, seed=5, general=general)
+                res = komega.solve(method, H, b, z[:1])
+                np.testing.assert_allclose(res.x, reference(H, b, z[:1]),
+                                           rtol=0, atol=TOL)
+
+
+class TestStatus(unittest.TestCase):
+
+    def test_not_converged(self):
+        for method, general in CASES:
+            with self.subTest(method=method, general=general):
+                H, b, z = make_system(method, general=general)
+                res = komega.solve(method, H, b, z, itermax=3)
+                self.assertFalse(res.converged)
+                self.assertEqual(res.status[0], -3)
+                self.assertEqual(res.status[1], 1)
+                self.assertEqual(res.iterations, 3)
+                self.assertTrue(1 <= res.status[2] <= z.size)
+
+
+class TestRestart(unittest.TestCase):
+
+    def test_restart_continues(self):
+        for method, general in CASES:
+            with self.subTest(method=method, general=general):
+                H, b, z = make_system(method, seed=6, general=general)
+                first = komega.solve(method, H, b, z, itermax=5)
+                self.assertEqual(first.status[1], 1)
+                res = komega.solve(method, H, b, z, restart=first.restart)
+                self.assertTrue(res.converged, res.status)
+                self.assertGreater(res.iterations, 5)
+                np.testing.assert_allclose(res.x, reference(H, b, z),
+                                           rtol=0, atol=TOL)
+
+    def test_restart_twice(self):
+        for method, general in CASES:
+            with self.subTest(method=method, general=general):
+                H, b, z = make_system(method, seed=7, general=general)
+                r1 = komega.solve(method, H, b, z, itermax=4)
+                r2 = komega.solve(method, H, b, z, itermax=4, restart=r1.restart)
+                self.assertEqual(r2.iterations, 8)
+                r3 = komega.solve(method, H, b, z, restart=r2.restart)
+                self.assertTrue(r3.converged, r3.status)
+                np.testing.assert_allclose(r3.x, reference(H, b, z),
+                                           rtol=0, atol=TOL)
+
+    def test_recalc_same_and_new_shifts(self):
+        for method, general in CASES:
+            with self.subTest(method=method, general=general):
+                H, b, z = make_system(method, seed=8, general=general)
+                res = komega.solve(method, H, b, z, nl=4)
+                self.assertTrue(res.converged)
+                same = komega.recalc(method, res.restart, z, nl=4)
+                np.testing.assert_allclose(same.x, res.x, rtol=0, atol=TOL)
+                z_new = (z - 0.35) if z.dtype.kind == "f" else (z + 0.15 + 0.2j)
+                new = komega.recalc(method, res.restart, z_new, nl=4)
+                np.testing.assert_allclose(new.x, reference(H, b, z_new)[:4],
+                                           rtol=0, atol=1e-7)
+
+
+class TestLifecycle(unittest.TestCase):
+
+    def test_repeated_init_finalize(self):
+        for method in komega.METHODS:
+            for itermax in (0, 7):
+                with self.subTest(method=method, itermax=itermax):
+                    z = np.array([1.0, 2.0])
+                    for _ in range(3):
+                        sol = komega.Solver(method)
+                        sol.init(6, 6, z, itermax, 1e-8)
+                        self.assertTrue(np.all(sol.x == 0))
+                        sol.finalize()
+
+    def test_repeated_solve(self):
+        for method, general in CASES:
+            with self.subTest(method=method, general=general):
+                H, b, z = make_system(method, seed=9, general=general)
+                a = komega.solve(method, H, b, z)
+                c = komega.solve(method, H, b, z)
+                np.testing.assert_array_equal(a.x, c.x)
+
+    def test_methods_do_not_interfere(self):
+        # run a different solver in between two identical runs
+        H, b, z = make_system("bicg", seed=10)
+        a = komega.solve("bicg", H, b, z)
+        Hr, br, zr = make_system("cg_r", seed=10)
+        komega.solve("cg_r", Hr, br, zr)
+        c = komega.solve("bicg", H, b, z)
+        np.testing.assert_array_equal(a.x, c.x)
+
+
+if __name__ == "__main__":
+    unittest.main()
