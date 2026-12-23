@@ -412,7 +412,7 @@ END SUBROUTINE komega_expm_init
 !!            3 = no part of the interval can be covered within the
 !!                tolerance in mmax dimensions;
 !!            4 = H is not Hermitian;
-!!            5 = NaN or Inf (in hv, or the result overflows);
+!!            5 = NaN or Inf (in psi or hv, or the result overflows);
 !!            6 = LAPACK failed.
 !! status(3): number of completed sub-steps.
 !! est(1): part of the interval done (1 when finished);

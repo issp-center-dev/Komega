@@ -163,7 +163,7 @@ Cコンパイラは ``CC=...`` で指定する.
 円の内側の固有値 (C, 櫻井・杉浦法)
 -----------------------------------
 
-``example/c/eigen_ss.c`` (同じディレクトリにインストールされる)は,
+``example/c/eigen_ss.c`` (``install_dir/share/komega/example/c/`` にインストールされる)は,
 ``libkomega_ss`` のルーチン (:ref:`ss`, :ref:`ssalgorithm`)を使う例である.
 100サイトのエルミートな強束縛鎖について,
 円 :math:`|z - 0.5| < 0.2` の内側にある固有値 :math:`E_k` と,
@@ -183,14 +183,19 @@ Cコンパイラは ``CC=...`` で指定する.
 ビルドと実行
 ~~~~~~~~~~~~
 
+``install_dir`` はインストール先の絶対パスを表す.
+
 .. code-block:: bash
 
+   $ cp -r install_dir/share/komega/example/c work
+   $ cd work
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas LAPACK_LIBS= run_ss
 
 ``libkomega_ss`` はBLASに加えてLAPACKを必要とする. リンクの指定は
 ``-lkomega_ss -lkomega $(LAPACK_LIBS) $(BLAS_LIBS)`` である.
 この ``Makefile`` のデフォルトは ``LAPACK_LIBS=-llapack`` であり,
 上の例で空にしているのはOpenBLASがLAPACKを含んでいるためである.
+BLASとLAPACKが別のライブラリの場合は ``BLAS_LIBS=-lblas LAPACK_LIBS=-llapack`` のように両方を指定する.
 ライブラリのビルドディレクトリで ``make check`` を行うと, この例もビルドして実行される.
 
 出力は次のようになる.
@@ -325,7 +330,7 @@ Shifted block BiCG法を使えば, すべての右辺ベクトルについて1�
 カーネル多項式法による状態密度 (C)
 ----------------------------------
 
-``example/c/dos_kpm.c`` (同じディレクトリにインストールされる)は,
+``example/c/dos_kpm.c`` (``install_dir/share/komega/example/c/`` にインストールされる)は,
 ``komega_kpm_*`` のルーチン (:ref:`kpm`, :ref:`kpmalgorithm`)を使う例である.
 2000サイトの強束縛鎖について, 端のサイトでの局所状態密度
 
@@ -343,11 +348,16 @@ Shifted block BiCG法を使えば, すべての右辺ベクトルについて1�
 ビルドと実行
 ~~~~~~~~~~~~
 
+``install_dir`` はインストール先の絶対パスを表す.
+
 .. code-block:: bash
 
+   $ cp -r install_dir/share/komega/example/c work
+   $ cd work
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas run_kpm
 
-リンクするのは ``libkomega`` とBLASだけである.
+リンクするのは ``libkomega`` とBLASだけである
+(``BLAS_LIBS`` には使用する環境のBLASライブラリを指定する. この ``Makefile`` のデフォルトは ``-lblas``).
 ライブラリのビルドディレクトリで ``make check`` を行うと, この例もビルドして実行される.
 
 出力は次のようになる.
@@ -424,7 +434,8 @@ Shifted block BiCG法を使えば, すべての右辺ベクトルについて1�
 ``v2`` は返されたまま使うこと.
 ``idouble = 1`` は1回の積からモーメントを2つ得る指定であり,
 ブラとケットが同じベクトルなので可能である.
-引数が不正な場合, ``komega_kpm_init`` は ``status[0]`` に負の値を返す.
+失敗した場合(引数が不正, ``v2`` にNaNまたはInfがある, すでにモーメントの計算が進行中である),
+``komega_kpm_init`` は ``status[0]`` に負の値を返す(どの場合かは ``status[1]`` でわかる).
 
 ステップ3: モーメント
 ~~~~~~~~~~~~~~~~~~~~~
@@ -481,12 +492,13 @@ Jacksonカーネルでは状態密度は非負になり, 各固有値は,
 実軸から離れたところでは, グリーン関数のチェビシェフ級数は等比級数的に収束する.
 そのためカーネルは不要であり, この例では丸め誤差の精度で結果が得られている.
 区間の内側の実数のエネルギーに対しては ``komega_kpm_green`` は遅延グリーン関数の値を返し,
+モーメントが実数であれば(ブラとケットが同じベクトルであるこの例はそうである),
 その虚部は同じカーネルでの ``komega_kpm_dos`` の結果の :math:`-\pi` 倍である.
 
 Pythonから
 ~~~~~~~~~~
 
-``python/`` のテスト用ツール(次節を参照)による同じ手順.
+``python/`` のテスト用ツール(:ref:`tutorialpython` を参照)による同じ手順.
 
 .. code-block:: python
 
@@ -507,7 +519,7 @@ Pythonから
 時間発展 (C, クリロフ部分空間法)
 --------------------------------
 
-``example/c/evolve_chain.c`` (同じディレクトリにインストールされる)は,
+``example/c/evolve_chain.c`` (``install_dir/share/komega/example/c/`` にインストールされる)は,
 ``libkomega_expm`` のルーチン (:ref:`expm`, :ref:`expmalgorithm`)を使う例である.
 200サイトのエルミートな強束縛鎖の1つのサイトに粒子を置き,
 
@@ -521,13 +533,20 @@ Pythonから
 ビルドと実行
 ~~~~~~~~~~~~
 
-``libkomega_expm`` は ``libkomega_ss`` と同様にLAPACKを必要とする.
+``install_dir`` はインストール先の絶対パスを表す.
 
 .. code-block:: bash
 
-   $ cd install_dir/share/komega/example/c
-   $ make KOMEGA=install_dir BLAS_LIBS="-lblas" LAPACK_LIBS="-llapack" evolve_chain
-   $ make KOMEGA=install_dir run_expm
+   $ cp -r install_dir/share/komega/example/c work
+   $ cd work
+   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas LAPACK_LIBS= run_expm
+
+リンクの指定は ``-lkomega_expm -lkomega $(LAPACK_LIBS) $(BLAS_LIBS)`` である
+(``libkomega_expm`` は ``libkomega_ss`` と同様にLAPACKを必要とする).
+この ``Makefile`` のデフォルトは ``LAPACK_LIBS=-llapack`` であり,
+上の例で空にしているのはOpenBLASがLAPACKを含んでいるためである.
+BLASとLAPACKが別のライブラリの場合は ``BLAS_LIBS=-lblas LAPACK_LIBS=-llapack`` のように両方を指定する.
+ライブラリのビルドディレクトリで ``make check`` を行うと, この例もビルドして実行される.
 
 出力は次のようになる.
 
@@ -616,7 +635,14 @@ Pythonから
 ステップ5: ``mmax``, ``tol`` と時間刻みの選び方
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-これらのパラメーターはコンパイル時に変更できる(たとえば ``make CFLAGS="-O2 -DMMAX=10" ...``).
+これらのパラメーターはコンパイル時に変更できる
+(``make`` は ``CFLAGS`` の変更を検知しないので, ``clean`` が必要である).
+
+.. code-block:: bash
+
+   $ make clean
+   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas LAPACK_LIBS= CFLAGS="-O2 -DMMAX=10" run_expm
+
 実時間発展の部分(:math:`\Delta t = 2` で10ステップ, ``tol`` :math:`= 10^{-10}`)の行列ベクトル積の回数は次の通りである.
 
 .. list-table::
@@ -794,6 +820,8 @@ Step 4: 固有値
 大きな行列では, それよりずっと前に反復が収束する場合にのみこの方法は役に立つ.
 そうなるかどうかは, 行列と, 点と固有値との距離に依存する.
 
+.. _tutorialpython:
+
 Pythonからライブラリを試す
 --------------------------
 
@@ -828,6 +856,9 @@ Python 3とNumPy, および共有ライブラリ(``libkomega.so``)が必要で�
 ``ss_points`` / ``ss_eig`` は ``libkomega_ss.so`` (``KOMEGA_SS_LIB``)を必要とし,
 どちらもLAPACKを必要とする(``KOMEGA_LAPACK``; BLASライブラリがLAPACKを含まない場合).
 指定しなければ, これらのライブラリは ``libkomega.so`` と同じ場所で探される.
+
+``komega.kpm_moments``, ``komega.kpm_dos``, ``komega.kpm_green`` はカーネル多項式法のルーチン
+(:ref:`kpm`. ``libkomega.so`` に含まれる)を呼び出す. 例は :ref:`tutorialkpm` の最後にある.
 
 時間発展(:ref:`expm`)は ``komega.expm`` で使うことができる
 (``libkomega_expm.so`` とLAPACKが必要. ``KOMEGA_EXPM_LIB``, ``KOMEGA_LAPACK`` で指定できる).

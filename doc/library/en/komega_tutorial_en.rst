@@ -164,7 +164,7 @@ At the end, the program releases the restart data with ``komega_bicg_state_free(
 Eigenvalues inside a circle (C, Sakurai-Sugiura method)
 --------------------------------------------------------
 
-The example ``example/c/eigen_ss.c`` (installed to the same directory)
+The example ``example/c/eigen_ss.c`` (installed to ``install_dir/share/komega/example/c/``)
 uses the routines of ``libkomega_ss`` (:ref:`ss`, :ref:`ssalgorithm`).
 For a Hermitian tight-binding chain of 100 sites it finds the eigenvalues :math:`E_k`
 inside the circle :math:`|z - 0.5| < 0.2` and the weights of their eigenvectors at the site :math:`i_0`,
@@ -183,14 +183,19 @@ The eigenvectors themselves are not obtained.
 Building and running
 ~~~~~~~~~~~~~~~~~~~~
 
+``install_dir`` stands for the absolute path of the installation prefix.
+
 .. code-block:: bash
 
+   $ cp -r install_dir/share/komega/example/c work
+   $ cd work
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas LAPACK_LIBS= run_ss
 
 ``libkomega_ss`` needs LAPACK in addition to BLAS: the link line is
 ``-lkomega_ss -lkomega $(LAPACK_LIBS) $(BLAS_LIBS)``.
 The default of this ``Makefile`` is ``LAPACK_LIBS=-llapack``;
-it is empty above because OpenBLAS contains LAPACK.
+it is empty above only because OpenBLAS contains LAPACK.
+With separate libraries give both, e.g. ``BLAS_LIBS=-lblas LAPACK_LIBS=-llapack``.
 ``make check`` in the build directory of the library also builds and runs this example.
 
 The output is
@@ -326,7 +331,7 @@ see :ref:`tutorialblock`.
 Density of states by the kernel polynomial method (C)
 -----------------------------------------------------
 
-The example ``example/c/dos_kpm.c`` (installed to the same directory)
+The example ``example/c/dos_kpm.c`` (installed to ``install_dir/share/komega/example/c/``)
 uses the routines ``komega_kpm_*`` (:ref:`kpm`, :ref:`kpmalgorithm`).
 For a tight-binding chain of 2000 sites it computes the local density of states at the end site,
 
@@ -344,11 +349,16 @@ which sets the energy resolution over the whole spectrum.
 Building and running
 ~~~~~~~~~~~~~~~~~~~~
 
+``install_dir`` stands for the absolute path of the installation prefix.
+
 .. code-block:: bash
 
+   $ cp -r install_dir/share/komega/example/c work
+   $ cd work
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas run_kpm
 
-Only ``libkomega`` and BLAS are linked.
+Only ``libkomega`` and BLAS are linked (``BLAS_LIBS`` is the BLAS library of your system;
+the default of this ``Makefile`` is ``-lblas``).
 ``make check`` in the build directory of the library also builds and runs this example.
 
 The output is
@@ -424,7 +434,9 @@ and its overall scale cannot make the inner products of the library overflow or 
 Use ``v2`` as it is returned.
 ``idouble = 1`` asks for two moments from each product,
 which is possible because the bra and the ket are the same vector.
-``komega_kpm_init`` returns a negative ``status[0]`` for invalid arguments.
+``komega_kpm_init`` returns a negative ``status[0]`` when it fails
+(invalid arguments, NaN or Inf in ``v2``, or a computation of moments which is already in progress;
+``status[1]`` tells which).
 
 Step 3: the moments
 ~~~~~~~~~~~~~~~~~~~
@@ -482,12 +494,13 @@ Step 5: the Green's function
 Away from the real axis the Chebyshev series of the Green's function converges geometrically,
 so that no kernel is needed and the result is accurate to the rounding error here.
 For a real energy inside the interval ``komega_kpm_green`` returns the retarded value,
-whose imaginary part is :math:`-\pi` times the result of ``komega_kpm_dos`` with the same kernel.
+whose imaginary part is :math:`-\pi` times the result of ``komega_kpm_dos`` with the same kernel
+when the moments are real, as they are here (the bra and the ket are the same vector).
 
 From Python
 ~~~~~~~~~~~
 
-The same steps with the test tool in ``python/`` (see the next section):
+The same steps with the test tool in ``python/`` (see :ref:`tutorialpython`):
 
 .. code-block:: python
 
@@ -508,7 +521,7 @@ The same steps with the test tool in ``python/`` (see the next section):
 Time evolution (C, Krylov-subspace method)
 ------------------------------------------
 
-``example/c/evolve_chain.c`` (installed in the same directory) is an example of
+``example/c/evolve_chain.c`` (installed to ``install_dir/share/komega/example/c/``) is an example of
 the routines of ``libkomega_expm`` (:ref:`expm`, :ref:`expmalgorithm`).
 A particle is put on one site of a Hermitian tight-binding chain of 200 sites, and
 
@@ -523,13 +536,20 @@ The solvers of the previous sections are not used.
 Building and running
 ~~~~~~~~~~~~~~~~~~~~
 
-``libkomega_expm`` needs LAPACK, as ``libkomega_ss`` does.
+``install_dir`` stands for the absolute path of the installation prefix.
 
 .. code-block:: bash
 
-   $ cd install_dir/share/komega/example/c
-   $ make KOMEGA=install_dir BLAS_LIBS="-lblas" LAPACK_LIBS="-llapack" evolve_chain
-   $ make KOMEGA=install_dir run_expm
+   $ cp -r install_dir/share/komega/example/c work
+   $ cd work
+   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas LAPACK_LIBS= run_expm
+
+The link line is ``-lkomega_expm -lkomega $(LAPACK_LIBS) $(BLAS_LIBS)``
+(``libkomega_expm`` needs LAPACK as ``libkomega_ss`` does).
+The default of this ``Makefile`` is ``LAPACK_LIBS=-llapack``;
+it is empty above only because OpenBLAS contains LAPACK.
+With separate libraries give both, e.g. ``BLAS_LIBS=-lblas LAPACK_LIBS=-llapack``.
+``make check`` in the build directory of the library also builds and runs this example.
 
 The output is
 
@@ -617,7 +637,14 @@ or shift :math:`{\hat H}` by a constant.
 Step 5: choosing ``mmax``, ``tol`` and the time step
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The parameters can be changed when compiling, e.g. ``make CFLAGS="-O2 -DMMAX=10" ...``.
+The parameters can be changed when compiling
+(``make`` does not notice a change of ``CFLAGS``, hence the ``clean``):
+
+.. code-block:: bash
+
+   $ make clean
+   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas LAPACK_LIBS= CFLAGS="-O2 -DMMAX=10" run_expm
+
 The numbers of products for the real-time part (10 steps of :math:`\Delta t = 2`, ``tol`` :math:`= 10^{-10}`) are
 
 .. list-table::
@@ -795,6 +822,8 @@ when the whole space (120 dimensions, 60 iterations of 2 vectors) has been used.
 For a large matrix the method is useful only if the iteration converges long before that,
 which depends on the matrix and on the distance of the points from its eigenvalues.
 
+.. _tutorialpython:
+
 Trying the library from Python
 ------------------------------
 
@@ -829,6 +858,9 @@ The location of the libraries can be given by the environment variables
 ``ss_points`` / ``ss_eig`` need ``libkomega_ss.so`` (``KOMEGA_SS_LIB``);
 both need LAPACK (``KOMEGA_LAPACK``, when the BLAS library does not contain it).
 By default these libraries are looked for next to ``libkomega.so``.
+
+``komega.kpm_moments``, ``komega.kpm_dos`` and ``komega.kpm_green`` call the routines of
+the kernel polynomial method (:ref:`kpm`; they are in ``libkomega.so``); see the example at the end of :ref:`tutorialkpm`.
 
 The time evolution (:ref:`expm`) is available as ``komega.expm``
 (it needs ``libkomega_expm.so`` and LAPACK; ``KOMEGA_EXPM_LIB`` and ``KOMEGA_LAPACK``):

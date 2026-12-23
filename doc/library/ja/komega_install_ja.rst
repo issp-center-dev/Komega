@@ -43,7 +43,7 @@ Makefile等が作成される.
    $ make install
 
 とすると, ライブラリが ``install_dir/lib`` に, ミニアプリが ``install_dir/bin`` に置かれる.
-C/C++用のヘッダファイル (``komega.h``, ``komega_wrap.h``) とFortranのモジュールファイルは
+C/C++用のヘッダファイル (``komega.h``, ``komega_wrap.h``, ``komega_expm_wrap.h``) とFortranのモジュールファイルは
 ``install_dir/include`` に置かれる.
 また, ミニアプリのサンプル入力 (``app/sample`` 以下の ``denovo``, ``from_file``, ``chain_real``, ``chain_complex``) が
 ``install_dir/share/komega/sample`` に,

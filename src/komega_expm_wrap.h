@@ -131,7 +131,11 @@ static inline int komega_expm_any_(const komega_expm_problem *p, int flag) {
  *   coef : -i dt for the real-time evolution, -tau for the imaginary time.
  *   psi  : [ndim] (may be NULL if ndim = 0) in: the vector; out: the result, or with
  *          KOMEGA_EXPM_ITERMAX (and KOMEGA_EXPM_NO_STEP, ...) the vector at
- *          the part res->done of the interval. Unchanged with
+ *          the part res->done of the interval (with KOMEGA_EXPM_NO_STEP, ...,
+ *          KOMEGA_EXPM_LAPACK unless its norm overflows: it then contains
+ *          Inf). After KOMEGA_EXPM_ITERMAX, another call with
+ *          (1 - res->done) * coef continues (res->done can be 0 if itermax
+ *          is too small for one sub-step: increase it then). Unchanged with
  *          KOMEGA_EXPM_ERR_ARG and KOMEGA_EXPM_ERR_NOMEM.
  *   res  : what was done; may be NULL.
  *
@@ -139,6 +143,10 @@ static inline int komega_expm_any_(const komega_expm_problem *p, int flag) {
  * this together, with a non-NULL p and the same has_comm / comm; they get the
  * same code, also when an argument is invalid on one of them only, or when
  * mmax, itermax, tol or coef differ between them (KOMEGA_EXPM_ERR_ARG).
+ * For what only this wrapper sees on one process (a NULL matvec or psi, a
+ * failed allocation: KOMEGA_EXPM_ERR_ARG / KOMEGA_EXPM_ERR_NOMEM) this needs
+ * <mpi.h> to be included before this header; without it that process
+ * returns alone.
  */
 static inline int komega_expm_apply(const komega_expm_problem *p, double _Complex coef,
                                     double _Complex *psi, komega_expm_result *res) {

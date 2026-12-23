@@ -1388,7 +1388,8 @@ Parameters
 
       ``status(1)``: ``0`` for success, ``-1`` for a failure.
 
-      ``status(2)``: ``0`` for success, ``1`` if an argument is invalid,
+      ``status(2)``: ``0`` for success, ``1`` if an argument is invalid
+      or if ``nl``, ``nmom``, ``emin``, ``emax``, ``margin`` or ``idouble`` is not the same on all the processes,
       ``3`` if ``v2`` contains NaN or Inf,
       ``4`` if ``komega_kpm_init`` has been called already
       without ``komega_kpm_finalize`` (the computation in progress is not disturbed).
@@ -1404,6 +1405,9 @@ Parameters
 
       Optional argument. The MPI communicator over which the inner products are summed,
       as for the solvers (for C/C++: a pointer to the Fortran handle, or ``NULL`` for no MPI).
+      Only ``ndim`` and the local part of the vectors may differ between the processes:
+      ``nl``, ``nmom``, ``emin``, ``emax``, ``margin`` and ``idouble`` must be the same on all of them
+      (``status(2) = 1`` on all the processes otherwise), and so must the communicator, which cannot be checked.
 
 komega_kpm_update
 ~~~~~~~~~~~~~~~~~
@@ -1483,7 +1487,11 @@ Parameters
       (decided by each process for itself; see the note on the collective calls above).
 
       ``status(3)``: the number of the moments stored in ``mu`` so far.
-      They are valid also after a failure.
+      Also after a failure the first ``status(3)`` columns of ``mu`` have been written and are finite
+      (the other columns are not defined).
+      After ``status(2) = 2``, however, they must not be trusted:
+      the eigenvalue outside the interval can have spoiled them
+      before the norm exceeded that of :math:`{\boldsymbol r}` (see the remarks at the end of this section).
 
       In an MPI program the status is the same on all the processes
       if they call the routines in the same order.
@@ -1729,7 +1737,10 @@ everything is in the arrays ``basis``, ``rwork`` and ``iwork`` of the caller.
 There is no routine to finalize, an evolution can be abandoned at any time,
 several evolutions (with their own arrays) can be interleaved, also in different threads,
 and they can be used while one of the solvers is between ``*_init`` and ``*_finalize``.
-The caller must not modify ``v``, ``basis``, ``rwork`` and ``iwork`` between the calls.
+The caller must not modify ``basis``, ``rwork`` and ``iwork`` between the calls,
+and must compute the product from ``v`` exactly as it was returned
+(the library keeps its own copy of this vector and does not read ``v`` again:
+a modified ``v`` gives a wrong result without any error code).
 
 komega_expm_init
 ~~~~~~~~~~~~~~~~
@@ -1883,21 +1894,25 @@ Parameters
 
    .. code-block:: fortran
 
-      COMPLEX(8),INTENT(INOUT) :: v(ndim)
+      COMPLEX(8),INTENT(OUT) :: v(ndim)
    ..
 
-      On input the vector returned by the previous call (unmodified);
-      on output the next vector to be multiplied by :math:`{\hat H}`, if ``status(1) > 0``.
+      If ``status(1) > 0``, the next vector to be multiplied by :math:`{\hat H}`;
+      otherwise its contents are not meaningful.
+      It is not referenced on input: the routine does not preserve it,
+      and after the product has been computed the caller may use it freely.
+      Between receiving it and computing the product ``hv``, however, it must not be modified.
 
    .. code-block:: fortran
 
-      COMPLEX(8),INTENT(INOUT) :: psi(ndim)
+      COMPLEX(8),INTENT(OUT) :: psi(ndim)
    ..
 
-      The vector given to ``komega_expm_init``.
-      It is overwritten when a sub-step is completed and when the evolution stops;
+      It is not referenced on input (the state of the evolution is in ``basis`` and ``rwork``).
+      It is written when a sub-step is completed and when the evolution stops;
       while ``status(1) > 0`` its contents are not meaningful.
       After the stop see ``status(2)``.
+      It is not changed with ``status(2) = 2``.
 
    .. code-block:: fortran
 
@@ -1924,6 +1939,14 @@ Parameters
       - 1: ``itermax`` products were used. ``psi`` is
         :math:`\exp(s c {\hat H}) {\boldsymbol \psi}_0` with :math:`s =` ``est(1)`` :math:`< 1`.
         To continue, start a new evolution of ``psi`` with the coefficient ``(1 - est(1)) * coef``.
+        The estimates of the two parts add up:
+        with the tolerance ``tol - est(2)`` for the remainder their sum stays within the original ``tol``
+        (a sub-step covering the part :math:`f` of the interval is accepted with an estimate up to :math:`f` ``tol``,
+        so that ``est(2)`` :math:`\le` ``est(1) * tol`` here and the tolerance of the remainder
+        is at least ``(1 - est(1)) * tol``).
+        ``est(1)`` can be 0: ``itermax`` is then too small for the first sub-step,
+        ``psi`` is the initial vector, and a new call with the same ``itermax`` stops in the same way.
+        Increase ``itermax`` (a sub-step needs at most ``mmax`` products).
       - 2: Invalid argument, or the work arrays are not those of a running evolution
         (not initialized, already stopped, or damaged). Nothing is done.
         The purpose of this check is to catch wrong or stale arrays given by mistake.
@@ -1954,7 +1977,8 @@ Parameters
       - 4: The matrix is not Hermitian: its matrix elements in the Krylov basis deviate
         from a real symmetric tridiagonal matrix by more than :math:`10^{-8}` times the largest of them.
         A deviation below this is not detected; the anti-Hermitian part of such a matrix is ignored.
-      - 5: NaN or Inf appeared in ``hv``, or the norm of the result exceeds the largest real number.
+      - 5: NaN or Inf appeared in ``psi`` (``komega_expm_init``) or in ``hv``,
+        or the norm of the result exceeds the largest real number.
       - 6: The LAPACK routine failed.
 
       With 3 - 6, ``psi`` is the vector at the last completed sub-step,
@@ -1973,7 +1997,8 @@ Parameters
       ``est(2)``: the sum of the error estimates of the completed sub-steps,
       relative to the norm of the vector at each of them.
       With ``status(2) = 0`` it is not larger than ``tol``.
-      It is an estimate of the error of the Krylov projection, not a rigorous bound,
+      It is an estimate of the error of the Krylov projection, not a rigorous bound
+      (it is a bound, in exact arithmetic, only for a purely imaginary ``coef``; see :ref:`expmalgorithm`),
       and it does not contain rounding errors
       (which grow with the number of sub-steps, roughly as the machine epsilon times that number).
 
@@ -2026,6 +2051,13 @@ A process without elements (``p.ndim = 0``) may pass ``psi = NULL``;
 a NULL ``psi`` with ``p.ndim > 0``, as any other invalid argument on one process,
 gives ``KOMEGA_EXPM_ERR_ARG`` on all the processes.
 ``p`` itself must not be NULL, and ``has_comm`` / ``comm`` must be the same on all the processes.
+That all the processes receive the same code for what only one of them can see
+(a NULL ``matvec`` or ``psi``, a failed allocation) needs ``<mpi.h>`` to be included before ``komega_expm_wrap.h``,
+as ``komega_expm_set_comm`` does; without it these are returned by that process alone.
+With ``KOMEGA_EXPM_ITERMAX`` and ``KOMEGA_EXPM_NO_STEP``, ..., ``KOMEGA_EXPM_LAPACK``,
+``psi`` is the vector at the part ``res.done`` of the interval
+(for the latter group unless its norm overflows; see ``status(2)`` above);
+after ``KOMEGA_EXPM_ITERMAX`` call the function again with ``(1 - res.done) * coef`` to continue.
 ``res.done`` and ``res.error`` are ``est(1)`` and ``est(2)``;
 ``res.nprod`` and ``res.nstep`` are the numbers of the products and of the sub-steps.
 See :ref:`tutorialexpm` for a complete program.
