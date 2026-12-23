@@ -72,7 +72,7 @@ link with ``-lkomega_expm -lkomega`` followed by LAPACK and BLAS.
 
 The shifted block BiCG method (:ref:`block`) is likewise in its own library, ``libkomega_block``,
 which needs LAPACK: link with ``-lkomega_block -lkomega`` followed by LAPACK and BLAS
-(``-lkomega_block -lkomega_ss -lkomega`` when both are used).
+(``-lkomega_block -lkomega_ss -lkomega`` when it is used together with ``libkomega_ss``).
 
 .. _configoption:
 

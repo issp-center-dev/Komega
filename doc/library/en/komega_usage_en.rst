@@ -2074,7 +2074,7 @@ The procedure is that of the other solvers (reverse communication):
       CALL komega_bbicg_update(v12, v2, v14, v4, x, r_l, status)
       IF(status(1) < 0) EXIT
    END DO
-   CALL komega_bbicg_getresidual(res)
+   IF(status(2) < 2) CALL komega_bbicg_getresidual(res)   ! 0: converged, 1: itermax
    CALL komega_bbicg_finalize()
 
 The differences from ``komega_bicg_*`` are the following.
@@ -2213,7 +2213,9 @@ Parameters
    ..
 
       Optional argument. Communicator for MPI. Only for MPI / Hybrid parallelization.
-      For C compiler, just pass ``NULL`` to omit this argument.
+      In C/C++ it is a pointer to an ``int`` which holds the Fortran handle of the communicator,
+      i.e. the value of ``MPI_Comm_c2f`` (not a pointer to an ``MPI_Comm``);
+      pass ``NULL`` to omit this argument.
 
 komega_bbicg_update
 ~~~~~~~~~~~~~~~~~~~
@@ -2310,8 +2312,13 @@ Parameters
       ``3`` is not used.
       The decision is the same on all the processes of an MPI program.
 
-      ``status(3)``: the shift with the largest residual norm,
-      or the shift concerned when ``status(2)`` is ``2`` (``0`` if there is none).
+      ``status(3)``: the index of the shift with the largest residual norm
+      when ``status(2)`` is ``0``, ``1`` or ``6``.
+      When ``status(2)`` is ``2``, the shift whose :math:`u_k` is singular;
+      when it is ``5`` because :math:`u_k` of a shift is not finite, that shift.
+      ``0`` in the other cases (``4``, ``7``, the other cases of ``5``,
+      and the further calls after a failure).
+      The index counts from 1, also in C/C++ (the shift ``z[status[2] - 1]``).
 
 komega_bbicg_getresidual
 ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -2401,6 +2408,11 @@ Remarks
    With the thread-safe build this holds for each thread.
    The routines ``komega_kpm_*``, ``komega_expm_*`` and ``komega_ss_*`` are independent of this
    and can be used during a block calculation.
--  For a Hermitian :math:`{\hat H}` and real shifts the same routines can be used
-   (with ``v4`` :math:`=` ``v2`` both products are those of :math:`{\hat H}`);
-   there are no separate block CG and block COCG routines.
+-  There are no separate block CG and block COCG routines; these routines are used for all matrices,
+   and both ``v12`` and ``v14`` must be given in every iteration.
+   Only the routine which computes them can be shared.
+   For a Hermitian :math:`{\hat H}` (:math:`{\hat H}^\dagger = {\hat H}`), whatever the shifts are, real or complex,
+   ``v14`` is the product of :math:`{\hat H}` itself with ``v4``.
+   For a complex symmetric :math:`{\hat H}` (:math:`{\hat H}^T = {\hat H}`), :math:`{\hat H}^\dagger` is the complex conjugate
+   of :math:`{\hat H}`, not :math:`{\hat H}` itself:
+   ``v14`` is the complex conjugate of the product of :math:`{\hat H}` with the complex conjugate of ``v4``.

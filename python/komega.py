@@ -850,12 +850,18 @@ def solve_block(H, B, z, left=None, shadow=None, itermax=1000,
     left    : (ndim, nl) projection vectors ``u_a``; default: ``B`` itself.
     shadow  : shadow block (ndim, nrhs); default: ``B``.
     threshold : the iteration stops when the Frobenius norm of the residual
-              block, divided by that of ``B``, is below it at all shifts.
+              block, divided by that of ``B``, is not larger than it at
+              all shifts.
 
     Returns `BlockResult`: ``x[a, b, k] = u_a^dagger (z_k - H)^-1 B[:, b]``
     (the input ``g`` of `ss_eig` when the shifts are those of `ss_points`),
     ``status`` (3 integers, see `BLOCK_STATUS_MESSAGE` for ``status[1]``),
     the number of iterations, ``converged`` and the relative residual norms.
+    ``x`` has the layout of ``g`` only when ``nl == nrhs`` (as with
+    ``left=None``). ``residual`` is None when the initialization failed
+    (``iterations`` is then 0) and an array of NaN when the iteration ended
+    with ``status[1] >= 2``; ``status[2]`` is a shift index counted from 1
+    (0 if none).
 
     ``itermax`` must be an integer in 0..INT_MAX (0: no limit) and
     ``threshold`` a real number, ValueError otherwise; so are sizes which do

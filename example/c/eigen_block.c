@@ -90,13 +90,15 @@ int main(void) {
   /* [loop-end] */
 
   /* [finish] */
-  if (status[1] == 0) {
+  printf("1. G (2 x 2) at %d points on the circle: status %d, %d iterations",
+         NQ, status[1], -status[0]);
+  if (status[1] < 2) { /* 0 converged, 1 itermax; no residual after a failure */
     komega_bbicg_getresidual(residual);
     for (k = 0; k < NQ; k++) resmax = fmax(resmax, residual[k]);
+    printf(", max relative residual %.1e", resmax);
   }
+  printf("\n");
   komega_bbicg_finalize();
-  printf("1. G (2 x 2) at %d points on the circle: status %d, %d iterations, "
-         "max relative residual %.1e\n", NQ, status[1], -status[0], resmax);
   if (status[1] != 0) return 1;
   /* [finish-end] */
 

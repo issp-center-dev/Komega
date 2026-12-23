@@ -2071,7 +2071,7 @@ Fortranのモジュールは ``komega_bbicg``, C/C++用のプロトタイプは 
       CALL komega_bbicg_update(v12, v2, v14, v4, x, r_l, status)
       IF(status(1) < 0) EXIT
    END DO
-   CALL komega_bbicg_getresidual(res)
+   IF(status(2) < 2) CALL komega_bbicg_getresidual(res)   ! 0: 収束, 1: itermax
    CALL komega_bbicg_finalize()
 
 ``komega_bicg_*`` との違いは次の通りである.
@@ -2210,7 +2210,9 @@ komega_bbicg_init
    ..
 
       オプショナル引数. MPIのコミュニケーター. MPI/Hybrid並列のときのみ指定する.
-      Cコンパイラの場合, この引数を省略するには ``NULL`` を渡す.
+      C/C++では, コミュニケーターのFortranハンドル(``MPI_Comm_c2f`` の値)を入れた
+      ``int`` へのポインターを渡す(``MPI_Comm`` へのポインターではない).
+      この引数を省略するには ``NULL`` を渡す.
 
 komega_bbicg_update
 ~~~~~~~~~~~~~~~~~~~
@@ -2307,8 +2309,11 @@ komega_bbicg_update
       ``3`` は使われない.
       MPIプログラムでは, この判定はすべてのプロセスで同じになる.
 
-      ``status(3)``: 残差ノルムが最大のシフト.
-      失敗が特定のシフトに関するものであるとき(``status(2)`` が ``2`` のとき)はそのシフト(該当がなければ ``0``).
+      ``status(3)``: ``status(2)`` が ``0``, ``1``, ``6`` のときは残差ノルムが最大のシフトの番号.
+      ``status(2)`` が ``2`` のときは :math:`u_k` が特異であるシフト,
+      あるシフトの :math:`u_k` が有限でないために ``5`` となったときはそのシフト.
+      それ以外(``4``, ``7``, その他の ``5``, および失敗の後の呼び出し)では ``0``.
+      番号はC/C++でも1から数える(シフト ``z[status[2] - 1]``).
 
 komega_bbicg_getresidual
 ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -2395,6 +2400,11 @@ komega_bbicg_finalize
    スレッドセーフ版ではこれはスレッドごとに成り立つ.
    ``komega_kpm_*``, ``komega_expm_*``, ``komega_ss_*`` はこれとは独立であり,
    ブロック計算の実行中にも使うことができる.
--  :math:`{\hat H}` がエルミートでシフトが実数の場合にも同じルーチンを使える
-   (``v4`` :math:`=` ``v2`` とすれば, 2つの積はどちらも :math:`{\hat H}` の積である).
-   ブロックCG, ブロックCOCGのルーチンは別には用意していない.
+-  ブロックCG, ブロックCOCGのルーチンは別には用意していない. どの行列にもこのルーチンを使い,
+   ``v12`` と ``v14`` の両方を毎回与える必要がある.
+   共通にできるのはそれらを計算するルーチンだけである.
+   :math:`{\hat H}` がエルミート(:math:`{\hat H}^\dagger = {\hat H}`)であれば, シフトが実数でも複素数でも,
+   ``v14`` は :math:`{\hat H}` そのものと ``v4`` の積である.
+   :math:`{\hat H}` が複素対称(:math:`{\hat H}^T = {\hat H}`)の場合, :math:`{\hat H}^\dagger` は :math:`{\hat H}` の複素共役であって
+   :math:`{\hat H}` そのものではない.
+   ``v14`` は, ``v4`` の複素共役と :math:`{\hat H}` の積の複素共役である.

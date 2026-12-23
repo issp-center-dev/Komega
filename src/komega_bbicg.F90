@@ -609,8 +609,10 @@ END SUBROUTINE komega_bbicg_zero
 !!   5 NaN or Inf,
 !!   6 a block became linearly dependent before convergence,
 !!   7 the solver is not initialized.
-!! status(3): the shift with the largest residual, or the shift concerned
-!!   with a failure (0 if none).
+!! status(3): with status(2) = 0, 1 or 6 the shift with the largest
+!!   residual; with 2 the shift whose u_k is singular; with 5 the shift whose
+!!   u_k is not finite, if that is the reason; 0 otherwise (4, 7, the other
+!!   cases of 5, further calls after a failure).
 !!
 !! With the codes 2, 4, 7, and with 5 when it is detected before the update
 !! of the solution, x, v2 and v4 are not changed (v12 and v14 can be).

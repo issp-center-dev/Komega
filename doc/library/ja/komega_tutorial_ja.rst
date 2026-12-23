@@ -669,7 +669,7 @@ Fortranから使う場合や, ラッパーを使わずにMPIでベクトルを�
 ブロックソルバーによる縮退した固有値 (C)
 ----------------------------------------
 
-``example/c/eigen_block.c`` (同じディレクトリにインストールされる)は,
+``example/c/eigen_block.c`` (``install_dir/share/komega/example/c/`` にインストールされる)は,
 120サイトのリングの2つのサイト :math:`i_0`, :math:`i_1` についての :math:`2 \times 2` 行列
 
 .. math::
@@ -689,10 +689,14 @@ Fortranから使う場合や, ラッパーを使わずにMPIでベクトルを�
 
 .. code-block:: bash
 
+   $ cd install_dir/share/komega/example/c/
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas LAPACK_LIBS= run_block
 
 リンクの指定は ``-lkomega_block -lkomega_ss -lkomega $(LAPACK_LIBS) $(BLAS_LIBS)`` である
 (``libkomega_block`` は ``libkomega_ss`` と同様にLAPACKを必要とする).
+この ``Makefile`` のデフォルトは ``LAPACK_LIBS=-llapack`` であり,
+上の例で空にしているのはOpenBLASがLAPACKを含んでいるためである.
+BLASとLAPACKが別のライブラリの場合は ``BLAS_LIBS=-lblas LAPACK_LIBS=-llapack`` のように両方を指定する.
 ライブラリのビルドディレクトリでの ``make check`` でも, この例がビルド・実行される.
 
 出力は次のようになる.
@@ -767,6 +771,8 @@ Step 3: ループ
 ``6`` は収束前にブロックが線形従属になったことを表し,
 このソルバーでは扱えない(デフレーションを行わないため). :ref:`block` の注意を参照.
 ``komega_bbicg_getresidual`` は各シフトでの相対残差ノルムを返す.
+この値が意味を持つのは ``0`` と ``1`` (``itermax`` に到達)の後だけなので,
+``2`` 以上のコードの後ではプログラムはこれを呼ばず, 残差も出力しない.
 
 Step 4: 固有値
 ~~~~~~~~~~~~~~
@@ -814,6 +820,10 @@ Python 3とNumPy, および共有ライブラリ(``libkomega.so``)が必要で�
 ``komega.ss_points`` / ``komega.ss_eig`` は櫻井・杉浦法のルーチンを呼び出す.
 ライブラリの場所は環境変数
 ``KOMEGA_LIB`` (``libkomega.so``)および ``KOMEGA_BLAS`` で指定できる.
+``solve_block`` は ``libkomega_block.so`` (``KOMEGA_BLOCK_LIB``)を,
+``ss_points`` / ``ss_eig`` は ``libkomega_ss.so`` (``KOMEGA_SS_LIB``)を必要とし,
+どちらもLAPACKを必要とする(``KOMEGA_LAPACK``; BLASライブラリがLAPACKを含まない場合).
+指定しなければ, これらのライブラリは ``libkomega.so`` と同じ場所で探される.
 
 時間発展(:ref:`expm`)は ``komega.expm`` で使うことができる
 (``libkomega_expm.so`` とLAPACKが必要. ``KOMEGA_EXPM_LIB``, ``KOMEGA_LAPACK`` で指定できる).

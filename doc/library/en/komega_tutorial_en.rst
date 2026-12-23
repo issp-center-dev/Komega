@@ -668,7 +668,7 @@ call ``komega_expm_init`` and ``komega_expm_update`` directly (:ref:`expm`).
 Degenerate eigenvalues with the block solver (C)
 ------------------------------------------------
 
-The example ``example/c/eigen_block.c`` (installed to the same directory)
+The example ``example/c/eigen_block.c`` (installed to ``install_dir/share/komega/example/c/``)
 computes the :math:`2 \times 2` matrix
 
 .. math::
@@ -688,10 +688,14 @@ Building and running
 
 .. code-block:: bash
 
+   $ cd install_dir/share/komega/example/c/
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas LAPACK_LIBS= run_block
 
 The link line is ``-lkomega_block -lkomega_ss -lkomega $(LAPACK_LIBS) $(BLAS_LIBS)``
 (``libkomega_block`` needs LAPACK as ``libkomega_ss`` does).
+The default of this ``Makefile`` is ``LAPACK_LIBS=-llapack``;
+it is empty above only because OpenBLAS contains LAPACK.
+With separate libraries give both, e.g. ``BLAS_LIBS=-lblas LAPACK_LIBS=-llapack``.
 ``make check`` in the build directory of the library also builds and runs this example.
 
 The output is
@@ -766,7 +770,9 @@ The iteration ends when ``status[0]`` is negative.
 ``status[1]`` must be tested: ``0`` means convergence.
 ``6`` means that the block became linearly dependent before convergence,
 which this solver cannot handle (no deflation); see the remarks in :ref:`block`.
-``komega_bbicg_getresidual`` returns the relative residual norm at each shift.
+``komega_bbicg_getresidual`` returns the relative residual norm at each shift;
+it is meaningful after ``0`` and ``1`` (``itermax`` reached) only, so that the program
+does not call it, and prints no residual, after a code ``2`` or larger.
 
 Step 4: the eigenvalues
 ~~~~~~~~~~~~~~~~~~~~~~~
@@ -815,6 +821,10 @@ The first argument selects the method: ``"cg_r"``, ``"cg_c"``, ``"cocg"`` or ``"
 and ``komega.ss_points`` / ``komega.ss_eig`` the routines of the Sakurai-Sugiura method.
 The location of the libraries can be given by the environment variables
 ``KOMEGA_LIB`` (``libkomega.so``) and ``KOMEGA_BLAS``.
+``solve_block`` needs ``libkomega_block.so`` (``KOMEGA_BLOCK_LIB``) and
+``ss_points`` / ``ss_eig`` need ``libkomega_ss.so`` (``KOMEGA_SS_LIB``);
+both need LAPACK (``KOMEGA_LAPACK``, when the BLAS library does not contain it).
+By default these libraries are looked for next to ``libkomega.so``.
 
 The time evolution (:ref:`expm`) is available as ``komega.expm``
 (it needs ``libkomega_expm.so`` and LAPACK; ``KOMEGA_EXPM_LIB`` and ``KOMEGA_LAPACK``):

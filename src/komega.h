@@ -325,8 +325,12 @@ void komega_expm_update(double _Complex *hv, double _Complex *v, double _Complex
 /* Shifted block BiCG method: (z[k] - H) X_k = B for a block B of nrhs
  * right-hand sides at all the shifts, with one block Krylov subspace.
  * These routines are in libkomega_block (link it in addition to libkomega;
- * it needs LAPACK). As for the other solvers, only one solve can be active
- * at a time, of any solver of the library.
+ * it needs LAPACK). Only one solve of the shifted solvers (komega_cg_r,
+ * komega_cg_c, komega_cocg, komega_bicg and this one) can be active at a
+ * time: komega_bbicg_init returns status 7 while one of them is active, and
+ * the *_init of the other four stops the program during a block solve.
+ * komega_kpm_*, komega_expm_* and komega_ss_* are independent of this and
+ * can be used during a block solve.
  *
  * The arrays are stored column by column: v[i + ndim*b] is the component i
  * of the vector b of a block, x[a + nl*(b + nrhs*k)] =
@@ -350,6 +354,7 @@ void komega_expm_update(double _Complex *hv, double _Complex *v, double _Complex
  *     another process, or when nrhs, nl, nz, itermax, threshold or z differ
  *     between the processes. Nothing stays allocated when it is not 0, and
  *     with 7 x, v2 and v4 are not touched.
+ *   status[2] : 0.
  *   ndim (the local dimension with MPI) can be 0; v2, v4, v12 and v14 are
  *   then not referenced.
  * komega_bbicg_update: one iteration. On input v2 = V_k and v4 = W_k (as
@@ -363,13 +368,20 @@ void komega_expm_update(double _Complex *hv, double _Complex *v, double _Complex
  *     singular, 5 NaN or Inf, 6 a block became linearly dependent, at the
  *     level of the rounding errors, before convergence (there is no
  *     deflation), 7 not initialized;
- *   status[2] : the shift with the largest residual, or the shift concerned
- *     by a failure (from 1; 0 if none).
+ *   status[2] : with status[1] = 0, 1 or 6 the shift with the largest
+ *     residual; with 2 the shift whose block is singular; with 5 the shift
+ *     whose block is not finite, if that is the reason; 0 otherwise (4, 7,
+ *     the other cases of 5, further calls after a failure). It counts from
+ *     1: the shift z[status[2] - 1].
  *   With the codes 2, 4 and 7, and with 5 when it is found before the
  *   solution is updated, x, v2 and v4 are not changed. After a code >= 2
  *   every further call returns the same code.
+ *   status[1] = 0 is decided from the residual of the recurrences; the true
+ *   residual can be larger because of rounding errors.
  * komega_bbicg_getresidual: res[k] = Frobenius norm of B - (z[k] - H) X_k
- *   divided by that of B.
+ *   divided by that of B, as given by the recurrences after the last
+ *   iteration (the quantity compared with threshold; not a computed true
+ *   residual). Not to be used after status[1] >= 2.
  * komega_bbicg_finalize: releases the solver (can be called in any state).
  */
 void komega_bbicg_init(int *ndim, int *nrhs, int *nl, int *nz, double _Complex *x,

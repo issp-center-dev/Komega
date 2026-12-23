@@ -125,6 +125,10 @@ ss = komega.ss_eig(out.x, center, radius, 8)        # out.x: (nl, nrhs, nz)
 ```
 
 `out.x[a, b, k] = u_a^† (z_k - H)^{-1} B[:, b]` with `u = left` (default `B`).
+It can be given to `ss_eig` only when `nl == nrhs`, as with the default `left`.
+`out.residual` is `None` when the initialization failed and an array of NaN
+when the iteration ended with `out.status[1] >= 2`; `out.status[2]` is a
+shift index counted from 1 (0 if none).
 With `nrhs` right-hand sides an eigenvalue of multiplicity up to `nrhs` is
 returned that many times by `ss_eig`. `out.status[1]` is 0 when converged;
 6 means that the block became linearly dependent (the solver has no
