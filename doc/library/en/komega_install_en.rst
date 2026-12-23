@@ -45,7 +45,7 @@ Then please type
    $ make install
 
 to store libraries and the sample program to ``install_dir/lib`` and ``install_dir/bin``, respectively.
-The header files for C/C++ (``komega.h``, ``komega_wrap.h``) and the Fortran module files
+The header files for C/C++ (``komega.h``, ``komega_wrap.h``, ``komega_expm_wrap.h``) and the Fortran module files
 are stored in ``install_dir/include``.
 The sample inputs of the sample program (the directories in ``app/sample``: ``denovo``, ``from_file``, ``chain_real`` and ``chain_complex``)
 are stored to ``install_dir/share/komega/sample``,

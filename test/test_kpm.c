@@ -300,6 +300,30 @@ static void test_failures(void) {
   BAD_INIT("doubling with nl = 2", ndim, 2, 8, 1.0, 2.0, 0.01, 1);
   BAD_INIT("doubling with an odd nmom", ndim, 1, 7, 1.0, 2.0, 0.01, 1);
   BAD_INIT("ndim < 0 on one process", (myrank == nproc - 1) ? -1 : ndim, 1, 8, 1.0, 2.0, 0.01, 0);
+  /* Arguments which are valid on each process but not the same on all of
+   * them: with another nmom or idouble the processes would do different
+   * numbers of reductions (and wait for each other), with another interval
+   * they would compute moments of different matrices. Only ndim is local. */
+  if (nproc > 1) {
+    int last = (myrank == nproc - 1);
+    BAD_INIT("nl differs between the processes", ndim, last ? 2 : 1, 8, 1.0, 2.0, 0.01, 0);
+    BAD_INIT("nmom differs between the processes", ndim, 1, last ? 10 : 8, 1.0, 2.0, 0.01, 0);
+    BAD_INIT("emin differs between the processes", ndim, 1, 8, last ? 0.5 : 1.0, 2.0, 0.01, 0);
+    BAD_INIT("emax differs between the processes", ndim, 1, 8, 1.0, last ? 2.5 : 2.0, 0.01, 0);
+    BAD_INIT("margin differs between the processes", ndim, 1, 8, 1.0, 2.0, last ? 0.02 : 0.01, 0);
+    BAD_INIT("idouble differs between the processes", ndim, 1, 8, 1.0, 2.0, 0.01, last ? 1 : 0);
+    /* not a number on one process only: it must not reach the reduction of
+     * the values (a maximum with NaN is not defined) */
+    BAD_INIT("emin = NaN on one process", ndim, 1, 8, last ? NAN : 1.0, 2.0, 0.01, 0);
+    BAD_INIT("emin = +Inf on one process", ndim, 1, 8, last ? HUGE_VAL : 1.0, 2.0, 0.01, 0);
+    BAD_INIT("emin = -Inf on one process", ndim, 1, 8, last ? -HUGE_VAL : 1.0, 2.0, 0.01, 0);
+    BAD_INIT("emax = NaN on one process", ndim, 1, 8, 1.0, last ? NAN : 2.0, 0.01, 0);
+    BAD_INIT("emax = +Inf on one process", ndim, 1, 8, 1.0, last ? HUGE_VAL : 2.0, 0.01, 0);
+    BAD_INIT("emax = -Inf on one process", ndim, 1, 8, 1.0, last ? -HUGE_VAL : 2.0, 0.01, 0);
+    BAD_INIT("margin = NaN on one process", ndim, 1, 8, 1.0, 2.0, last ? NAN : 0.01, 0);
+    BAD_INIT("margin = +Inf on one process", ndim, 1, 8, 1.0, 2.0, last ? HUGE_VAL : 0.01, 0);
+    BAD_INIT("margin = -Inf on one process", ndim, 1, 8, 1.0, 2.0, last ? -HUGE_VAL : 0.01, 0);
+  }
 #undef BAD_INIT
 
   /* the whole range of double as the interval is accepted */

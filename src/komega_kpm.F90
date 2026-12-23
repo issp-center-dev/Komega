@@ -435,7 +435,10 @@ END SUBROUTINE komega_kpm_set_failure
 !!      Nothing is guaranteed about the products H v2 of the caller.
 !!      v2 is not changed if the routine fails.
 !! status(1): 0, or -1 if it failed.
-!! status(2): 0 success, 1 invalid argument (on any of the processes),
+!! status(2): 0 success, 1 invalid argument (on any of the processes; also
+!!              nl, nmom, emin, emax, margin or idouble which are not the
+!!              same on all the processes: only ndim and the local part of
+!!              v2 may differ),
 !!            3 NaN or Inf in v2 (on any of the processes),
 !!            4 called twice without komega_kpm_finalize (on any of the
 !!              processes; the computation in progress is not disturbed).
@@ -449,8 +452,9 @@ SUBROUTINE komega_kpm_init(ndim0, nl0, nmom0, emin, emax, margin, idouble, &
 &                          v2, status, comm0) BIND(C)
   !
   USE ISO_C_BINDING
-  USE komega_math, ONLY : komega_all_comm, komega_zabsmax_comm, &
-  &                       komega_zabsmin_comm, komega_isfinite
+  USE komega_math, ONLY : komega_all_comm, komega_dmax_comm, &
+  &                       komega_zabsmax_comm, komega_zabsmin_comm, &
+  &                       komega_isfinite
   !
   IMPLICIT NONE
   !
@@ -462,7 +466,7 @@ SUBROUTINE komega_kpm_init(ndim0, nl0, nmom0, emin, emax, margin, idouble, &
   !
   LOGICAL :: lvalid, lfree, lmpi0
   INTEGER :: comm1, ii, iexp, icap
-  REAL(8) :: a, b, rmax, rmin
+  REAL(8) :: a, b, rmax, rmin, agree(13)
   !
   status(1:3) = 0
   !
@@ -500,9 +504,27 @@ SUBROUTINE komega_kpm_init(ndim0, nl0, nmom0, emin, emax, margin, idouble, &
      IF(nl0 /= 1 .OR. MOD(nmom0, 2) /= 0) lvalid = .FALSE.
   END IF
   !
-  ! ndim can differ between the processes: they must agree on the failure
+  ! ndim can differ between the processes: they must agree on the failure.
+  ! The other arguments must be the same on all the processes (nmom and
+  ! idouble decide the number of the reductions, the interval the result):
+  ! the same reduction (maximum) gives, with the negative values, the largest
+  ! and the smallest value of each of them. (A process with an invalid
+  ! argument, which can be NaN, sends only the flag.)
   !
-  lvalid = komega_all_comm(lvalid, lmpi0, comm1)
+  agree(1:13) = 0d0
+  IF(lvalid) THEN
+     agree(2) = DBLE(nl0)
+     agree(3) = DBLE(nmom0)
+     agree(4) = DBLE(idouble)
+     agree(5) = emin
+     agree(6) = emax
+     agree(7) = margin
+     agree(8:13) = - agree(2:7)
+  ELSE
+     agree(1) = 1d0
+  END IF
+  CALL komega_dmax_comm(13, agree, lmpi0, comm1)
+  lvalid = agree(1) == 0d0 .AND. ALL(agree(2:7) == - agree(8:13))
   IF(.NOT. lvalid) THEN
      status(1) = -1
      status(2) = 1
@@ -586,8 +608,10 @@ END SUBROUTINE komega_kpm_init
 !!            4 called before komega_kpm_init or after the end. This is
 !!              decided by each process for itself, without a reduction: the
 !!              processes must call the routines in the same order.
-!! status(3): number of the moments stored in mu so far (they are valid
-!!            also after a failure).
+!! status(3): number of the moments stored in mu so far. Also after a
+!!            failure these have been written and are finite; but after
+!!            status(2) = 2 they must not be trusted (the eigenvalue outside
+!!            the interval can have spoiled them before it was noticed).
 !!
 SUBROUTINE komega_kpm_update(v12, v2, v_l, mu, status) BIND(C)
   !

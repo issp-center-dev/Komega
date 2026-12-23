@@ -394,7 +394,9 @@ In the program each new vector :math:`{\hat H} {\boldsymbol v}_j` is orthogonali
 basis vectors (modified Gram-Schmidt method; repeated when most of the vector is removed),
 so that the basis stays orthonormal to rounding accuracy; this is the reason for the ``mmax`` stored vectors.
 The elements of :math:`V_j^\dagger {\hat H} {\boldsymbol v}_j` which vanish for a Hermitian matrix
-(those above the tridiagonal and the imaginary part of the diagonal one) are used as the test of Hermiticity.
+(those above the tridiagonal and the imaginary part of the diagonal one),
+and the difference between the element next to the diagonal and :math:`\beta_{j-1}`, with which it coincides
+for a Hermitian matrix, are used as the test of Hermiticity.
 
 **Error estimate.** The error of the approximation above is exactly
 
@@ -450,7 +452,10 @@ After each product the estimate for the whole remainder, :math:`\varepsilon_j(\r
    :math:`\varepsilon_j(s \rho c) \le \epsilon \rho s` is searched by reducing :math:`s` from 1
    (by the factor :math:`0.9 [\epsilon \rho s / \varepsilon_j]^{1/(j-1)}`, limited to the range from 0.1 to 0.9),
    the vector is advanced by :math:`s \rho c`, and a new Krylov subspace is started from it.
-   The same is done with the available dimension when ``itermax`` products have been used.
+   The same is done with the available dimension when ``itermax`` products have been used,
+   if that dimension is at least two: with :math:`j = 1` the estimate and the allowance are both
+   proportional to :math:`s`, so that a shorter sub-step does not help,
+   and the routine stops at the end of the previous sub-step (``status(2) = 1``; ``est(1)`` is 0 if there is none).
 
 The allowance of a sub-step is proportional to its length, so that the sum of the estimates
 (``est(2)``) does not exceed :math:`\epsilon`.

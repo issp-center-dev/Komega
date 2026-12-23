@@ -68,7 +68,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
    (以後各自のディレクトリ名で読み替えること).
  * `install_dir`で指定したディレクトリに以下のものが作られる.
    * `install_dir/lib/`内: 共有および静的ライブラリ
-   * `install_dir/include/`内: C/C++用ヘッダーファイル(`komega.h`, `komega_wrap.h`)とFortranのモジュールファイル
+   * `install_dir/include/`内: C/C++用ヘッダーファイル(`komega.h`, `komega_wrap.h`, `komega_expm_wrap.h`)とFortranのモジュールファイル
    * `install_dir/bin/ShiftK.out`: ミニアプリ
    * `install_dir/share/komega/sample/`: ミニアプリのサンプル入力(`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`)
    * `install_dir/share/komega/example/`: ライブラリを使うプログラムの例

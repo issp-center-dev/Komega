@@ -512,7 +512,7 @@ KPM_KERNELS = {"none": 0, "jackson": 1, "lorentz": 2}
 KPM_STATUS_MESSAGE = {
     1: "invalid argument",
     2: "an eigenvalue of H is outside [emin, emax] (or H is not Hermitian)",
-    3: "NaN or Inf appeared (in the vectors or in a moment)",
+    3: "NaN or Inf appeared (in the input, in a moment or in the result)",
     4: "wrong order of the calls (another set of moments is being computed)",
 }
 
@@ -625,16 +625,27 @@ def _kpm_reconstruct(fname, mu, emin, emax, x, xtype, kernel, kparam, margin, li
 def kpm_dos(mu, emin, emax, e, kernel="jackson", kparam=4.0, margin=0.01, lib=None):
     """Spectral function ``<l_a| delta(e - H) |b>`` from the moments.
 
-    mu     : result of `kpm_moments` ((nl, nmom) or (nmom,)); emin, emax and
-             margin must be those given to it.
+    The energy scale is ``a = (emax - emin) (1 + margin) / 2``; the scaled
+    interval is ``(c - a, c + a)`` with ``c = (emax + emin) / 2``.
+
+    mu     : result of `kpm_moments` ((nl, nmom) or (nmom,)).
+    emin, emax, margin : must be those given to `kpm_moments` (the default
+             of ``margin`` is the same, 0.01).
     e      : real energies. The result is 0 outside the scaled interval.
-    kernel : name or number: "jackson" = 1 (non-negative, nearly Gaussian peaks of the width
-             ``pi (emax - emin) / (2 nmom)`` at the center), "lorentz"
-             = 2 (Lorentzian peaks; ``kparam`` = lambda, width
-             ``lambda a / nmom``) or "none" = 0 (truncated series, oscillating).
+    kernel : name or number: "jackson" = 1 (non-negative, nearly Gaussian
+             peaks of the standard deviation ``pi a / nmom`` at the center
+             of the interval), "lorentz" = 2 (nearly Lorentzian peaks of the
+             half width at half maximum ``kparam a / nmom`` at the center;
+             ``kparam`` = lambda > 0) or "none" = 0 (truncated series,
+             oscillating). Both widths shrink towards the ends of the
+             interval, as ``sqrt(1 - x**2)`` with ``x = (e - c) / a``.
+    kparam : lambda of the Lorentz kernel; ignored by the other kernels.
 
     Returns a complex array (nl, ne), or (ne,) for a 1-d ``mu``; it is real
-    for l = b.
+    for l = b. Raises ValueError for invalid arguments (an unknown kernel,
+    emin >= emax, margin < 0, a non-positive or non-finite ``kparam`` with
+    the Lorentz kernel, a ``mu`` of another shape), for NaN or Inf in
+    ``mu`` or ``e``, and when a result overflows.
     """
     return _kpm_reconstruct("komega_kpm_dos", mu, emin, emax, e, np.float64,
                             kernel, kparam, margin, lib)[0]
@@ -643,14 +654,20 @@ def kpm_dos(mu, emin, emax, e, kernel="jackson", kparam=4.0, margin=0.01, lib=No
 def kpm_green(mu, emin, emax, z, kernel="none", kparam=4.0, margin=0.01, lib=None):
     """Green's function ``<l_a| (z - H)^-1 |b>`` from the moments.
 
+    mu : result of `kpm_moments` ((nl, nmom) or (nmom,)).
+    emin, emax, margin : must be those given to `kpm_moments` (the default
+        of ``margin`` is the same, 0.01); see `kpm_dos` for the scaled
+        interval.
     z : complex. Away from [emin, emax] the series converges without a
         kernel. For a real z inside the scaled interval the retarded value
         (z + i0) is returned, and a kernel is needed as for `kpm_dos`.
         For a complex z the branch follows the sign of Im z, however small.
-        At the two ends of the scaled interval the formula is singular:
-        ValueError is raised if z contains one of them.
+    kernel, kparam : as for `kpm_dos`; the default is no kernel.
 
-    Returns a complex array (nl, nz), or (nz,) for a 1-d ``mu``.
+    Returns a complex array (nl, nz), or (nz,) for a 1-d ``mu``. Raises
+    ValueError in the cases of `kpm_dos` (with ``z`` for ``e``), and if z
+    contains one of the two ends of the scaled interval, where the formula
+    is singular.
     """
     out, status = _kpm_reconstruct("komega_kpm_green", mu, emin, emax, z,
                                    np.complex128, kernel, kparam, margin, lib)
@@ -723,10 +740,13 @@ def expm(H, psi, coef, tol=1e-10, mmax=30, itermax=10000, lib=None):
     itermax : largest number of products ``H v``.
 
     Returns `ExpmResult`: ``psi`` (the result; with ``status`` 1 and 3 - 6
-    the vector at the part ``done`` of the interval), ``status`` (see
-    `EXPM_STATUS_MESSAGE`), ``finished`` (status == 0), ``done`` (part of the
-    interval covered), ``error`` (sum of the error estimates of the
-    sub-steps), ``nprod`` (products used) and ``nstep`` (sub-steps).
+    the vector at the part ``done`` of the interval, with 3 - 6 unless its
+    norm overflows), ``status`` (see `EXPM_STATUS_MESSAGE`), ``finished``
+    (status == 0), ``done`` (part of the interval covered), ``error`` (sum
+    of the error estimates of the sub-steps), ``nprod`` (products used) and
+    ``nstep`` (sub-steps). After status 1 (``itermax`` products used),
+    ``expm(H, res.psi, (1 - res.done) * coef, ...)`` continues; if
+    ``res.done`` is 0, ``itermax`` is too small for one sub-step.
     Invalid arguments raise ValueError.
     """
     lib = lib or _expm or load_expm()

@@ -66,7 +66,7 @@ The simplest procedure is as follows:
    the library will be stored.
  * The following objects are generated in the directory specified by `install_dir`.
    * In `install_dir/lib/`: Static and shared libraries.
-   * In `install_dir/include/`: Header files for C/C++ (`komega.h`, `komega_wrap.h`) and Fortran module files.
+   * In `install_dir/include/`: Header files for C/C++ (`komega.h`, `komega_wrap.h`, `komega_expm_wrap.h`) and Fortran module files.
    * `install_dir/bin/ShiftK.out`: Sample program
    * In `install_dir/share/komega/sample/`: Sample inputs for the sample program (`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`)
    * In `install_dir/share/komega/example/`: The example program using the library

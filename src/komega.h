@@ -206,12 +206,16 @@ void komega_ss_eig(int *nq, int *nl, double _Complex *center, double *radius,
  * the squared norm then overflows komega_kpm_update returns status 3.
  * Nothing is guaranteed about the caller's products H v2 and v_l.
  * In an MPI program the three routines are collective: all the processes
- * must call them in the same order.
+ * must call them in the same order. Only ndim and the local part of the
+ * vectors may differ between the processes: nl, nmom, emin, emax, margin and
+ * idouble must be the same on all of them (status 1 on all otherwise).
  *
  * status[3] of komega_kpm_init and komega_kpm_update:
  *   status[0]: number of the calls of komega_kpm_update; negative when the
  *              caller must stop (the end, or a failure). -1 if init failed.
- *   status[1]: 0 success, 1 invalid argument (init; on any process),
+ *   status[1]: 0 success, 1 invalid argument (init; on any process, or
+ *                nl, nmom, emin, emax, margin, idouble which differ between
+ *                the processes),
  *              2 the norm of the Chebyshev vector exceeds that of r: an
  *                eigenvalue of H is outside [emin, emax] (or H is not
  *                Hermitian),
@@ -220,8 +224,10 @@ void komega_ss_eig(int *nq, int *nl, double _Complex *center, double *radius,
  *              4 wrong order of the calls (init twice, on any process;
  *                update without init or after the end, decided by each
  *                process for itself).
- *   status[2]: number of the moments stored in mu so far (valid also after a
- *              failure).
+ *   status[2]: number of the moments stored in mu so far. Also after a
+ *              failure these have been written and are finite; but after
+ *              status[1] = 2 they must not be trusted (the eigenvalue outside
+ *              the interval can have spoiled them before it was noticed).
  *
  * komega_kpm_dos and komega_kpm_green keep no state and do not communicate;
  * emin, emax and margin must be those of komega_kpm_init.
@@ -239,10 +245,11 @@ void komega_ss_eig(int *nq, int *nl, double _Complex *center, double *radius,
  *   emin, emax, kparam and z (above the range: status 3; below it: a
  *   subnormal number or zero). Accuracy: relative to the modulus of the
  *   complex result.
- *   status: 0 success, 1 invalid argument, 2 (green only) a point is at an
- *     end b - a or b + a of the scaled interval, where the formula is
- *     singular (0 is stored there), 3 NaN or Inf in the input or in the
- *     result.
+ *   status: 0 success, 1 invalid argument (also NaN or Inf in emin, emax
+ *     or margin, and in kparam with kernel = 2; the other kernels do not
+ *     look at kparam), 2 (green only) a point is at an end b - a or b + a
+ *     of the scaled interval, where the formula is singular (0 is stored
+ *     there), 3 NaN or Inf in mu, in e / z, or in the result (overflow).
  */
 void komega_kpm_init(int *ndim, int *nl, int *nmom, double *emin, double *emax,
                      double *margin, int *idouble, double _Complex *v2,
@@ -275,9 +282,13 @@ void komega_kpm_green(int *nl, int *nmom, double _Complex *mu, double *emin,
  *   itermax : largest number of products H * v (>= 1).
  *   tol     : tolerance for the estimated error of the result relative to
  *             its 2-norm (> 0; rounding errors are not estimated).
- *   psi[ndim] : init: the initial vector (not modified). update: used as
- *             work space; when the evolution stops, the result (see status).
- *   v[ndim] : the vector to be multiplied by H.
+ *   psi[ndim] : init: the initial vector (not modified). update: output
+ *             only (not read; the state is in basis and rwork); written at
+ *             the end of a sub-step, and when the evolution stops: the
+ *             result (see status).
+ *   v[ndim] : output only: the vector to be multiplied by H. Compute hv
+ *             from it as it was returned; update does not read it and
+ *             overwrites it.
  *   hv[ndim] : H * v; overwritten.
  *   basis[ndim*mmax], rwork[2*mmax+16], iwork[16] : state. The same arrays
  *             must be given, unmodified, to every call of one evolution.
@@ -290,7 +301,12 @@ void komega_kpm_green(int *nl, int *nmom, double _Complex *mu, double *emin,
  *               <= 0: stopped; -status[0] products H * v were used.
  *   status[1] : 0 finished: psi = exp(coef H) psi_0.
  *               1 itermax products were used: psi = exp(est[0] coef H) psi_0;
- *                 a new evolution with (1 - est[0]) * coef continues it.
+ *                 a new evolution with (1 - est[0]) * coef continues it
+ *                 (with the tolerance tol - est[1], which is at least
+ *                 (1 - est[0]) * tol, the sum of the estimates of the two
+ *                 parts stays within tol). est[0] can be 0 (itermax too
+ *                 small for the first sub-step): increase itermax then, the
+ *                 same call would stop in the same way.
  *               2 invalid argument (also mmax, itermax, coef or tol which
  *                 differ between the processes), or work arrays which are not
  *                 those of a running evolution; nothing was done. rwork and
@@ -306,13 +322,17 @@ void komega_kpm_green(int *nl, int *nmom, double _Complex *mu, double *emin,
  *               3 no part of the interval can be covered within tol in mmax
  *                 dimensions (|coef| times the norm of H is too large).
  *               4 H is not Hermitian (seen in the Krylov subspace).
- *               5 NaN or Inf in hv or psi, or the result overflows.
+ *               5 NaN or Inf in psi (init) or hv, or the result overflows.
  *               6 LAPACK failed.
  *               With 3 - 6, psi = exp(est[0] coef H) psi_0 as well (the state
  *               at the last completed sub-step), unless its norm overflows.
  *   status[2] : number of completed sub-steps.
  *   est[0]  : part of the interval which has been done (1 when finished).
- *   est[1]  : sum of the error estimates of the completed sub-steps.
+ *   est[1]  : sum of the error estimates of the completed sub-steps. In
+ *             exact arithmetic it is a bound only for a purely imaginary
+ *             coef, and there apart from the error of the numerical
+ *             integration in the estimate, which is resolved and allowed for
+ *             but not bounded rigorously.
  */
 void komega_expm_init(int *ndim, int *mmax, int *itermax, double _Complex *coef,
                       double *tol, double _Complex *psi, double _Complex *v,

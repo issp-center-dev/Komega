@@ -97,6 +97,11 @@ is a heuristic, not a verification of the bounds, which are the caller's
 responsibility. The moments can be saved and passed to
 `kpm_dos` / `kpm_green` later, with any energies and kernel
 (`"jackson"`, `"lorentz"` with `kparam=lambda`, `"none"`).
+`emin`, `emax` and `margin` (default 0.01 in all the three functions) must
+then be those given to `kpm_moments`. `kpm_dos` / `kpm_green` raise
+`ValueError` for invalid arguments, for NaN or Inf in the input and when a
+result overflows; `kpm_green` also when `z` contains one of the two ends of
+the scaled interval, where the formula is singular.
 
 ### Time evolution (Krylov-subspace method)
 
@@ -111,7 +116,10 @@ print(res.finished, res.psi, res.nprod, res.nstep, res.error)
 any complex number (`-tau` for the imaginary time). Check `res.finished`:
 with `res.status` 1 (`itermax` products used) or 3 - 6 (see
 `komega.EXPM_STATUS_MESSAGE`), `res.psi` is the vector at the part `res.done`
-of the interval. Invalid arguments raise `ValueError`.
+of the interval (with 3 - 6 unless its norm overflows). After status 1,
+`komega.expm(H, res.psi, (1 - res.done) * coef, ...)` continues; if
+`res.done` is 0, `itermax` is too small for one sub-step. Invalid arguments
+raise `ValueError`.
 
 ### Several right-hand sides at once (shifted block BiCG)
 
