@@ -312,6 +312,17 @@ static void test_failures(void) {
     BAD_INIT("emax differs between the processes", ndim, 1, 8, 1.0, last ? 2.5 : 2.0, 0.01, 0);
     BAD_INIT("margin differs between the processes", ndim, 1, 8, 1.0, 2.0, last ? 0.02 : 0.01, 0);
     BAD_INIT("idouble differs between the processes", ndim, 1, 8, 1.0, 2.0, 0.01, last ? 1 : 0);
+    /* not a number on one process only: it must not reach the reduction of
+     * the values (a maximum with NaN is not defined) */
+    BAD_INIT("emin = NaN on one process", ndim, 1, 8, last ? NAN : 1.0, 2.0, 0.01, 0);
+    BAD_INIT("emin = +Inf on one process", ndim, 1, 8, last ? HUGE_VAL : 1.0, 2.0, 0.01, 0);
+    BAD_INIT("emin = -Inf on one process", ndim, 1, 8, last ? -HUGE_VAL : 1.0, 2.0, 0.01, 0);
+    BAD_INIT("emax = NaN on one process", ndim, 1, 8, 1.0, last ? NAN : 2.0, 0.01, 0);
+    BAD_INIT("emax = +Inf on one process", ndim, 1, 8, 1.0, last ? HUGE_VAL : 2.0, 0.01, 0);
+    BAD_INIT("emax = -Inf on one process", ndim, 1, 8, 1.0, last ? -HUGE_VAL : 2.0, 0.01, 0);
+    BAD_INIT("margin = NaN on one process", ndim, 1, 8, 1.0, 2.0, last ? NAN : 0.01, 0);
+    BAD_INIT("margin = +Inf on one process", ndim, 1, 8, 1.0, 2.0, last ? HUGE_VAL : 0.01, 0);
+    BAD_INIT("margin = -Inf on one process", ndim, 1, 8, 1.0, 2.0, last ? -HUGE_VAL : 0.01, 0);
   }
 #undef BAD_INIT
 

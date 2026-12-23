@@ -508,7 +508,8 @@ SUBROUTINE komega_kpm_init(ndim0, nl0, nmom0, emin, emax, margin, idouble, &
   ! The other arguments must be the same on all the processes (nmom and
   ! idouble decide the number of the reductions, the interval the result):
   ! the same reduction (maximum) gives, with the negative values, the largest
-  ! and the smallest value of each of them.
+  ! and the smallest value of each of them. (A process with an invalid
+  ! argument, which can be NaN, sends only the flag.)
   !
   agree(1:13) = 0d0
   IF(lvalid) THEN
@@ -607,8 +608,10 @@ END SUBROUTINE komega_kpm_init
 !!            4 called before komega_kpm_init or after the end. This is
 !!              decided by each process for itself, without a reduction: the
 !!              processes must call the routines in the same order.
-!! status(3): number of the moments stored in mu so far (they are valid
-!!            also after a failure).
+!! status(3): number of the moments stored in mu so far. Also after a
+!!            failure these have been written and are finite; but after
+!!            status(2) = 2 they must not be trusted (the eigenvalue outside
+!!            the interval can have spoiled them before it was noticed).
 !!
 SUBROUTINE komega_kpm_update(v12, v2, v_l, mu, status) BIND(C)
   !

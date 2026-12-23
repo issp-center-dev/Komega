@@ -394,7 +394,9 @@ In the program each new vector :math:`{\hat H} {\boldsymbol v}_j` is orthogonali
 basis vectors (modified Gram-Schmidt method; repeated when most of the vector is removed),
 so that the basis stays orthonormal to rounding accuracy; this is the reason for the ``mmax`` stored vectors.
 The elements of :math:`V_j^\dagger {\hat H} {\boldsymbol v}_j` which vanish for a Hermitian matrix
-(those above the tridiagonal and the imaginary part of the diagonal one) are used as the test of Hermiticity.
+(those above the tridiagonal and the imaginary part of the diagonal one),
+and the difference between the element next to the diagonal and :math:`\beta_{j-1}`, with which it coincides
+for a Hermitian matrix, are used as the test of Hermiticity.
 
 **Error estimate.** The error of the approximation above is exactly
 

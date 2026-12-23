@@ -143,10 +143,12 @@ static inline int komega_expm_any_(const komega_expm_problem *p, int flag) {
  * this together, with a non-NULL p and the same has_comm / comm; they get the
  * same code, also when an argument is invalid on one of them only, or when
  * mmax, itermax, tol or coef differ between them (KOMEGA_EXPM_ERR_ARG).
- * For what only this wrapper sees on one process (a NULL matvec or psi, a
- * failed allocation: KOMEGA_EXPM_ERR_ARG / KOMEGA_EXPM_ERR_NOMEM) this needs
- * <mpi.h> to be included before this header; without it that process
- * returns alone.
+ * For this, <mpi.h> must be included before this header in an MPI program:
+ * only then the checks which the wrapper makes before it calls the library
+ * (matvec, psi, ndim, mmax, itermax, tol, the sizes of the work arrays and
+ * their allocation: KOMEGA_EXPM_ERR_ARG / KOMEGA_EXPM_ERR_NOMEM) are decided
+ * by all the processes together. Without it a process which fails one of
+ * them returns alone, and the others wait for it in komega_expm_init.
  */
 static inline int komega_expm_apply(const komega_expm_problem *p, double _Complex coef,
                                     double _Complex *psi, komega_expm_result *res) {

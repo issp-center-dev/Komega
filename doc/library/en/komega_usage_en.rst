@@ -1998,7 +1998,9 @@ Parameters
       relative to the norm of the vector at each of them.
       With ``status(2) = 0`` it is not larger than ``tol``.
       It is an estimate of the error of the Krylov projection, not a rigorous bound
-      (it is a bound, in exact arithmetic, only for a purely imaginary ``coef``; see :ref:`expmalgorithm`),
+      (in exact arithmetic it is a bound only for a purely imaginary ``coef``, and there apart from
+      the error of the numerical integration in the estimate, which is resolved and allowed for
+      but not bounded rigorously; see :ref:`expmalgorithm`),
       and it does not contain rounding errors
       (which grow with the number of sub-steps, roughly as the machine epsilon times that number).
 
@@ -2051,13 +2053,17 @@ A process without elements (``p.ndim = 0``) may pass ``psi = NULL``;
 a NULL ``psi`` with ``p.ndim > 0``, as any other invalid argument on one process,
 gives ``KOMEGA_EXPM_ERR_ARG`` on all the processes.
 ``p`` itself must not be NULL, and ``has_comm`` / ``comm`` must be the same on all the processes.
-That all the processes receive the same code for what only one of them can see
-(a NULL ``matvec`` or ``psi``, a failed allocation) needs ``<mpi.h>`` to be included before ``komega_expm_wrap.h``,
-as ``komega_expm_set_comm`` does; without it these are returned by that process alone.
+In an MPI program ``<mpi.h>`` must be included before ``komega_expm_wrap.h``
+(``komega_expm_set_comm`` needs it as well): only then all the processes receive the same code
+for the checks which the wrapper makes before it calls the library
+(``matvec``, ``psi``, ``ndim``, ``mmax``, ``itermax``, ``tol``, the sizes of the work arrays and their allocation).
+Without it a process which fails one of them returns alone,
+and the others wait for it in ``komega_expm_init``.
 With ``KOMEGA_EXPM_ITERMAX`` and ``KOMEGA_EXPM_NO_STEP``, ..., ``KOMEGA_EXPM_LAPACK``,
 ``psi`` is the vector at the part ``res.done`` of the interval
 (for the latter group unless its norm overflows; see ``status(2)`` above);
 after ``KOMEGA_EXPM_ITERMAX`` call the function again with ``(1 - res.done) * coef`` to continue.
+``res.done`` can be 0 (``p.itermax`` is too small for one sub-step): increase ``p.itermax`` then.
 ``res.done`` and ``res.error`` are ``est(1)`` and ``est(2)``;
 ``res.nprod`` and ``res.nstep`` are the numbers of the products and of the sub-steps.
 See :ref:`tutorialexpm` for a complete program.

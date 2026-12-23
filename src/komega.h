@@ -245,8 +245,9 @@ void komega_ss_eig(int *nq, int *nl, double _Complex *center, double *radius,
  *   emin, emax, kparam and z (above the range: status 3; below it: a
  *   subnormal number or zero). Accuracy: relative to the modulus of the
  *   complex result.
- *   status: 0 success, 1 invalid argument (also NaN or Inf in emin, emax,
- *     margin or kparam), 2 (green only) a point is at an end b - a or b + a
+ *   status: 0 success, 1 invalid argument (also NaN or Inf in emin, emax
+ *     or margin, and in kparam with kernel = 2; the other kernels do not
+ *     look at kparam), 2 (green only) a point is at an end b - a or b + a
  *     of the scaled interval, where the formula is singular (0 is stored
  *     there), 3 NaN or Inf in mu, in e / z, or in the result (overflow).
  */
@@ -327,8 +328,11 @@ void komega_kpm_green(int *nl, int *nmom, double _Complex *mu, double *emin,
  *               at the last completed sub-step), unless its norm overflows.
  *   status[2] : number of completed sub-steps.
  *   est[0]  : part of the interval which has been done (1 when finished).
- *   est[1]  : sum of the error estimates of the completed sub-steps (a
- *             bound, in exact arithmetic, only for a purely imaginary coef).
+ *   est[1]  : sum of the error estimates of the completed sub-steps. In
+ *             exact arithmetic it is a bound only for a purely imaginary
+ *             coef, and there apart from the error of the numerical
+ *             integration in the estimate, which is resolved and allowed for
+ *             but not bounded rigorously.
  */
 void komega_expm_init(int *ndim, int *mmax, int *itermax, double _Complex *coef,
                       double *tol, double _Complex *psi, double _Complex *v,
