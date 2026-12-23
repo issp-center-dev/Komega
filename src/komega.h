@@ -168,6 +168,160 @@ void komega_ss_eig(int *nq, int *nl, double _Complex *center, double *radius,
                    double _Complex *g, int *nmom, double *tol, int *neig,
                    double _Complex *eig, double _Complex *weight, int *status);
 
+/* Kernel polynomial method (in libkomega; only BLAS is needed).
+ *
+ * Chebyshev moments mu[a + nl*n] = <l_a| T_n(H~) |r> of a Hermitian H,
+ * H~ = (H - b) / a with a = (emax - emin) (1 + margin) / 2 and
+ * b = (emax + emin) / 2: all the eigenvalues of H must be in [emin, emax]
+ * (margin >= 0, e.g. 0.01, keeps them away from the ends). The bounds are
+ * the caller's responsibility: status 2 below only catches a divergence, and
+ * an eigenvalue outside with a small weight in r can spoil the higher
+ * moments without it.
+ *
+ * komega_kpm_init / _update / _finalize have a state of their own: they can
+ * be used while one of the shifted solvers is active, but only one set of
+ * moments at a time.
+ *
+ *   v2 = r;
+ *   komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble,
+ *                   v2, status, comm);        comm: as for the solvers
+ *   for (;;) {
+ *     v_l[a] = <l_a|v2>;                      (not with idouble = 1)
+ *     v12 = H v2;                             (not needed at the last call
+ *                                              with idouble = 0)
+ *     komega_kpm_update(v12, v2, v_l, mu, status);
+ *     if (status[0] < 0) break;
+ *   }
+ *   komega_kpm_finalize();
+ *
+ * idouble = 0: one moment per call (nmom calls, nmom - 1 products).
+ * idouble = 1: l = r (nl must be 1 and nmom even): two moments per call
+ *   from <v|v> (nmom / 2 calls and products); v_l is not referenced.
+ * komega_kpm_init divides v2 by a power of two (the exponent of the largest
+ * element of r), so that the inner products of the library neither overflow
+ * nor underflow because of the scale of r; v_l is that of the vector in v2
+ * as it is, and the moments stored in mu are those of r itself. The
+ * division is exact: a smaller exponent is taken if an element of r would
+ * become subnormal (elements spanning more than about 290 decades), and if
+ * the squared norm then overflows komega_kpm_update returns status 3.
+ * Nothing is guaranteed about the caller's products H v2 and v_l.
+ * In an MPI program the three routines are collective: all the processes
+ * must call them in the same order.
+ *
+ * status[3] of komega_kpm_init and komega_kpm_update:
+ *   status[0]: number of the calls of komega_kpm_update; negative when the
+ *              caller must stop (the end, or a failure). -1 if init failed.
+ *   status[1]: 0 success, 1 invalid argument (init; on any process),
+ *              2 the norm of the Chebyshev vector exceeds that of r: an
+ *                eigenvalue of H is outside [emin, emax] (or H is not
+ *                Hermitian),
+ *              3 NaN or Inf appeared (in r at init, on any process; later
+ *                in the vectors, in v_l or in a moment, also its overflow),
+ *              4 wrong order of the calls (init twice, on any process;
+ *                update without init or after the end, decided by each
+ *                process for itself).
+ *   status[2]: number of the moments stored in mu so far (valid also after a
+ *              failure).
+ *
+ * komega_kpm_dos and komega_kpm_green keep no state and do not communicate;
+ * emin, emax and margin must be those of komega_kpm_init.
+ *   kernel: 0 none, 1 Jackson, 2 Lorentz with lambda = kparam (> 0; e.g. 4;
+ *     g_n = sinh[lambda (1 - n / nmom)] / sinh(lambda), 1 - n / nmom in the
+ *     limit of a small lambda).
+ *   komega_kpm_dos:   dos[a + nl*i] = <l_a| delta(e[i] - H) |r>
+ *     (0 outside the scaled interval (b - a, b + a)).
+ *   komega_kpm_green: g[a + nl*i] = <l_a| (z[i] - H)^-1 |r> for complex z;
+ *     for a real z inside the interval it is the retarded one (z + i0);
+ *     otherwise the branch follows the sign of Im z, however small.
+ *   Both do their arithmetic on numbers with a binary exponent of their own
+ *   (each moment and kernel factor separately) and return a result which is
+ *   in the range of double as such, whatever the sizes of the moments, of
+ *   emin, emax, kparam and z (above the range: status 3; below it: a
+ *   subnormal number or zero). Accuracy: relative to the modulus of the
+ *   complex result.
+ *   status: 0 success, 1 invalid argument, 2 (green only) a point is at an
+ *     end b - a or b + a of the scaled interval, where the formula is
+ *     singular (0 is stored there), 3 NaN or Inf in the input or in the
+ *     result.
+ */
+void komega_kpm_init(int *ndim, int *nl, int *nmom, double *emin, double *emax,
+                     double *margin, int *idouble, double _Complex *v2,
+                     int *status, int *comm);
+void komega_kpm_update(double _Complex *v12, double _Complex *v2,
+                       double _Complex *v_l, double _Complex *mu, int *status);
+void komega_kpm_finalize();
+void komega_kpm_dos(int *nl, int *nmom, double _Complex *mu, double *emin,
+                    double *emax, double *margin, int *kernel, double *kparam,
+                    int *ne, double *e, double _Complex *dos, int *status);
+void komega_kpm_green(int *nl, int *nmom, double _Complex *mu, double *emin,
+                      double *emax, double *margin, int *kernel, double *kparam,
+                      int *nz, double _Complex *z, double _Complex *g, int *status);
+
+/* Krylov-subspace time evolution: psi <- exp(coef * H) psi for a Hermitian H
+ * (coef = -i dt: real time; coef = -tau: imaginary time).
+ * These two routines are in libkomega_expm (link it in addition to libkomega,
+ * -lkomega_expm -lkomega; it needs LAPACK). Their state is in the arrays of
+ * the caller, so that several evolutions and one of the solvers above can be
+ * active at the same time.
+ *
+ *   komega_expm_init(...);
+ *   while (status[0] > 0) {
+ *     hv = H * v;
+ *     komega_expm_update(hv, v, psi, basis, rwork, iwork, status, est);
+ *   }
+ *
+ *   ndim    : (local) dimension of the vectors.
+ *   mmax    : largest dimension of the Krylov subspace (>= 2; e.g. 20 - 30).
+ *   itermax : largest number of products H * v (>= 1).
+ *   tol     : tolerance for the estimated error of the result relative to
+ *             its 2-norm (> 0; rounding errors are not estimated).
+ *   psi[ndim] : init: the initial vector (not modified). update: used as
+ *             work space; when the evolution stops, the result (see status).
+ *   v[ndim] : the vector to be multiplied by H.
+ *   hv[ndim] : H * v; overwritten.
+ *   basis[ndim*mmax], rwork[2*mmax+16], iwork[16] : state. The same arrays
+ *             must be given, unmodified, to every call of one evolution.
+ *   comm    : pointer to the Fortran handle of the communicator (MPI builds;
+ *             ndim, the vectors and basis are then the local parts), or NULL.
+ *             All the processes must call the routines together, with the
+ *             same communicator, mmax, itermax, coef and tol (only ndim is
+ *             local); they get the same status and est.
+ *   status[0] : > 0: compute hv = H * v and call komega_expm_update.
+ *               <= 0: stopped; -status[0] products H * v were used.
+ *   status[1] : 0 finished: psi = exp(coef H) psi_0.
+ *               1 itermax products were used: psi = exp(est[0] coef H) psi_0;
+ *                 a new evolution with (1 - est[0]) * coef continues it.
+ *               2 invalid argument (also mmax, itermax, coef or tol which
+ *                 differ between the processes), or work arrays which are not
+ *                 those of a running evolution; nothing was done. rwork and
+ *                 iwork are checked for values which cannot belong to a
+ *                 running evolution (to catch wrong or stale arrays). Such a
+ *                 value on one process, or stored dimensions, counters, coef
+ *                 or tol which differ between the processes, stop all of them,
+ *                 provided that the mark, the running flag and the
+ *                 communicator in iwork are intact on all of them. Other
+ *                 changes which leave every value admissible are not detected
+ *                 (wrong result; with MPI the processes can wait for each
+ *                 other): the arrays must not be modified during an evolution.
+ *               3 no part of the interval can be covered within tol in mmax
+ *                 dimensions (|coef| times the norm of H is too large).
+ *               4 H is not Hermitian (seen in the Krylov subspace).
+ *               5 NaN or Inf in hv or psi, or the result overflows.
+ *               6 LAPACK failed.
+ *               With 3 - 6, psi = exp(est[0] coef H) psi_0 as well (the state
+ *               at the last completed sub-step), unless its norm overflows.
+ *   status[2] : number of completed sub-steps.
+ *   est[0]  : part of the interval which has been done (1 when finished).
+ *   est[1]  : sum of the error estimates of the completed sub-steps.
+ */
+void komega_expm_init(int *ndim, int *mmax, int *itermax, double _Complex *coef,
+                      double *tol, double _Complex *psi, double _Complex *v,
+                      double _Complex *basis, double *rwork, int *iwork,
+                      int *status, double *est, int *comm);
+void komega_expm_update(double _Complex *hv, double _Complex *v, double _Complex *psi,
+                        double _Complex *basis, double *rwork, int *iwork,
+                        int *status, double *est);
+
 /* Shifted block BiCG method: (z[k] - H) X_k = B for a block B of nrhs
  * right-hand sides at all the shifts, with one block Krylov subspace.
  * These routines are in libkomega_block (link it in addition to libkomega;

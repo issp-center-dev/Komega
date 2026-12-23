@@ -26,9 +26,13 @@ Locating the shared libraries
                   loaded at the first call of these functions; LAPACK is not
                   needed otherwise (OpenBLAS contains it).
 
+``KOMEGA_EXPM_LIB`` : path of libkomega_expm (default: next to libkomega),
+                  for `expm` (Krylov-subspace time evolution). It needs LAPACK
+                  as well (``KOMEGA_LAPACK``).
+
 ``KOMEGA_BLOCK_LIB`` : path of libkomega_block (default: next to libkomega),
                   for `solve_block` (shifted block BiCG method). It needs
-                  LAPACK as libkomega_ss does (``KOMEGA_LAPACK``).
+                  LAPACK as well (``KOMEGA_LAPACK``).
 
 Only a serial library (or an MPI build used without a communicator) is
 supported: the communicator argument is always passed as a NULL pointer.
@@ -43,6 +47,8 @@ import numpy as np
 
 __all__ = ["METHODS", "load", "Solver", "solve", "recalc", "Result",
            "STATUS_MESSAGE", "load_ss", "ss_points", "ss_eig", "SSResult",
+           "kpm_moments", "kpm_dos", "kpm_green", "KPM_KERNELS",
+           "load_expm", "expm", "ExpmResult", "EXPM_STATUS_MESSAGE",
            "load_block", "solve_block", "BlockResult", "BLOCK_STATUS_MESSAGE"]
 
 _Spec = namedtuple("_Spec", "vec z coef shadow")
@@ -67,7 +73,6 @@ Result = namedtuple("Result", "x status iterations converged residual restart")
 _lib = None
 _lib_path = None
 _ss = None
-_block = None
 
 
 def _find_komega():
@@ -495,10 +500,276 @@ def ss_eig(g, center, radius, nmom, tol=1e-12, lib=None):
 
 
 # ---------------------------------------------------------------------------
+# Kernel polynomial method (in libkomega)
+# ---------------------------------------------------------------------------
+#: names of the kernels of `kpm_dos` / `kpm_green`
+KPM_KERNELS = {"none": 0, "jackson": 1, "lorentz": 2}
+
+KPM_STATUS_MESSAGE = {
+    1: "invalid argument",
+    2: "an eigenvalue of H is outside [emin, emax] (or H is not Hermitian)",
+    3: "NaN or Inf appeared (in the vectors or in a moment)",
+    4: "wrong order of the calls (another set of moments is being computed)",
+}
+
+
+def _kpm_error(where, code):
+    err = RuntimeError if code == 4 else ValueError
+    return err("%s: %s" % (where, KPM_STATUS_MESSAGE.get(code, "status %d" % code)))
+
+
+def kpm_moments(H, b, nmom, emin, emax, margin=0.01, left=None, lib=None):
+    """Chebyshev moments ``mu[a, n] = <l_a| T_n(H~) |b>`` of a Hermitian H.
+
+    ``H~ = (H - c) / a`` with ``a = (emax - emin) (1 + margin) / 2`` and
+    ``c = (emax + emin) / 2``; all the eigenvalues of H must be in
+    [emin, emax].
+
+    H    : matrix (anything supporting ``H @ v``) or a callable ``v -> H v``.
+    left : (ndim, nl) array of the vectors l_a. Default: l = b; the moments
+           are then returned as a 1-d array (nmom,), and for an even nmom
+           they are computed with nmom / 2 products instead of nmom - 1
+           (two moments from each vector).
+
+    Returns ``mu`` of shape (nl, nmom), or (nmom,) without ``left``. Raises
+    ValueError when the norm of the Chebyshev vectors exceeds that of b (an
+    eigenvalue is outside the interval), for invalid arguments and for NaN
+    or Inf. The norm test only catches a divergence: an eigenvalue outside
+    with a small weight in b can spoil the higher moments undetected, so
+    the bounds are the caller's responsibility. ``b`` is not modified.
+    """
+    lib = lib or _lib or load()
+    matvec = H if callable(H) else (lambda v: H @ v)
+    b = np.asarray(b)
+    ndim = b.size
+    nmom = _ss_int("nmom", nmom)
+    if ndim > _INT_MAX:
+        raise ValueError("problem too large for C int")
+    if left is None:
+        nl, double = 1, nmom % 2 == 0
+        lmat = None if double else b.reshape(ndim, 1).astype(np.complex128)
+    else:
+        lmat = np.asarray(left).reshape(ndim, -1).astype(np.complex128)
+        nl, double = lmat.shape[1], False
+    if nl < 1 or nl * nmom > _INT_MAX:
+        raise ValueError("nl must be positive and nl * nmom must fit a C int")
+    mu = np.zeros((nl, nmom), dtype=np.complex128, order="F")
+    # komega_kpm_init divides v2 by a power of two; the moments are those of b
+    v2 = np.array(b, dtype=np.complex128).reshape(ndim)
+    v12 = np.zeros(ndim, dtype=np.complex128)
+    v_l = np.zeros(nl, dtype=np.complex128)
+    status = (ctypes.c_int * 3)(0, 0, 0)
+    lib.komega_kpm_init(_i(ndim), _i(nl), _i(nmom),
+                        ctypes.byref(ctypes.c_double(emin)),
+                        ctypes.byref(ctypes.c_double(emax)),
+                        ctypes.byref(ctypes.c_double(margin)),
+                        _i(1 if double else 0), _p(v2), status, None)
+    if status[0] < 0:
+        raise _kpm_error("komega_kpm_init", status[1])
+    try:
+        for it in range(nmom):
+            if not double:
+                v_l[:] = lmat.conj().T @ v2
+            if double or it < nmom - 1:       # the last product is not used
+                v12[:] = np.asarray(matvec(v2)).reshape(ndim)
+            lib.komega_kpm_update(_p(v12), _p(v2), _p(v_l), _p(mu), status)
+            if status[0] < 0:
+                break
+    finally:
+        lib.komega_kpm_finalize()
+    if status[1] != 0:
+        raise _kpm_error("komega_kpm_update", status[1])
+    return mu[0].copy() if left is None else mu
+
+
+def _kpm_reconstruct(fname, mu, emin, emax, x, xtype, kernel, kparam, margin, lib):
+    lib = lib or _lib or load()
+    mu = np.asarray(mu)
+    scalar = mu.ndim == 1
+    mu2 = np.asfortranarray(mu.reshape(1, -1) if scalar else mu, dtype=np.complex128)
+    if mu2.ndim != 2 or mu2.shape[0] < 1 or mu2.shape[1] < 1:
+        raise ValueError("mu must have the shape (nl, nmom) or (nmom,)")
+    nl, nmom = mu2.shape
+    if isinstance(kernel, str):
+        if kernel.lower() not in KPM_KERNELS:
+            raise ValueError("unknown kernel %r" % kernel)
+        kernel = KPM_KERNELS[kernel.lower()]
+    elif (isinstance(kernel, (bool, np.bool_))
+          or not isinstance(kernel, (int, np.integer))
+          or int(kernel) not in KPM_KERNELS.values()):
+        # checked here: ctypes would wrap 2**32 to 0, i.e. to "no kernel"
+        raise ValueError("kernel must be one of %s or 0, 1, 2 (got %r)"
+                         % (sorted(KPM_KERNELS), kernel))
+    kernel = int(kernel)
+    x = np.ascontiguousarray(np.atleast_1d(x), dtype=xtype)
+    nx = x.size
+    if nl * max(nmom, nx, 1) > _INT_MAX:
+        raise ValueError("problem too large for C int")
+    out = np.zeros((nl, nx), dtype=np.complex128, order="F")
+    status = ctypes.c_int(0)
+    getattr(lib, fname)(_i(nl), _i(nmom), _p(mu2),
+                        ctypes.byref(ctypes.c_double(emin)),
+                        ctypes.byref(ctypes.c_double(emax)),
+                        ctypes.byref(ctypes.c_double(margin)), _i(kernel),
+                        ctypes.byref(ctypes.c_double(kparam)), _i(nx),
+                        _p(x.reshape(nx)), _p(out), ctypes.byref(status))
+    if status.value in (1, 3):
+        raise _kpm_error(fname, status.value)
+    return (out[0] if scalar else out), status.value
+
+
+def kpm_dos(mu, emin, emax, e, kernel="jackson", kparam=4.0, margin=0.01, lib=None):
+    """Spectral function ``<l_a| delta(e - H) |b>`` from the moments.
+
+    mu     : result of `kpm_moments` ((nl, nmom) or (nmom,)); emin, emax and
+             margin must be those given to it.
+    e      : real energies. The result is 0 outside the scaled interval.
+    kernel : name or number: "jackson" = 1 (non-negative, nearly Gaussian peaks of the width
+             ``pi (emax - emin) / (2 nmom)`` at the center), "lorentz"
+             = 2 (Lorentzian peaks; ``kparam`` = lambda, width
+             ``lambda a / nmom``) or "none" = 0 (truncated series, oscillating).
+
+    Returns a complex array (nl, ne), or (ne,) for a 1-d ``mu``; it is real
+    for l = b.
+    """
+    return _kpm_reconstruct("komega_kpm_dos", mu, emin, emax, e, np.float64,
+                            kernel, kparam, margin, lib)[0]
+
+
+def kpm_green(mu, emin, emax, z, kernel="none", kparam=4.0, margin=0.01, lib=None):
+    """Green's function ``<l_a| (z - H)^-1 |b>`` from the moments.
+
+    z : complex. Away from [emin, emax] the series converges without a
+        kernel. For a real z inside the scaled interval the retarded value
+        (z + i0) is returned, and a kernel is needed as for `kpm_dos`.
+        For a complex z the branch follows the sign of Im z, however small.
+        At the two ends of the scaled interval the formula is singular:
+        ValueError is raised if z contains one of them.
+
+    Returns a complex array (nl, nz), or (nz,) for a 1-d ``mu``.
+    """
+    out, status = _kpm_reconstruct("komega_kpm_green", mu, emin, emax, z,
+                                   np.complex128, kernel, kparam, margin, lib)
+    if status == 2:
+        raise ValueError("komega_kpm_green: z contains an end of the scaled "
+                         "interval, where the formula is singular")
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Krylov-subspace time evolution (libkomega_expm)
+# ---------------------------------------------------------------------------
+ExpmResult = namedtuple("ExpmResult",
+                        "psi status finished done error nprod nstep")
+
+EXPM_STATUS_MESSAGE = {
+    0: "finished",
+    1: "itermax products used; a part of the interval was done",
+    2: "invalid argument",
+    3: "no step within the tolerance in mmax dimensions",
+    4: "the matrix is not Hermitian",
+    5: "NaN or Inf appeared, or the result overflows",
+    6: "LAPACK failed",
+}
+
+_expm = None
+
+
+def load_expm(path=None, lapack=None):
+    """Load libkomega_expm (time evolution) and return its handle.
+
+    libkomega and BLAS are loaded through `load`; LAPACK as in `load_ss`.
+    """
+    global _expm
+    if _lib is None:
+        load()
+    lapack = lapack or os.environ.get("KOMEGA_LAPACK")
+    if lapack:
+        ctypes.CDLL(lapack, mode=ctypes.RTLD_GLOBAL)
+    path = path or os.environ.get("KOMEGA_EXPM_LIB")
+    if not path and _lib_path:
+        d, name = os.path.split(_lib_path)
+        cand = os.path.join(d, name.replace("libkomega", "libkomega_expm", 1))
+        if os.path.exists(cand):
+            path = cand
+    path = path or ctypes.util.find_library("komega_expm")
+    if not path:
+        raise OSError("libkomega_expm not found; set KOMEGA_EXPM_LIB")
+    try:
+        _expm = ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
+    except OSError:
+        found = None if lapack else ctypes.util.find_library("lapack")
+        if not found:
+            raise
+        ctypes.CDLL(found, mode=ctypes.RTLD_GLOBAL)
+        _expm = ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
+    return _expm
+
+
+def expm(H, psi, coef, tol=1e-10, mmax=30, itermax=10000, lib=None):
+    """``exp(coef * H) psi`` for a Hermitian H by the Krylov-subspace method.
+
+    H       : matrix (anything with ``H @ v``) or a function ``v -> H v``.
+    psi     : vector (not modified).
+    coef    : ``-1j * dt`` for the real-time evolution, ``-tau`` for the
+              imaginary time; any complex number.
+    tol     : tolerance for the estimated error relative to the norm of the
+              result (rounding errors are not estimated).
+    mmax    : largest dimension of the Krylov subspace (>= 2).
+    itermax : largest number of products ``H v``.
+
+    Returns `ExpmResult`: ``psi`` (the result; with ``status`` 1 and 3 - 6
+    the vector at the part ``done`` of the interval), ``status`` (see
+    `EXPM_STATUS_MESSAGE`), ``finished`` (status == 0), ``done`` (part of the
+    interval covered), ``error`` (sum of the error estimates of the
+    sub-steps), ``nprod`` (products used) and ``nstep`` (sub-steps).
+    Invalid arguments raise ValueError.
+    """
+    lib = lib or _expm or load_expm()
+    matvec = H if callable(H) else (lambda v: H @ v)
+    psi0 = np.ascontiguousarray(psi, dtype=np.complex128)
+    if psi0.ndim != 1:
+        raise ValueError("psi must be a vector")
+    ndim = psi0.size
+    for name, v in (("mmax", mmax), ("itermax", itermax)):
+        if isinstance(v, bool) or int(v) != v or not 0 < int(v) <= _INT_MAX:
+            raise ValueError("%s must be a positive integer that fits a C int" % name)
+    mmax, itermax = int(mmax), int(itermax)
+    if mmax < 2 or mmax > (_INT_MAX - 16) // 2 or ndim > _INT_MAX:
+        raise ValueError("mmax must be >= 2, and the sizes must fit a C int")
+    n1 = max(ndim, 1)
+    out = np.zeros(n1, dtype=np.complex128)
+    out[:ndim] = psi0
+    v = np.zeros(n1, dtype=np.complex128)
+    hv = np.zeros(n1, dtype=np.complex128)
+    basis = np.zeros(n1 * mmax, dtype=np.complex128)
+    rwork = np.zeros(2 * mmax + 16, dtype=np.float64)
+    iwork = (ctypes.c_int * 16)()
+    status = (ctypes.c_int * 3)(0, 0, 0)
+    est = (ctypes.c_double * 2)(0.0, 0.0)
+    c = (ctypes.c_double * 2)(complex(coef).real, complex(coef).imag)
+    lib.komega_expm_init(_i(ndim), _i(mmax), _i(itermax), ctypes.byref(c),
+                         ctypes.byref(ctypes.c_double(tol)), _p(out), _p(v),
+                         _p(basis), _p(rwork), iwork, status, est, None)
+    while status[0] > 0:
+        hv[:ndim] = np.asarray(matvec(v[:ndim].copy()), dtype=np.complex128)
+        lib.komega_expm_update(_p(hv), _p(v), _p(out), _p(basis), _p(rwork),
+                               iwork, status, est)
+    if status[1] == 2:
+        raise ValueError("komega_expm: invalid argument")
+    return ExpmResult(out[:ndim].copy(), int(status[1]), status[1] == 0,
+                      float(est[0]), float(est[1]), -int(status[0]),
+                      int(status[2]))
+
+
+
+# ---------------------------------------------------------------------------
 # Shifted block BiCG method (libkomega_block)
 # ---------------------------------------------------------------------------
 BlockResult = namedtuple("BlockResult",
                          "x status iterations converged residual")
+
+_block = None
 
 BLOCK_STATUS_MESSAGE = {
     0: "converged",

@@ -77,6 +77,42 @@ if `out.rank == nl * nmom`, increase it. For degenerate eigenvalues pass
 `g[a, b, j]` of shape `(nl, nl, nq)` built from `nl` right-hand sides (see
 `TestSakuraiSugiura` in `test_komega.py`).
 
+### Density of states and Green's function (kernel polynomial method)
+
+`komega.kpm_moments` / `komega.kpm_dos` / `komega.kpm_green` call the
+`komega_kpm_*` routines of `libkomega` (Hermitian `H` only):
+
+```python
+emin, emax = -2.0, 2.0                              # must enclose the spectrum
+mu = komega.kpm_moments(H, b, 200, emin, emax)      # <b|T_n(H~)|b>, n < 200
+rho = komega.kpm_dos(mu, emin, emax, e, kernel="jackson").real   # <b|delta(e-H)|b>
+g = komega.kpm_green(mu, emin, emax, [0.5 + 0.3j])  # <b|(z-H)^-1|b>
+mu2 = komega.kpm_moments(H, b, 200, emin, emax, left=L)   # <l_a|T_n|b>, shape (nl, 200)
+```
+
+Without `left` the bra is `b` itself and an even number of moments costs half
+as many products. `kpm_moments` raises `ValueError` when the Chebyshev
+vectors diverge because an eigenvalue of `H` is outside `[emin, emax]`; this
+is a heuristic, not a verification of the bounds, which are the caller's
+responsibility. The moments can be saved and passed to
+`kpm_dos` / `kpm_green` later, with any energies and kernel
+(`"jackson"`, `"lorentz"` with `kparam=lambda`, `"none"`).
+
+### Time evolution (Krylov-subspace method)
+
+`komega.expm` calls the routines of `libkomega_expm`:
+
+```python
+res = komega.expm(H, psi0, -1j * dt, tol=1e-10, mmax=30)   # exp(-i dt H) psi0
+print(res.finished, res.psi, res.nprod, res.nstep, res.error)
+```
+
+`H` must be Hermitian (a matrix or a function `v -> H v`); the coefficient is
+any complex number (`-tau` for the imaginary time). Check `res.finished`:
+with `res.status` 1 (`itermax` products used) or 3 - 6 (see
+`komega.EXPM_STATUS_MESSAGE`), `res.psi` is the vector at the part `res.done`
+of the interval. Invalid arguments raise `ValueError`.
+
 ### Several right-hand sides at once (shifted block BiCG)
 
 `komega.solve_block` calls the solver of `libkomega_block`:
@@ -106,6 +142,9 @@ deflation; see `BLOCK_STATUS_MESSAGE` and the manual).
   and `KOMEGA_LAPACK`: path of the LAPACK shared library. Both are used only
   by `ss_points` / `ss_eig` and loaded at their first call; LAPACK is looked up
   by itself when the libraries loaded so far do not contain it (OpenBLAS does).
+
+* `KOMEGA_EXPM_LIB`: path of `libkomega_expm.so` (default: next to
+  `libkomega`), used only by `expm`; it needs LAPACK as well (`KOMEGA_LAPACK`).
 
 * `KOMEGA_BLOCK_LIB`: path of `libkomega_block.so` (default: next to
   `libkomega`); needs LAPACK like `libkomega_ss` and is loaded at the first

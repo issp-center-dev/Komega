@@ -274,6 +274,206 @@ The linear equations at all the quadrature points are solved at once
 by the shifted Krylov method: the matrix-vector products are those of a single linear solve
 (of the slowest shift), and each point adds only operations on scalars and on the projected vectors.
 
+.. _kpmalgorithm:
+
+Kernel polynomial method
+------------------------
+
+The kernel polynomial method expands a function of a Hermitian matrix :math:`{\hat H}`
+in the Chebyshev polynomials :math:`T_n(x) = \cos(n \arccos x)`.
+The matrix is scaled so that its eigenvalues are in :math:`[-1, 1]`,
+
+.. math::
+
+   {\tilde H} = \frac{{\hat H} - b}{a}, \qquad
+   a = \frac{(E_{\rm max} - E_{\rm min}) (1 + \epsilon)}{2}, \qquad
+   b = \frac{E_{\rm max} + E_{\rm min}}{2},
+
+and the moments
+
+.. math::
+
+   \mu_n = \langle {\boldsymbol l} | T_n({\tilde H}) | {\boldsymbol r} \rangle
+   = \langle {\boldsymbol l} | {\boldsymbol v}_n \rangle
+
+are obtained from the three-term recurrence
+
+.. math::
+
+   {\boldsymbol v}_0 = {\boldsymbol r}, \qquad
+   {\boldsymbol v}_1 = {\tilde H} {\boldsymbol v}_0, \qquad
+   {\boldsymbol v}_{n+1} = 2 {\tilde H} {\boldsymbol v}_n - {\boldsymbol v}_{n-1},
+
+with one matrix-vector product for each moment.
+For :math:`{\boldsymbol l} = {\boldsymbol r}`, the relation
+:math:`2 T_m T_n = T_{m+n} + T_{|m-n|}` gives two moments for each product:
+
+.. math::
+
+   \mu_{2n} = 2 \langle {\boldsymbol v}_n | {\boldsymbol v}_n \rangle - \mu_0, \qquad
+   \mu_{2n+1} = 2 \langle {\boldsymbol v}_n | {\boldsymbol v}_{n+1} \rangle - \mu_1 .
+
+Since :math:`|T_n(x)| \le 1` for :math:`|x| \le 1`,
+the norm of :math:`{\boldsymbol v}_n` never exceeds that of :math:`{\boldsymbol r}`.
+Outside this interval :math:`T_n` grows exponentially with :math:`n`;
+the library stops when the norm of :math:`{\boldsymbol v}_n` exceeds that of :math:`{\boldsymbol r}`.
+This catches a divergence, but an eigenvalue outside :math:`[E_{\rm min}, E_{\rm max}]`
+with a small weight in :math:`{\boldsymbol r}` can spoil the higher moments before that happens (see :ref:`kpm`).
+
+With :math:`x = (E - b) / a = \cos \theta`, the spectral function is
+
+.. math::
+
+   \langle {\boldsymbol l} | \delta(E - {\hat H}) | {\boldsymbol r} \rangle
+   \approx \frac{1}{\pi a \sin \theta}
+   \left[ g_0 \mu_0 + 2 \sum_{n=1}^{N-1} g_n \mu_n \cos(n \theta) \right] ,
+
+and the Green's function at a complex energy :math:`z` is
+
+.. math::
+
+   \langle {\boldsymbol l} | (z - {\hat H})^{-1} | {\boldsymbol r} \rangle
+   \approx \frac{1}{a s}
+   \left[ g_0 \mu_0 + 2 \sum_{n=1}^{N-1} g_n \mu_n w^n \right] ,
+   \qquad \zeta = \frac{z - b}{a}, \quad s = \sqrt{\zeta^2 - 1}, \quad w = \zeta - s ,
+
+where the branch of the square root is that with :math:`|w| \le 1`.
+Without the factors :math:`g_n` the second formula is exact for :math:`N \to \infty`,
+and it converges as :math:`|w|^N` when :math:`z` is away from the interval.
+On the interval (:math:`\zeta = x` real, :math:`|x| < 1`) the retarded branch
+:math:`s = i \sin \theta`, :math:`w = e^{-i \theta}` is taken; :math:`|w| = 1` there
+and the truncated series oscillates (Gibbs oscillation).
+The factors :math:`g_n` of a kernel damp the high moments and remove it,
+at the price of a finite resolution:
+
+.. math::
+
+   g_n^{\rm Jackson} = \frac{(N - n + 1) \cos(q n) + \sin(q n) \cot q}{N + 1},
+   \quad q = \frac{\pi}{N + 1}; \qquad
+   g_n^{\rm Lorentz} = \frac{\sinh[\lambda (1 - n / N)]}{\sinh \lambda} .
+
+The Jackson kernel replaces :math:`\delta(E - E_k)` by a non-negative peak
+which is nearly a Gaussian of the width :math:`\sigma \approx (\pi a / N) \sin \theta`,
+and the Lorentz kernel by nearly a Lorentzian of the half width :math:`\lambda a \sin \theta / N`,
+i.e. the Green's function at :math:`z \approx E + i \lambda a \sin \theta / N`.
+See A. Weiße, G. Wellein, A. Alvermann and H. Fehske, Rev. Mod. Phys. **78**, 275 (2006).
+
+.. _expmalgorithm:
+
+Krylov-subspace time evolution
+------------------------------
+
+For a Hermitian :math:`{\hat H}`, a vector :math:`{\boldsymbol \psi}` and a complex number :math:`c`,
+:math:`\exp(c {\hat H}) {\boldsymbol \psi}` is computed without any other operation with :math:`{\hat H}`
+than the products :math:`{\hat H} {\boldsymbol v}` (:ref:`expm`).
+The interval is divided into sub-steps,
+:math:`c = \sum_n c_n` with :math:`c_n = s_n c` and :math:`0 < s_n \le 1`,
+whose lengths are chosen by the program.
+
+In one sub-step, starting from :math:`{\boldsymbol v}_1 = {\boldsymbol \psi} / |{\boldsymbol \psi}|`,
+the Lanczos process builds an orthonormal basis
+:math:`V_j = ({\boldsymbol v}_1, \ldots, {\boldsymbol v}_j)` of the Krylov subspace
+:math:`{\rm span}\{{\boldsymbol \psi}, {\hat H}{\boldsymbol \psi}, \ldots, {\hat H}^{j-1}{\boldsymbol \psi}\}`,
+with one product per dimension:
+
+.. math::
+
+   {\hat H} V_j = V_j T_j + \beta_j {\boldsymbol v}_{j+1} {\boldsymbol e}_j^T ,
+   \qquad T_j = V_j^\dagger {\hat H} V_j =
+   \begin{pmatrix} \alpha_1 & \beta_1 & & \\ \beta_1 & \alpha_2 & \ddots & \\ & \ddots & \ddots & \beta_{j-1} \\ & & \beta_{j-1} & \alpha_j \end{pmatrix} .
+
+The approximation is the exponential of the small real symmetric tridiagonal matrix :math:`T_j`,
+which is computed from its eigenvalues and eigenvectors (LAPACK ``dstev``):
+
+.. math::
+
+   \exp(c_n {\hat H}) {\boldsymbol \psi} \approx |{\boldsymbol \psi}| V_j {\boldsymbol y}(1),
+   \qquad {\boldsymbol y}(\sigma) = \exp(\sigma c_n T_j) {\boldsymbol e}_1 .
+
+In the program each new vector :math:`{\hat H} {\boldsymbol v}_j` is orthogonalized against *all* the previous
+basis vectors (modified Gram-Schmidt method; repeated when most of the vector is removed),
+so that the basis stays orthonormal to rounding accuracy; this is the reason for the ``mmax`` stored vectors.
+The elements of :math:`V_j^\dagger {\hat H} {\boldsymbol v}_j` which vanish for a Hermitian matrix
+(those above the tridiagonal and the imaginary part of the diagonal one) are used as the test of Hermiticity.
+
+**Error estimate.** The error of the approximation above is exactly
+
+.. math::
+
+   \exp(c_n {\hat H}) {\boldsymbol \psi} - |{\boldsymbol \psi}| V_j {\boldsymbol y}(1)
+   = |{\boldsymbol \psi}| \, c_n \beta_j \int_0^1 d\sigma \,
+   y_j(\sigma) \exp[(1-\sigma) c_n {\hat H}] {\boldsymbol v}_{j+1} ,
+
+where :math:`y_j` is the last element of :math:`{\boldsymbol y}`. The program uses
+
+.. math::
+
+   \varepsilon_j(c_n) = \frac{|c_n| \beta_j}{|{\boldsymbol y}(1)|}
+   \int_0^1 d\sigma \, |y_j(\sigma)| \, e^{(1-\sigma) \mu} ,
+   \qquad \mu = \max_k {\rm Re} (c_n \theta_k) ,
+
+as the estimate of the error relative to the norm of the result,
+where :math:`\theta_k` are the eigenvalues of :math:`T_j` and the columns of :math:`Q` its eigenvectors.
+
+The integrand, :math:`|y_j(\sigma)| e^{-\sigma \mu} = |\sum_k Q_{jk} Q_{1k} e^{\sigma (c_n \theta_k - \mu)}|`,
+is the modulus of a sum of :math:`j` exponentials whose exponents differ by at most
+:math:`w = |c_n| (\theta_{\rm max} - \theta_{\rm min})`: it oscillates or decays on the scale :math:`1/w`.
+The integral is computed by the Simpson rule with :math:`4 (8 + j + \lceil w / 2 \rceil)` intervals,
+so that the exponents advance by at most 1/2 per interval,
+and the difference from the same rule with every second point is added to the result
+as the allowance for the error of the quadrature.
+(A fixed number of points could sample an oscillating integrand only near its zeros
+and report a vanishing error for a wrong result.)
+For :math:`w > w_{\rm max} = \min(2000, 40 + j^2)` the quadrature is replaced by the bound
+:math:`|y_j(\sigma)| e^{-\sigma \mu} \le \sum_k |Q_{jk} Q_{1k}| e^{\sigma {\rm Re} (c_n \theta_k - \mu)}`,
+which is integrated analytically. It is pessimistic, and its effect is that the program adds dimensions
+or shortens the sub-step until :math:`w \le w_{\rm max}` (unless :math:`\beta_j` is so small that the bound suffices).
+Nothing is lost by this: a Krylov subspace of dimension :math:`j` is accurate only for
+:math:`w` of the order of :math:`j` in real time and of :math:`j^2` in imaginary time.
+
+For a purely imaginary :math:`c` (real-time evolution) the exponential in the integrand of the error is unitary,
+:math:`\mu = 0`, and :math:`\varepsilon_j` is an upper bound of the error in exact arithmetic,
+apart from the error of the quadrature: that error is not bounded rigorously,
+but the integrand is resolved as described above (for :math:`w > w_{\rm max}` there is no quadrature and the bound is rigorous).
+For other :math:`c` the norm of that exponential is replaced by its value in the Krylov subspace,
+which can be smaller than the true one: :math:`\varepsilon_j` is then an estimate and not a bound
+(in tests the actual error was up to 1.4 times the estimate).
+Rounding errors are not included in either case.
+
+**Choice of the sub-steps.** Let :math:`\rho` be the part of the interval which remains
+(:math:`\rho = 1` at the beginning) and :math:`\epsilon` the tolerance ``tol``.
+After each product the estimate for the whole remainder, :math:`\varepsilon_j(\rho c)`, is computed.
+
+-  If :math:`\varepsilon_j(\rho c) \le \epsilon \rho`, the evolution finishes with this dimension.
+-  Otherwise the dimension is increased, up to ``mmax``.
+-  At :math:`j =` ``mmax`` the largest part :math:`s` with
+   :math:`\varepsilon_j(s \rho c) \le \epsilon \rho s` is searched by reducing :math:`s` from 1
+   (by the factor :math:`0.9 [\epsilon \rho s / \varepsilon_j]^{1/(j-1)}`, limited to the range from 0.1 to 0.9),
+   the vector is advanced by :math:`s \rho c`, and a new Krylov subspace is started from it.
+   The same is done with the available dimension when ``itermax`` products have been used.
+
+The allowance of a sub-step is proportional to its length, so that the sum of the estimates
+(``est(2)``) does not exceed :math:`\epsilon`.
+When :math:`\beta_j = 0` (the Krylov subspace is invariant; "lucky breakdown")
+the approximation is exact for any length and the evolution finishes.
+:math:`\beta_j` is compared with zero only after the repeated orthogonalization has shown that the
+remainder is rounding noise; no threshold is used otherwise, and a small :math:`\beta_j`
+simply gives a small estimate.
+
+The norm of the vector is carried as its logarithm, separately from the normalized vector:
+it is changed by :math:`\log |{\boldsymbol y}(1)|` in each sub-step, and not at all for a purely imaginary :math:`c`,
+for which :math:`|{\boldsymbol y}(1)| = 1` exactly.
+
+**Cost.** One product per dimension; in a sub-step of dimension :math:`m`,
+about :math:`m^2/2` inner products and vector updates of the length of the vectors
+for the orthogonalization, and :math:`O(m^3)` operations for each of the :math:`m`
+eigenvalue problems of :math:`T_j` (:math:`O(m^4)` in total, independent of the length of the vectors),
+and at most :math:`O(j^3)` operations for each error estimate.
+The memory is ``mmax`` + 2 vectors besides :math:`{\boldsymbol \psi}`.
+For a given tolerance the number of products of a long real-time evolution is roughly proportional to
+:math:`|c| \times` (width of the spectrum of :math:`{\hat H}`), with a factor which decreases with ``mmax``
+(see :ref:`tutorialexpm`).
+
 .. _blockalgorithm:
 
 Shifted block BiCG method

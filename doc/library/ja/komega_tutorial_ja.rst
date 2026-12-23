@@ -5,7 +5,10 @@
 
 この章では, ``komega_wrap.h`` (:ref:`cwrapper`)を通して本ライブラリを使う
 Cプログラムの全体を順に説明し, 次に櫻井・杉浦法で固有値を求めるプログラム
-(:ref:`tutorialss`)を説明する. 最後にPythonからライブラリを試す方法を示す.
+(:ref:`tutorialss`), カーネル多項式法で状態密度を求めるプログラム
+(:ref:`tutorialkpm`), 時間発展のプログラム(:ref:`tutorialexpm`),
+Shifted block BiCG法で縮退した固有値を分離するプログラム(:ref:`tutorialblock`)を説明する.
+最後にPythonからライブラリを試す方法を示す.
 
 鎖模型のグリーン関数 (C)
 ------------------------
@@ -314,7 +317,352 @@ exactの値は鎖模型の解析解 :math:`E_k = -2 t \cos[k \pi / (N + 1)]` で
 :math:`= {\boldsymbol u}_a^\dagger (z_j - {\hat H})^{-1} {\boldsymbol v}_b` として格納する.
 詳細は :ref:`ss` を参照.
 Shifted block BiCG法を使えば, すべての右辺ベクトルについて1回の実行で済む.
-次節を参照.
+:ref:`tutorialblock` を参照.
+
+.. _tutorialkpm:
+
+カーネル多項式法による状態密度 (C)
+----------------------------------
+
+``example/c/dos_kpm.c`` (同じディレクトリにインストールされる)は,
+``komega_kpm_*`` のルーチン (:ref:`kpm`, :ref:`kpmalgorithm`)を使う例である.
+2000サイトの強束縛鎖について, 端のサイトでの局所状態密度
+
+.. math::
+
+   \rho(E) = \langle 0 | \delta(E - {\hat H}) | 0 \rangle
+
+と, 複素エネルギーでのグリーン関数 :math:`\langle 0 | (z - {\hat H})^{-1} | 0 \rangle` を計算する.
+線形方程式は解かない. チェビシェフモーメント
+:math:`\mu_n = \langle 0 | T_n({\tilde H}) | 0 \rangle` を行列ベクトル積で一度計算すれば,
+他のすべてはこの数値から得られる.
+シフト線形方程式ソルバーと異なり, 計算コストはモーメントの数であらかじめ決まり,
+これがスペクトル全体でのエネルギー分解能を決める.
+
+ビルドと実行
+~~~~~~~~~~~~
+
+.. code-block:: bash
+
+   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas run_kpm
+
+リンクするのは ``libkomega`` とBLASだけである.
+ライブラリのビルドディレクトリで ``make check`` を行うと, この例もビルドして実行される.
+
+出力は次のようになる.
+
+.. code-block:: none
+
+   1. 200 moments from 100 products H v: status 0
+      max |mu - mu_exact| = 1.56e-15
+   2. komega_kpm_dos (Jackson kernel): status 0
+
+   #     E        rho(E)      semi-infinite chain
+      -1.50     0.210554     0.210542
+      -1.25     0.248457     0.248481
+      -1.00     0.275619     0.275664
+      -0.75     0.295020     0.295081
+      -0.50     0.308131     0.308202
+      -0.25     0.315737     0.315813
+       0.00     0.318232     0.318310
+       0.25     0.315737     0.315813
+       0.50     0.308131     0.308202
+       0.75     0.295020     0.295081
+       1.00     0.275619     0.275664
+       1.25     0.248457     0.248481
+       1.50     0.210554     0.210542
+   max |rho - rho_exact| = 7.81e-05
+
+   3. komega_kpm_green: status 0
+      G(0.5+0.3i) = 0.2117558453 -0.8305420008i, |G - G_exact| = 1.57e-16
+   OK
+
+厳密値は半無限鎖のもの,
+:math:`\rho(E) = \sqrt{4 t^2 - E^2} / (2 \pi t^2)` および
+:math:`G(z) = (z - \sqrt{z^2 - 4 t^2}) / (2 t^2)`
+(:math:`|z|` が大きいところで減衰する分枝)である.
+2000サイトの鎖の端のサイトの最初の4000個のモーメントは, 半無限鎖のものに一致する.
+末尾の桁はコンパイラやライブラリによって変わる.
+
+ステップ1: 模型とモーメントの数
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/dos_kpm.c
+   :language: c
+   :start-after: [model]
+   :end-before: [model-end]
+
+行列はエルミートでなければならない. ライブラリが行列に触れるのはこの積を通してだけである.
+
+.. literalinclude:: ../../../example/c/dos_kpm.c
+   :language: c
+   :start-after: [parameters]
+   :end-before: [parameters-end]
+
+ステップ2: 固有値の範囲
+~~~~~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/dos_kpm.c
+   :language: c
+   :start-after: [init]
+   :end-before: [init-end]
+
+``emin`` と ``emax`` は行列のすべての固有値を含んでいなければならない.
+この例では既知(:math:`|E| < 2 t`)であるが, 一般には安全な上下界
+(たとえばGershgorinの円, もしくはLanczos法による見積もりを十分に広げたもの)を使う.
+これは呼び出し側の責任である.
+チェビシェフベクトルが発散すれば ``komega_kpm_update`` は ``status[1] = 2`` で停止するが,
+わずかに外にある固有値や, 右辺ベクトルでの重みが小さい固有値は,
+検出されないまま高次のモーメントを狂わせることがある( :ref:`kpm` の注意を参照).
+右辺ベクトルは ``v2`` に入れて ``komega_kpm_init`` に渡す.
+このルーチンは, 最大の要素が1/2と1の間になるようにベクトルを2の冪で割り
+(この例では ``v2[0]`` は0.5になる), その因子を記憶する.
+モーメントは元のベクトルに対するものであり,
+ベクトル全体のスケールによってライブラリ内の内積がオーバーフローもしくはアンダーフローすることはない
+(行列との積は呼び出し側の責任である. 保証される内容は :ref:`kpm` の ``komega_kpm_init`` を参照).
+``v2`` は返されたまま使うこと.
+``idouble = 1`` は1回の積からモーメントを2つ得る指定であり,
+ブラとケットが同じベクトルなので可能である.
+引数が不正な場合, ``komega_kpm_init`` は ``status[0]`` に負の値を返す.
+
+ステップ3: モーメント
+~~~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/dos_kpm.c
+   :language: c
+   :start-after: [loop]
+   :end-before: [loop-end]
+
+ループはソルバーと同じリバースコミュニケーションである.
+``status[0]`` が負になるまで, ``v2`` に返されたベクトルに行列を掛けて ``komega_kpm_update`` を呼ぶ.
+終了後, ``status[1]`` が成否を, ``status[2]`` が ``mu`` に入っているモーメントの数を示す.
+ブラがケットと異なる場合(``idouble = 0``)は, 各呼び出しの前に
+``v_l[a]`` :math:`= \langle {\boldsymbol l}_a |` ``v2`` :math:`\rangle` を(``v2`` はそのまま使って)計算する.
+このとき呼び出しは ``nmom`` 回必要であり, 最後の呼び出しの前の積は省略できる.
+以降のステップに必要なのは配列 ``mu`` だけである. ファイルに保存して後で使うこともできる.
+
+ステップ4: 状態密度
+~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/dos_kpm.c
+   :language: c
+   :start-after: [dos]
+   :end-before: [dos-end]
+
+エネルギーは任意である. 同じモーメントをどのようなグリッド, どのカーネルにも使える.
+Jacksonカーネルでは状態密度は非負になり, 各固有値は,
+スペクトルの中央で幅 :math:`\pi a / N` のガウス関数に近い形に広げられる
+(:math:`a`: 区間の半幅, :math:`N`: モーメントの数. この例では0.03).
+これより細かい構造, たとえばこの鎖の個々の準位(間隔0.003)は均されて見えない.
+分解能を上げるにはモーメント, すなわち行列ベクトル積を増やすしかない.
+
+.. csv-table::
+   :header: "NMOM", "行列ベクトル積", "rho の最大誤差"
+   :widths: 10, 10, 20
+
+   50, 25, 1.2e-03
+   200, 100, 7.8e-05
+   800, 400, 4.9e-06
+
+(``make clean`` の後に ``make CFLAGS="-O2 -DNMOM=50" ... run_kpm`` とする.
+最後の判定 ``OK`` が表示されるのはデフォルト値の場合だけである.)
+``kernel = 2`` (Lorentz)では, かわりに小さな虚部を持つグリーン関数と同じローレンツ型の広がりになる.
+``kernel = 0`` (カーネルなし)は実軸上では使うべきではない.
+
+ステップ5: グリーン関数
+~~~~~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/dos_kpm.c
+   :language: c
+   :start-after: [green]
+   :end-before: [green-end]
+
+実軸から離れたところでは, グリーン関数のチェビシェフ級数は等比級数的に収束する.
+そのためカーネルは不要であり, この例では丸め誤差の精度で結果が得られている.
+区間の内側の実数のエネルギーに対しては ``komega_kpm_green`` は遅延グリーン関数の値を返し,
+その虚部は同じカーネルでの ``komega_kpm_dos`` の結果の :math:`-\pi` 倍である.
+
+Pythonから
+~~~~~~~~~~
+
+``python/`` のテスト用ツール(次節を参照)による同じ手順.
+
+.. code-block:: python
+
+   import numpy as np
+   import komega
+
+   n = 2000
+   H = -(np.eye(n, k=1) + np.eye(n, k=-1))
+   b = np.zeros(n); b[0] = 1.0
+
+   mu = komega.kpm_moments(H, b, 200, -2.0, 2.0)          # <b|T_n|b>, 積は100回
+   e = np.linspace(-1.5, 1.5, 13)
+   rho = komega.kpm_dos(mu, -2.0, 2.0, e, kernel="jackson").real
+   g = komega.kpm_green(mu, -2.0, 2.0, [0.5 + 0.3j])
+
+.. _tutorialexpm:
+
+時間発展 (C, クリロフ部分空間法)
+--------------------------------
+
+``example/c/evolve_chain.c`` (同じディレクトリにインストールされる)は,
+``libkomega_expm`` のルーチン (:ref:`expm`, :ref:`expmalgorithm`)を使う例である.
+200サイトのエルミートな強束縛鎖の1つのサイトに粒子を置き,
+
+#. その後の時刻の波動関数
+   :math:`|\psi(t + \Delta t)\rangle = \exp(-i {\hat H} \Delta t) |\psi(t)\rangle` と,
+#. 基底状態に向かう虚時間発展 :math:`\exp(-\tau {\hat H}) |\psi(0)\rangle`
+
+を計算して, 鎖の解析解と比較する.
+前節までのソルバーは使わない.
+
+ビルドと実行
+~~~~~~~~~~~~
+
+``libkomega_expm`` は ``libkomega_ss`` と同様にLAPACKを必要とする.
+
+.. code-block:: bash
+
+   $ cd install_dir/share/komega/example/c
+   $ make KOMEGA=install_dir BLAS_LIBS="-lblas" LAPACK_LIBS="-llapack" evolve_chain
+   $ make KOMEGA=install_dir run_expm
+
+出力は次のようになる.
+
+.. code-block:: none
+
+   1. Real time, dt = 2, mmax = 30, tol = 1e-10
+
+   #  t    products sub-steps  P(site0)      P (exact)      width      |psi|^2 - 1
+     2.0      18       1   0.1577279715  0.1577279715    2.82843    0.0e+00
+     4.0      18       1   0.0294639996  0.0294639996    5.65685    0.0e+00
+     6.0      18       1   0.0022742704  0.0022742704    8.48528   -3.3e-16
+    ...
+    20.0      18       1   0.0000542711  0.0000542711   28.28427   -3.3e-16
+   180 products H v in all; max |psi - psi_exact| = 1.02e-10
+
+   2. Imaginary time, tau = 20: 58 products, 2 sub-steps
+      energy -1.9874604394 (exact -1.9874604394; ground state -1.9997557139)
+      max |psi - psi_exact| / |psi| = 5.54e-12
+   OK
+
+(最後の桁はコンパイラーやBLASにより異なる).
+出発点のサイトでの確率は長い鎖では :math:`J_0(2t)^2` であり,
+波束の幅は :math:`\sqrt{2} t` で広がる.
+
+ステップ1: 行列をコールバック関数として与える
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+必要なのは行列ベクトル積 :math:`{\hat H} {\boldsymbol v}` のみである
+(:math:`{\hat H}^\dagger` は不要. 行列はエルミートでなければならない).
+
+.. literalinclude:: ../../../example/c/evolve_chain.c
+   :language: c
+   :start-after: [model]
+   :end-before: [model-end]
+
+ステップ2: 問題を記述する
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/evolve_chain.c
+   :language: c
+   :start-after: [params]
+   :end-before: [params-end]
+
+.. literalinclude:: ../../../example/c/evolve_chain.c
+   :language: c
+   :start-after: [setup]
+   :end-before: [setup-end]
+
+``mmax`` はクリロフ部分空間の最大次元(メモリはベクトル ``mmax`` + 2 本),
+``tol`` は1回の呼び出しの誤差の見積もりに対する許容値(結果のノルムに対する相対値),
+``itermax`` は1回の呼び出しでの行列ベクトル積の最大回数である.
+
+ステップ3: 実時間発展
+~~~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/evolve_chain.c
+   :language: c
+   :start-after: [realtime]
+   :end-before: [realtime-end]
+
+``komega_expm_apply`` を1回呼ぶと ``psi`` が :math:`\exp(c {\hat H}) \psi` で置き換えられる.
+ここでは :math:`c = -i \Delta t` である. 戻り値は必ず確認すること.
+``KOMEGA_EXPM_FINISHED`` 以外の場合, ベクトルは要求したものでは *ない*
+(``KOMEGA_EXPM_ITERMAX`` の場合は区間の ``res.done`` の割合まで進めたベクトルである. :ref:`expm` 参照).
+
+``|psi|^2 - 1`` の列は丸め誤差の程度である.
+これは手法の性質(各サブステップがユニタリである)であって, 結果が正確であることを示すものではない.
+精度は ``tol`` で制御する.
+呼び出しを繰り返すと誤差は足し合わされる. ここでは ``tol`` :math:`= 10^{-10}` の10回の呼び出しの後で,
+厳密な波動関数との差は :math:`1.0 \times 10^{-10}` である.
+
+ステップ4: 虚時間発展
+~~~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/evolve_chain.c
+   :language: c
+   :start-after: [imagtime]
+   :end-before: [imagtime-end]
+
+違いは係数 :math:`c = -\tau` のみである.
+結果のノルムは1ではなく :math:`\langle \psi | e^{-2 \tau {\hat H}} | \psi \rangle^{1/2}` であり,
+:math:`\tau` とともに指数関数的に増大もしくは減衰するので, 長い区間ではオーバーフロー
+(``KOMEGA_EXPM_NONFINITE``)やアンダーフローが起こりうる.
+その場合は区間を分割して途中でベクトルを規格化するか, :math:`{\hat H}` を定数だけずらす.
+
+ステップ5: ``mmax``, ``tol`` と時間刻みの選び方
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+これらのパラメーターはコンパイル時に変更できる(たとえば ``make CFLAGS="-O2 -DMMAX=10" ...``).
+実時間発展の部分(:math:`\Delta t = 2` で10ステップ, ``tol`` :math:`= 10^{-10}`)の行列ベクトル積の回数は次の通りである.
+
+.. list-table::
+   :header-rows: 1
+
+   * - ``MMAX``
+     - 行列ベクトル積
+     - 1ステップあたりのサブステップ数
+     - 最大誤差
+   * - 4
+     - 93640
+     - 2341
+     - :math:`1.5 \times 10^{-10}`
+   * - 6
+     - 4440
+     - 74
+     - :math:`1.3 \times 10^{-10}`
+   * - 10
+     - 600
+     - 6
+     - :math:`8.0 \times 10^{-11}`
+   * - 20
+     - 180
+     - 1
+     - :math:`1.0 \times 10^{-10}`
+   * - 30
+     - 180
+     - 1
+     - :math:`1.0 \times 10^{-10}`
+
+-  小さな ``mmax`` でも計算はできるが高くつく. サブステップが非常に短くなるためである.
+   1つのサブステップで1ステップ全体を進められるようになると(ここでは18次元),
+   ``mmax`` をそれ以上大きくしても何も変わらない.
+   実際に使われる次元は誤差の見積もりで決まる.
+-  ``mmax = 30`` で ``tol`` を :math:`10^{-6}`, :math:`10^{-10}`, :math:`10^{-13}` とすると,
+   10ステップの行列ベクトル積は140, 180, 210回,
+   誤差は :math:`4.6 \times 10^{-7}`, :math:`1.0 \times 10^{-10}`, :math:`1.1 \times 10^{-13}` となる.
+   許容値を厳しくしても計算量はあまり増えない.
+   (``-DTOL=1e-6`` ではプログラムは ``FAILED`` で終了する.
+   プログラム自身の厳密解との比較が :math:`10^{-8}` を要求しているためである.)
+-  長い時間刻みを与えてもライブラリが分割するので問題ない.
+   ``mmax = 30`` で :math:`\Delta t = 20` の1ステップ(``-DDT=20.0 -DNSTEP=1``)は4サブステップ, 118回の行列ベクトル積で済み,
+   :math:`\Delta t = 2` の10ステップの180回より少ない. 30次元すべてが使われるためである.
+   時間刻みは波動関数が必要な時刻によって決めればよい.
+
+Fortranから使う場合や, ラッパーを使わずにMPIでベクトルを分散させる場合は,
+``komega_expm_init`` と ``komega_expm_update`` を直接呼ぶ(:ref:`expm`).
 
 .. _tutorialblock:
 
@@ -333,7 +681,7 @@ Shifted block BiCG法を使えば, すべての右辺ベクトルについて1�
 ``nl = 2`` として ``komega_ss_eig`` に渡す例である.
 リングの固有値 :math:`E_k = -2 \cos(2 \pi k / N)` は2重に縮退している
 (:math:`k` と :math:`N - k`).
-右辺ベクトルが1つの場合にはそれぞれの対は1回しか現れない(前節参照)が,
+右辺ベクトルが1つの場合にはそれぞれの対は1回しか現れない( :ref:`tutorialss` 参照)が,
 2つの右辺ベクトルを使うと両方が得られる.
 
 ビルドと実行
@@ -429,7 +777,7 @@ Step 4: 固有値
    :end-before: [eig-end]
 
 ``nl = nrhs`` のとき, 射影された解の配列は ``komega_ss_eig`` の引数 ``g`` と同じ並びになる.
-``NQ`` と ``NMOM`` の選び方は前節の通りである. Hankel行列の大きさは ``nl*nmom`` である.
+``NQ`` と ``NMOM`` の選び方は :ref:`tutorialss` の通りである. Hankel行列の大きさは ``nl*nmom`` である.
 
 この小さな行列はテスト用の問題であり, 実軸に近い点は全空間
 (120次元, 2本のベクトルで60反復)を使い切って初めて収束する.
@@ -465,6 +813,15 @@ Python 3とNumPy, および共有ライブラリ(``libkomega.so``)が必要で�
 ``komega.ss_points`` / ``komega.ss_eig`` は櫻井・杉浦法のルーチンを呼び出す.
 ライブラリの場所は環境変数
 ``KOMEGA_LIB`` (``libkomega.so``)および ``KOMEGA_BLAS`` で指定できる.
+
+時間発展(:ref:`expm`)は ``komega.expm`` で使うことができる
+(``libkomega_expm.so`` とLAPACKが必要. ``KOMEGA_EXPM_LIB``, ``KOMEGA_LAPACK`` で指定できる).
+
+.. code-block:: python
+
+   psi0 = np.zeros(n, dtype=complex); psi0[0] = 1.0
+   res = komega.expm(H, psi0, -1j * 0.5, tol=1e-10, mmax=30)   # exp(-0.5i H) psi0
+   print(res.finished, res.nprod, res.nstep, res.error, res.psi)
 
 ``python/shiftk_tool.py`` は, ミニアプリ ``ShiftK.out`` 用の小さな入力を作成し,
 その出力を直接解法と比較する.

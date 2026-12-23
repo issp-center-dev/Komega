@@ -1215,6 +1215,819 @@ komega_ss_eig
    別の ``nmom``, ``nq`` で得た固有値と比べること.
    :ref:`tutorialss` に実例がある.
 
+.. _kpm:
+
+カーネル多項式法
+----------------
+
+以下のルーチンは, エルミート行列 :math:`{\hat H}` のチェビシェフモーメント
+
+.. math::
+
+   \mu_n^{(a)} = \langle {\boldsymbol l}_a | T_n({\tilde H}) | {\boldsymbol r} \rangle ,
+   \qquad {\tilde H} = \frac{{\hat H} - b}{a}
+
+を計算し, それからスペクトル関数
+:math:`\langle {\boldsymbol l}_a | \delta(E - {\hat H}) | {\boldsymbol r} \rangle`
+およびグリーン関数
+:math:`\langle {\boldsymbol l}_a | (z - {\hat H})^{-1} | {\boldsymbol r} \rangle` を再構成する
+( :ref:`kpmalgorithm` 参照).
+これらは ``libkomega`` に入っており, BLASのみを必要とする.
+Fortranのモジュール名は ``komega_kpm`` であり, C/C++用のプロトタイプは ``komega.h`` にある.
+
+エネルギーは
+
+.. math::
+
+   a = \frac{(E_{\rm max} - E_{\rm min}) (1 + \epsilon)}{2}, \qquad
+   b = \frac{E_{\rm max} + E_{\rm min}}{2}
+
+によりスケールされる.
+``emin``, ``emax``, ``margin`` (:math:`\epsilon \ge 0`)はユーザーが与える.
+:math:`{\hat H}` **のすべての固有値が** ``[emin, emax]`` **に入っていなければならない**.
+安全な範囲は, たとえばGershgorinの円から,
+もしくはLanczos法の両端のRitz値を十分に広げることで得られる
+(Ritz値そのものはスペクトルの内側にある).
+厳密である必要はないが, エネルギー分解能は :math:`a` に比例する.
+ライブラリがこの範囲を検証することはできない(この節の最後の「注意」を参照).
+
+``komega_kpm_init``, ``komega_kpm_update``, ``komega_kpm_finalize`` は,
+ソルバーと同様にリバースコミュニケーションでモーメントを計算する.
+これらの内部状態はソルバーのものとは独立であり,
+ソルバーの使用中(その ``*_init`` と ``*_finalize`` の間)にも使うことができる.
+ただし, 同時に計算できるモーメントは1組だけである
+(ライブラリを ``--enable-threadsafe`` でビルドした場合はスレッドごとに1組).
+``komega_kpm_dos`` と ``komega_kpm_green`` は内部状態を持たず, 通信も行わない.
+モーメントを保存しておけば, 後から任意のエネルギー, 任意のカーネルで使うことができる.
+
+ベクトルは ``COMPLEX(8)`` である. 実対称行列の場合も複素ベクトルを用いる.
+
+MPIプログラムでは, ``komega_kpm_init``, ``komega_kpm_update``, ``komega_kpm_finalize``
+は集団的(collective)なルーチンである. ソルバーの場合と同様に,
+コミュニケーターのすべてのプロセスが同じ順序で呼び出さなければならない.
+異なる順序で呼び出すプロセスがあっても, ライブラリはそれを検出しない
+(たとえば1つのプロセスだけが ``komega_kpm_finalize`` を呼んだ後に ``komega_kpm_update`` を呼ぶと,
+そのプロセスは ``status(2) = 4`` で戻るが, 他のプロセスは和の計算の中でそのプロセスを待ち続ける).
+
+手順は次の通りである.
+
+.. code-block:: fortran
+
+   v2(1:ndim) = r(1:ndim)                 ! 右辺ベクトル
+   CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, v2, status)
+   IF(status(1) < 0) STOP "invalid argument"
+   DO
+      v_l(1:nl) = [ projection of v2 ]     ! idouble = 1 では不要
+      v12(1:ndim) = [ H v2 ]               ! idouble = 0 の最後の呼び出しでは不要
+      CALL komega_kpm_update(v12, v2, v_l, mu, status)
+      IF(status(1) < 0) EXIT
+   END DO
+   CALL komega_kpm_finalize()
+   IF(status(2) /= 0) STOP "failed"
+   CALL komega_kpm_dos(nl, nmom, mu, emin, emax, margin, kernel, kparam, ne, e, dos, istat)
+
+komega_kpm_init
+~~~~~~~~~~~~~~~
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, v2, status)
+       CALL komega_kpm_init(ndim, nl, nmom, emin, emax, margin, idouble, v2, status, comm)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, v2, status, &comm);
+
+パラメーター
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: ndim
+   ..
+
+      ベクトルの次元(MPIプログラムではそのプロセスが持つ次元). ``ndim >= 0``.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nl
+   ..
+
+      ベクトル :math:`{\boldsymbol l}_a` の数. ``nl >= 1``.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nmom
+   ..
+
+      モーメントの数(:math:`n = 0, \ldots,` ``nmom-1``). ``nmom >= 1``.
+      エネルギー分解能は ``1/nmom`` に比例する(``komega_kpm_dos`` を参照).
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(IN) :: emin, emax, margin
+   ..
+
+      すべての固有値を含む区間と, 相対的な余裕 :math:`\epsilon` (例: ``0.01``).
+      後者は, 再構成が特異になるスケール後の区間の両端から固有値を離すためのものである.
+      ``emin < emax``, ``margin >= 0``.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: idouble
+   ..
+
+      ``0``: ``komega_kpm_update`` の1回の呼び出しでモーメントを1つ得る
+      (呼び出しは ``nmom`` 回, 行列ベクトル積は ``nmom-1`` 回).
+
+      ``1``: :math:`{\boldsymbol l} = {\boldsymbol r}` の場合のみ
+      (``nl`` は1, ``nmom`` は偶数でなければならない).
+      チェビシェフベクトルの内積から, 1回の呼び出しでモーメントを2つ得る
+      (呼び出しと行列ベクトル積は ``nmom/2`` 回). ``v_l`` は使われない.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(INOUT) :: v2(ndim)
+   ..
+
+      入力: 右辺ベクトル :math:`{\boldsymbol r}`.
+      出力: :math:`{\boldsymbol r} / 2^k`. ここで :math:`k` は
+      :math:`{\boldsymbol r}` の最大の要素
+      (全プロセスにわたる, 実部および虚部の絶対値の最大値)の2進指数であり,
+      最大の要素は :math:`[1/2, 1)` に入る.
+      呼び出し側が最初の積 :math:`{\hat H}` ``v2`` を計算する前に, ここでベクトルを規格化する.
+      指数は保持され, ``mu`` に格納されるモーメントは :math:`{\boldsymbol r}` そのものに対するものである.
+
+      保証されること: ライブラリが計算するベクトルのノルムの2乗と内積は,
+      :math:`{\boldsymbol r}` の全体のスケールのためにオーバーフローもアンダーフローもしない.
+      また, このスケーリング自体は厳密であり, :math:`{\boldsymbol r}` の要素が丸められたり失われたりすることはない.
+      後者のために, 割り算によって0でない最小の要素が最小の正規化数
+      (:math:`2.2 \times 10^{-308}`)の :math:`2^{53}` 倍を下回る場合は, より小さい :math:`k \ge 0` を用いる.
+      これが起こるのは, 最大の要素が1を超え, かつ要素の大きさがおよそ290桁以上にわたる場合だけである.
+      このとき最大の要素は1より大きくなる.
+      要素の大きさの幅が広すぎてノルムの2乗がオーバーフローする場合は,
+      ``komega_kpm_update`` が最初の呼び出しで ``status(2) = 3`` を返し, モーメントは格納されない.
+
+      保証されないこと: 呼び出し側が計算する積 :math:`{\hat H}` ``v2`` および射影 ``v_l`` については, 何も保証されない.
+      行列の要素, ベクトル :math:`{\boldsymbol l}_a` の要素, もしくは返された ``v2`` の要素の大きさが
+      数百桁にわたって異なる場合, これらはオーバーフローしたり, アンダーフローによって小さな項を失ったりすることがある.
+      後者をライブラリが検出することはできない.
+      返されたベクトルをそのまま ``komega_kpm_update`` の最初の呼び出しに渡すこと.
+      このルーチンが失敗した場合は変更されない.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: status(3)
+   ..
+
+      ``status(1)``: 成功した場合は ``0``, 失敗した場合は ``-1``.
+
+      ``status(2)``: 成功した場合は ``0``, 引数が不正な場合は ``1``,
+      ``v2`` にNaNもしくはInfがある場合は ``3``,
+      ``komega_kpm_finalize`` を呼ばずに ``komega_kpm_init`` を再度呼んだ場合は ``4``
+      (このとき進行中の計算は影響を受けない).
+      これらはいずれも全プロセスをまとめて判定される.
+      いずれかのプロセスで該当すれば, すべてのプロセスが同じ値を返し, どのプロセスも初期化されない.
+
+      ``status(3)``: ``0``.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN),OPTIONAL :: comm
+   ..
+
+      オプショナル引数. 内積の和をとるMPIコミュニケーター.
+      ソルバーと同様である(C/C++ではFortranのハンドルへのポインター. MPIを使わない場合は ``NULL``).
+
+komega_kpm_update
+~~~~~~~~~~~~~~~~~
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_kpm_update(v12, v2, v_l, mu, status)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_kpm_update(v12, v2, v_l, mu, status);
+
+パラメーター
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(IN) :: v12(ndim)
+   ..
+
+      :math:`{\hat H}` と ``v2`` の積.
+      ``idouble = 0`` の最後の呼び出し(最後のモーメントを格納する呼び出し)では参照されないので,
+      この積は省略できる.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(INOUT) :: v2(ndim)
+   ..
+
+      入力: 最初の呼び出しでは ``komega_kpm_init`` が返したベクトル.
+      2回目以降は前回の呼び出しで返されたベクトル.
+      出力: 次に :math:`{\hat H}` を掛けるベクトル.
+      これらのベクトルは :math:`{\boldsymbol r} / 2^k` のチェビシェフベクトルである
+      (``komega_kpm_init`` を参照).
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(IN) :: v_l(nl)
+   ..
+
+      入力時の ``v2`` そのものに対する ``v_l(a)`` :math:`= {\boldsymbol l}_a^\dagger` ``v2``
+      (MPIプログラムでは全プロセスで和をとったもの).
+      :math:`2^k` はライブラリが掛ける.
+      ``idouble = 1`` では参照されない.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(INOUT) :: mu(nl,nmom)
+   ..
+
+      モーメント. ``mu(a,n+1)`` :math:`= \mu_n^{(a)}`
+      (C/C++では ``mu[a + nl*n]``).
+      すべての呼び出しに同じ配列を渡すこと.
+      1回の呼び出しで1列(``idouble = 1`` では2列)が格納される.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: status(3)
+   ..
+
+      ``status(1)``: これまでの呼び出しの回数.
+      ループを抜けるべきとき(すべてのモーメントが格納されたとき, もしくは失敗したとき)は負の値になる.
+
+      ``status(2)``: 成功した場合は ``0``.
+      ``2``: チェビシェフベクトルのノルムが :math:`{\boldsymbol r}` のノルムを超えた.
+      すなわち :math:`{\hat H}` が ``[emin, emax]`` の外に固有値を持つ
+      (もしくはエルミートでない).
+      ``3``: ベクトル, ``v_l``, もしくはモーメントにNaNもしくはInfが現れた
+      (モーメントがオーバーフローした場合を含む).
+      ``4``: ``komega_kpm_init`` の前, もしくは終了後に呼ばれた
+      (各プロセスが個別に判定する. 上記の集団的な呼び出しについての注意を参照).
+
+      ``status(3)``: これまでに ``mu`` に格納されたモーメントの数.
+      失敗した場合でも, これらは正しい値である.
+
+      MPIプログラムでは, すべてのプロセスが同じ順序でルーチンを呼んでいれば,
+      ``status`` はすべてのプロセスで同じ値になる.
+
+komega_kpm_finalize
+~~~~~~~~~~~~~~~~~~~
+
+``komega_kpm_init`` が確保した作業用ベクトル(``ndim`` 要素のベクトル1本)を解放する.
+失敗の後を含め, いつでも呼ぶことができる.
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_kpm_finalize()
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_kpm_finalize();
+
+komega_kpm_dos
+~~~~~~~~~~~~~~
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_kpm_dos(nl, nmom, mu, emin, emax, margin, kernel, kparam, ne, e, dos, status)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_kpm_dos(&nl, &nmom, mu, &emin, &emax, &margin, &kernel, &kparam, &ne, e, dos, &status);
+
+パラメーター
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nl, nmom
+      COMPLEX(8),INTENT(IN) :: mu(nl,nmom)
+   ..
+
+      ``komega_kpm_update`` で計算したモーメント.
+      計算時より小さい ``nmom`` を与えてもよい(最初の ``nmom`` 列が使われる).
+      その場合, 分解能は低くなる.
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(IN) :: emin, emax, margin
+   ..
+
+      ``komega_kpm_init`` に与えた値.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: kernel
+      REAL(8),INTENT(IN) :: kparam
+   ..
+
+      カーネル, すなわちモーメントを減衰させる因子 :math:`g_n` の種類
+      (:math:`N =` ``nmom``).
+
+      ``0``: なし(:math:`g_n = 1`). 打ち切られた級数はピークの周りで振動し, 正とは限らない.
+
+      ``1``: Jacksonカーネル. :math:`{\boldsymbol l} = {\boldsymbol r}` の場合に結果は非負であり,
+      各固有値は幅 :math:`\sigma \approx (\pi a / N) \sqrt{1 - x^2}`
+      (区間の中央では :math:`\pi a / N`. :math:`x = (E - b) / a`)
+      のガウス関数に近いピークとして現れる. ``kparam`` は使われない.
+
+      ``2``: Lorentzカーネル. :math:`\lambda =` ``kparam`` :math:`> 0` (例: ``4``).
+      各固有値は半値半幅 :math:`\lambda a \sqrt{1 - x^2} / N` のローレンツ関数に近いピークとして現れる.
+      正の有限の :math:`\lambda` はすべて受け付ける.
+      :math:`\lambda \to 0` で因子は :math:`g_n = 1 - n / N` (Fejérカーネル)に近づく.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: ne
+      REAL(8),INTENT(IN) :: e(ne)
+   ..
+
+      エネルギー. ``ne >= 0``.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: dos(nl,ne)
+   ..
+
+      ``dos(a,i)`` :math:`\approx \langle {\boldsymbol l}_a | \delta(` ``e(i)`` :math:`- {\hat H}) | {\boldsymbol r} \rangle`
+      (C/C++では ``dos[a + nl*i]``).
+      :math:`{\boldsymbol l}_a = {\boldsymbol r}` の場合は, 丸め誤差を除いて実数である.
+      スケール後の区間 :math:`(b - a, b + a)` の内側にないエネルギーでは ``0`` になる.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: status
+   ..
+
+      成功した場合は ``0``, 引数が不正な場合は ``1`` (``dos`` は参照されない),
+      ``mu``, ``e``, もしくは結果にNaNもしくはInfがある場合(オーバーフロー)は ``3``.
+
+komega_kpm_green
+~~~~~~~~~~~~~~~~
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_kpm_green(nl, nmom, mu, emin, emax, margin, kernel, kparam, nz, z, g, status)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_kpm_green(&nl, &nmom, mu, &emin, &emax, &margin, &kernel, &kparam, &nz, z, g, &status);
+
+パラメーター
+
+   ``nl``, ``nmom``, ``mu``, ``emin``, ``emax``, ``margin``, ``kernel``, ``kparam``
+   は ``komega_kpm_dos`` と同じである.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nz
+      COMPLEX(8),INTENT(IN) :: z(nz)
+   ..
+
+      複素エネルギー. ``nz >= 0``.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: g(nl,nz)
+   ..
+
+      ``g(a,i)`` :math:`\approx \langle {\boldsymbol l}_a | (` ``z(i)`` :math:`- {\hat H})^{-1} | {\boldsymbol r} \rangle`
+      (C/C++では ``g[a + nl*i]``).
+      区間 ``[emin, emax]`` から離れたところでは級数は等比級数的に収束するので,
+      カーネルは不要である(``kernel = 0``).
+      スケール後の区間 :math:`(b - a, b + a)` の内側の実数の ``z(i)`` に対しては,
+      遅延グリーン関数(:math:`z + i0`)の値が返される.
+      複素数の ``z(i)`` に対しては, 虚部がどれほど小さくても, その符号に対応する分枝が選ばれる
+      (区間のすぐ下 :math:`{\rm Im}\, z < 0` では先進グリーン関数の値).
+      そこでは ``komega_kpm_dos`` と同様にカーネルが必要であり,
+      モーメントが実数の場合 :math:`-{\rm Im}\, g / \pi` は ``komega_kpm_dos`` の結果に等しい.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: status
+   ..
+
+      成功した場合は ``0``, 引数が不正な場合は ``1`` (``g`` は参照されない),
+      スケール後の区間の端 :math:`b \pm a` にちょうど一致する点がある場合は ``2``
+      (そこでは式が特異になる. その点には ``0`` が格納され, 他の点は計算される.
+      この判定は計算された :math:`\zeta = z / a - b / a` について行う.
+      すなわち実部が :math:`\pm 1` で, 虚部が0であるか失われた場合である.
+      虚部は, 実部より :math:`2^{1074}` 倍以上小さいと失われる),
+      ``mu``, ``z``, もしくは結果にNaNもしくはInfがある場合(オーバーフロー)は ``3``.
+
+注意
+
+-  **区間** ``emin``, ``emax`` **の正しさは呼び出し側の責任である.**
+   ``komega_kpm_update`` の ``status(2) = 2`` は, 発散を捉えるための経験的な検査にすぎない.
+   これは, その呼び出しに渡されたチェビシェフベクトルのノルムの2乗が
+   :math:`{\boldsymbol r}` のそれを相対的に :math:`\sqrt{\varepsilon} \approx 1.5 \times 10^{-8}`
+   (:math:`\varepsilon`: 計算機イプシロン)以上超えた場合に返される.
+   すべての固有値が区間の内側にあれば, これは起こりえない.
+   しかし, この検査を通過しても, すべての固有値が区間の内側にあることは保証されない.
+   区間の外側の固有値は, その固有ベクトルの :math:`{\boldsymbol r}` における重みが小さくても,
+   全体のノルムが :math:`{\boldsymbol r}` のノルムを超える前に,
+   高次のモーメントをその重みよりはるかに大きく狂わせることがある.
+   ``nmom`` が十分小さければ, そのまま ``status(2) = 0`` で終了する.
+   たとえば, スケール後の行列が :math:`{\tilde H} = {\rm diag}(0, 2)`,
+   :math:`{\boldsymbol r} = (\sqrt{0.99}, 0.1)` で ``idouble = 1``, ``nmom = 4`` の場合,
+   検査される2本のベクトルのノルムの2乗は1と0.04であり, 失敗は報告されない.
+   しかし :math:`\mu_3 = 0.01\, T_3(2) = 0.26` となる.
+   区間の内側の固有値であれば, この重みでの寄与は0.01を超えない.
+   (``nmom = 6`` では3本目のベクトルのノルムの2乗が1.48となり, ``status(2) = 2`` が返される.)
+   この場合を誤検出なしに安価に検出する方法は知られていない.
+   すべての固有値が区間の内側にあっても, チェビシェフベクトルのノルムはステップごとに増減するからである.
+-  この検査のために呼び出しごとに内積を1回計算する(``idouble = 1`` では追加の内積はない).
+-  再構成のルーチンの演算量は, エネルギー1点あたり ``nl*nmom`` である.
+-  ``komega_kpm_dos`` と ``komega_kpm_green`` は, すべての演算を, 2進指数を別に持つ数で行う.
+   個々のモーメント, カーネルの因子, 区間の半幅, :math:`\zeta`, :math:`s`, :math:`w` は
+   それぞれ自身の指数を持ち, 積や和のたびに規格化され,
+   ``COMPLEX(8)`` への変換は最終結果に対して一度だけ行われる.
+   ``komega_kpm_green`` は, すべての ``z`` に対して同じ計算手順
+   (:math:`w` についてのHorner法. 最後のモーメントから計算する)を用いる.
+   したがって, 個々のモーメント, ``emin``, ``emax``, ``kparam``, ``z`` の大きさによらず,
+   途中の値がオーバーフローもアンダーフローもしない.
+   結果が ``REAL(8)`` の範囲にあればその値が返され,
+   範囲を超える場合は ``status = 3`` となり,
+   範囲を下回る場合は非正規化数もしくは0が ``status = 0`` で返される.
+   精度は, 複素数の結果の絶対値に対する倍精度演算の精度である.
+   和の誤差は, 最大の項の丸め誤差の ``nmom`` 倍程度であり,
+   実部と虚部の一方が他方よりおよそ290桁以上小さい場合, 小さい方は桁を失うことがある.
+   区間上では, ``- Im g / pi`` と ``komega_kpm_dos`` の結果は異なる方法
+   (:math:`w` の冪と :math:`\cos n \theta`)で計算されるので,
+   両者はこの精度で一致するが, 最後のビットまでは一致しない.
+-  ``idouble = 1`` は :math:`{\hat H}` がエルミートであることを利用している.
+   このときモーメントは丸め誤差を除いて実数である.
+-  :ref:`tutorialkpm` にプログラムの全体がある.
+
+.. _expm:
+
+クリロフ部分空間法による時間発展 (libkomega_expm)
+-------------------------------------------------
+
+以下の2つのルーチンは, エルミート行列 :math:`{\hat H}` と複素数 :math:`c` に対して
+
+.. math::
+
+   {\boldsymbol \psi} \leftarrow \exp(c {\hat H}) {\boldsymbol \psi}
+
+をクリロフ部分空間への射影により計算する( :ref:`expmalgorithm` 参照).
+実時間発展では :math:`c = -i \Delta t`, 虚時間発展では :math:`c = -\tau` とする.
+これらは別のライブラリ ``libkomega_expm`` に入っており,
+``libkomega`` に加えてリンクする必要がある(``-lkomega_expm -lkomega``).
+また, LAPACK (``dstev``)を必要とする.
+Fortranのモジュール名は ``komega_expm`` であり, C/C++用のプロトタイプは ``komega.h`` にある.
+
+ソルバーと同様に, ライブラリは行列を知らない.
+行列ベクトル積 :math:`{\hat H} {\boldsymbol v}` は呼び出し側が計算する(リバースコミュニケーション).
+
+.. code-block:: fortran
+
+   CALL komega_expm_init(ndim, mmax, itermax, coef, tol, psi, v, basis, rwork, iwork, status, est)
+   DO WHILE (status(1) > 0)
+      ! ここで hv(1:ndim) に H と v(1:ndim) の積を入れる
+      CALL komega_expm_update(hv, v, psi, basis, rwork, iwork, status, est)
+   END DO
+   IF(status(2) /= 0) STOP   ! psiは求める結果ではない. statusを参照
+
+ソルバーと異なり, これらのルーチンは **内部状態を持たない**.
+すべての状態は呼び出し側の配列 ``basis``, ``rwork``, ``iwork`` に入っている.
+終了処理のルーチンはなく, 時間発展は途中でいつ打ち切ってもよい.
+(それぞれ別の配列を使えば)複数の時間発展を交互に進めることも, 別々のスレッドで行うこともでき,
+いずれかのソルバーが ``*_init`` と ``*_finalize`` の間にあるときにも使うことができる.
+呼び出しの間に ``v``, ``basis``, ``rwork``, ``iwork`` を変更してはならない.
+
+komega_expm_init
+~~~~~~~~~~~~~~~~
+
+時間発展を開始する.
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_expm_init(ndim, mmax, itermax, coef, tol, psi, v, basis, rwork, iwork, status, est)
+       CALL komega_expm_init(ndim, mmax, itermax, coef, tol, psi, v, basis, rwork, iwork, status, est, comm)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_expm_init(&ndim, &mmax, &itermax, &coef, &tol, psi, v, basis, rwork, iwork, status, est, NULL);
+       komega_expm_init(&ndim, &mmax, &itermax, &coef, &tol, psi, v, basis, rwork, iwork, status, est, &comm);
+
+パラメーター
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: ndim
+   ..
+
+      ベクトルの次元(MPIプログラムではこのプロセスが持つ分). 0でもよい.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: mmax
+   ..
+
+      クリロフ部分空間の最大次元. 2以上.
+      これによりメモリ量が決まる(``basis`` に ``mmax`` 本のベクトル).
+      典型的な値は10 - 40である. 大きくするとサブステップを長くとれるので,
+      1つのサブステップで全区間を進めてしまう場合を除き, 行列ベクトル積の総数は減る.
+      行列ベクトル積以外の演算量はサブステップあたり ``ndim*mmax**2`` に比例して増える
+      (完全な直交化を行うため).
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: itermax
+   ..
+
+      行列ベクトル積 :math:`{\hat H} {\boldsymbol v}` の最大回数. 1以上.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(IN) :: coef
+   ..
+
+      指数関数の肩の係数 :math:`c`. 任意の有限な複素数.
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(IN) :: tol
+   ..
+
+      全区間の誤差の見積もりに対する許容値(正の有限な数). 結果のノルムに対する相対値である.
+      何を見積もり, 何を見積もっていないかは ``est`` と :ref:`expmalgorithm` を参照.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(IN) :: psi(ndim)
+   ..
+
+      初期ベクトル. 規格化されている必要はない.
+      このルーチンはこれを変更しない.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: v(ndim)
+   ..
+
+      ``status(1) > 0`` のとき, :math:`{\hat H}` を掛けるべきベクトル.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: basis(ndim*mmax)
+      REAL(8),INTENT(OUT) :: rwork(2*mmax+16)
+      INTEGER,INTENT(OUT) :: iwork(16)
+   ..
+
+      作業配列. 時間発展の状態を保持する.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: status(3)
+      REAL(8),INTENT(OUT) :: est(2)
+   ..
+
+      ``komega_expm_update`` のものと同じ. このルーチンの後では
+
+      - ``status(1) = 1``: 行列ベクトル積を計算して ``komega_expm_update`` を呼ぶ.
+      - ``status(1) = 0``: 行うことがない. ``status(2)`` は,
+        初期ベクトルが零ベクトルであるか ``coef`` が0のとき0 (``psi`` がそのまま結果である),
+        引数が不正のとき2 (``ndim < 0``, ``mmax < 2``, ``mmax > (HUGE(1)-16)/2``, ``itermax < 1``,
+        ``tol`` が正でないか有限でない, ``coef`` が有限でない.
+        コミュニケーターを与えた場合は, ``mmax``, ``itermax``, ``tol``, ``coef`` が全プロセスで同じでないときも),
+        ``psi`` にNaNもしくはInfが含まれるとき5となる.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN),OPTIONAL :: comm
+   ..
+
+      ベクトルが分散されているMPIコミュニケーター(MPI版でのみ).
+      ベクトル全体がこのプロセスにある場合は省略する(Cでは ``NULL``).
+      コミュニケーターを与えた場合は, 全プロセスがこの2つのルーチンを,
+      同じコミュニケーターと同じ ``mmax``, ``itermax``, ``coef``, ``tol`` で揃って呼ばなければならない
+      (プロセスごとに異なってよいのは ``ndim`` のみ).
+      このとき ``status`` と ``est`` は全プロセスで同じ値になる.
+      不正な引数やNaNなどが一部のプロセスでのみ見つかった場合も,
+      同じでなければならない引数がプロセス間で異なる場合も同様である(後者は全プロセスで ``status(2) = 2``).
+      ライブラリが検査できないのはコミュニケーターそのものである.
+      一部のプロセスでのみ与える, もしくは異なるものを与えるのは呼び出し側の誤りであり,
+      プロセスが互いを待ち続けることがある.
+
+komega_expm_update
+~~~~~~~~~~~~~~~~~~
+
+行列ベクトル積を1つ受け取り, 次に掛けるべきベクトルを返すか, 停止する.
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_expm_update(hv, v, psi, basis, rwork, iwork, status, est)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_expm_update(hv, v, psi, basis, rwork, iwork, status, est);
+
+パラメーター
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(INOUT) :: hv(ndim)
+   ..
+
+      :math:`{\hat H}` と ``v`` の積. 上書きされる(作業配列として使われる).
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(INOUT) :: v(ndim)
+   ..
+
+      入力は前回の呼び出しで返されたベクトル(変更していないもの).
+      出力は, ``status(1) > 0`` のとき, 次に :math:`{\hat H}` を掛けるべきベクトル.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(INOUT) :: psi(ndim)
+   ..
+
+      ``komega_expm_init`` に与えたベクトル.
+      サブステップが完了したときと停止したときに上書きされる.
+      ``status(1) > 0`` の間の内容には意味がない.
+      停止後については ``status(2)`` を参照.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(INOUT) :: basis(ndim*mmax)
+      REAL(8),INTENT(INOUT) :: rwork(2*mmax+16)
+      INTEGER,INTENT(INOUT) :: iwork(16)
+   ..
+
+      ``komega_expm_init`` に与えた作業配列.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: status(3)
+   ..
+
+      ``status(1)``: 正のときは, :math:`{\hat H}` と ``v`` の積を計算してこのルーチンを再び呼ぶ
+      (値はそれまでに行った行列ベクトル積の回数に1を加えたもの).
+      0もしくは負のときは時間発展が停止しており,
+      ``-status(1)`` が行列ベクトル積の回数である.
+
+      ``status(2)``: 停止の理由(実行中は0).
+
+      - 0: 完了. ``psi`` は誤差の見積もり ``est(2)`` の範囲で :math:`\exp(c {\hat H}) {\boldsymbol \psi}_0` である.
+      - 1: ``itermax`` 回の行列ベクトル積を使い切った. ``psi`` は
+        :math:`s =` ``est(1)`` :math:`< 1` として :math:`\exp(s c {\hat H}) {\boldsymbol \psi}_0` である.
+        続きを行うには, ``psi`` を初期ベクトル, ``(1 - est(1)) * coef`` を係数として新たに時間発展を開始する.
+      - 2: 引数が不正, もしくは作業配列が実行中の時間発展のものではない
+        (初期化されていない, すでに停止している, 壊れている). 何も行わない.
+        この検査の目的は, 誤って渡された別の配列や古い配列を見つけることである.
+        ``rwork`` と ``iwork`` に保存されている値は, 使う前に,
+        *実行中の時間発展ではありえない値* でないかどうか検査される
+        (範囲外の大きさ・カウンター・フラグ, NaNやInfなど).
+        ``basis`` の内容は検査されない.
+        コミュニケーターを与えている場合, そのような値が1つのプロセスで見つかると全プロセスがこのコードで停止する.
+        保存されている ``mmax``, ``itermax``, ``coef``, ``tol``, 現在の次元, 行列ベクトル積とサブステップの回数が
+        プロセス間で異なる場合も同様である(これらは同じ集団演算の中で比較される).
+        *ただし*, 共通の判定そのものに必要な要素
+        (初期化済みであることの印, 実行中であることのフラグ, コミュニケーター)
+        がすべてのプロセスで壊れていないことが条件である.
+        これらが一部のプロセスで壊れている場合や, 全プロセスが同じ実行中の時間発展に対して
+        このルーチンを揃って呼んでいない場合, そのプロセスだけがこのコードで戻り,
+        他のプロセスはそれを待ち続ける.
+
+        これは配列の任意の変更に対する保護ではない.
+        すべての値がありうる範囲に留まるような変更
+        (たとえば全プロセスで ``1 ... mmax`` の範囲の別の次元や別の正の ``tol`` に変える,
+        あるいは1つのプロセスで ``rwork`` の他の要素を変える)は **検出されない**.
+        その場合, 結果は警告なしに誤ったものになり,
+        MPIでの実行ではプロセスが互いを待ち続けることがある.
+        ``komega_expm_init`` から時間発展の終了まで, これらの配列を変更してはならない.
+      - 3: ``mmax`` 次元では区間の一部すら許容値以内で進めることができない
+        (許容値が丸め誤差で達成できる精度より小さい, もしくは必要なサブステップが表現できないほど短い).
+      - 4: 行列がエルミートでない. クリロフ基底での行列要素が実対称三重対角行列から,
+        その最大の要素の :math:`10^{-8}` 倍を超えてずれている.
+        これ未満のずれは検出されず, そのような行列の反エルミート部分は無視される.
+      - 5: ``hv`` にNaNもしくはInfが現れた, もしくは結果のノルムが表現できる最大の実数を超える.
+      - 6: LAPACKのルーチンが失敗した.
+
+      3 - 6のとき, ``psi`` は最後に完了したサブステップでのベクトル, すなわち
+      :math:`s =` ``est(1)`` として :math:`\exp(s c {\hat H}) {\boldsymbol \psi}_0` である
+      (``est(1) = 0`` なら初期ベクトル).
+      ただしそのノルムがオーバーフローする場合を除く(その場合はInfを含む).
+
+      ``status(3)``: 完了したサブステップの数.
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(OUT) :: est(2)
+   ..
+
+      ``est(1)``: これまでに進めた区間の割合(0から1. 完了時は厳密に1).
+
+      ``est(2)``: 完了したサブステップの誤差の見積もりの和.
+      それぞれのサブステップでのベクトルのノルムに対する相対値である.
+      ``status(2) = 0`` のとき ``tol`` 以下である.
+      これはクリロフ部分空間への射影による誤差の見積もりであって, 厳密な上限ではない.
+      また丸め誤差は含まれない
+      (丸め誤差はサブステップの数とともに, おおよそ計算機イプシロンのサブステップ数倍で増える).
+
+注意
+
+-  ``coef`` が純虚数の場合(実時間発展), ``psi`` のノルムは *構成上* 丸め誤差の精度で保存する.
+   各サブステップはクリロフ部分空間内のユニタリ変換であり,
+   ノルムは規格化されたベクトルとは別に保持されるためである.
+   したがって, ノルムが保存していることは精度について何も示さない.
+   エネルギー :math:`\langle \psi | {\hat H} | \psi \rangle` も同様に保存する.
+-  結果はベクトルのスケールに依存しない.
+   また, :math:`{\hat H}` をある数倍し ``coef`` をその数で割っても何も変わらない
+   (数値が表現できる範囲で). これらのルーチンには絶対的な閾値がない.
+-  初期ベクトルが ``mmax`` 未満の次元の不変部分空間に入っている場合(固有ベクトルである場合など),
+   クリロフ部分空間が閉じて結果は厳密になり, ``est(2) = 0`` で完了する.
+-  ``coef`` の実部が正もしくは負の場合, 結果のノルムはオーバーフローする(``status(2) = 5``),
+   もしくはアンダーフローして0になる(``status(2) = 0`` で ``psi`` が零ベクトル)ことがある.
+   このような場合に意味があるのはベクトルの *向き* のみである. 区間を短く分けて規格化すること.
+-  複素ベクトルのみ, エルミート行列のみに対応している
+   (一般の行列に対するアーノルディ法の版はない).
+-  :math:`{\hat H}` の時間依存性は扱わない.
+   1回の時間発展のすべての行列ベクトル積で同じ行列でなければならない.
+
+C用の簡易インターフェース: komega_expm_wrap.h
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``komega_expm_wrap.h`` (ヘッダーのみ. ``komega.h`` と共にインストールされる)は,
+作業配列を確保してループを実行する.
+
+.. code-block:: c
+
+   #include "komega_expm_wrap.h"
+
+   static void matvec(const double complex *v, double complex *out, void *ctx);  /* out = H v */
+
+   komega_expm_problem p = {0};
+   komega_expm_result res;
+   p.ndim = ndim;  p.mmax = 30;  p.itermax = 10000;  p.tol = 1e-10;
+   p.matvec = matvec;  p.ctx = &my_data;
+   /* komega_expm_set_comm(&p, MPI_COMM_WORLD);   MPIプログラムの場合 (先にmpi.hをインクルードする) */
+
+   code = komega_expm_apply(&p, -I * dt, psi, &res);      /* psi <- exp(-i dt H) psi */
+   if (code != KOMEGA_EXPM_FINISHED) printf("%s\n", komega_expm_status_message(code));
+
+戻り値は上記の ``status(2)``
+(``KOMEGA_EXPM_FINISHED`` = 0, ``KOMEGA_EXPM_ITERMAX``, ``KOMEGA_EXPM_ERR_ARG``, ``KOMEGA_EXPM_NO_STEP``,
+``KOMEGA_EXPM_NOT_HERMITIAN``, ``KOMEGA_EXPM_NONFINITE``, ``KOMEGA_EXPM_LAPACK``),
+もしくは作業配列を確保できなかった場合(MPIプログラムではいずれかのプロセスで)の
+``KOMEGA_EXPM_ERR_NOMEM`` (-2)である.
+要素を持たないプロセス(``p.ndim = 0``)は ``psi = NULL`` を渡してよい.
+``p.ndim > 0`` で ``psi`` がNULLの場合は, 1つのプロセスでの他の不正な引数と同様に,
+全プロセスで ``KOMEGA_EXPM_ERR_ARG`` となる.
+``p`` 自体はNULLであってはならず, ``has_comm`` / ``comm`` は全プロセスで同じでなければならない.
+``res.done`` と ``res.error`` は ``est(1)`` と ``est(2)``,
+``res.nprod`` と ``res.nstep`` は行列ベクトル積の回数とサブステップの数である.
+完全なプログラムは :ref:`tutorialexpm` を参照.
+
 .. _block:
 
 Shifted block BiCG法 (libkomega_block)

@@ -34,8 +34,9 @@
 #      compiled with -fcheck=all and required to run to completion.
 #
 #   3. The C convenience layer komega_wrap.h (test_wrap.c), compared with a
-#      direct solution, the block solver (test_block.c), and the example
-#      programs in example/c.
+#      direct solution, and the example programs example/c/green_chain.c,
+#      example/c/eigen_ss.c, example/c/dos_kpm.c, example/c/evolve_chain.c and
+#      example/c/eigen_block.c.
 #
 #   4. Optional Python tests of the C interface and of the ShiftK.out sample
 #      program (see the section below; skipped without python3 + numpy).
@@ -271,6 +272,65 @@ else
   fail=1
 fi
 rm -f test_ss.o test_ss.x test_ss_build.log
+# Kernel polynomial method (in libkomega: linked without LAPACK on purpose).
+# In an MPI build it is run again on several processes, under "timeout": a
+# failure on one process must stop all of them.
+if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
+     -c "${srcdir}/test_kpm.c" -o test_kpm.o >test_kpm_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_kpm.x test_kpm.o \
+     "${top_builddir}/src/libkomega.la" ${BLAS_LIBS} -lm >>test_kpm_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./test_kpm.x 2>&1); then
+    note "PASS test_kpm: $(printf '%s\n' "${out}" | tail -n 1)"
+  else
+    note "FAIL test_kpm"
+    printf '%s\n' "${out}" | grep -v '^ok' | tail -n 20
+    fail=1
+  fi
+  if [ -n "${WRAP_DEFS}" ]; then
+    KPM_MPIRUN=${MPIRUN:-mpirun}
+    KPM_NPROCS=${KOMEGA_TEST_NPROCS:-2}
+    if ! command -v "${KPM_MPIRUN}" >/dev/null 2>&1; then
+      note "SKIP test_kpm on several processes: ${KPM_MPIRUN} not found"
+    else
+      KPM_TIMEOUT=""
+      if command -v timeout >/dev/null 2>&1; then KPM_TIMEOUT="timeout 120"; fi
+      if out=$(${KPM_TIMEOUT} "${LIBTOOL}" --mode=execute "${KPM_MPIRUN}" ${MPIRUN_FLAGS:-} \
+                 -np "${KPM_NPROCS}" ./test_kpm.x 2>&1); then
+        note "PASS test_kpm (${KPM_NPROCS} processes): $(printf '%s\n' "${out}" | tail -n 1)"
+      else
+        note "FAIL test_kpm (${KPM_NPROCS} processes; exit status 124 = timeout = hang)"
+        printf '%s\n' "${out}" | grep -v '^ok' | tail -n 20
+        fail=1
+      fi
+    fi
+  fi
+else
+  note "FAIL test_kpm: build failed"
+  cat test_kpm_build.log
+  fail=1
+fi
+rm -f test_kpm.o test_kpm.x test_kpm_build.log
+
+# Krylov-subspace time evolution (libkomega_expm, which needs LAPACK).
+if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
+     -c "${srcdir}/test_expm.c" -o test_expm.o >test_expm_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_expm.x test_expm.o \
+     "${top_builddir}/src/libkomega_expm.la" "${top_builddir}/src/libkomega.la" \
+     ${LAPACK_LIBS} ${BLAS_LIBS} -lm >>test_expm_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./test_expm.x 2>&1); then
+    note "PASS test_expm: $(printf '%s\n' "${out}" | tail -n 1)"
+  else
+    note "FAIL test_expm"
+    printf '%s\n' "${out}" | grep -v '^ok' | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL test_expm: build failed"
+  cat test_expm_build.log
+  fail=1
+fi
+rm -f test_expm.o test_expm.x test_expm_build.log
+
 # Shifted block BiCG solver (libkomega_block, which needs LAPACK), also
 # together with the Sakurai-Sugiura routines.
 if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
@@ -322,9 +382,43 @@ if [ -n "${WRAP_DEFS}" ]; then
     fail=1
   fi
   rm -f test_wrap_mpi.o test_wrap_mpi.x test_wrap_mpi_build.log
+fi
 
-  # The block solver on several processes: data which differ between the
-  # processes, and stop decisions which must be the same on all of them.
+# The time evolution on several processes (MPI build only): results, and a
+# failure on one process, which must stop all of them.
+if [ -n "${WRAP_DEFS}" ] && command -v "${MPIRUN:-mpirun}" >/dev/null 2>&1; then
+  MPIRUN=${MPIRUN:-mpirun}
+  NPROCS=${KOMEGA_TEST_NPROCS:-2}
+  if ${WRAP_CC} ${CFLAGS} -I"${srcdir}/../src" -c "${srcdir}/test_expm_mpi.c" \
+       -o test_expm_mpi.o >test_expm_mpi_build.log 2>&1 &&
+     "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_expm_mpi.x \
+       test_expm_mpi.o "${top_builddir}/src/libkomega_expm.la" \
+       "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} -lm \
+       >>test_expm_mpi_build.log 2>&1; then
+    TIMEOUT=""
+    if command -v timeout >/dev/null 2>&1; then TIMEOUT="timeout 120"; fi
+    if out=$(${TIMEOUT} "${LIBTOOL}" --mode=execute "${MPIRUN}" ${MPIRUN_FLAGS:-} \
+               -np "${NPROCS}" ./test_expm_mpi.x 2>&1); then
+      note "PASS test_expm_mpi (${NPROCS} processes): $(printf '%s\n' "${out}" | tail -n 1)"
+    else
+      note "FAIL test_expm_mpi (${NPROCS} processes; exit status 124 = timeout = hang)"
+      printf '%s\n' "${out}" | grep -v '^  ok' | tail -n 20
+      fail=1
+    fi
+  else
+    note "FAIL test_expm_mpi: build failed"
+    cat test_expm_mpi_build.log
+    fail=1
+  fi
+  rm -f test_expm_mpi.o test_expm_mpi.x test_expm_mpi_build.log
+fi
+
+# The block solver on several processes (MPI build only): data which differ
+# between the processes, and stop decisions which must be the same on all of
+# them.
+if [ -n "${WRAP_DEFS}" ]; then
+  MPIRUN=${MPIRUN:-mpirun}
+  NPROCS=${KOMEGA_TEST_NPROCS:-2}
   if ! command -v "${MPIRUN}" >/dev/null 2>&1; then
     note "SKIP test_block_mpi: ${MPIRUN} not found"
   elif ${WRAP_CC} ${CFLAGS} -I"${srcdir}/../src" -c "${srcdir}/test_block_mpi.c" \
@@ -393,6 +487,48 @@ else
   fail=1
 fi
 rm -f eigen_ss.o eigen_ss.x eigen_ss_build.log
+
+# The example of the kernel polynomial method (example/c/dos_kpm.c), which
+# compares its results with the exact ones of the chain.
+if ${CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/dos_kpm.c" \
+     -o dos_kpm.o >dos_kpm_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o dos_kpm.x \
+     dos_kpm.o "${top_builddir}/src/libkomega.la" ${BLAS_LIBS} -lm \
+     >>dos_kpm_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./dos_kpm.x 2>&1); then
+    note "PASS example/c/dos_kpm: $(printf '%s\n' "${out}" | grep 'max |rho')"
+  else
+    note "FAIL example/c/dos_kpm"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL example/c/dos_kpm: build failed"
+  cat dos_kpm_build.log
+  fail=1
+fi
+rm -f dos_kpm.o dos_kpm.x dos_kpm_build.log
+
+# The example of the time evolution (example/c/evolve_chain.c), which compares
+# its results with the analytic solution of the chain.
+if ${CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/evolve_chain.c" \
+     -o evolve_chain.o >evolve_chain_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o evolve_chain.x \
+     evolve_chain.o "${top_builddir}/src/libkomega_expm.la" "${top_builddir}/src/libkomega.la" \
+     ${LAPACK_LIBS} ${BLAS_LIBS} -lm >>evolve_chain_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./evolve_chain.x 2>&1); then
+    note "PASS example/c/evolve_chain: $(printf '%s\n' "${out}" | grep 'products H v in all')"
+  else
+    note "FAIL example/c/evolve_chain"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL example/c/evolve_chain: build failed"
+  cat evolve_chain_build.log
+  fail=1
+fi
+rm -f evolve_chain.o evolve_chain.x evolve_chain_build.log
 
 # The example of the block solver (example/c/eigen_block.c): degenerate
 # eigenvalues of a ring, compared with the analytic ones.

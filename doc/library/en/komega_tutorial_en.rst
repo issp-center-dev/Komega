@@ -6,7 +6,10 @@ Tutorial
 This chapter walks through a complete C program which uses the library
 through ``komega_wrap.h`` (:ref:`cwrapper`), then a second one which finds
 eigenvalues with the Sakurai-Sugiura method (:ref:`tutorialss`),
-and finally shows how to try the library from Python.
+a third one which computes a density of states with the kernel polynomial method
+(:ref:`tutorialkpm`), a fourth one for the time evolution (:ref:`tutorialexpm`),
+a fifth one which resolves degenerate eigenvalues with the shifted block BiCG method
+(:ref:`tutorialblock`), and finally shows how to try the library from Python.
 
 Green's function of a chain (C)
 -------------------------------
@@ -315,7 +318,350 @@ and store the projected solutions as ``g[a + nl*(b + nl*j)]``
 :math:`= {\boldsymbol u}_a^\dagger (z_j - {\hat H})^{-1} {\boldsymbol v}_b`.
 See :ref:`ss` for the details.
 The shifted block BiCG method does this with one run for all the right-hand sides:
-see the next section.
+see :ref:`tutorialblock`.
+
+.. _tutorialkpm:
+
+Density of states by the kernel polynomial method (C)
+-----------------------------------------------------
+
+The example ``example/c/dos_kpm.c`` (installed to the same directory)
+uses the routines ``komega_kpm_*`` (:ref:`kpm`, :ref:`kpmalgorithm`).
+For a tight-binding chain of 2000 sites it computes the local density of states at the end site,
+
+.. math::
+
+   \rho(E) = \langle 0 | \delta(E - {\hat H}) | 0 \rangle ,
+
+and the Green's function :math:`\langle 0 | (z - {\hat H})^{-1} | 0 \rangle` at a complex energy.
+No linear equation is solved: the Chebyshev moments
+:math:`\mu_n = \langle 0 | T_n({\tilde H}) | 0 \rangle` are computed once
+with matrix-vector products, and everything else is obtained from these numbers.
+Unlike the shifted solvers, the cost is fixed in advance by the number of the moments,
+which sets the energy resolution over the whole spectrum.
+
+Building and running
+~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: bash
+
+   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas run_kpm
+
+Only ``libkomega`` and BLAS are linked.
+``make check`` in the build directory of the library also builds and runs this example.
+
+The output is
+
+.. code-block:: none
+
+   1. 200 moments from 100 products H v: status 0
+      max |mu - mu_exact| = 1.56e-15
+   2. komega_kpm_dos (Jackson kernel): status 0
+
+   #     E        rho(E)      semi-infinite chain
+      -1.50     0.210554     0.210542
+      -1.25     0.248457     0.248481
+      -1.00     0.275619     0.275664
+      -0.75     0.295020     0.295081
+      -0.50     0.308131     0.308202
+      -0.25     0.315737     0.315813
+       0.00     0.318232     0.318310
+       0.25     0.315737     0.315813
+       0.50     0.308131     0.308202
+       0.75     0.295020     0.295081
+       1.00     0.275619     0.275664
+       1.25     0.248457     0.248481
+       1.50     0.210554     0.210542
+   max |rho - rho_exact| = 7.81e-05
+
+   3. komega_kpm_green: status 0
+      G(0.5+0.3i) = 0.2117558453 -0.8305420008i, |G - G_exact| = 1.57e-16
+   OK
+
+The exact values are those of the semi-infinite chain,
+:math:`\rho(E) = \sqrt{4 t^2 - E^2} / (2 \pi t^2)` and
+:math:`G(z) = (z - \sqrt{z^2 - 4 t^2}) / (2 t^2)`
+(the branch which decays for large :math:`|z|`):
+the first 4000 moments of the end site of a chain of 2000 sites are those of the semi-infinite one.
+The last digits depend on the compiler and the libraries.
+
+Step 1: the model and the number of the moments
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/dos_kpm.c
+   :language: c
+   :start-after: [model]
+   :end-before: [model-end]
+
+The matrix must be Hermitian. The library sees it only through this product.
+
+.. literalinclude:: ../../../example/c/dos_kpm.c
+   :language: c
+   :start-after: [parameters]
+   :end-before: [parameters-end]
+
+Step 2: the interval of the eigenvalues
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/dos_kpm.c
+   :language: c
+   :start-after: [init]
+   :end-before: [init-end]
+
+``emin`` and ``emax`` must enclose all the eigenvalues of the matrix.
+Here they are known (:math:`|E| < 2 t`); in general use a safe bound
+(for example the Gershgorin circles, or a Lanczos estimate widened generously).
+This is the responsibility of the caller:
+when the Chebyshev vectors diverge, ``komega_kpm_update`` stops with ``status[1] = 2``,
+but an eigenvalue slightly outside, or with a small weight in the right-hand side,
+can spoil the higher moments without being detected (see the remarks in :ref:`kpm`).
+The right-hand side is given to ``komega_kpm_init`` in ``v2``.
+The routine divides it by a power of two, so that its largest element is between 1/2 and 1
+(here ``v2[0]`` becomes 0.5), and remembers the factor: the moments are those of the original vector,
+and its overall scale cannot make the inner products of the library overflow or underflow
+(the products with the matrix remain the caller's; see ``komega_kpm_init`` in :ref:`kpm` for what is guaranteed).
+Use ``v2`` as it is returned.
+``idouble = 1`` asks for two moments from each product,
+which is possible because the bra and the ket are the same vector.
+``komega_kpm_init`` returns a negative ``status[0]`` for invalid arguments.
+
+Step 3: the moments
+~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/dos_kpm.c
+   :language: c
+   :start-after: [loop]
+   :end-before: [loop-end]
+
+The loop is the same reverse communication as that of the solvers:
+the caller multiplies the vector returned in ``v2`` by the matrix and calls ``komega_kpm_update``,
+until ``status[0]`` becomes negative. Then ``status[1]`` tells whether it succeeded,
+and ``status[2]`` how many moments are in ``mu``.
+With a bra different from the ket (``idouble = 0``), compute ``v_l[a]``
+:math:`= \langle {\boldsymbol l}_a |` ``v2`` :math:`\rangle` before each call, with ``v2`` as it is;
+``nmom`` calls are then needed, and the product can be skipped before the last one.
+The array ``mu`` is all that the following steps need; it can be written to a file and used later.
+
+Step 4: the density of states
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/dos_kpm.c
+   :language: c
+   :start-after: [dos]
+   :end-before: [dos-end]
+
+The energies are arbitrary; the same moments serve for any grid and any kernel.
+The Jackson kernel gives a non-negative density of states in which each eigenvalue is broadened
+to nearly a Gaussian of the width :math:`\pi a / N` at the center of the spectrum
+(:math:`a`: half width of the interval, :math:`N`: number of the moments; here 0.03).
+A structure finer than this, such as the individual levels of this chain (0.003 apart), is smeared out.
+The resolution is improved only by more moments, i.e. more products:
+
+.. csv-table::
+   :header: "NMOM", "products", "max error of rho"
+   :widths: 10, 10, 20
+
+   50, 25, 1.2e-03
+   200, 100, 7.8e-05
+   800, 400, 4.9e-06
+
+(``make clean`` and ``make CFLAGS="-O2 -DNMOM=50" ... run_kpm``; the final test ``OK`` is printed only
+for the default value.)
+``kernel = 2`` (Lorentz) gives the Lorentzian broadening of a Green's function with a small imaginary part instead;
+``kernel = 0`` (no kernel) should not be used on the real axis.
+
+Step 5: the Green's function
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/dos_kpm.c
+   :language: c
+   :start-after: [green]
+   :end-before: [green-end]
+
+Away from the real axis the Chebyshev series of the Green's function converges geometrically,
+so that no kernel is needed and the result is accurate to the rounding error here.
+For a real energy inside the interval ``komega_kpm_green`` returns the retarded value,
+whose imaginary part is :math:`-\pi` times the result of ``komega_kpm_dos`` with the same kernel.
+
+From Python
+~~~~~~~~~~~
+
+The same steps with the test tool in ``python/`` (see the next section):
+
+.. code-block:: python
+
+   import numpy as np
+   import komega
+
+   n = 2000
+   H = -(np.eye(n, k=1) + np.eye(n, k=-1))
+   b = np.zeros(n); b[0] = 1.0
+
+   mu = komega.kpm_moments(H, b, 200, -2.0, 2.0)          # <b|T_n|b>, 100 products
+   e = np.linspace(-1.5, 1.5, 13)
+   rho = komega.kpm_dos(mu, -2.0, 2.0, e, kernel="jackson").real
+   g = komega.kpm_green(mu, -2.0, 2.0, [0.5 + 0.3j])
+
+.. _tutorialexpm:
+
+Time evolution (C, Krylov-subspace method)
+------------------------------------------
+
+``example/c/evolve_chain.c`` (installed in the same directory) is an example of
+the routines of ``libkomega_expm`` (:ref:`expm`, :ref:`expmalgorithm`).
+A particle is put on one site of a Hermitian tight-binding chain of 200 sites, and
+
+#. the wave function at later times,
+   :math:`|\psi(t + \Delta t)\rangle = \exp(-i {\hat H} \Delta t) |\psi(t)\rangle`, and
+#. the imaginary-time evolution :math:`\exp(-\tau {\hat H}) |\psi(0)\rangle`,
+   which goes towards the ground state,
+
+are computed and compared with the analytic solution of the chain.
+The solvers of the previous sections are not used.
+
+Building and running
+~~~~~~~~~~~~~~~~~~~~
+
+``libkomega_expm`` needs LAPACK, as ``libkomega_ss`` does.
+
+.. code-block:: bash
+
+   $ cd install_dir/share/komega/example/c
+   $ make KOMEGA=install_dir BLAS_LIBS="-lblas" LAPACK_LIBS="-llapack" evolve_chain
+   $ make KOMEGA=install_dir run_expm
+
+The output is
+
+.. code-block:: none
+
+   1. Real time, dt = 2, mmax = 30, tol = 1e-10
+
+   #  t    products sub-steps  P(site0)      P (exact)      width      |psi|^2 - 1
+     2.0      18       1   0.1577279715  0.1577279715    2.82843    0.0e+00
+     4.0      18       1   0.0294639996  0.0294639996    5.65685    0.0e+00
+     6.0      18       1   0.0022742704  0.0022742704    8.48528   -3.3e-16
+    ...
+    20.0      18       1   0.0000542711  0.0000542711   28.28427   -3.3e-16
+   180 products H v in all; max |psi - psi_exact| = 1.02e-10
+
+   2. Imaginary time, tau = 20: 58 products, 2 sub-steps
+      energy -1.9874604394 (exact -1.9874604394; ground state -1.9997557139)
+      max |psi - psi_exact| / |psi| = 5.54e-12
+   OK
+
+(the last digits depend on the compiler and on BLAS).
+The probability at the starting site is :math:`J_0(2t)^2` for a long chain,
+and the width of the wave packet grows as :math:`\sqrt{2} t`.
+
+Step 1: the matrix as a callback function
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Only the product :math:`{\hat H} {\boldsymbol v}` is needed (no :math:`{\hat H}^\dagger`: the matrix must be Hermitian).
+
+.. literalinclude:: ../../../example/c/evolve_chain.c
+   :language: c
+   :start-after: [model]
+   :end-before: [model-end]
+
+Step 2: describing the problem
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/evolve_chain.c
+   :language: c
+   :start-after: [params]
+   :end-before: [params-end]
+
+.. literalinclude:: ../../../example/c/evolve_chain.c
+   :language: c
+   :start-after: [setup]
+   :end-before: [setup-end]
+
+``mmax`` is the largest dimension of the Krylov subspace (the memory is ``mmax`` + 2 vectors),
+``tol`` the tolerance for the error estimate of one call, relative to the norm of the result,
+and ``itermax`` the largest number of products in one call.
+
+Step 3: real time
+~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/evolve_chain.c
+   :language: c
+   :start-after: [realtime]
+   :end-before: [realtime-end]
+
+One call of ``komega_expm_apply`` replaces ``psi`` by :math:`\exp(c {\hat H}) \psi`,
+here with :math:`c = -i \Delta t`. The return value must be checked:
+with any value other than ``KOMEGA_EXPM_FINISHED`` the vector is *not* the requested one
+(with ``KOMEGA_EXPM_ITERMAX`` it is the vector at the part ``res.done`` of the interval; see :ref:`expm`).
+
+The column ``|psi|^2 - 1`` is at the level of the rounding errors.
+This is a property of the method (each sub-step is unitary) and does not show that the result is accurate;
+the accuracy is controlled by ``tol``.
+The errors of successive calls add up: after 10 calls with ``tol`` :math:`= 10^{-10}`
+the difference from the exact wave function is :math:`1.0 \times 10^{-10}` here.
+
+Step 4: imaginary time
+~~~~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/evolve_chain.c
+   :language: c
+   :start-after: [imagtime]
+   :end-before: [imagtime-end]
+
+The only difference is the coefficient, :math:`c = -\tau`.
+The norm of the result is not one: it is :math:`\langle \psi | e^{-2 \tau {\hat H}} | \psi \rangle^{1/2}`,
+which grows or decays exponentially with :math:`\tau` and can overflow (``KOMEGA_EXPM_NONFINITE``)
+or underflow for a long interval. In such a case divide the interval and normalize the vector in between,
+or shift :math:`{\hat H}` by a constant.
+
+Step 5: choosing ``mmax``, ``tol`` and the time step
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The parameters can be changed when compiling, e.g. ``make CFLAGS="-O2 -DMMAX=10" ...``.
+The numbers of products for the real-time part (10 steps of :math:`\Delta t = 2`, ``tol`` :math:`= 10^{-10}`) are
+
+.. list-table::
+   :header-rows: 1
+
+   * - ``MMAX``
+     - products
+     - sub-steps per step
+     - max. error
+   * - 4
+     - 93640
+     - 2341
+     - :math:`1.5 \times 10^{-10}`
+   * - 6
+     - 4440
+     - 74
+     - :math:`1.3 \times 10^{-10}`
+   * - 10
+     - 600
+     - 6
+     - :math:`8.0 \times 10^{-11}`
+   * - 20
+     - 180
+     - 1
+     - :math:`1.0 \times 10^{-10}`
+   * - 30
+     - 180
+     - 1
+     - :math:`1.0 \times 10^{-10}`
+
+-  A small ``mmax`` works but is expensive: the sub-steps become very short.
+   Once one sub-step covers the whole step (18 dimensions here), a larger ``mmax`` changes nothing:
+   the dimension actually used is decided by the error estimate.
+-  With ``mmax = 30`` and ``tol`` :math:`= 10^{-6}`, :math:`10^{-10}` and :math:`10^{-13}`, the 10 steps take 140, 180 and 210 products
+   and the errors are :math:`4.6 \times 10^{-7}`, :math:`1.0 \times 10^{-10}` and :math:`1.1 \times 10^{-13}`:
+   a tighter tolerance is cheap. (With ``-DTOL=1e-6`` the program ends with ``FAILED``,
+   because its own check against the exact solution requires :math:`10^{-8}`.)
+-  A longer step is not a problem for the library, which divides it:
+   one step of :math:`\Delta t = 20` (``-DDT=20.0 -DNSTEP=1``) with ``mmax = 30`` takes 118 products in 4 sub-steps,
+   fewer than the 180 products of the 10 steps of :math:`\Delta t = 2`,
+   because all the 30 dimensions are used.
+   Choose the step by the times at which the wave function is needed.
+
+In Fortran, or when the vectors are distributed with MPI without the wrapper,
+call ``komega_expm_init`` and ``komega_expm_update`` directly (:ref:`expm`).
 
 .. _tutorialblock:
 
@@ -334,7 +680,7 @@ at the quadrature points on a circle, with one run of the shifted block BiCG met
 (``libkomega_block``; :ref:`block`, :ref:`blockalgorithm`), and passes it to ``komega_ss_eig`` with ``nl = 2``.
 The eigenvalues of the ring, :math:`E_k = -2 \cos(2 \pi k / N)`, are doubly degenerate
 (:math:`k` and :math:`N - k`).
-With one right-hand side each pair would appear once (see the previous section);
+With one right-hand side each pair would appear once (see :ref:`tutorialss`);
 with the two right-hand sides both copies are found.
 
 Building and running
@@ -431,7 +777,7 @@ Step 4: the eigenvalues
    :end-before: [eig-end]
 
 With ``nl = nrhs`` the array of the projected solutions has the layout of the argument ``g``
-of ``komega_ss_eig``. The choice of ``NQ`` and ``NMOM`` follows the previous section;
+of ``komega_ss_eig``. The choice of ``NQ`` and ``NMOM`` follows :ref:`tutorialss`;
 the Hankel matrices have the size ``nl*nmom``.
 
 This small matrix is a test problem: the points close to the real axis converge only
@@ -468,6 +814,15 @@ The first argument selects the method: ``"cg_r"``, ``"cg_c"``, ``"cocg"`` or ``"
 and ``komega.ss_points`` / ``komega.ss_eig`` the routines of the Sakurai-Sugiura method.
 The location of the libraries can be given by the environment variables
 ``KOMEGA_LIB`` (``libkomega.so``) and ``KOMEGA_BLAS``.
+
+The time evolution (:ref:`expm`) is available as ``komega.expm``
+(it needs ``libkomega_expm.so`` and LAPACK; ``KOMEGA_EXPM_LIB`` and ``KOMEGA_LAPACK``):
+
+.. code-block:: python
+
+   psi0 = np.zeros(n, dtype=complex); psi0[0] = 1.0
+   res = komega.expm(H, psi0, -1j * 0.5, tol=1e-10, mmax=30)   # exp(-0.5i H) psi0
+   print(res.finished, res.nprod, res.nstep, res.error, res.psi)
 
 ``python/shiftk_tool.py`` writes small inputs for the sample program ``ShiftK.out``
 and compares its output with a direct solution:
