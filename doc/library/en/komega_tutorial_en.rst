@@ -36,7 +36,8 @@ and only one component of each solution is wanted (``nl = 1``).
 Building and running
 ~~~~~~~~~~~~~~~~~~~~
 
-With an installed library:
+With an installed library (``install_dir`` stands for the absolute path of the installation prefix;
+a relative path would be looked up from inside ``work``):
 
 .. code-block:: bash
 
@@ -685,6 +686,8 @@ with the two right-hand sides both copies are found.
 
 Building and running
 ~~~~~~~~~~~~~~~~~~~~
+
+As in :ref:`tutorial`, ``install_dir`` is the absolute path of the installation prefix.
 
 .. code-block:: bash
 
