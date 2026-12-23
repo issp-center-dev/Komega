@@ -1316,6 +1316,47 @@ class TestBlockBiCG(unittest.TestCase):
         with self.assertRaises(ValueError):
             komega.solve_block(hh, bb, self.Z, left=np.ones((3, 1)))
 
+    def test_arguments(self):
+        # nothing may reach the library as a wrapped C int: 2**32 would be
+        # itermax = 0 (no limit) and -(2**32) would pass as not negative
+        hh, rng = self._general(n=12)
+        bb = rng.standard_normal((12, 2)) + 0j
+        calls = []
+        counting = lambda v: (calls.append(1), hh @ v)[1]
+        for bad in (2 ** 32, -(2 ** 32), 2 ** 31, -1, 2 ** 64 + 3, 2.5, True,
+                    np.True_, "3", None, float("nan"), float("inf"), 1 + 0j,
+                    [3]):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                komega.solve_block(counting, bb, self.Z, itermax=bad,
+                                   Hdag=hh.conj().T)
+        for bad in (True, np.False_, "1e-8", None, 1e-8 + 0j, [1e-8]):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                komega.solve_block(counting, bb, self.Z, threshold=bad,
+                                   Hdag=hh.conj().T)
+        with self.assertRaises(ValueError):
+            komega.solve_block(counting, bb, np.reshape(self.Z, (1, -1)),
+                               Hdag=hh.conj().T)
+        with self.assertRaises(ValueError):
+            komega.solve_block(counting, bb, [], Hdag=hh.conj().T)
+        with self.assertRaises(ValueError):
+            komega.solve_block(counting, np.zeros((12, 0)), self.Z,
+                               Hdag=hh.conj().T)
+        self.assertEqual(calls, [])                 # refused before any work
+        # ... and the solver is not left busy; integers of other types pass
+        ref = komega.solve_block(hh, bb, self.Z, itermax=3)
+        self.assertEqual(ref.status[:2], (-3, 1))
+        for good in (np.int64(3), 3.0, np.float64(3.0)):
+            out = komega.solve_block(hh, bb, self.Z, itermax=good)
+            self.assertEqual(out.status, ref.status)
+        out = komega.solve_block(hh, bb, self.Z, itermax=0,
+                                 threshold=np.float32(1e-10))
+        self.assertTrue(out.converged, out.status)
+        out = komega.solve_block(hh, bb, self.Z, itermax=2 ** 31 - 1)
+        self.assertTrue(out.converged, out.status)
+        for bad in (float("nan"), float("inf"), -1e-300):   # by the library
+            out = komega.solve_block(hh, bb, self.Z, threshold=bad)
+            self.assertEqual(out.status[:2], (-1, 7), repr(bad))
+
     def test_degenerate_eigenvalues_with_ss(self):
         try:
             komega.load_ss()

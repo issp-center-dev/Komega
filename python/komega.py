@@ -813,6 +813,34 @@ def load_block(path=None, lapack=None):
     return _block
 
 
+def _block_int(name, v, lowest):
+    """v as an int in lowest..INT_MAX; ValueError otherwise (no wrap-around
+    of a ctypes int, no bool, no fraction, no string, no NaN)."""
+    try:
+        ok = (not isinstance(v, (bool, np.bool_, str, bytes))
+              and int(v) == v and lowest <= int(v) <= _INT_MAX)
+    except (TypeError, ValueError, OverflowError):
+        ok = False
+    if not ok:
+        raise ValueError("%s must be an integer in %d..%d (C int)"
+                         % (name, lowest, _INT_MAX))
+    return int(v)
+
+
+def _block_real(name, v):
+    """v as a float; ValueError for what is not a real number. The value
+    itself (finite, not negative) is checked by the library: status 7."""
+    try:
+        ok = (not isinstance(v, (bool, np.bool_, str, bytes))
+              and not np.iscomplexobj(v) and np.ndim(v) == 0)
+        val = float(v) if ok else 0.0
+    except (TypeError, ValueError, OverflowError):
+        ok = False
+    if not ok:
+        raise ValueError("%s must be a real number" % name)
+    return val
+
+
 def solve_block(H, B, z, left=None, shadow=None, itermax=1000,
                 threshold=1e-12, Hdag=None, lib=None):
     """Solve ``(z_k - H) X_k = B`` for a block ``B`` (ndim, nrhs) at all shifts.
@@ -828,8 +856,14 @@ def solve_block(H, B, z, left=None, shadow=None, itermax=1000,
     (the input ``g`` of `ss_eig` when the shifts are those of `ss_points`),
     ``status`` (3 integers, see `BLOCK_STATUS_MESSAGE` for ``status[1]``),
     the number of iterations, ``converged`` and the relative residual norms.
+
+    ``itermax`` must be an integer in 0..INT_MAX (0: no limit) and
+    ``threshold`` a real number, ValueError otherwise; so are sizes which do
+    not fit a C int.
     """
     lib = lib or _block or load_block()
+    itermax = _block_int("itermax", itermax, 0)
+    threshold = _block_real("threshold", threshold)
     B = np.asarray(B)
     if B.ndim != 2:
         raise ValueError("B must have the shape (ndim, nrhs)")
@@ -839,10 +873,12 @@ def solve_block(H, B, z, left=None, shadow=None, itermax=1000,
         raise ValueError("left must have the shape (ndim, nl)")
     nl = left.shape[1]
     z = np.ascontiguousarray(np.atleast_1d(z), dtype=np.complex128)
+    if z.ndim != 1:
+        raise ValueError("z must be a list of shifts")
     nz = z.size
     for name, v in (("ndim", ndim), ("nrhs", nrhs), ("nl", nl), ("nz", nz)):
-        _ss_int(name, v)
-    if nl * nrhs * nz > _INT_MAX:
+        _block_int(name, v, 1)
+    if nl * nrhs * nz > _INT_MAX or nrhs * nrhs * nz > _INT_MAX:
         raise ValueError("problem too large for C int")
     if callable(H):
         mv = H
@@ -870,7 +906,7 @@ def solve_block(H, B, z, left=None, shadow=None, itermax=1000,
     status = (ctypes.c_int * 3)()
     res = np.zeros(nz)
     lib.komega_bbicg_init(_i(ndim), _i(nrhs), _i(nl), _i(nz), _p(x), _p(z),
-                          _i(int(itermax)), ctypes.byref(ctypes.c_double(threshold)),
+                          _i(itermax), ctypes.byref(ctypes.c_double(threshold)),
                           _p(v2), _p(v4), status, None)
     if status[1] != 0:
         return BlockResult(x, tuple(status), 0, False, None)

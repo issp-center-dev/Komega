@@ -203,8 +203,10 @@ END FUNCTION zdotuMPI
 !! All the inner products between two sets of vectors with one MPI allreduce:
 !! prod(i,j) = zx(:,i)^* . zy(:,j) (i = 1, ..., m; j = 1, ..., k).
 !! Used by the block solver (libkomega_block).
+!! work (m x k) is the buffer of the reduction, given by the caller so that
+!! nothing is allocated here (it is not referenced without MPI).
 !!
-SUBROUTINE zgramMPI(n,m,k,zx,zy,prod)
+SUBROUTINE zgramMPI(n,m,k,zx,zy,prod,work)
   !
 #if defined(__MPI)
   USE mpi
@@ -216,10 +218,10 @@ SUBROUTINE zgramMPI(n,m,k,zx,zy,prod)
   INTEGER,INTENT(IN) :: n, m, k
   COMPLEX(8),INTENT(IN) :: zx(MAX(1,n),*), zy(MAX(1,n),*)
   COMPLEX(8),INTENT(OUT) :: prod(m,k)
+  COMPLEX(8) :: work(m,*)
   !
 #if defined(__MPI)
   INTEGER :: ierr
-  COMPLEX(8),ALLOCATABLE :: local_prod(:,:)
 #endif
   !
   IF(m < 1 .OR. k < 1) RETURN
@@ -229,11 +231,9 @@ SUBROUTINE zgramMPI(n,m,k,zx,zy,prod)
   !
 #if defined(__MPI)
   IF(lmpi) THEN
-     ALLOCATE(local_prod(m,k))
-     local_prod(1:m,1:k) = prod(1:m,1:k)
-     CALL MPI_Allreduce(local_prod, prod, m*k, &
+     work(1:m,1:k) = prod(1:m,1:k)
+     CALL MPI_Allreduce(work, prod, m*k, &
      &                  MPI_DOUBLE_COMPLEX, MPI_SUM, comm, ierr)
-     DEALLOCATE(local_prod)
   END IF
 #endif
   !

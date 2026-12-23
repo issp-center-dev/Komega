@@ -17,13 +17,16 @@
  *   - right-hand sides which are dependent on one process but not on the
  *     whole -> no failure; dependent on the whole -> 6 everywhere;
  *   - an argument which is invalid on one process, or which differs between
- *     the processes -> 7 everywhere.
+ *     the processes -> 7 everywhere;
+ *   - work space which cannot be allocated on one process (address-space
+ *     limit, Linux only) -> 7 everywhere, and nothing is left allocated.
  * The process without a part of the vectors passes NULL for them.
  */
 #include <mpi.h>
 #include <complex.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "komega.h"
 
@@ -82,6 +85,32 @@ static void dense_solve(int n, const double complex *h, double complex z, double
       b[i + n * c] = t / a[i + n * i];
     }
 }
+
+/* Address-space limit for the "no memory" test: Linux only (the limit is not
+ * enforced everywhere, and the present size is read from /proc). */
+#if defined(__linux__)
+#include <sys/resource.h>
+static struct rlimit as_saved;
+/* Limit the address space to the present size + extra bytes; 0 if it could
+ * not be done. */
+static int limit_address_space(size_t extra) {
+  FILE *fp = fopen("/proc/self/statm", "r");
+  unsigned long pages = 0;
+  struct rlimit lim;
+  if (fp == NULL) return 0;
+  if (fscanf(fp, "%lu", &pages) != 1) pages = 0;
+  fclose(fp);
+  if (pages == 0 || getrlimit(RLIMIT_AS, &as_saved) != 0) return 0;
+  lim = as_saved;
+  lim.rlim_cur = (rlim_t)pages * 4096u + (rlim_t)extra;
+  if (as_saved.rlim_max != RLIM_INFINITY && lim.rlim_cur > as_saved.rlim_max) return 0;
+  return setrlimit(RLIMIT_AS, &lim) == 0;
+}
+static void restore_address_space(void) { setrlimit(RLIMIT_AS, &as_saved); }
+#else
+static int limit_address_space(size_t extra) { (void)extra; return 0; }
+static void restore_address_space(void) {}
+#endif
 
 /* All processes must hold the same value. */
 static void check_same(const char *what, int code, int expected) {
@@ -241,6 +270,50 @@ int main(int argc, char **argv) {
       check_same(name[which], status[1], expect);
       komega_bbicg_finalize();
     }
+  }
+
+  /* The work space cannot be allocated on the first process only (its
+   * address space is limited to 48 MB more than the present one, and three
+   * arrays of nl elements, 32 MB each, are needed): status 7 on all, nobody
+   * waits, and the next solve works. */
+  {
+    enum { NLBIG = 2000000 };
+    double complex v2[NLOCMAX * S], v4[NLOCMAX * S];
+    double complex *xbig = (double complex *)calloc((size_t)NLBIG * S, sizeof(double complex));
+    int comm = (int)MPI_Comm_c2f(MPI_COMM_WORLD);
+    int s = S, nl = NLBIG, nz = 1, itermax = 200, limited = 0, any, ok = (xbig != NULL), allok;
+    double thr = 1e-12;
+    n = 6;
+    seed = 777ULL + (unsigned long long)rank;
+    for (i = 0; i < n * S; ++i) { v2[i] = crnd(); v4[i] = v2[i]; }
+    MPI_Allreduce(&ok, &allok, 1, MPI_INT, MPI_MIN, MPI_COMM_WORLD);
+    if (allok) {
+      if (rank == 0) limited = limit_address_space((size_t)48 << 20);
+      komega_bbicg_init(&n, &s, &nl, &nz, xbig, z, &itermax, &thr, v2, v4, status, &comm);
+      if (limited) restore_address_space();
+      MPI_Allreduce(&limited, &any, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+      code = status[1];
+      MPI_Allreduce(&code, &i, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+      if (any && i != 0) {
+        check_same("work space cannot be allocated on one process: status 7 on all", status[1], 7);
+      } else if (rank == 0) {
+        printf("  skip  work space which cannot be allocated (no address-space limit here)\n");
+      }
+      komega_bbicg_finalize();
+    } else {
+      check_same("no memory: buffer of the test", 0, 1);
+    }
+    free(xbig);
+    /* h, b, p of this process are those of the last case above */
+    n = 6 + 2 * (rank % 3);
+    if (size > 1 && rank == size - 1) n = 0;
+    code = solve(n, h, b, p, z, x, status, 0);
+    komega_bbicg_finalize();
+    check_same("... and the next solve: status 0", code, 0);
+    MPI_Allreduce(x, xsum, NL * S * NZ, MPI_C_DOUBLE_COMPLEX, MPI_SUM, MPI_COMM_WORLD);
+    err = 0.0;
+    for (i = 0; i < NL * S * NZ; ++i) err = fmax(err, cabs(xsum[i] - refsum[i]));
+    check_same("... with the right solution", err < 1e-9, 1);
   }
 
   {

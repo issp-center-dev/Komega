@@ -111,10 +111,12 @@ MODULE komega_bbicg_vals
   INTEGER,ALLOCATABLE,SAVE :: &
   & dpiv(:),     & !< Pivots of dlu
   & upiv(:,:),   & !< Pivots of ulu
-  & upiv_new(:,:)  !< Work space for upiv
+  & upiv_new(:,:), & !< Work space for upiv
+  & iwork(:)       !< Work space (pivots of delta_k)
   !
   REAL(8),ALLOCATABLE,SAVE :: &
-  & res(:)         !< Frobenius norm of the residual at each shift
+  & res(:),      & !< Frobenius norm of the residual at each shift
+  & rwork(:,:)     !< Work space (norms of the columns of H V and H^dagger W)
   !
   COMPLEX(8),ALLOCATABLE,SAVE :: &
   & zb(:),       & !< Shifts
@@ -129,13 +131,14 @@ MODULE komega_bbicg_vals
   & gmat(:,:,:), & !< g_k at each shift
   & rhs(:,:),    & !< Work space (nl x nrhs)
   & rhst(:,:),   & !< Work space (nrhs x nl)
-  & wmat(:,:,:)    !< Work space (nrhs x nrhs matrices of an iteration)
+  & wmat(:,:,:), & !< Work space (nrhs x nrhs matrices of an iteration)
+  & cwork(:,:)     !< Work space of the Gram-Schmidt process (nrhs x 2)
   !
 #if defined(__KOMEGA_THREAD)
   !$OMP THREADPRIVATE(nd, ns, nlb, nzb, itermaxb, iterb, ifail, linit, &
   !$OMP &             thresholdb, bnorm, dpiv, upiv, res, zb, v3, v5, &
   !$OMP &             cmat, ctmat, dlu, ulu, dmat, gmat, ulu_new, upiv_new, &
-  !$OMP &             rhs, rhst, wmat)
+  !$OMP &             rhs, rhst, wmat, iwork, rwork, cwork)
 #endif
   !
 END MODULE komega_bbicg_vals
@@ -294,8 +297,9 @@ END FUNCTION komega_bbicg_fnorm
 !! cfac; however Q is not a basis with which the iteration can go on.
 !! scale is the size of the terms whose difference the column is (zero if
 !! it is given data).
+!! coef (m x 2) is work space: nothing is allocated here.
 !!
-SUBROUTINE komega_bbicg_qr(n, m, zmat, scale, cfac, ldep, lfinite)
+SUBROUTINE komega_bbicg_qr(n, m, zmat, scale, cfac, ldep, lfinite, coef)
   !
   USE komega_math, ONLY : zgramMPI, zgemm, komega_isfinite
   !
@@ -307,9 +311,10 @@ SUBROUTINE komega_bbicg_qr(n, m, zmat, scale, cfac, ldep, lfinite)
   COMPLEX(8),INTENT(OUT) :: cfac(m,m)
   LOGICAL,INTENT(OUT) :: ldep, lfinite
   !
+  COMPLEX(8) :: coef(m,2)
+  !
   INTEGER :: jj, ipass
   REAL(8) :: norm0, norm1
-  COMPLEX(8) :: coef(m,1)
   !
   ldep = .FALSE.
   lfinite = .TRUE.
@@ -321,7 +326,7 @@ SUBROUTINE komega_bbicg_qr(n, m, zmat, scale, cfac, ldep, lfinite)
      !
      IF(jj > 1) THEN
         DO ipass = 1, 2
-           CALL zgramMPI(n, jj - 1, 1, zmat, zmat(1,jj), coef)
+           CALL zgramMPI(n, jj - 1, 1, zmat, zmat(1,jj), coef, coef(1,2))
            CALL zgemm('N', 'N', n, 1, jj - 1, CMPLX(-1d0, 0d0, KIND(0d0)), &
            &          zmat, MAX(1,n), coef, m, CMPLX(1d0, 0d0, KIND(0d0)), &
            &          zmat(1,jj), MAX(1,n))
@@ -359,7 +364,7 @@ SUBROUTINE komega_bbicg_release()
   USE komega_parameter, ONLY : lz_conv
   USE komega_bbicg_vals, ONLY : linit, dpiv, upiv, res, zb, v3, v5, cmat, &
   &                             ctmat, dlu, ulu, dmat, gmat, ulu_new, upiv_new, &
-  &                             rhs, rhst, wmat
+  &                             rhs, rhst, wmat, iwork, rwork, cwork
   !
   IMPLICIT NONE
   !
@@ -382,6 +387,9 @@ SUBROUTINE komega_bbicg_release()
   IF(ALLOCATED(rhs)) DEALLOCATE(rhs)
   IF(ALLOCATED(rhst)) DEALLOCATE(rhst)
   IF(ALLOCATED(wmat)) DEALLOCATE(wmat)
+  IF(ALLOCATED(iwork)) DEALLOCATE(iwork)
+  IF(ALLOCATED(rwork)) DEALLOCATE(rwork)
+  IF(ALLOCATED(cwork)) DEALLOCATE(cwork)
   IF(linit .AND. ALLOCATED(lz_conv)) DEALLOCATE(lz_conv)
   linit = .FALSE.
   !
@@ -414,7 +422,8 @@ SUBROUTINE komega_bbicg_init(ndim0, nrhs0, nl0, nz0, x, z0, itermax0, &
   USE komega_bbicg_vals, ONLY : nd, ns, nlb, nzb, itermaxb, iterb, ifail, &
   &                             linit, thresholdb, bnorm, dpiv, upiv, res, &
   &                             zb, v3, v5, cmat, ctmat, dlu, ulu, dmat, gmat, &
-  &                             ulu_new, upiv_new, rhs, rhst, wmat
+  &                             ulu_new, upiv_new, rhs, rhst, wmat, iwork, &
+  &                             rwork, cwork
   !
   IMPLICIT NONE
   !
@@ -510,19 +519,25 @@ SUBROUTINE komega_bbicg_init(ndim0, nrhs0, nl0, nz0, x, z0, itermax0, &
   iterb = 0
   ifail = 0
   !
+  ! Everything this solver holds is allocated here, in one statement and
+  ! with one decision for all the processes: komega_bbicg_update and what it
+  ! calls allocate nothing. lz_conv (of komega_parameter) marks the solve as
+  ! active; it is not allocated at this point (tested above), so that it is
+  ! this solver's to release if a part of the allocation fails.
+  !
+  linit = .TRUE.
   ALLOCATE(dpiv(ns), upiv(ns,nzb), res(MAX(nzb,ns)), zb(nzb), v3(MAX(1,nd),ns), &
   &        v5(MAX(1,nd),ns), cmat(ns,ns), ctmat(ns,ns), dlu(ns,ns), &
   &        ulu(ns,ns,nzb), dmat(nlb,ns,nzb), gmat(ns,ns,nzb), &
   &        ulu_new(ns,ns,nzb), upiv_new(ns,nzb), rhs(nlb,ns), rhst(ns,nlb), &
-  &        wmat(ns,ns,11), STAT = ierr)
+  &        wmat(ns,ns,12), iwork(ns), rwork(ns,2), cwork(ns,2), &
+  &        lz_conv(nzb), STAT = ierr)
   IF(.NOT. komega_finite_all(ierr == 0)) THEN
      CALL komega_bbicg_release()
      status(1) = -1
      status(2) = 7
      RETURN
   END IF
-  ALLOCATE(lz_conv(nzb))
-  linit = .TRUE.
   !
   lz_conv(1:nzb) = .FALSE.
   zb(1:nzb) = z0(1:nzb)
@@ -538,8 +553,8 @@ SUBROUTINE komega_bbicg_init(ndim0, nrhs0, nl0, nz0, x, z0, itermax0, &
   ! B = V_1 C_1, shadow block = W_1 Ct_1
   !
   res(1:ns) = 0d0
-  CALL komega_bbicg_qr(nd, ns, v2, res, cmat, ldep, lfin)
-  CALL komega_bbicg_qr(nd, ns, v4, res, ctmat, ldept, lfint)
+  CALL komega_bbicg_qr(nd, ns, v2, res, cmat, ldep, lfin, cwork)
+  CALL komega_bbicg_qr(nd, ns, v4, res, ctmat, ldept, lfint, cwork)
   !
   IF(.NOT. (lfin .AND. lfint)) THEN
      status(2) = 5
@@ -634,7 +649,7 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   USE komega_bbicg_vals, ONLY : itermaxb, iterb, ifail, thresholdb, bnorm, &
   &                             dpiv, upiv, res, zb, v3, v5, cmat, ctmat, &
   &                             dlu, ulu, dmat, gmat, ulu_new, upiv_new, &
-  &                             rhs, rhst, wmat
+  &                             rhs, rhst, wmat, iwork, rwork, cwork
   !
   IMPLICIT NONE
   !
@@ -647,8 +662,8 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   !
   COMPLEX(8),PARAMETER :: one = (1d0, 0d0), zero = (0d0, 0d0)
   !
-  INTEGER :: iz, ii, jj, info, piv(m)
-  REAL(8) :: resmax, pow2, scale(m), scalet(m)
+  INTEGER :: iz, ii, jj, info
+  REAL(8) :: resmax, pow2
   LOGICAL :: ldep, ldept, lfin, lfint
   !
   ! The nrhs x nrhs matrices of this iteration (in the work space of the
@@ -657,7 +672,8 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   ASSOCIATE(delta => wmat(:,:,1), dlu_new => wmat(:,:,2), hmat => wmat(:,:,3), &
   &         amat => wmat(:,:,4), atmat => wmat(:,:,5), bmat => wmat(:,:,6), &
   &         btmat => wmat(:,:,7), cnew => wmat(:,:,8), ctnew => wmat(:,:,9), &
-  &         work => wmat(:,:,10), gnew => wmat(:,:,11))
+  &         work => wmat(:,:,10), gnew => wmat(:,:,11), gram => wmat(:,:,12), &
+  &         piv => iwork, scale => rwork(:,1), scalet => rwork(:,2))
   !
   iterb = iterb + 1
   status(1) = iterb
@@ -685,8 +701,8 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   !
   ! delta_k = W_k^dagger V_k and W_k^dagger H V_k
   !
-  CALL zgramMPI(n, m, m, v4, v2, delta)
-  CALL zgramMPI(n, m, m, v4, v12, hmat)
+  CALL zgramMPI(n, m, m, v4, v2, delta, gram)
+  CALL zgramMPI(n, m, m, v4, v12, hmat, gram)
   !
   IF(.NOT. (komega_bbicg_finite(m, m, delta) .AND. &
   &         komega_bbicg_finite(m, m, hmat))) THEN
@@ -707,17 +723,20 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   !
   amat(1:m,1:m) = hmat(1:m,1:m)
   CALL zgetrs('N', m, m, dlu_new, m, piv, amat, m, info)
-  atmat(1:m,1:m) = CONJG(TRANSPOSE(hmat(1:m,1:m)))
+  DO jj = 1, m
+     DO ii = 1, m
+        atmat(ii,jj) = CONJG(hmat(jj,ii))
+     END DO
+  END DO
   CALL zgetrs('C', m, m, dlu_new, m, piv, atmat, m, info)
   !
   ! B_k = delta_{k-1}^{-1} Ct_k^dagger delta_k,
   ! Bt_k = delta_{k-1}^{-dagger} C_k^dagger delta_k^dagger
   !
   IF(iterb > 1) THEN
-     bmat(1:m,1:m) = MATMUL(CONJG(TRANSPOSE(ctmat(1:m,1:m))), delta(1:m,1:m))
+     CALL zgemm('C', 'N', m, m, m, one, ctmat, m, delta, m, zero, bmat, m)
      CALL zgetrs('N', m, m, dlu, m, dpiv, bmat, m, info)
-     btmat(1:m,1:m) = MATMUL(CONJG(TRANSPOSE(cmat(1:m,1:m))), &
-     &                       CONJG(TRANSPOSE(delta(1:m,1:m))))
+     CALL zgemm('C', 'C', m, m, m, one, cmat, m, delta, m, zero, btmat, m)
      CALL zgetrs('C', m, m, dlu, m, dpiv, btmat, m, info)
   ELSE
      bmat(1:m,1:m) = zero
@@ -745,20 +764,20 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   ! The corrections are added to A_k and B_k, so that the recurrences above
   ! hold as they are.
   !
-  CALL zgramMPI(n, m, m, v4, v12, work)
+  CALL zgramMPI(n, m, m, v4, v12, work, gram)
   CALL zgetrs('N', m, m, dlu_new, m, piv, work, m, info)
   CALL zgemm('N', 'N', n, m, m, - one, v2, MAX(1,n), work, m, one, v12, MAX(1,n))
   amat(1:m,1:m) = amat(1:m,1:m) + work(1:m,1:m)
-  CALL zgramMPI(n, m, m, v2, v14, work)
+  CALL zgramMPI(n, m, m, v2, v14, work, gram)
   CALL zgetrs('C', m, m, dlu_new, m, piv, work, m, info)
   CALL zgemm('N', 'N', n, m, m, - one, v4, MAX(1,n), work, m, one, v14, MAX(1,n))
   atmat(1:m,1:m) = atmat(1:m,1:m) + work(1:m,1:m)
   IF(iterb > 1) THEN
-     CALL zgramMPI(n, m, m, v5, v12, work)
+     CALL zgramMPI(n, m, m, v5, v12, work, gram)
      CALL zgetrs('N', m, m, dlu, m, dpiv, work, m, info)
      CALL zgemm('N', 'N', n, m, m, - one, v3, MAX(1,n), work, m, one, v12, MAX(1,n))
      bmat(1:m,1:m) = bmat(1:m,1:m) + work(1:m,1:m)
-     CALL zgramMPI(n, m, m, v3, v14, work)
+     CALL zgramMPI(n, m, m, v3, v14, work, gram)
      CALL zgetrs('C', m, m, dlu, m, dpiv, work, m, info)
      CALL zgemm('N', 'N', n, m, m, - one, v5, MAX(1,n), work, m, one, v14, MAX(1,n))
      btmat(1:m,1:m) = btmat(1:m,1:m) + work(1:m,1:m)
@@ -784,19 +803,19 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
      END DO
      IF(iterb > 1) THEN
         work(1:m,1:m) = bmat(1:m,1:m)
-        CALL zgetrs('N', m, m, ulu(1:m,1:m,iz), m, upiv(1:m,iz), work, m, info)
-        ulu_new(1:m,1:m,iz) = ulu_new(1:m,1:m,iz) &
-        &                   - MATMUL(cmat(1:m,1:m), work(1:m,1:m))
+        CALL zgetrs('N', m, m, ulu(1,1,iz), m, upiv(1,iz), work, m, info)
+        CALL zgemm('N', 'N', m, m, m, - one, cmat, m, work, m, one, &
+        &          ulu_new(1,1,iz), m)
      END IF
      !
-     IF(.NOT. komega_bbicg_finite(m, m, ulu_new(1:m,1:m,iz))) THEN
+     IF(.NOT. komega_bbicg_finite(m, m, ulu_new(1,1,iz))) THEN
         status(1) = - iterb
         status(2) = 5
         status(3) = iz
         RETURN
      END IF
      !
-     CALL zgetrf(m, m, ulu_new(1:m,1:m,iz), m, upiv_new(1:m,iz), info)
+     CALL zgetrf(m, m, ulu_new(1,1,iz), m, upiv_new(1,iz), info)
      IF(info /= 0) THEN
         status(1) = - iterb
         status(2) = 2
@@ -806,8 +825,8 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
      !
   END DO
   !
-  CALL komega_bbicg_qr(n, m, v12, scale, cnew, ldep, lfin)
-  CALL komega_bbicg_qr(n, m, v14, scalet, ctnew, ldept, lfint)
+  CALL komega_bbicg_qr(n, m, v12, scale, cnew, ldep, lfin, cwork)
+  CALL komega_bbicg_qr(n, m, v14, scalet, ctnew, ldept, lfint, cwork)
   IF(.NOT. (lfin .AND. lfint .AND. komega_finite_r(m, scale) &
   &         .AND. komega_finite_r(m, scalet))) THEN
      status(1) = - iterb
@@ -822,20 +841,29 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
      ! d_k = (r_l + d_{k-1} B_k) u_k^{-1}
      !
      rhs(1:nl,1:m) = r_l(1:nl,1:m)
-     IF(iterb > 1) rhs(1:nl,1:m) = rhs(1:nl,1:m) &
-     &                           + MATMUL(dmat(1:nl,1:m,iz), bmat(1:m,1:m))
-     rhst(1:m,1:nl) = TRANSPOSE(rhs(1:nl,1:m))
-     CALL zgetrs('T', m, nl, ulu_new(1:m,1:m,iz), m, upiv_new(1:m,iz), rhst, m, info)
-     dmat(1:nl,1:m,iz) = TRANSPOSE(rhst(1:m,1:nl))
+     IF(iterb > 1) CALL zgemm('N', 'N', nl, m, m, one, dmat(1,1,iz), nl, bmat, m, &
+     &                        one, rhs, nl)
+     DO jj = 1, m
+        DO ii = 1, nl
+           rhst(jj,ii) = rhs(ii,jj)
+        END DO
+     END DO
+     CALL zgetrs('T', m, nl, ulu_new(1,1,iz), m, upiv_new(1,iz), rhst, m, info)
+     DO jj = 1, m
+        DO ii = 1, nl
+           dmat(ii,jj,iz) = rhst(jj,ii)
+        END DO
+     END DO
      !
-     x(1:nl,1:m,iz) = x(1:nl,1:m,iz) + MATMUL(dmat(1:nl,1:m,iz), gmat(1:m,1:m,iz))
+     CALL zgemm('N', 'N', nl, m, m, one, dmat(1,1,iz), nl, gmat(1,1,iz), m, &
+     &          one, x(1,1,iz), nl)
      !
      ! g_{k+1} = C_{k+1} u_k^{-1} g_k
      !
      gnew(1:m,1:m) = gmat(1:m,1:m,iz)
-     CALL zgetrs('N', m, m, ulu_new(1:m,1:m,iz), m, upiv_new(1:m,iz), gnew, m, info)
-     gmat(1:m,1:m,iz) = MATMUL(cnew(1:m,1:m), gnew(1:m,1:m))
-     res(iz) = komega_bbicg_fnorm(m, m, gmat(1:m,1:m,iz))
+     CALL zgetrs('N', m, m, ulu_new(1,1,iz), m, upiv_new(1,iz), gnew, m, info)
+     CALL zgemm('N', 'N', m, m, m, one, cnew, m, gnew, m, zero, gmat(1,1,iz), m)
+     res(iz) = komega_bbicg_fnorm(m, m, gmat(1,1,iz))
      !
   END DO
   !

@@ -17,6 +17,8 @@
  *     NaN (5), itermax (1), invalid arguments and a busy solver (7). x and v2
  *     must be untouched where the header says so.
  *     A calculation of komega_kpm_* in the middle of a block solve.
+ *     The work space cannot be allocated (address-space limit, Linux): 7,
+ *     nothing left allocated.
  *  6. End to end with komega_ss_eig: ring with doubly degenerate eigenvalues,
  *     nl = nrhs = 2.
  *
@@ -423,6 +425,73 @@ static void test_dependent(void) {
   (void)n; (void)s; (void)nl; (void)nz; (void)itermax; (void)thr;
 }
 
+/* Address-space limit for the "no memory" test: Linux only (the limit is not
+ * enforced everywhere, and the present size is read from /proc). */
+#if defined(__linux__)
+#include <sys/resource.h>
+static struct rlimit as_saved;
+/* Limit the address space to the present size + extra bytes; 0 if it could
+ * not be done. */
+static int limit_address_space(size_t extra) {
+  FILE *fp = fopen("/proc/self/statm", "r");
+  unsigned long pages = 0;
+  struct rlimit lim;
+  if (fp == NULL) return 0;
+  if (fscanf(fp, "%lu", &pages) != 1) pages = 0;
+  fclose(fp);
+  if (pages == 0 || getrlimit(RLIMIT_AS, &as_saved) != 0) return 0;
+  lim = as_saved;
+  lim.rlim_cur = (rlim_t)pages * 4096u + (rlim_t)extra;
+  if (as_saved.rlim_max != RLIM_INFINITY && lim.rlim_cur > as_saved.rlim_max) return 0;
+  return setrlimit(RLIMIT_AS, &lim) == 0;
+}
+static void restore_address_space(void) { setrlimit(RLIMIT_AS, &as_saved); }
+#else
+static int limit_address_space(size_t extra) { (void)extra; return 0; }
+static void restore_address_space(void) {}
+#endif
+
+/* The work space cannot be allocated: status 7, nothing is left allocated
+ * (the solver is not "busy" afterwards) and the next init works. nl is
+ * large, so that three arrays of nl elements are needed (32 MB each), and
+ * the address space is limited to 48 MB more than the present one: the
+ * first of them is allocated, the next is not. */
+static void test_no_memory(void) {
+  enum { N = 2, NZ = 1, S = 1, NLBIG = 2000000 };
+  double complex h[N * N] = {1.0, 0.0, 0.0, 3.0}, b[N] = {1.0, 1.0}, p[N] = {1.0, 0.5};
+  double complex z[NZ] = {0.5 * I}, v2[N], v4[N], ref, xs[1];
+  double complex *x = (double complex *)calloc((size_t)NLBIG, sizeof(double complex));
+  int status[3], n = N, s = S, nl = NLBIG, nz = NZ, itermax = 10, limited, i;
+  double thr = 1e-12;
+  if (x == NULL) {
+    check("no memory: buffer of the test", 0, 0.0);
+    return;
+  }
+  for (i = 0; i < N; ++i) v2[i] = v4[i] = b[i];
+  x[0] = 7.0;
+  limited = limit_address_space((size_t)48 << 20);
+  komega_bbicg_init(&n, &s, &nl, &nz, x, z, &itermax, &thr, v2, v4, status, comm_ptr);
+  if (limited) restore_address_space();
+  if (!limited || status[1] == 0) {
+    printf("  skip  work space which cannot be allocated (no address-space limit here)\n");
+    komega_bbicg_finalize();
+    free(x);
+    return;
+  }
+  check("work space cannot be allocated: status 7, x and v2 untouched",
+        status[0] == -1 && status[1] == 7 && x[0] == 7.0 && v2[0] == b[0] && v2[1] == b[1], 0.0);
+  free(x);
+  /* nothing is held: a solve of another kind and a block solve both start */
+  {
+    double complex mu1;
+    check("... komega_kpm_* afterwards", run_kpm(&mu1) == 0, 0.0);
+  }
+  solve(N, S, 1, NZ, h, b, NULL, p, z, 10, 1e-12, xs, status, NULL, NULL);
+  komega_bbicg_finalize();
+  reference(N, S, 1, NZ, h, b, p, z, &ref);
+  check("... and the next block solve", status[1] == 0 && cabs(xs[0] - ref) < 1e-12, cabs(xs[0] - ref));
+}
+
 static void test_failures(void) {
   enum { N = 2, NL = 1, NZ = 3, S = 1 };
   double complex h[N * N] = {1.0, 0.0, 0.0, 3.0}, b[N] = {1.0, 1.0}, p[N] = {1.0, 0.5};
@@ -602,6 +671,7 @@ int main(int argc, char **argv) {
   test_scale();
   test_dependent();
   test_failures();
+  test_no_memory();
   test_ring_ss();
 #ifdef KOMEGA_TEST_MPI
   MPI_Finalize();
