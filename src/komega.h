@@ -346,8 +346,12 @@ void komega_expm_update(double _Complex *hv, double _Complex *v, double _Complex
  *   status[0] : 0, or -1 if the solver could not be initialized;
  *   status[1] : 0 success, 5 NaN or Inf in v2 or v4, 6 the columns of v2 or
  *     of v4 are linearly dependent (or zero), 7 invalid argument, a solve
- *     is already active, or no memory. Nothing stays allocated when it is
- *     not 0, and with 7 x, v2 and v4 are not touched.
+ *     is already active, or no memory; with MPI also when this holds on
+ *     another process, or when nrhs, nl, nz, itermax, threshold or z differ
+ *     between the processes. Nothing stays allocated when it is not 0, and
+ *     with 7 x, v2 and v4 are not touched.
+ *   ndim (the local dimension with MPI) can be 0; v2, v4, v12 and v14 are
+ *   then not referenced.
  * komega_bbicg_update: one iteration. On input v2 = V_k and v4 = W_k (as
  *   left by init or by the previous call), v12 = H V_k, v14 = H^dagger W_k,
  *   r_l[a + nl*b] = u_a^dagger V_k(:,b). On output v2 = V_{k+1},

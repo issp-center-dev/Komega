@@ -2046,7 +2046,8 @@ with one block Krylov subspace (see :ref:`blockalgorithm`).
 :math:`{\hat H}` is a general complex matrix and :math:`z_k` are complex.
 Each iteration needs one product of :math:`{\hat H}` and one of :math:`{\hat H}^\dagger`
 with a block of ``nrhs`` vectors.
-The number of the iterations is about that of the shifted BiCG method for a single right-hand side or smaller;
+Nothing is guaranteed about the number of the iterations.
+In the tests it was about that of the shifted BiCG method for a single right-hand side or smaller;
 how much smaller, i.e. the gain in the matrix-vector products over ``nrhs`` separate runs,
 depends on the matrix and can be small.
 The projected solutions ``x(a,b,k)`` :math:`= {\boldsymbol u}_a^\dagger X_k(:,b)` are obtained;
@@ -2111,7 +2112,8 @@ Parameters
       INTEGER,INTENT(IN) :: ndim
    ..
 
-      The dimension of the vectors (in an MPI program, that of the part held by this process; it can be 0).
+      The dimension of the vectors (in an MPI program, that of the part held by this process).
+      It can be 0; ``v2``, ``v4``, ``v12`` and ``v14`` are then not referenced on this process.
 
    .. code-block:: fortran
 
@@ -2196,6 +2198,9 @@ Parameters
       (``ndim < 0``; ``nrhs``, ``nl`` or ``nz`` ``< 1``; ``nl*nrhs*nz`` or ``nrhs*nrhs*nz`` beyond the range of the integer;
       ``itermax < 0``; ``threshold`` negative or not finite; a shift which is not finite),
       another calculation of this library is active, or the work space could not be allocated.
+      In an MPI program ``7`` is returned on all the processes if this happens on one of them,
+      and also if ``nrhs``, ``nl``, ``nz``, ``itermax``, ``threshold`` or ``z``
+      are not the same on all the processes (``ndim`` can differ).
       When ``status(2)`` is not ``0`` nothing is left allocated
       and ``komega_bbicg_finalize`` need not be called;
       with ``7`` none of ``x``, ``v2`` and ``v4`` is touched.
@@ -2383,15 +2388,19 @@ Remarks
    and for thresholds close to the machine precision.
 -  The breakdowns ``2`` and ``4`` are reported only for exactly singular matrices;
    near-breakdowns are not detected and show up as a slow or stagnating convergence.
-   Another shadow block ``v4`` (for example random vectors) can help.
--  The result does not depend on the scale of :math:`B`, and scaling :math:`{\hat H}` and the shifts
-   together only scales the result, as long as the squares of the norms of the vectors
-   neither overflow nor underflow (otherwise ``status(2) = 5`` or ``6``).
--  Only one calculation of this library can be active at a time:
+-  Scaling :math:`B`, or :math:`{\hat H}` together with the shifts, only scales the result:
+   the norms are computed without overflow or underflow of the squares.
+   (In the tests the factors :math:`10^{\pm 250}` gave the same number of the iterations
+   and the same solutions up to rounding.)
+   ``status(2) = 5`` is returned when a quantity itself is not representable.
+-  Only one calculation of the shifted solvers can be active at a time:
    ``komega_bbicg_init`` returns ``status(2) = 7`` between ``*_init`` and ``*_finalize``
-   of any solver (including itself), and the ``*_init`` of the other solvers stops the program
+   of ``komega_cg_r``, ``komega_cg_c``, ``komega_cocg``, ``komega_bicg`` or itself,
+   and the ``*_init`` of these four solvers stops the program
    while a block calculation is active.
    With the thread-safe build this holds for each thread.
+   The routines ``komega_kpm_*``, ``komega_expm_*`` and ``komega_ss_*`` are independent of this
+   and can be used during a block calculation.
 -  For a Hermitian :math:`{\hat H}` and real shifts the same routines can be used
    (with ``v4`` :math:`=` ``v2`` both products are those of :math:`{\hat H}`);
    there are no separate block CG and block COCG routines.

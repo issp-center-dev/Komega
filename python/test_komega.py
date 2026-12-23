@@ -1268,7 +1268,8 @@ class TestBlockBiCG(unittest.TestCase):
             self.assertTrue(out.converged, out.status)
             self.assertEqual(out.iterations, it0)
             self.assertLess(np.abs(out.x / s / s - ref).max() / np.abs(ref).max(), 1e-10)
-        for s in (1e30, 1e-30, 1e120):
+        # 1e+-250: the squares of the norms overflow and underflow
+        for s in (1e30, 1e-30, 1e120, 1e250, 1e-250):
             out = komega.solve_block(s * h, b, s * self.Z)    # x scales as 1/s
             self.assertTrue(out.converged, out.status)
             self.assertEqual(out.iterations, it0)

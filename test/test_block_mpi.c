@@ -15,7 +15,10 @@
  * wait in a reduction and the test is killed by the timeout of run_tests.sh:
  *   - NaN in the projected block of the last process only -> 5 everywhere;
  *   - right-hand sides which are dependent on one process but not on the
- *     whole -> no failure; dependent on the whole -> 6 everywhere.
+ *     whole -> no failure; dependent on the whole -> 6 everywhere;
+ *   - an argument which is invalid on one process, or which differs between
+ *     the processes -> 7 everywhere.
+ * The process without a part of the vectors passes NULL for them.
  */
 #include <mpi.h>
 #include <complex.h>
@@ -105,9 +108,12 @@ static int solve(int n, const double complex *h, const double complex *b,
   int s = S, nl = NL, nz = NZ, itermax = 200, comm, a, c, i, it;
   double thr = 1e-12;
   comm = (int)MPI_Comm_c2f(MPI_COMM_WORLD);
+  /* a process without a part of the vectors gives no arrays at all */
+  double complex *pv2 = n > 0 ? v2 : NULL, *pv4 = n > 0 ? v4 : NULL;
+  double complex *pv12 = n > 0 ? v12 : NULL, *pv14 = n > 0 ? v14 : NULL;
   memcpy(v2, b, sizeof(double complex) * (size_t)(n * S));
   memcpy(v4, b, sizeof(double complex) * (size_t)(n * S));
-  komega_bbicg_init(&n, &s, &nl, &nz, x, z, &itermax, &thr, v2, v4, status, &comm);
+  komega_bbicg_init(&n, &s, &nl, &nz, x, z, &itermax, &thr, pv2, pv4, status, &comm);
   if (status[1] != 0) return status[1];
   for (it = 1; it <= 1000; ++it) {
     matvec(n, h, v2, v12, 0);
@@ -119,7 +125,7 @@ static int solve(int n, const double complex *h, const double complex *b,
         r_l[a + NL * c] = t;
       }
     if (poison > 0 && it >= poison && rank == size - 1) r_l[0] = NAN;
-    komega_bbicg_update(v12, v2, v14, v4, x, r_l, status);
+    komega_bbicg_update(pv12, pv2, pv14, pv4, x, r_l, status);
     if (status[0] < 0) break;
   }
   return status[1];
@@ -201,6 +207,39 @@ int main(int argc, char **argv) {
       code = solve(n, h, b2, p, z, x, status, 0);
       komega_bbicg_finalize();
       check_same("columns dependent on the whole: status 6 on all", code, 6);
+    }
+  }
+
+  /* Arguments which must be the same on all the processes, and an invalid
+   * argument on one of them: status 7 on all, and nobody waits. */
+  {
+    double complex v2[NLOCMAX * S], v4[NLOCMAX * S], zz[NZ];
+    int last = (size > 1 && rank == size - 1), expect = size > 1 ? 7 : 0;
+    int comm = (int)MPI_Comm_c2f(MPI_COMM_WORLD), which;
+    const char *name[6] = {"threshold differs on one process: status 7 on all",
+                           "a shift differs on one process: status 7 on all",
+                           "itermax differs on one process: status 7 on all",
+                           "nl differs on one process: status 7 on all",
+                           "nrhs = 0 on one process: status 7 on all",
+                           "ndim < 0 on one process: status 7 on all"};
+    n = 6;
+    for (which = 0; which < 6; ++which) {
+      int s = S, nl = NL, nz = NZ, itermax = 200, nn = n;
+      double thr = 1e-12;
+      for (i = 0; i < NZ; ++i) zz[i] = z[i];
+      seed = 777ULL + (unsigned long long)rank;
+      for (i = 0; i < n * S; ++i) { v2[i] = crnd(); v4[i] = v2[i]; }
+      if (last) {
+        if (which == 0) thr = 2e-12;
+        if (which == 1) zz[NZ - 1] += 1e-14;
+        if (which == 2) itermax = 201;
+        if (which == 3) nl = NL - 1;
+        if (which == 4) s = 0;
+        if (which == 5) nn = -1;
+      }
+      komega_bbicg_init(&nn, &s, &nl, &nz, x, zz, &itermax, &thr, v2, v4, status, &comm);
+      check_same(name[which], status[1], expect);
+      komega_bbicg_finalize();
     }
   }
 

@@ -219,7 +219,7 @@ SUBROUTINE zgramMPI(n,m,k,zx,zy,prod)
   !
 #if defined(__MPI)
   INTEGER :: ierr
-  COMPLEX(8) :: local_prod(m,k)
+  COMPLEX(8),ALLOCATABLE :: local_prod(:,:)
 #endif
   !
   IF(m < 1 .OR. k < 1) RETURN
@@ -229,9 +229,11 @@ SUBROUTINE zgramMPI(n,m,k,zx,zy,prod)
   !
 #if defined(__MPI)
   IF(lmpi) THEN
+     ALLOCATE(local_prod(m,k))
      local_prod(1:m,1:k) = prod(1:m,1:k)
      CALL MPI_Allreduce(local_prod, prod, m*k, &
      &                  MPI_DOUBLE_COMPLEX, MPI_SUM, comm, ierr)
+     DEALLOCATE(local_prod)
   END IF
 #endif
   !

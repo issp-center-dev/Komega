@@ -782,7 +782,8 @@ the Hankel matrices have the size ``nl*nmom``.
 
 This small matrix is a test problem: the points close to the real axis converge only
 when the whole space (120 dimensions, 60 iterations of 2 vectors) has been used.
-For a large matrix the iteration ends long before that.
+For a large matrix the method is useful only if the iteration converges long before that,
+which depends on the matrix and on the distance of the points from its eigenvalues.
 
 Trying the library from Python
 ------------------------------

@@ -8,13 +8,15 @@
  *  1. Random non-Hermitian H, several shifts, nrhs = 1, 2, 3: the projected
  *     solutions against a dense solution; a shadow block different from B.
  *  2. nrhs = 1 against komega_bicg.
- *  3. Scale: B, and H with the shifts, multiplied by 1e30, 1e-30, 1e120.
+ *  3. Scale: B, and H with the shifts, multiplied by 1e+-30, 1e+-120 and
+ *     1e+-250.
  *  4. Blocks which become linearly dependent: at the start (status 6 from
  *     init), during the iteration with all the shifts converged (normal end)
  *     and before convergence (status 6).
  *  5. Breakdowns and bad data: singular u_k (2), W^dagger V singular (4),
  *     NaN (5), itermax (1), invalid arguments and a busy solver (7). x and v2
  *     must be untouched where the header says so.
+ *     A calculation of komega_kpm_* in the middle of a block solve.
  *  6. End to end with komega_ss_eig: ring with doubly degenerate eigenvalues,
  *     nl = nrhs = 2.
  *
@@ -117,12 +119,37 @@ static void reference(int n, int s, int nl, int nz, const double complex *h,
   }
 }
 
-/* What to spoil in the iteration "at" (from 1; 0 = nothing) */
+/* What to spoil in the iteration "at" (from 1; 0 = nothing); kpm: a whole
+ * calculation of komega_kpm_* is done in that iteration */
 typedef struct {
   int at;
   int nan_rl;
   int nan_v12;
+  int kpm;
 } fault_t;
+
+/* A complete kernel polynomial calculation (moments of a diagonal matrix),
+ * to be run in the middle of a block solve: komega_kpm_* keeps a state of
+ * its own. Returns its status code, and mu[1] = <v|H/2|v> = 0.25 here. */
+static int run_kpm(double complex *mu1) {
+  enum { ND = 8, NMOM = 6 };
+  double complex v2[ND], v12[ND], v_l[1], mu[NMOM];
+  double emin = -2.0, emax = 2.0, margin = 0.0;
+  int ndim = ND, nl = 1, nmom = NMOM, idouble = 0, st[3], i, ncall = 0;
+  for (i = 0; i < ND; ++i) v2[i] = (i == 2) ? 1.0 : 0.0;
+  for (i = 0; i < NMOM; ++i) mu[i] = 0.0;
+  komega_kpm_init(&ndim, &nl, &nmom, &emin, &emax, &margin, &idouble, v2, st, comm_ptr);
+  if (st[0] < 0) return 100 + st[1];
+  for (;;) {
+    v_l[0] = v2[2];
+    for (i = 0; i < ND; ++i) v12[i] = (i == 2 ? 0.5 : -1.0) * v2[i];
+    komega_kpm_update(v12, v2, v_l, mu, st);
+    if (st[0] < 0 || ++ncall > 100) break;
+  }
+  komega_kpm_finalize();
+  *mu1 = mu[1];
+  return st[1];
+}
 
 /* The solver loop. Returns status[1]; *iter = number of iterations. */
 static int solve(int n, int s, int nl, int nz, const double complex *h,
@@ -149,6 +176,12 @@ static int solve(int n, int s, int nl, int nz, const double complex *h,
     if (fault && fault->at == it) {
       if (fault->nan_rl) r_l[nl * s - 1] = NAN;
       if (fault->nan_v12) v12[0] = NAN;
+      if (fault->kpm) {
+        double complex mu1 = 0.0;
+        int code = run_kpm(&mu1);
+        check("komega_kpm_* during a block solve", code == 0 && cabs(mu1 - 0.25) < 1e-14,
+              code != 0 ? (double)code : cabs(mu1 - 0.25));
+      }
     }
     if (v2_out) memcpy(v2_out, v2, sizeof(double complex) * (size_t)(n * s));
     komega_bbicg_update(v12, v2, v14, v4, x, r_l, status);
@@ -207,6 +240,20 @@ static void test_dense(void) {
     check(name, status[0] < 0 && -status[0] * s < N && status[1] == 0 && err < 1e-10 && rmax <= 1e-12, err);
   }
 
+  /* another module of the library used in the middle of the solve */
+  {
+    fault_t kpm = {5, 0, 0, 1};
+    int it0;
+    solve(N, 2, NL, NZ, h, b, NULL, p, zshift, 200, 1e-12, x, status, NULL, NULL);
+    komega_bbicg_finalize();
+    it0 = status[0];
+    solve(N, 2, NL, NZ, h, b, NULL, p, zshift, 200, 1e-12, x, status, &kpm, NULL);
+    komega_bbicg_finalize();
+    reference(N, 2, NL, NZ, h, b, p, zshift, ref);
+    err = maxdiff(NL * 2 * NZ, x, ref, 1.0);
+    check("... and the block solve is not disturbed", status[1] == 0 && status[0] == it0 && err < 1e-10, err);
+  }
+
   /* a shadow block which is not B */
   solve(N, 2, NL, NZ, h, b, sh, p, zshift, 200, 1e-12, x, status, NULL, NULL);
   komega_bbicg_finalize();
@@ -248,7 +295,8 @@ static void test_scale(void) {
   enum { N = 30, NL = 2, NZ = 4, S = 2 };
   static double complex h[N * N], b[N * S], p[N * NL], hs[N * N], bs[N * S], zs[NZ];
   static double complex x[NL * S * NZ], ref[NL * S * NZ];
-  double scales[4] = {1e30, 1e-30, 1e120, 1e-120}, err;
+  /* 1e+-250: the squares of the norms overflow and underflow */
+  double scales[6] = {1e30, 1e-30, 1e120, 1e-120, 1e250, 1e-250}, err;
   int status[3], i, k, it0;
   char name[100];
 
@@ -260,7 +308,7 @@ static void test_scale(void) {
   komega_bbicg_finalize();
   it0 = status[0];
 
-  for (k = 0; k < 4; ++k) {
+  for (k = 0; k < 6; ++k) {
     for (i = 0; i < N * S; ++i) bs[i] = b[i] * scales[k];
     solve(N, S, NL, NZ, h, bs, NULL, p, zshift, 200, 1e-12, x, status, NULL, NULL);
     komega_bbicg_finalize();
@@ -382,7 +430,7 @@ static void test_failures(void) {
   double complex e1[N] = {1.0, 0.0}, e2[N] = {0.0, 1.0};
   int status[3], i, n = N, s = S, nl = NL, nz = NZ, itermax = 10, bad;
   double thr = 1e-12, d, badthr;
-  fault_t fault = {0, 0, 0};
+  fault_t fault = {0, 0, 0, 0};
 
   /* H = diag(1, 3), b = (1, 1): A_1 = 2, so that u_1 = z - A_1 = 0 at the
    * second shift z = 2 although 2 - H is regular */

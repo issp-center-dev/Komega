@@ -76,6 +76,11 @@
 !! was formed, i.e. when nothing but the rounding error of its own
 !! computation is left of it.
 !!
+!! The norms of the vectors and of the small matrices are computed without
+!! overflow or underflow of the squares, and nothing else is squared: the
+!! right-hand sides, and H together with the shifts, can have any scale
+!! whose results are representable.
+!!
 !! This file needs LAPACK (zgetrf, zgetrs) and is built into the library
 !! libkomega_block, which is used together with libkomega (komega_math).
 !! The state of the solver is private to this module; however the MPI
@@ -123,12 +128,14 @@ MODULE komega_bbicg_vals
   & dmat(:,:,:), & !< d_{k-1} at each shift
   & gmat(:,:,:), & !< g_k at each shift
   & rhs(:,:),    & !< Work space (nl x nrhs)
-  & rhst(:,:)      !< Work space (nrhs x nl)
+  & rhst(:,:),   & !< Work space (nrhs x nl)
+  & wmat(:,:,:)    !< Work space (nrhs x nrhs matrices of an iteration)
   !
 #if defined(__KOMEGA_THREAD)
   !$OMP THREADPRIVATE(nd, ns, nlb, nzb, itermaxb, iterb, ifail, linit, &
-  !$OMP &             thresholdb, bnorm, dpiv, upiv, res, zb, v3, v5, cmat, &
-  !$OMP &             ctmat, dlu, ulu, dmat, gmat, ulu_new, upiv_new, rhs, rhst)
+  !$OMP &             thresholdb, bnorm, dpiv, upiv, res, zb, v3, v5, &
+  !$OMP &             cmat, ctmat, dlu, ulu, dmat, gmat, ulu_new, upiv_new, &
+  !$OMP &             rhs, rhst, wmat)
 #endif
   !
 END MODULE komega_bbicg_vals
@@ -182,6 +189,97 @@ FUNCTION komega_bbicg_finite(m, n, a) RESULT(lfinite)
   !
 END FUNCTION komega_bbicg_finite
 !>
+!! Power of two next to a positive number (1 for zero), for scaling without
+!! rounding errors
+!!
+FUNCTION komega_bbicg_pow2(val) RESULT(pow2)
+  !
+  IMPLICIT NONE
+  !
+  REAL(8),INTENT(IN) :: val
+  REAL(8) :: pow2
+  !
+  pow2 = 1d0
+  IF(val > 0d0) pow2 = SCALE(1d0, EXPONENT(val) - 1)
+  !
+END FUNCTION komega_bbicg_pow2
+!>
+!! Euclidean norm of a distributed vector. The sum of the squares is used
+!! when it is a normal number; when it overflows or underflows (it is then
+!! Inf, zero or so small that it has lost digits) the norm is computed again
+!! for the vector divided by a power of two near its largest element, so
+!! that a vector of very small or very large elements is not taken for a
+!! zero or an infinite one. The result is Inf (or NaN) if an element is not
+!! finite, and the same on all the processes.
+!!
+FUNCTION komega_bbicg_nrm2(n, zx) RESULT(nrm2)
+  !
+  USE komega_parameter, ONLY : comm, lmpi
+  USE komega_math, ONLY : zdotcMPI, ddotMPI, komega_zabsmax_comm
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: n
+  COMPLEX(8),INTENT(IN) :: zx(MAX(1,n))
+  REAL(8) :: nrm2
+  !
+  INTEGER :: ii
+  REAL(8) :: sumsq, amax, pow2, part(1), unit(1)
+  !
+  sumsq = DBLE(zdotcMPI(n, zx(1:n), zx(1:n)))
+  !
+  IF(sumsq >= TINY(1d0) / EPSILON(1d0) .AND. sumsq <= HUGE(1d0)) THEN
+     nrm2 = SQRT(sumsq)
+     RETURN
+  END IF
+  !
+  amax = komega_zabsmax_comm(n, zx, lmpi, comm)
+  IF(.NOT. amax <= HUGE(1d0)) THEN
+     nrm2 = amax
+  ELSE IF(amax == 0d0) THEN
+     nrm2 = 0d0
+  ELSE
+     pow2 = komega_bbicg_pow2(amax)
+     part(1) = 0d0
+     DO ii = 1, n
+        part(1) = part(1) + (DBLE(zx(ii)) / pow2)**2 + (AIMAG(zx(ii)) / pow2)**2
+     END DO
+     unit(1) = 1d0
+     nrm2 = pow2 * SQRT(ddotMPI(1, part, unit))
+  END IF
+  !
+END FUNCTION komega_bbicg_nrm2
+!>
+!! Frobenius norm of a small matrix, without overflow or underflow of the
+!! squares (Inf if an element is not finite)
+!!
+FUNCTION komega_bbicg_fnorm(m, n, a) RESULT(fnorm)
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: m, n
+  COMPLEX(8),INTENT(IN) :: a(m,n)
+  REAL(8) :: fnorm
+  !
+  REAL(8) :: amax, pow2
+  !
+  IF(.NOT. komega_bbicg_finite(m, n, a)) THEN
+     fnorm = HUGE(1d0)
+     fnorm = fnorm * 2d0
+     RETURN
+  END IF
+  !
+  amax = MAX(MAXVAL(ABS(DBLE(a(1:m,1:n)))), MAXVAL(ABS(AIMAG(a(1:m,1:n)))))
+  IF(amax == 0d0) THEN
+     fnorm = 0d0
+  ELSE
+     pow2 = komega_bbicg_pow2(amax)
+     fnorm = pow2 * SQRT(SUM((DBLE(a(1:m,1:n)) / pow2)**2 &
+     &                     + (AIMAG(a(1:m,1:n)) / pow2)**2))
+  END IF
+  !
+END FUNCTION komega_bbicg_fnorm
+!>
 !! QR factorization of a distributed block in place, zmat = Q cfac, by the
 !! classical Gram-Schmidt process applied twice to each column. Only inner
 !! products (reduced over the processes) are used, so that the result and
@@ -199,7 +297,7 @@ END FUNCTION komega_bbicg_finite
 !!
 SUBROUTINE komega_bbicg_qr(n, m, zmat, scale, cfac, ldep, lfinite)
   !
-  USE komega_math, ONLY : zdotcMPI, zgramMPI, zgemm, komega_isfinite
+  USE komega_math, ONLY : zgramMPI, zgemm, komega_isfinite
   !
   IMPLICIT NONE
   !
@@ -219,7 +317,7 @@ SUBROUTINE komega_bbicg_qr(n, m, zmat, scale, cfac, ldep, lfinite)
   !
   DO jj = 1, m
      !
-     norm0 = SQRT(DBLE(zdotcMPI(n, zmat(1:n,jj), zmat(1:n,jj))))
+     norm0 = komega_bbicg_nrm2(n, zmat(1,jj))
      !
      IF(jj > 1) THEN
         DO ipass = 1, 2
@@ -231,7 +329,7 @@ SUBROUTINE komega_bbicg_qr(n, m, zmat, scale, cfac, ldep, lfinite)
         END DO
      END IF
      !
-     norm1 = SQRT(DBLE(zdotcMPI(n, zmat(1:n,jj), zmat(1:n,jj))))
+     norm1 = komega_bbicg_nrm2(n, zmat(1,jj))
      !
      IF(.NOT. (komega_isfinite(norm0) .AND. komega_isfinite(norm1))) THEN
         lfinite = .FALSE.
@@ -261,7 +359,7 @@ SUBROUTINE komega_bbicg_release()
   USE komega_parameter, ONLY : lz_conv
   USE komega_bbicg_vals, ONLY : linit, dpiv, upiv, res, zb, v3, v5, cmat, &
   &                             ctmat, dlu, ulu, dmat, gmat, ulu_new, upiv_new, &
-  &                             rhs, rhst
+  &                             rhs, rhst, wmat
   !
   IMPLICIT NONE
   !
@@ -283,6 +381,7 @@ SUBROUTINE komega_bbicg_release()
   IF(ALLOCATED(gmat)) DEALLOCATE(gmat)
   IF(ALLOCATED(rhs)) DEALLOCATE(rhs)
   IF(ALLOCATED(rhst)) DEALLOCATE(rhst)
+  IF(ALLOCATED(wmat)) DEALLOCATE(wmat)
   IF(linit .AND. ALLOCATED(lz_conv)) DEALLOCATE(lz_conv)
   linit = .FALSE.
   !
@@ -299,8 +398,10 @@ END SUBROUTINE komega_bbicg_release
 !!   nrhs, nl or nz < 1, nl * nrhs * nz or nrhs**2 * nz beyond the default
 !!   integer, itermax < 0, threshold negative or not finite, a shift which is
 !!   not finite), another solve is active, or the work space could not be
-!!   allocated. With a non-zero status(2) nothing is left allocated, and
-!!   with 7 neither x, v2 nor v4 is touched.
+!!   allocated; with MPI also when this holds on another process, or when
+!!   nrhs, nl, nz, itermax, threshold or z differ between the processes.
+!!   With a non-zero status(2) nothing is left allocated, and with 7
+!!   neither x, v2 nor v4 is touched.
 !! status(3): 0.
 !!
 SUBROUTINE komega_bbicg_init(ndim0, nrhs0, nl0, nz0, x, z0, itermax0, &
@@ -308,11 +409,12 @@ SUBROUTINE komega_bbicg_init(ndim0, nrhs0, nl0, nz0, x, z0, itermax0, &
   !
   USE ISO_C_BINDING
   USE komega_parameter, ONLY : lz_conv, lmpi, comm
-  USE komega_math, ONLY : komega_isfinite, komega_finite_c, komega_finite_all
+  USE komega_math, ONLY : komega_isfinite, komega_finite_c, komega_finite_all, &
+  &                       komega_dmax_comm
   USE komega_bbicg_vals, ONLY : nd, ns, nlb, nzb, itermaxb, iterb, ifail, &
   &                             linit, thresholdb, bnorm, dpiv, upiv, res, &
   &                             zb, v3, v5, cmat, ctmat, dlu, ulu, dmat, gmat, &
-  &                             ulu_new, upiv_new, rhs, rhst
+  &                             ulu_new, upiv_new, rhs, rhst, wmat
   !
   IMPLICIT NONE
   !
@@ -324,51 +426,80 @@ SUBROUTINE komega_bbicg_init(ndim0, nrhs0, nl0, nz0, x, z0, itermax0, &
   INTEGER(C_INT),INTENT(OUT) :: status(3)
   INTEGER(C_INT),INTENT(IN),OPTIONAL :: comm0
   !
-  INTEGER :: iz, ierr
-  LOGICAL :: ldep, ldept, lfin, lfint
+  INTEGER,PARAMETER :: nchunk = 32
+  INTEGER :: iz, ierr, nc, comm_new
+  LOGICAL :: ldep, ldept, lfin, lfint, lvalid, lmpi_new
+  REAL(8) :: agree(11), zagree(4*nchunk)
   !
   status(1:3) = 0
   !
-  ! Arguments (nothing is read from the arrays before this)
+  comm_new = 0
+  IF(PRESENT(comm0)) comm_new = comm0
+  lmpi_new = .FALSE.
+#if defined(__MPI)
+  IF(PRESENT(comm0)) lmpi_new = .TRUE.
+#endif
   !
-  IF(nrhs0 < 1 .OR. nl0 < 1 .OR. nz0 < 1 .OR. itermax0 < 0) status(2) = 7
-  IF(.NOT. (threshold0 >= 0d0 .AND. komega_isfinite(threshold0))) status(2) = 7
+  ! Arguments (nothing is read from the arrays before this). The sizes of
+  ! the small arrays are tested in floating point so that nothing overflows.
   !
-  ! Sizes of the small arrays, in floating point so that nothing overflows
-  !
-  IF(status(2) == 0) THEN
+  lvalid = ndim0 >= 0 .AND. nrhs0 >= 1 .AND. nl0 >= 1 .AND. nz0 >= 1 &
+  &        .AND. itermax0 >= 0
+  IF(.NOT. (threshold0 >= 0d0 .AND. komega_isfinite(threshold0))) lvalid = .FALSE.
+  IF(lvalid) THEN
      IF(DBLE(nl0) * DBLE(nrhs0) * DBLE(nz0) > DBLE(HUGE(1)) .OR. &
-     &  DBLE(nrhs0) * DBLE(nrhs0) * DBLE(nz0) > DBLE(HUGE(1))) status(2) = 7
+     &  DBLE(nrhs0) * DBLE(nrhs0) * DBLE(nz0) > DBLE(HUGE(1))) lvalid = .FALSE.
   END IF
   !
   ! Another solve (of this or of another solver) is active
   !
-  IF(linit .OR. ALLOCATED(lz_conv)) status(2) = 7
+  IF(linit .OR. ALLOCATED(lz_conv)) lvalid = .FALSE.
   !
-  IF(status(2) == 0) THEN
-     IF(.NOT. komega_finite_c(nz0, z0)) status(2) = 7
+  IF(lvalid) lvalid = komega_finite_c(nz0, z0)
+  !
+  ! The decision is taken for all the processes together, and the arguments
+  ! which they share must be the same on all of them (the largest value of
+  ! each and of its negative are compared); otherwise a process could leave
+  ! here while the others wait in a reduction.
+  !
+  agree(1:11) = 0d0
+  IF(lvalid) THEN
+     agree(2) = DBLE(nrhs0)
+     agree(3) = DBLE(nl0)
+     agree(4) = DBLE(nz0)
+     agree(5) = DBLE(itermax0)
+     agree(6) = threshold0
+     agree(7:11) = - agree(2:6)
+  ELSE
+     agree(1) = 1d0
   END IF
-  !
-  IF(status(2) /= 0) THEN
-     status(1) = -1
-     RETURN
-  END IF
-  !
-  comm = 0
-  IF(PRESENT(comm0)) comm = comm0
-  lmpi = .FALSE.
-#if defined(__MPI)
-  IF(PRESENT(comm0)) lmpi = .TRUE.
-#endif
-  !
-  ! The local dimension can differ between the processes: the decision is
-  ! reduced over them (as for the allocation below).
-  !
-  IF(.NOT. komega_finite_all(ndim0 >= 0)) THEN
+  CALL komega_dmax_comm(11, agree, lmpi_new, comm_new)
+  IF(agree(1) /= 0d0 .OR. ANY(agree(2:6) /= - agree(7:11))) THEN
      status(1) = -1
      status(2) = 7
      RETURN
   END IF
+  !
+  ! The shifts as well (the number of the reductions is the same on all the
+  ! processes because nz is)
+  !
+  DO iz = 1, nz0, nchunk
+     nc = MIN(nchunk, nz0 - iz + 1)
+     zagree(1:4*nchunk) = 0d0
+     zagree(1:nc) = DBLE(z0(iz:iz+nc-1))
+     zagree(nchunk+1:nchunk+nc) = AIMAG(z0(iz:iz+nc-1))
+     zagree(2*nchunk+1:4*nchunk) = - zagree(1:2*nchunk)
+     CALL komega_dmax_comm(4*nchunk, zagree, lmpi_new, comm_new)
+     IF(ANY(zagree(1:2*nchunk) /= - zagree(2*nchunk+1:4*nchunk))) lvalid = .FALSE.
+  END DO
+  IF(.NOT. lvalid) THEN
+     status(1) = -1
+     status(2) = 7
+     RETURN
+  END IF
+  !
+  comm = comm_new
+  lmpi = lmpi_new
   !
   nd = ndim0
   ns = nrhs0
@@ -383,7 +514,7 @@ SUBROUTINE komega_bbicg_init(ndim0, nrhs0, nl0, nz0, x, z0, itermax0, &
   &        v5(MAX(1,nd),ns), cmat(ns,ns), ctmat(ns,ns), dlu(ns,ns), &
   &        ulu(ns,ns,nzb), dmat(nlb,ns,nzb), gmat(ns,ns,nzb), &
   &        ulu_new(ns,ns,nzb), upiv_new(ns,nzb), rhs(nlb,ns), rhst(ns,nlb), &
-  &        STAT = ierr)
+  &        wmat(ns,ns,11), STAT = ierr)
   IF(.NOT. komega_finite_all(ierr == 0)) THEN
      CALL komega_bbicg_release()
      status(1) = -1
@@ -417,7 +548,7 @@ SUBROUTINE komega_bbicg_init(ndim0, nrhs0, nl0, nz0, x, z0, itermax0, &
   END IF
   !
   IF(status(2) == 0) THEN
-     bnorm = SQRT(SUM(DBLE(cmat(1:ns,1:ns))**2 + AIMAG(cmat(1:ns,1:ns))**2))
+     bnorm = komega_bbicg_fnorm(ns, ns, cmat)
      IF(.NOT. (komega_isfinite(bnorm) .AND. bnorm > 0d0)) status(2) = 5
   END IF
   !
@@ -498,12 +629,12 @@ END SUBROUTINE komega_bbicg_update
 !!
 SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, status)
   !
-  USE komega_math, ONLY : zgramMPI, zgemm, zdotcMPI, komega_finite_c, &
+  USE komega_math, ONLY : zgramMPI, zgemm, komega_finite_c, &
   &                       komega_finite_r, komega_finite_all, komega_isfinite
   USE komega_bbicg_vals, ONLY : itermaxb, iterb, ifail, thresholdb, bnorm, &
   &                             dpiv, upiv, res, zb, v3, v5, cmat, ctmat, &
   &                             dlu, ulu, dmat, gmat, ulu_new, upiv_new, &
-  &                             rhs, rhst
+  &                             rhs, rhst, wmat
   !
   IMPLICIT NONE
   !
@@ -517,11 +648,16 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   COMPLEX(8),PARAMETER :: one = (1d0, 0d0), zero = (0d0, 0d0)
   !
   INTEGER :: iz, ii, jj, info, piv(m)
-  REAL(8) :: resmax, scale(m), scalet(m)
+  REAL(8) :: resmax, pow2, scale(m), scalet(m)
   LOGICAL :: ldep, ldept, lfin, lfint
-  COMPLEX(8) :: delta(m,m), dlu_new(m,m), hmat(m,m), amat(m,m), atmat(m,m), &
-  &             bmat(m,m), btmat(m,m), cnew(m,m), ctnew(m,m), work(m,m), &
-  &             gnew(m,m)
+  !
+  ! The nrhs x nrhs matrices of this iteration (in the work space of the
+  ! module, not on the stack)
+  !
+  ASSOCIATE(delta => wmat(:,:,1), dlu_new => wmat(:,:,2), hmat => wmat(:,:,3), &
+  &         amat => wmat(:,:,4), atmat => wmat(:,:,5), bmat => wmat(:,:,6), &
+  &         btmat => wmat(:,:,7), cnew => wmat(:,:,8), ctnew => wmat(:,:,9), &
+  &         work => wmat(:,:,10), gnew => wmat(:,:,11))
   !
   iterb = iterb + 1
   status(1) = iterb
@@ -592,8 +728,8 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   ! for W (in v14)
   !
   DO jj = 1, m
-     scale(jj) = SQRT(DBLE(zdotcMPI(n, v12(1:n,jj), v12(1:n,jj))))
-     scalet(jj) = SQRT(DBLE(zdotcMPI(n, v14(1:n,jj), v14(1:n,jj))))
+     scale(jj) = komega_bbicg_nrm2(n, v12(1,jj))
+     scalet(jj) = komega_bbicg_nrm2(n, v14(1,jj))
   END DO
   CALL zgemm('N', 'N', n, m, m, - one, v2, MAX(1,n), amat, m, one, v12, MAX(1,n))
   CALL zgemm('N', 'N', n, m, m, - one, v4, MAX(1,n), atmat, m, one, v14, MAX(1,n))
@@ -699,7 +835,7 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
      gnew(1:m,1:m) = gmat(1:m,1:m,iz)
      CALL zgetrs('N', m, m, ulu_new(1:m,1:m,iz), m, upiv_new(1:m,iz), gnew, m, info)
      gmat(1:m,1:m,iz) = MATMUL(cnew(1:m,1:m), gnew(1:m,1:m))
-     res(iz) = SQRT(SUM(DBLE(gmat(1:m,1:m,iz))**2 + AIMAG(gmat(1:m,1:m,iz))**2))
+     res(iz) = komega_bbicg_fnorm(m, m, gmat(1:m,1:m,iz))
      !
   END DO
   !
@@ -746,7 +882,11 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   resmax = res(ii)
   status(3) = ii
   !
-  IF(resmax <= thresholdb * bnorm) THEN
+  ! (both sides divided by a power of two, so that the product with the
+  ! threshold does not underflow for very small right-hand sides)
+  !
+  pow2 = komega_bbicg_pow2(bnorm)
+  IF(resmax / pow2 <= thresholdb * (bnorm / pow2)) THEN
      status(1) = - iterb
      status(2) = 0
   ELSE IF(ldep .OR. ldept) THEN
@@ -756,6 +896,8 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
      status(1) = - iterb
      status(2) = 1
   END IF
+  !
+  END ASSOCIATE
   !
 END SUBROUTINE komega_bbicg_update_sub
 !>
