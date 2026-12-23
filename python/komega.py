@@ -20,11 +20,15 @@ Locating the shared libraries
                   global symbol visibility (default: openblas / blas found by
                   ``ctypes.util.find_library``).
 
-``KOMEGA_SS_LIB`` : path of libkomega_ss (default: next to libkomega) and
-``KOMEGA_LAPACK`` : path of the LAPACK shared library, both only for
-                  `ss_points` / `ss_eig` (Sakurai-Sugiura method). They are
-                  loaded at the first call of these functions; LAPACK is not
-                  needed otherwise (OpenBLAS contains it).
+``KOMEGA_SS_LIB`` : path of libkomega_ss (default: next to libkomega), only
+                  for `ss_points` / `ss_eig` (Sakurai-Sugiura method); loaded
+                  at the first call of these functions.
+
+``KOMEGA_LAPACK`` : path of the LAPACK shared library, needed by libkomega_ss,
+                  libkomega_expm and libkomega_block (not by libkomega). It is
+                  loaded with the first of them; without it LAPACK is looked
+                  up only if the libraries loaded so far do not provide it
+                  (OpenBLAS contains it).
 
 ``KOMEGA_EXPM_LIB`` : path of libkomega_expm (default: next to libkomega),
                   for `expm` (Krylov-subspace time evolution). It needs LAPACK

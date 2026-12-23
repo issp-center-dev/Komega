@@ -143,9 +143,12 @@ deflation; see `BLOCK_STATUS_MESSAGE` and the manual).
   as found by the system; add its directory to `LD_LIBRARY_PATH` if needed).
 
 * `KOMEGA_SS_LIB`: path of `libkomega_ss.so` (default: next to `libkomega`),
-  and `KOMEGA_LAPACK`: path of the LAPACK shared library. Both are used only
-  by `ss_points` / `ss_eig` and loaded at their first call; LAPACK is looked up
-  by itself when the libraries loaded so far do not contain it (OpenBLAS does).
+  used only by `ss_points` / `ss_eig` and loaded at their first call.
+
+* `KOMEGA_LAPACK`: path of the LAPACK shared library, needed by `libkomega_ss`,
+  `libkomega_expm` and `libkomega_block` (not by `libkomega`). It is loaded
+  with the first of them; LAPACK is looked up by itself when the libraries
+  loaded so far do not contain it (OpenBLAS does).
 
 * `KOMEGA_EXPM_LIB`: path of `libkomega_expm.so` (default: next to
   `libkomega`), used only by `expm`; it needs LAPACK as well (`KOMEGA_LAPACK`).

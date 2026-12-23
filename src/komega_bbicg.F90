@@ -85,9 +85,11 @@
 !! libkomega_block, which is used together with libkomega (komega_math).
 !! The state of the solver is private to this module; however the MPI
 !! reductions of komega_math use the communicator of komega_parameter, so
-!! that only one solve of any solver of this library can be active at a time
-!! (as among the other solvers). lz_conv of komega_parameter is allocated
-!! during a block solve to mark this.
+!! that only one solve of the shifted solvers (komega_cg_r, komega_cg_c,
+!! komega_cocg, komega_bicg and this one) can be active at a time.
+!! lz_conv of komega_parameter is allocated during a block solve to mark this.
+!! komega_kpm, komega_expm and komega_ss do not use that state and are
+!! independent.
 !!
 MODULE komega_bbicg_vals
   !

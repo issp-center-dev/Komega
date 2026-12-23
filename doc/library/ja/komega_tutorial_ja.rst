@@ -689,7 +689,8 @@ Fortranから使う場合や, ラッパーを使わずにMPIでベクトルを�
 
 .. code-block:: bash
 
-   $ cd install_dir/share/komega/example/c/
+   $ cp -r install_dir/share/komega/example/c work
+   $ cd work
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas LAPACK_LIBS= run_block
 
 リンクの指定は ``-lkomega_block -lkomega_ss -lkomega $(LAPACK_LIBS) $(BLAS_LIBS)`` である

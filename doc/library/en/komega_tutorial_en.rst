@@ -688,7 +688,8 @@ Building and running
 
 .. code-block:: bash
 
-   $ cd install_dir/share/komega/example/c/
+   $ cp -r install_dir/share/komega/example/c work
+   $ cd work
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas LAPACK_LIBS= run_block
 
 The link line is ``-lkomega_block -lkomega_ss -lkomega $(LAPACK_LIBS) $(BLAS_LIBS)``
