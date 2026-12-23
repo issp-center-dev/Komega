@@ -66,6 +66,10 @@ A program using them is linked with ``-lkomega_ss -lkomega`` followed by LAPACK 
 a program using only the solvers is linked as before.
 The routines of the kernel polynomial method (:ref:`kpm`) need only BLAS and are in ``libkomega``.
 
+In the same way the routines of the Krylov-subspace time evolution (:ref:`expm`) are in the library
+``libkomega_expm``, which needs LAPACK and ``libkomega``:
+link with ``-lkomega_expm -lkomega`` followed by LAPACK and BLAS.
+
 .. _configoption:
 
 Options for configure

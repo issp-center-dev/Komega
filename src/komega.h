@@ -257,6 +257,71 @@ void komega_kpm_green(int *nl, int *nmom, double _Complex *mu, double *emin,
                       double *emax, double *margin, int *kernel, double *kparam,
                       int *nz, double _Complex *z, double _Complex *g, int *status);
 
+/* Krylov-subspace time evolution: psi <- exp(coef * H) psi for a Hermitian H
+ * (coef = -i dt: real time; coef = -tau: imaginary time).
+ * These two routines are in libkomega_expm (link it in addition to libkomega,
+ * -lkomega_expm -lkomega; it needs LAPACK). Their state is in the arrays of
+ * the caller, so that several evolutions and one of the solvers above can be
+ * active at the same time.
+ *
+ *   komega_expm_init(...);
+ *   while (status[0] > 0) {
+ *     hv = H * v;
+ *     komega_expm_update(hv, v, psi, basis, rwork, iwork, status, est);
+ *   }
+ *
+ *   ndim    : (local) dimension of the vectors.
+ *   mmax    : largest dimension of the Krylov subspace (>= 2; e.g. 20 - 30).
+ *   itermax : largest number of products H * v (>= 1).
+ *   tol     : tolerance for the estimated error of the result relative to
+ *             its 2-norm (> 0; rounding errors are not estimated).
+ *   psi[ndim] : init: the initial vector (not modified). update: used as
+ *             work space; when the evolution stops, the result (see status).
+ *   v[ndim] : the vector to be multiplied by H.
+ *   hv[ndim] : H * v; overwritten.
+ *   basis[ndim*mmax], rwork[2*mmax+16], iwork[16] : state. The same arrays
+ *             must be given, unmodified, to every call of one evolution.
+ *   comm    : pointer to the Fortran handle of the communicator (MPI builds;
+ *             ndim, the vectors and basis are then the local parts), or NULL.
+ *             All the processes must call the routines together, with the
+ *             same communicator, mmax, itermax, coef and tol (only ndim is
+ *             local); they get the same status and est.
+ *   status[0] : > 0: compute hv = H * v and call komega_expm_update.
+ *               <= 0: stopped; -status[0] products H * v were used.
+ *   status[1] : 0 finished: psi = exp(coef H) psi_0.
+ *               1 itermax products were used: psi = exp(est[0] coef H) psi_0;
+ *                 a new evolution with (1 - est[0]) * coef continues it.
+ *               2 invalid argument (also mmax, itermax, coef or tol which
+ *                 differ between the processes), or work arrays which are not
+ *                 those of a running evolution; nothing was done. rwork and
+ *                 iwork are checked for values which cannot belong to a
+ *                 running evolution (to catch wrong or stale arrays). Such a
+ *                 value on one process, or stored dimensions, counters, coef
+ *                 or tol which differ between the processes, stop all of them,
+ *                 provided that the mark, the running flag and the
+ *                 communicator in iwork are intact on all of them. Other
+ *                 changes which leave every value admissible are not detected
+ *                 (wrong result; with MPI the processes can wait for each
+ *                 other): the arrays must not be modified during an evolution.
+ *               3 no part of the interval can be covered within tol in mmax
+ *                 dimensions (|coef| times the norm of H is too large).
+ *               4 H is not Hermitian (seen in the Krylov subspace).
+ *               5 NaN or Inf in hv or psi, or the result overflows.
+ *               6 LAPACK failed.
+ *               With 3 - 6, psi = exp(est[0] coef H) psi_0 as well (the state
+ *               at the last completed sub-step), unless its norm overflows.
+ *   status[2] : number of completed sub-steps.
+ *   est[0]  : part of the interval which has been done (1 when finished).
+ *   est[1]  : sum of the error estimates of the completed sub-steps.
+ */
+void komega_expm_init(int *ndim, int *mmax, int *itermax, double _Complex *coef,
+                      double *tol, double _Complex *psi, double _Complex *v,
+                      double _Complex *basis, double *rwork, int *iwork,
+                      int *status, double *est, int *comm);
+void komega_expm_update(double _Complex *hv, double _Complex *v, double _Complex *psi,
+                        double _Complex *basis, double *rwork, int *iwork,
+                        int *status, double *est);
+
 #ifdef __cplusplus
 } // extern "C"
 #endif

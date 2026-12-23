@@ -26,6 +26,10 @@ Locating the shared libraries
                   loaded at the first call of these functions; LAPACK is not
                   needed otherwise (OpenBLAS contains it).
 
+``KOMEGA_EXPM_LIB`` : path of libkomega_expm (default: next to libkomega),
+                  for `expm` (Krylov-subspace time evolution). It needs LAPACK
+                  as well (``KOMEGA_LAPACK``).
+
 Only a serial library (or an MPI build used without a communicator) is
 supported: the communicator argument is always passed as a NULL pointer.
 """
@@ -39,7 +43,8 @@ import numpy as np
 
 __all__ = ["METHODS", "load", "Solver", "solve", "recalc", "Result",
            "STATUS_MESSAGE", "load_ss", "ss_points", "ss_eig", "SSResult",
-           "kpm_moments", "kpm_dos", "kpm_green", "KPM_KERNELS"]
+           "kpm_moments", "kpm_dos", "kpm_green", "KPM_KERNELS",
+           "load_expm", "expm", "ExpmResult", "EXPM_STATUS_MESSAGE"]
 
 _Spec = namedtuple("_Spec", "vec z coef shadow")
 #: vector type, shift type, alpha/beta type, uses a shadow residual
@@ -644,3 +649,109 @@ def kpm_green(mu, emin, emax, z, kernel="none", kparam=4.0, margin=0.01, lib=Non
         raise ValueError("komega_kpm_green: z contains an end of the scaled "
                          "interval, where the formula is singular")
     return out
+
+
+# ---------------------------------------------------------------------------
+# Krylov-subspace time evolution (libkomega_expm)
+# ---------------------------------------------------------------------------
+ExpmResult = namedtuple("ExpmResult",
+                        "psi status finished done error nprod nstep")
+
+EXPM_STATUS_MESSAGE = {
+    0: "finished",
+    1: "itermax products used; a part of the interval was done",
+    2: "invalid argument",
+    3: "no step within the tolerance in mmax dimensions",
+    4: "the matrix is not Hermitian",
+    5: "NaN or Inf appeared, or the result overflows",
+    6: "LAPACK failed",
+}
+
+_expm = None
+
+
+def load_expm(path=None, lapack=None):
+    """Load libkomega_expm (time evolution) and return its handle.
+
+    libkomega and BLAS are loaded through `load`; LAPACK as in `load_ss`.
+    """
+    global _expm
+    if _lib is None:
+        load()
+    lapack = lapack or os.environ.get("KOMEGA_LAPACK")
+    if lapack:
+        ctypes.CDLL(lapack, mode=ctypes.RTLD_GLOBAL)
+    path = path or os.environ.get("KOMEGA_EXPM_LIB")
+    if not path and _lib_path:
+        d, name = os.path.split(_lib_path)
+        cand = os.path.join(d, name.replace("libkomega", "libkomega_expm", 1))
+        if os.path.exists(cand):
+            path = cand
+    path = path or ctypes.util.find_library("komega_expm")
+    if not path:
+        raise OSError("libkomega_expm not found; set KOMEGA_EXPM_LIB")
+    try:
+        _expm = ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
+    except OSError:
+        found = None if lapack else ctypes.util.find_library("lapack")
+        if not found:
+            raise
+        ctypes.CDLL(found, mode=ctypes.RTLD_GLOBAL)
+        _expm = ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
+    return _expm
+
+
+def expm(H, psi, coef, tol=1e-10, mmax=30, itermax=10000, lib=None):
+    """``exp(coef * H) psi`` for a Hermitian H by the Krylov-subspace method.
+
+    H       : matrix (anything with ``H @ v``) or a function ``v -> H v``.
+    psi     : vector (not modified).
+    coef    : ``-1j * dt`` for the real-time evolution, ``-tau`` for the
+              imaginary time; any complex number.
+    tol     : tolerance for the estimated error relative to the norm of the
+              result (rounding errors are not estimated).
+    mmax    : largest dimension of the Krylov subspace (>= 2).
+    itermax : largest number of products ``H v``.
+
+    Returns `ExpmResult`: ``psi`` (the result; with ``status`` 1 and 3 - 6
+    the vector at the part ``done`` of the interval), ``status`` (see
+    `EXPM_STATUS_MESSAGE`), ``finished`` (status == 0), ``done`` (part of the
+    interval covered), ``error`` (sum of the error estimates of the
+    sub-steps), ``nprod`` (products used) and ``nstep`` (sub-steps).
+    Invalid arguments raise ValueError.
+    """
+    lib = lib or _expm or load_expm()
+    matvec = H if callable(H) else (lambda v: H @ v)
+    psi0 = np.ascontiguousarray(psi, dtype=np.complex128)
+    if psi0.ndim != 1:
+        raise ValueError("psi must be a vector")
+    ndim = psi0.size
+    for name, v in (("mmax", mmax), ("itermax", itermax)):
+        if isinstance(v, bool) or int(v) != v or not 0 < int(v) <= _INT_MAX:
+            raise ValueError("%s must be a positive integer that fits a C int" % name)
+    mmax, itermax = int(mmax), int(itermax)
+    if mmax < 2 or mmax > (_INT_MAX - 16) // 2 or ndim > _INT_MAX:
+        raise ValueError("mmax must be >= 2, and the sizes must fit a C int")
+    n1 = max(ndim, 1)
+    out = np.zeros(n1, dtype=np.complex128)
+    out[:ndim] = psi0
+    v = np.zeros(n1, dtype=np.complex128)
+    hv = np.zeros(n1, dtype=np.complex128)
+    basis = np.zeros(n1 * mmax, dtype=np.complex128)
+    rwork = np.zeros(2 * mmax + 16, dtype=np.float64)
+    iwork = (ctypes.c_int * 16)()
+    status = (ctypes.c_int * 3)(0, 0, 0)
+    est = (ctypes.c_double * 2)(0.0, 0.0)
+    c = (ctypes.c_double * 2)(complex(coef).real, complex(coef).imag)
+    lib.komega_expm_init(_i(ndim), _i(mmax), _i(itermax), ctypes.byref(c),
+                         ctypes.byref(ctypes.c_double(tol)), _p(out), _p(v),
+                         _p(basis), _p(rwork), iwork, status, est, None)
+    while status[0] > 0:
+        hv[:ndim] = np.asarray(matvec(v[:ndim].copy()), dtype=np.complex128)
+        lib.komega_expm_update(_p(hv), _p(v), _p(out), _p(basis), _p(rwork),
+                               iwork, status, est)
+    if status[1] == 2:
+        raise ValueError("komega_expm: invalid argument")
+    return ExpmResult(out[:ndim].copy(), int(status[1]), status[1] == 0,
+                      float(est[0]), float(est[1]), -int(status[0]),
+                      int(status[2]))

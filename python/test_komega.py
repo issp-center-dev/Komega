@@ -998,5 +998,175 @@ class TestKernelPolynomial(unittest.TestCase):
         self.assertEqual(komega.kpm_green(mu, self.EMIN, self.EMAX, []).shape, (0,))
 
 
+class TestTimeEvolution(unittest.TestCase):
+    """exp(coef H) psi (libkomega_expm) against the eigendecomposition."""
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            komega.load_expm()
+        except OSError as exc:           # no libkomega_expm or no LAPACK
+            raise unittest.SkipTest("libkomega_expm not loadable: %s" % exc)
+
+    @staticmethod
+    def _system(n=40, seed=11):
+        rng = np.random.default_rng(seed)
+        q = _unitary(rng, n, True)
+        lam = rng.uniform(-2.0, 2.0, n)
+        h = (q * lam) @ q.conj().T
+        psi = rng.standard_normal(n) + 1j * rng.standard_normal(n)
+        return h, lam, q, psi
+
+    @staticmethod
+    def _exact(lam, q, psi, coef):
+        return q @ (np.exp(coef * lam) * (q.conj().T @ psi))
+
+    def test_real_imaginary_and_general(self):
+        h, lam, q, psi = self._system()
+        for coef in (-0.3j, -25j, -4.0, 1.5, -0.7 + 9j):
+            for mmax in (8, 30):
+                res = komega.expm(h, psi, coef, tol=1e-10, mmax=mmax)
+                ref = self._exact(lam, q, psi, coef)
+                err = np.linalg.norm(res.psi - ref) / np.linalg.norm(ref)
+                self.assertTrue(res.finished, (coef, mmax, res.status))
+                self.assertEqual(res.done, 1.0)
+                self.assertLess(err, 1e-9, (coef, mmax))
+                self.assertLessEqual(res.error, 1e-10)
+                self.assertLess(err, 2 * res.error + 1e-12, (coef, mmax))
+
+    def test_norm_is_conserved_in_real_time(self):
+        h, lam, q, psi = self._system()
+        res = komega.expm(h, psi, -200j, tol=1e-8, mmax=6, itermax=100000)
+        self.assertTrue(res.finished)
+        self.assertGreater(res.nstep, 100)
+        self.assertLess(abs(np.linalg.norm(res.psi) / np.linalg.norm(psi) - 1), 1e-13)
+
+    def test_function_and_matrix_agree(self):
+        h, lam, q, psi = self._system()
+        count = [0]
+
+        def matvec(v):
+            count[0] += 1
+            return h @ v
+
+        r1 = komega.expm(h, psi, -3j)
+        r2 = komega.expm(matvec, psi, -3j)
+        self.assertEqual(r1.nprod, count[0])
+        self.assertEqual(np.abs(r1.psi - r2.psi).max(), 0.0)
+
+    def test_scale_invariance(self):
+        h, lam, q, psi = self._system()
+        ref = komega.expm(h, psi, -6j, mmax=10)
+        for hs, vs in ((1e200, 1.0), (1e-200, 1.0), (1.0, 1e200), (1.0, 1e-200)):
+            res = komega.expm(h * hs, psi * vs, -6j / hs, mmax=10)
+            self.assertTrue(res.finished, (hs, vs))
+            self.assertEqual((res.nprod, res.nstep), (ref.nprod, ref.nstep), (hs, vs))
+            self.assertLess(np.linalg.norm(res.psi / vs - ref.psi) / np.linalg.norm(psi),
+                            1e-12, (hs, vs))
+
+    def test_itermax_and_continuation(self):
+        h, lam, q, psi = self._system()
+        coef = -40j
+        part = komega.expm(h, psi, coef, mmax=8, itermax=25)
+        self.assertEqual(part.status, 1)
+        self.assertEqual(part.nprod, 25)
+        self.assertTrue(0.0 < part.done < 1.0)
+        ref = self._exact(lam, q, psi, part.done * coef)
+        self.assertLess(np.linalg.norm(part.psi - ref) / np.linalg.norm(ref), 1e-9)
+        rest = komega.expm(h, part.psi, (1.0 - part.done) * coef, mmax=8)
+        ref = self._exact(lam, q, psi, coef)
+        self.assertTrue(rest.finished)
+        self.assertLess(np.linalg.norm(rest.psi - ref) / np.linalg.norm(ref), 1e-9)
+
+    def test_eigenvector_takes_one_product(self):
+        h = np.diag([0.5, -1.0, 2.0]).astype(complex)
+        res = komega.expm(h, np.array([0.0, 2.0, 0.0]), -1e7j)
+        self.assertTrue(res.finished)
+        self.assertEqual((res.nprod, res.nstep, res.error), (1, 1, 0.0))
+        self.assertLess(abs(res.psi[1] - 2.0 * np.exp(1e7j)), 1e-8)
+
+    def test_oscillating_error_is_not_taken_for_zero(self):
+        # In two dimensions the last element of exp(s c T) e_1 is a sine; an
+        # error estimate which samples it at its zeros would return
+        # "finished" after two products with a wrong vector.
+        h = np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]], dtype=complex)
+        psi = np.array([1.0, 0.0, 0.0], dtype=complex)
+        w, q = np.linalg.eigh(h)
+        for k in (8, 20, 40, 80, 120):
+            coef = -1j * k * np.pi
+            res = komega.expm(h, psi, coef, tol=1e-10, mmax=2, itermax=500)
+            ref = q @ (np.exp(res.done * coef * w) * (q.conj().T @ psi))
+            self.assertEqual(res.status, 1, k)
+            self.assertLess(res.done, 0.5, k)
+            self.assertLess(np.linalg.norm(res.psi - ref), 1e-9, k)
+            # with enough dimensions it finishes, correctly
+            res = komega.expm(h, psi, coef, tol=1e-10, mmax=3)
+            ref = q @ (np.exp(coef * w) * (q.conj().T @ psi))
+            self.assertTrue(res.finished, k)
+            self.assertLess(np.linalg.norm(res.psi - ref), 1e-9, k)
+
+    def test_trivial_cases(self):
+        h, lam, q, psi = self._system()
+        res = komega.expm(h, np.zeros(len(psi)), -1j)
+        self.assertTrue(res.finished)
+        self.assertEqual((res.nprod, np.abs(res.psi).max()), (0, 0.0))
+        res = komega.expm(h, psi, 0.0)
+        self.assertTrue(res.finished)
+        self.assertEqual((res.nprod, np.abs(res.psi - psi).max()), (0, 0.0))
+
+    def test_failures_are_reported(self):
+        h, lam, q, psi = self._system()
+        bad = h.copy()
+        bad[0, -1] += 0.3                # not Hermitian
+        res = komega.expm(bad, psi, -5j)
+        self.assertEqual(res.status, 4)
+        self.assertEqual(res.done, 0.0)
+        self.assertLess(np.abs(res.psi - psi).max(), 1e-14)
+
+        def nan_later(v, count=[0]):
+            count[0] += 1
+            out = h @ v
+            if count[0] >= 15:
+                out[3] = np.nan
+            return out
+
+        res = komega.expm(nan_later, psi, -40j, mmax=8)
+        self.assertEqual(res.status, 5)
+        self.assertEqual(res.nprod, 15)
+        self.assertTrue(0.0 < res.done < 1.0)
+        ref = self._exact(lam, q, psi, res.done * (-40j))
+        self.assertLess(np.linalg.norm(res.psi - ref) / np.linalg.norm(ref), 1e-9)
+
+        v = psi.copy()
+        v[2] = np.inf
+        self.assertEqual(komega.expm(h, v, -1j).status, 5)
+        # the result itself overflows
+        res = komega.expm(np.diag([1.0, 2.0]).astype(complex), np.array([0.0, 1.0]), 400.0)
+        self.assertEqual(res.status, 5)
+
+    def test_argument_checks(self):
+        h, lam, q, psi = self._system()
+        for kw in ({"mmax": 1}, {"mmax": 2.5}, {"itermax": 0}, {"tol": 0.0},
+                   {"tol": float("nan")}, {"tol": float("inf")},
+                   {"mmax": 2 ** 31 - 1}):
+            with self.assertRaises(ValueError, msg=str(kw)):
+                komega.expm(h, psi, -1j, **kw)
+        with self.assertRaises(ValueError):
+            komega.expm(h, psi, complex("nan"))
+        with self.assertRaises(ValueError):
+            komega.expm(h, psi.reshape(2, -1), -1j)
+
+    def test_independent_of_an_active_solver(self):
+        h, lam, q, psi = self._system()
+        ref = komega.expm(h, psi, -3j)
+        sol = komega.Solver("bicg")
+        sol.init(len(psi), 1, np.array([3.0 + 1j]), 5, 1e-10)
+        try:
+            res = komega.expm(h, psi, -3j)
+        finally:
+            sol.finalize()
+        self.assertEqual(np.abs(res.psi - ref.psi).max(), 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -49,6 +49,12 @@ MODULE komega_math
        INTEGER        incx,n
      END SUBROUTINE zscal
      !
+     SUBROUTINE  zdscal(n,da,zx,incx)
+       REAL(8) da
+       COMPLEX(8) zx(*)
+       INTEGER incx,n
+     END SUBROUTINE zdscal
+     !
      SUBROUTINE  dcopy(n,dx,incx,dy,incy)
        REAL(8) dx(*),dy(*)
        INTEGER          incx,incy,n
@@ -325,8 +331,8 @@ END FUNCTION komega_isfinite_c
 !
 !
 ! Reductions over a communicator given by the caller, for the modules which
-! do not use the state of komega_parameter (komega_kpm). lmpi0 = .FALSE.:
-! no communication.
+! do not use the state of komega_parameter (komega_kpm, komega_expm).
+! lmpi0 = .FALSE.: no communication.
 !
 !>
 !! zdotc with MPI allreduce over comm0
@@ -454,4 +460,34 @@ FUNCTION komega_all_comm(lflag0, lmpi0, comm0) RESULT(lflag)
   lflag = lflag0
 #endif
 END FUNCTION komega_all_comm
+!>
+!! Element-wise maximum of a real array over all the processes, in place.
+!! (With x and - x in the array this gives the largest and the smallest
+!! value, i.e. whether a parameter is the same on all the processes.)
+!! The elements must not be NaN.
+!!
+SUBROUTINE komega_dmax_comm(n, x, lmpi0, comm0)
+  !
+#if defined(__MPI)
+  USE mpi
+#endif
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: n, comm0
+  REAL(8),INTENT(INOUT) :: x(n)
+  LOGICAL,INTENT(IN) :: lmpi0
+  !
+#if defined(__MPI)
+  INTEGER :: ierr
+  REAL(8) :: xloc(n)
+  !
+  IF(lmpi0) THEN
+     xloc(1:n) = x(1:n)
+     CALL MPI_Allreduce(xloc, x, n, &
+     &                  MPI_DOUBLE_PRECISION, MPI_MAX, comm0, ierr)
+  END IF
+#endif
+  !
+END SUBROUTINE komega_dmax_comm
 end MODULE komega_math

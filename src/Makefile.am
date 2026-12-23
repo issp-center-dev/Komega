@@ -3,18 +3,23 @@
 #
 MAINTAINERCLEANFILES = Makefile.in
 
-include_HEADERS = komega.h komega_wrap.h
+include_HEADERS = komega.h komega_wrap.h komega_expm_wrap.h
 nodist_include_HEADERS = komega_bicg.$(FC_MODEXT) komega_cg_c.$(FC_MODEXT) \
 						 komega_cg_r.$(FC_MODEXT) komega_cocg.$(FC_MODEXT) \
-						 komega_ss.$(FC_MODEXT) komega_kpm.$(FC_MODEXT)
+						 komega_ss.$(FC_MODEXT) komega_kpm.$(FC_MODEXT) \
+						 komega_expm.$(FC_MODEXT)
 
 # komega_ss needs LAPACK, which libkomega does not: it is a library of its
 # own, so that programs using only the solvers link as before.
-lib_LTLIBRARIES = libkomega.la libkomega_ss.la
+lib_LTLIBRARIES = libkomega.la libkomega_ss.la libkomega_expm.la
 
 libkomega_la_SOURCES = komega_bicg.F90 komega_cg_r.F90 komega_cg_c.F90 komega_cocg.F90 \
                        komega_math.F90 komega_vals.F90 komega_kpm.F90
 libkomega_ss_la_SOURCES = komega_ss.F90
+# komega_expm needs LAPACK as well, and the inner products of libkomega
+# (link with -lkomega_expm -lkomega; no LIBADD, as for BLAS and LAPACK, so
+# that "make install prefix=..." needs no relinking).
+libkomega_expm_la_SOURCES = komega_expm.F90
 
 # Clean up modules.
 clean-local: clean-modules
@@ -35,6 +40,8 @@ komega_ss.$(FC_MODEXT) : komega_ss.lo
 	@:
 komega_kpm.$(FC_MODEXT) : komega_kpm.lo
 	@:
+komega_expm.$(FC_MODEXT) : komega_expm.lo
+	@:
 
 komega_bicg.lo : komega_bicg.F90 komega_math.lo komega_vals.lo komega_vals.lo komega_vals.lo 
 komega_cg_c.lo : komega_cg_c.F90 komega_math.lo komega_vals.lo komega_vals.lo komega_vals.lo 
@@ -44,4 +51,5 @@ komega_math.lo : komega_math.F90 komega_vals.lo
 komega_vals.lo : komega_vals.F90 
 komega_ss.lo : komega_ss.F90 
 komega_kpm.lo : komega_kpm.F90 komega_math.lo 
+komega_expm.lo : komega_expm.F90 komega_math.lo 
 
