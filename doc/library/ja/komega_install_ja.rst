@@ -62,6 +62,7 @@ C/C++用のヘッダファイル (``komega.h``, ``komega_wrap.h``) とFortranの
 ``libkomega`` のソルバーはBLASのみを必要とするのに対し, これらはLAPACKを必要とするためである.
 これらを使うプログラムは ``-lkomega_ss -lkomega`` に続けてLAPACKとBLASをリンクする.
 ソルバーのみを使うプログラムのリンク方法は従来通りである.
+カーネル多項式法のルーチン( :ref:`kpm` )はBLASのみを必要とし, ``libkomega`` に入っている.
 
 同様に, クリロフ部分空間法による時間発展のルーチン( :ref:`expm` )はライブラリ ``libkomega_expm`` に入っている.
 これはLAPACKと ``libkomega`` を必要とするので,

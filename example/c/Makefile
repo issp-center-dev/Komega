@@ -2,7 +2,8 @@
 #
 #   make KOMEGA=/path/to/install_dir            (green_chain)
 #   make KOMEGA=/path/to/install_dir eigen_ss   (needs LAPACK: LAPACK_LIBS=...)
-#   make KOMEGA=/path/to/install_dir evolve_chain   (the same)
+#   make KOMEGA=/path/to/install_dir dos_kpm
+#   make KOMEGA=/path/to/install_dir evolve_chain   (needs LAPACK as well)
 #
 # The object is compiled with the C compiler and linked with the Fortran
 # compiler that built libkomega, which adds the Fortran run-time libraries.
@@ -37,6 +38,16 @@ eigen_ss.o: eigen_ss.c
 run_ss: eigen_ss
 	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH ./eigen_ss
 
+# Kernel polynomial method example: "make dos_kpm" / "make run_kpm"
+dos_kpm: dos_kpm.o
+	$(FC) $(FCFLAGS) -o $@ dos_kpm.o -L$(KOMEGA)/lib -lkomega $(BLAS_LIBS) -lm
+
+dos_kpm.o: dos_kpm.c
+	$(CC) $(CFLAGS) -I$(KOMEGA)/include -c dos_kpm.c
+
+run_kpm: dos_kpm
+	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH ./dos_kpm
+
 # Time evolution example: "make evolve_chain" / "make run_expm"
 evolve_chain: evolve_chain.o
 	$(FC) $(FCFLAGS) -o $@ evolve_chain.o -L$(KOMEGA)/lib -lkomega_expm -lkomega \
@@ -49,6 +60,7 @@ run_expm: evolve_chain
 	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH ./evolve_chain
 
 clean:
-	rm -f green_chain green_chain.o eigen_ss eigen_ss.o evolve_chain evolve_chain.o
+	rm -f green_chain green_chain.o eigen_ss eigen_ss.o dos_kpm dos_kpm.o \
+	  evolve_chain evolve_chain.o
 
-.PHONY: run run_ss run_expm clean
+.PHONY: run run_ss run_kpm run_expm clean

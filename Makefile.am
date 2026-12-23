@@ -35,7 +35,7 @@ SAMPLE_DIRS = denovo/output denovo from_file/output from_file \
 # Example program of the C convenience layer (komega_wrap.h), installed to
 # $(pkgdatadir)/example (see the tutorial in the library manual).
 exampledir = $(pkgdatadir)/example
-EXAMPLE_FILES = example/c/green_chain.c example/c/eigen_ss.c \
+EXAMPLE_FILES = example/c/green_chain.c example/c/eigen_ss.c example/c/dos_kpm.c \
                 example/c/evolve_chain.c example/c/Makefile
 
 install-data-local:

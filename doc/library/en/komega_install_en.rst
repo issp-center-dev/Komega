@@ -64,6 +64,7 @@ The routines of the Sakurai-Sugiura method (:ref:`ss`) are built into a separate
 ``libkomega_ss``, because they need LAPACK while the solvers in ``libkomega`` need only BLAS.
 A program using them is linked with ``-lkomega_ss -lkomega`` followed by LAPACK and BLAS;
 a program using only the solvers is linked as before.
+The routines of the kernel polynomial method (:ref:`kpm`) need only BLAS and are in ``libkomega``.
 
 In the same way the routines of the Krylov-subspace time evolution (:ref:`expm`) are in the library
 ``libkomega_expm``, which needs LAPACK and ``libkomega``:

@@ -35,7 +35,7 @@
 #
 #   3. The C convenience layer komega_wrap.h (test_wrap.c), compared with a
 #      direct solution, and the example programs example/c/green_chain.c,
-#      example/c/eigen_ss.c and example/c/evolve_chain.c.
+#      example/c/eigen_ss.c, example/c/dos_kpm.c and example/c/evolve_chain.c.
 #
 #   4. Optional Python tests of the C interface and of the ShiftK.out sample
 #      program (see the section below; skipped without python3 + numpy).
@@ -271,6 +271,44 @@ else
   fail=1
 fi
 rm -f test_ss.o test_ss.x test_ss_build.log
+# Kernel polynomial method (in libkomega: linked without LAPACK on purpose).
+# In an MPI build it is run again on several processes, under "timeout": a
+# failure on one process must stop all of them.
+if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
+     -c "${srcdir}/test_kpm.c" -o test_kpm.o >test_kpm_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_kpm.x test_kpm.o \
+     "${top_builddir}/src/libkomega.la" ${BLAS_LIBS} -lm >>test_kpm_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./test_kpm.x 2>&1); then
+    note "PASS test_kpm: $(printf '%s\n' "${out}" | tail -n 1)"
+  else
+    note "FAIL test_kpm"
+    printf '%s\n' "${out}" | grep -v '^ok' | tail -n 20
+    fail=1
+  fi
+  if [ -n "${WRAP_DEFS}" ]; then
+    KPM_MPIRUN=${MPIRUN:-mpirun}
+    KPM_NPROCS=${KOMEGA_TEST_NPROCS:-2}
+    if ! command -v "${KPM_MPIRUN}" >/dev/null 2>&1; then
+      note "SKIP test_kpm on several processes: ${KPM_MPIRUN} not found"
+    else
+      KPM_TIMEOUT=""
+      if command -v timeout >/dev/null 2>&1; then KPM_TIMEOUT="timeout 120"; fi
+      if out=$(${KPM_TIMEOUT} "${LIBTOOL}" --mode=execute "${KPM_MPIRUN}" ${MPIRUN_FLAGS:-} \
+                 -np "${KPM_NPROCS}" ./test_kpm.x 2>&1); then
+        note "PASS test_kpm (${KPM_NPROCS} processes): $(printf '%s\n' "${out}" | tail -n 1)"
+      else
+        note "FAIL test_kpm (${KPM_NPROCS} processes; exit status 124 = timeout = hang)"
+        printf '%s\n' "${out}" | grep -v '^ok' | tail -n 20
+        fail=1
+      fi
+    fi
+  fi
+else
+  note "FAIL test_kpm: build failed"
+  cat test_kpm_build.log
+  fail=1
+fi
+rm -f test_kpm.o test_kpm.x test_kpm_build.log
 
 # Krylov-subspace time evolution (libkomega_expm, which needs LAPACK).
 if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
@@ -394,6 +432,27 @@ else
   fail=1
 fi
 rm -f eigen_ss.o eigen_ss.x eigen_ss_build.log
+
+# The example of the kernel polynomial method (example/c/dos_kpm.c), which
+# compares its results with the exact ones of the chain.
+if ${CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/dos_kpm.c" \
+     -o dos_kpm.o >dos_kpm_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o dos_kpm.x \
+     dos_kpm.o "${top_builddir}/src/libkomega.la" ${BLAS_LIBS} -lm \
+     >>dos_kpm_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./dos_kpm.x 2>&1); then
+    note "PASS example/c/dos_kpm: $(printf '%s\n' "${out}" | grep 'max |rho')"
+  else
+    note "FAIL example/c/dos_kpm"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL example/c/dos_kpm: build failed"
+  cat dos_kpm_build.log
+  fail=1
+fi
+rm -f dos_kpm.o dos_kpm.x dos_kpm_build.log
 
 # The example of the time evolution (example/c/evolve_chain.c), which compares
 # its results with the analytic solution of the chain.

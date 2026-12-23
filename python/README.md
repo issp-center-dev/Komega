@@ -77,6 +77,27 @@ if `out.rank == nl * nmom`, increase it. For degenerate eigenvalues pass
 `g[a, b, j]` of shape `(nl, nl, nq)` built from `nl` right-hand sides (see
 `TestSakuraiSugiura` in `test_komega.py`).
 
+### Density of states and Green's function (kernel polynomial method)
+
+`komega.kpm_moments` / `komega.kpm_dos` / `komega.kpm_green` call the
+`komega_kpm_*` routines of `libkomega` (Hermitian `H` only):
+
+```python
+emin, emax = -2.0, 2.0                              # must enclose the spectrum
+mu = komega.kpm_moments(H, b, 200, emin, emax)      # <b|T_n(H~)|b>, n < 200
+rho = komega.kpm_dos(mu, emin, emax, e, kernel="jackson").real   # <b|delta(e-H)|b>
+g = komega.kpm_green(mu, emin, emax, [0.5 + 0.3j])  # <b|(z-H)^-1|b>
+mu2 = komega.kpm_moments(H, b, 200, emin, emax, left=L)   # <l_a|T_n|b>, shape (nl, 200)
+```
+
+Without `left` the bra is `b` itself and an even number of moments costs half
+as many products. `kpm_moments` raises `ValueError` when the Chebyshev
+vectors diverge because an eigenvalue of `H` is outside `[emin, emax]`; this
+is a heuristic, not a verification of the bounds, which are the caller's
+responsibility. The moments can be saved and passed to
+`kpm_dos` / `kpm_green` later, with any energies and kernel
+(`"jackson"`, `"lorentz"` with `kparam=lambda`, `"none"`).
+
 ### Time evolution (Krylov-subspace method)
 
 `komega.expm` calls the routines of `libkomega_expm`:
