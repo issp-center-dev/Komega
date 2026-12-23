@@ -4,6 +4,7 @@
 #   make KOMEGA=/path/to/install_dir eigen_ss   (needs LAPACK: LAPACK_LIBS=...)
 #   make KOMEGA=/path/to/install_dir dos_kpm
 #   make KOMEGA=/path/to/install_dir evolve_chain   (needs LAPACK as well)
+#   make KOMEGA=/path/to/install_dir eigen_block    (needs LAPACK as well)
 #
 # The object is compiled with the C compiler and linked with the Fortran
 # compiler that built libkomega, which adds the Fortran run-time libraries.
@@ -15,7 +16,8 @@ CFLAGS = -O2
 FC = gfortran
 FCFLAGS = -fopenmp
 BLAS_LIBS = -lblas
-# eigen_ss and evolve_chain only (libkomega_ss and libkomega_expm need LAPACK)
+# eigen_ss, evolve_chain and eigen_block only (libkomega_ss, libkomega_expm
+# and libkomega_block need LAPACK)
 LAPACK_LIBS = -llapack
 
 green_chain: green_chain.o
@@ -59,8 +61,19 @@ evolve_chain.o: evolve_chain.c
 run_expm: evolve_chain
 	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH ./evolve_chain
 
+# Block solver + Sakurai-Sugiura example: "make eigen_block" / "make run_block"
+eigen_block: eigen_block.o
+	$(FC) $(FCFLAGS) -o $@ eigen_block.o -L$(KOMEGA)/lib -lkomega_block \
+	  -lkomega_ss -lkomega $(LAPACK_LIBS) $(BLAS_LIBS) -lm
+
+eigen_block.o: eigen_block.c
+	$(CC) $(CFLAGS) -I$(KOMEGA)/include -c eigen_block.c
+
+run_block: eigen_block
+	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH ./eigen_block
+
 clean:
 	rm -f green_chain green_chain.o eigen_ss eigen_ss.o dos_kpm dos_kpm.o \
-	  evolve_chain evolve_chain.o
+	  evolve_chain evolve_chain.o eigen_block eigen_block.o
 
-.PHONY: run run_ss run_kpm run_expm clean
+.PHONY: run run_ss run_kpm run_expm run_block clean

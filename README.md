@@ -27,7 +27,7 @@ This package provides the solver library based on Shifted-Krylov subspace method
 
  * fortran compiler
  * BLAS library  
- * LAPACK library (Used in the sample program)
+ * LAPACK library (used by `libkomega_ss`, `libkomega_expm`, `libkomega_block`, the tests and the sample program; `libkomega` itself needs BLAS only)
  * MPI library (Optional)
 
 # Docments

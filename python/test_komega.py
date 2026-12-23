@@ -1168,5 +1168,227 @@ class TestTimeEvolution(unittest.TestCase):
         self.assertEqual(np.abs(res.psi - ref.psi).max(), 0.0)
 
 
+class TestBlockBiCG(unittest.TestCase):
+    """Shifted block BiCG (libkomega_block) against dense solutions."""
+
+    Z = np.array([-3.0 + 1.0j, 1.0 + 3.0j, 6.0 - 1.0j, 1.0 - 3.5j])
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            komega.load_block()
+        except OSError as exc:           # no libkomega_block or no LAPACK
+            raise unittest.SkipTest("libkomega_block not loadable: %s" % exc)
+
+    @staticmethod
+    def _general(n=60, seed=11):
+        rng = np.random.default_rng(seed)
+        h = np.diag(np.linspace(0.0, 2.0, n)) + 0.5 / np.sqrt(n) * (
+            rng.standard_normal((n, n)) + 1j * rng.standard_normal((n, n)))
+        return h, rng
+
+    @staticmethod
+    def _dense(h, b, left, z):
+        n = h.shape[0]
+        return np.stack([left.conj().T @ np.linalg.solve(zk * np.eye(n) - h, b)
+                         for zk in z], axis=2)
+
+    def test_dense(self):
+        h, rng = self._general()
+        n = h.shape[0]
+        for nrhs in (1, 2, 4):
+            b = rng.standard_normal((n, nrhs)) + 1j * rng.standard_normal((n, nrhs))
+            left = rng.standard_normal((n, 3)) + 1j * rng.standard_normal((n, 3))
+            out = komega.solve_block(h, b, self.Z, left=left, threshold=1e-12)
+            ref = self._dense(h, b, left, self.Z)
+            self.assertTrue(out.converged, out.status)
+            self.assertEqual(out.x.shape, (3, nrhs, self.Z.size))
+            self.assertLess(np.abs(out.x - ref).max() / np.abs(ref).max(), 1e-10)
+            self.assertLessEqual(out.residual.max(), 1e-12)
+
+    def test_no_stagnation(self):
+        # Without the second biorthogonalization pass of the new block the
+        # residual stops decreasing at 1e-8 ... 1e-5 in about a third of
+        # these cases (W^dagger V has a condition number of 1e4 ... 1e6).
+        n = 200
+        rng = np.random.default_rng(5)
+        for trial in range(8):
+            nrhs = 3 + 2 * (trial % 2)
+            h = np.diag(np.linspace(0.0, 2.0, n)) + 0.5 / np.sqrt(n) * (
+                rng.standard_normal((n, n)) + 1j * rng.standard_normal((n, n)))
+            b = rng.standard_normal((n, nrhs)) + 1j * rng.standard_normal((n, nrhs))
+            z = rng.uniform(-1, 3, 4) + 1j * rng.uniform(1.5, 3, 4)
+            out = komega.solve_block(h, b, z, itermax=100, threshold=1e-10)
+            self.assertTrue(out.converged, (trial, out.status, out.residual))
+            self.assertLess(out.iterations, 40)
+
+    def test_reported_residual_is_the_true_one(self):
+        h, rng = self._general()
+        n = h.shape[0]
+        b = rng.standard_normal((n, 3)) + 1j * rng.standard_normal((n, 3))
+        out = komega.solve_block(h, b, self.Z, left=np.eye(n), threshold=1e-9)
+        self.assertTrue(out.converged, out.status)
+        for k, zk in enumerate(self.Z):
+            true = np.linalg.norm(b - (zk * np.eye(n) - h) @ out.x[:, :, k])
+            self.assertLess(abs(true / np.linalg.norm(b) - out.residual[k]),
+                            1e-12)
+
+    def test_one_rhs_agrees_with_bicg(self):
+        h, rng = self._general()
+        n = h.shape[0]
+        b = rng.standard_normal(n) + 1j * rng.standard_normal(n)
+        b /= np.linalg.norm(b)
+        left = rng.standard_normal((n, 2)) + 1j * rng.standard_normal((n, 2))
+        out = komega.solve_block(h, b[:, None], self.Z, left=left)
+        one = komega.solve("bicg", h, b, self.Z, left=left, threshold=1e-12)
+        self.assertTrue(out.converged and one.converged)
+        self.assertLess(np.abs(out.x[:, 0, :] - one.x).max(), 1e-10)
+
+    def test_callable_and_shadow(self):
+        h, rng = self._general()
+        n = h.shape[0]
+        b = rng.standard_normal((n, 2)) + 0j
+        sh = rng.standard_normal((n, 2)) + 1j * rng.standard_normal((n, 2))
+        hd = h.conj().T
+        out = komega.solve_block(lambda v: h @ v, b, self.Z, shadow=sh,
+                                 Hdag=lambda v: hd @ v)
+        ref = self._dense(h, b, b, self.Z)
+        self.assertTrue(out.converged, out.status)
+        self.assertLess(np.abs(out.x - ref).max() / np.abs(ref).max(), 1e-10)
+        with self.assertRaises(ValueError):
+            komega.solve_block(lambda v: h @ v, b, self.Z)
+
+    def test_scale(self):
+        h, rng = self._general(n=40)
+        b = rng.standard_normal((40, 2)) + 1j * rng.standard_normal((40, 2))
+        ref = self._dense(h, b, b, self.Z)
+        it0 = komega.solve_block(h, b, self.Z).iterations
+        for s in (1e30, 1e-30, 1e120):
+            out = komega.solve_block(h, s * b, self.Z)        # x scales as s^2
+            self.assertTrue(out.converged, out.status)
+            self.assertEqual(out.iterations, it0)
+            self.assertLess(np.abs(out.x / s / s - ref).max() / np.abs(ref).max(), 1e-10)
+        # 1e+-250: the squares of the norms overflow and underflow
+        for s in (1e30, 1e-30, 1e120, 1e250, 1e-250):
+            out = komega.solve_block(s * h, b, s * self.Z)    # x scales as 1/s
+            self.assertTrue(out.converged, out.status)
+            self.assertEqual(out.iterations, it0)
+            self.assertLess(np.abs(out.x * s - ref).max() / np.abs(ref).max(), 1e-10)
+
+    def test_dependent_block(self):
+        h, rng = self._general(n=30)
+        b = rng.standard_normal((30, 1)) + 0j
+        out = komega.solve_block(h, np.hstack([b, 2.0 * b]), self.Z)
+        self.assertEqual(out.status[:2], (-1, 6))
+        self.assertFalse(out.converged)
+        out = komega.solve_block(h, np.zeros((30, 2)), self.Z)
+        self.assertEqual(out.status[:2], (-1, 6))
+        # a column which is an eigenvector: its direction ends at once
+        w, u = np.linalg.eig(h)
+        bb = np.column_stack([u[:, 3], rng.standard_normal(30)])
+        out = komega.solve_block(h, bb, self.Z)
+        self.assertEqual(out.status[1], 6)
+        # the solver is free again
+        out = komega.solve_block(h, b, self.Z)
+        self.assertTrue(out.converged)
+
+    def test_failures(self):
+        h = np.diag([1.0, 3.0]).astype(complex)
+        b = np.ones((2, 1), dtype=complex)
+        out = komega.solve_block(h, b, [0.5j, 2.0, -1.0])      # u_1 = 2 - 2
+        self.assertEqual(out.status, (-1, 2, 2))
+        self.assertEqual(np.abs(out.x).max(), 0.0)
+        out = komega.solve_block(h, np.array([[1.0], [0.0]]), [0.5j],
+                                 shadow=np.array([[0.0], [1.0]]))
+        self.assertEqual(out.status[:2], (-1, 4))
+        out = komega.solve_block(h, np.array([[1.0], [np.nan]]), [0.5j])
+        self.assertEqual(out.status[:2], (-1, 5))
+        hh, rng = self._general(n=40)
+        bb = rng.standard_normal((40, 2)) + 0j
+        out = komega.solve_block(hh, bb, self.Z, itermax=3)
+        self.assertEqual(out.status[:2], (-3, 1))
+        self.assertFalse(out.converged)
+        self.assertTrue(np.all(out.residual > 1e-12))
+        out = komega.solve_block(hh, bb, self.Z, threshold=-1.0)
+        self.assertEqual(out.status[:2], (-1, 7))
+        with self.assertRaises(ValueError):
+            komega.solve_block(hh, bb[:, 0], self.Z)
+        with self.assertRaises(ValueError):
+            komega.solve_block(hh, bb, self.Z, left=np.ones((3, 1)))
+
+    def test_arguments(self):
+        # nothing may reach the library as a wrapped C int: 2**32 would be
+        # itermax = 0 (no limit) and -(2**32) would pass as not negative
+        hh, rng = self._general(n=12)
+        bb = rng.standard_normal((12, 2)) + 0j
+        calls = []
+        counting = lambda v: (calls.append(1), hh @ v)[1]
+        for bad in (2 ** 32, -(2 ** 32), 2 ** 31, -1, 2 ** 64 + 3, 2.5, True,
+                    np.True_, "3", None, float("nan"), float("inf"), 1 + 0j,
+                    [3]):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                komega.solve_block(counting, bb, self.Z, itermax=bad,
+                                   Hdag=hh.conj().T)
+        for bad in (True, np.False_, "1e-8", None, 1e-8 + 0j, [1e-8]):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                komega.solve_block(counting, bb, self.Z, threshold=bad,
+                                   Hdag=hh.conj().T)
+        with self.assertRaises(ValueError):
+            komega.solve_block(counting, bb, np.reshape(self.Z, (1, -1)),
+                               Hdag=hh.conj().T)
+        with self.assertRaises(ValueError):
+            komega.solve_block(counting, bb, [], Hdag=hh.conj().T)
+        with self.assertRaises(ValueError):
+            komega.solve_block(counting, np.zeros((12, 0)), self.Z,
+                               Hdag=hh.conj().T)
+        self.assertEqual(calls, [])                 # refused before any work
+        # ... and the solver is not left busy; integers of other types pass
+        ref = komega.solve_block(hh, bb, self.Z, itermax=3)
+        self.assertEqual(ref.status[:2], (-3, 1))
+        for good in (np.int64(3), 3.0, np.float64(3.0)):
+            out = komega.solve_block(hh, bb, self.Z, itermax=good)
+            self.assertEqual(out.status, ref.status)
+        out = komega.solve_block(hh, bb, self.Z, itermax=0,
+                                 threshold=np.float32(1e-10))
+        self.assertTrue(out.converged, out.status)
+        out = komega.solve_block(hh, bb, self.Z, itermax=2 ** 31 - 1)
+        self.assertTrue(out.converged, out.status)
+        for bad in (float("nan"), float("inf"), -1e-300):   # by the library
+            out = komega.solve_block(hh, bb, self.Z, threshold=bad)
+            self.assertEqual(out.status[:2], (-1, 7), repr(bad))
+
+    def test_degenerate_eigenvalues_with_ss(self):
+        try:
+            komega.load_ss()
+        except OSError as exc:
+            raise unittest.SkipTest("libkomega_ss not loadable: %s" % exc)
+        # a threefold eigenvalue and a single one inside the circle, the
+        # rest of the spectrum well away from it, so that the block solver
+        # converges long before the space (n = 240) is exhausted
+        n = 240
+        rng = np.random.default_rng(7)
+        q = _unitary(rng, n, True)
+        lam = np.linspace(2.0, 4.0, n)
+        lam[9] = lam[10] = lam[11] = 1.0             # three times degenerate
+        lam[12] = 1.1
+        h = (q * lam) @ q.conj().T
+        b = rng.standard_normal((n, 3)) + 1j * rng.standard_normal((n, 3))
+        center, radius = 1.0, 0.3
+        inside = np.flatnonzero(np.abs(lam - center) < radius)
+        z = komega.ss_points(48, center, radius)
+        out = komega.solve_block(h, b, z, threshold=1e-13)
+        self.assertTrue(out.converged, out.status)
+        self.assertLess(3 * out.iterations, n // 2)
+        ss = komega.ss_eig(out.x, center, radius, 8)
+        self.assertEqual(ss.eig.size, inside.size)
+        self.assertLess(np.abs(np.sort(ss.eig.real) - np.sort(lam[inside])).max(), 1e-9)
+        self.assertEqual(int(np.sum(np.abs(ss.eig - lam[10]) < 1e-8)), 3)
+        # the weights of the three copies add up to the projector
+        sel = np.abs(ss.eig - lam[10]) < 1e-8
+        proj = b.conj().T @ q[:, 9:12] @ q[:, 9:12].conj().T @ b
+        wsum = ss.weight[..., sel].sum(axis=-1)
+        self.assertLess(np.abs(wsum - proj).max(), 1e-8)
+
+
 if __name__ == "__main__":
     unittest.main()

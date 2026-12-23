@@ -20,15 +20,23 @@ Locating the shared libraries
                   global symbol visibility (default: openblas / blas found by
                   ``ctypes.util.find_library``).
 
-``KOMEGA_SS_LIB`` : path of libkomega_ss (default: next to libkomega) and
-``KOMEGA_LAPACK`` : path of the LAPACK shared library, both only for
-                  `ss_points` / `ss_eig` (Sakurai-Sugiura method). They are
-                  loaded at the first call of these functions; LAPACK is not
-                  needed otherwise (OpenBLAS contains it).
+``KOMEGA_SS_LIB`` : path of libkomega_ss (default: next to libkomega), only
+                  for `ss_points` / `ss_eig` (Sakurai-Sugiura method); loaded
+                  at the first call of these functions.
+
+``KOMEGA_LAPACK`` : path of the LAPACK shared library, needed by libkomega_ss,
+                  libkomega_expm and libkomega_block (not by libkomega). It is
+                  loaded with the first of them; without it LAPACK is looked
+                  up only if the libraries loaded so far do not provide it
+                  (OpenBLAS contains it).
 
 ``KOMEGA_EXPM_LIB`` : path of libkomega_expm (default: next to libkomega),
                   for `expm` (Krylov-subspace time evolution). It needs LAPACK
                   as well (``KOMEGA_LAPACK``).
+
+``KOMEGA_BLOCK_LIB`` : path of libkomega_block (default: next to libkomega),
+                  for `solve_block` (shifted block BiCG method). It needs
+                  LAPACK as well (``KOMEGA_LAPACK``).
 
 Only a serial library (or an MPI build used without a communicator) is
 supported: the communicator argument is always passed as a NULL pointer.
@@ -44,7 +52,8 @@ import numpy as np
 __all__ = ["METHODS", "load", "Solver", "solve", "recalc", "Result",
            "STATUS_MESSAGE", "load_ss", "ss_points", "ss_eig", "SSResult",
            "kpm_moments", "kpm_dos", "kpm_green", "KPM_KERNELS",
-           "load_expm", "expm", "ExpmResult", "EXPM_STATUS_MESSAGE"]
+           "load_expm", "expm", "ExpmResult", "EXPM_STATUS_MESSAGE",
+           "load_block", "solve_block", "BlockResult", "BLOCK_STATUS_MESSAGE"]
 
 _Spec = namedtuple("_Spec", "vec z coef shadow")
 #: vector type, shift type, alpha/beta type, uses a shadow residual
@@ -755,3 +764,176 @@ def expm(H, psi, coef, tol=1e-10, mmax=30, itermax=10000, lib=None):
     return ExpmResult(out[:ndim].copy(), int(status[1]), status[1] == 0,
                       float(est[0]), float(est[1]), -int(status[0]),
                       int(status[2]))
+
+
+
+# ---------------------------------------------------------------------------
+# Shifted block BiCG method (libkomega_block)
+# ---------------------------------------------------------------------------
+BlockResult = namedtuple("BlockResult",
+                         "x status iterations converged residual")
+
+_block = None
+
+BLOCK_STATUS_MESSAGE = {
+    0: "converged",
+    1: "not converged within itermax",
+    2: "the Galerkin solution does not exist at this step for a shift",
+    4: "W^dagger V is singular",
+    5: "NaN or Inf",
+    6: "a block is linearly dependent",
+    7: "invalid argument, no memory, or the solver is not initialized or busy",
+}
+
+
+def load_block(path=None, lapack=None):
+    """Load libkomega_block (shifted block BiCG) and return its handle.
+
+    The libraries are looked up as in `load_ss`.
+    """
+    global _block
+    if _lib is None:
+        load()
+    lapack = lapack or os.environ.get("KOMEGA_LAPACK")
+    if lapack:
+        ctypes.CDLL(lapack, mode=ctypes.RTLD_GLOBAL)
+    path = path or os.environ.get("KOMEGA_BLOCK_LIB")
+    if not path and _lib_path:
+        d, name = os.path.split(_lib_path)
+        cand = os.path.join(d, name.replace("libkomega", "libkomega_block", 1))
+        if os.path.exists(cand):
+            path = cand
+    path = path or ctypes.util.find_library("komega_block")
+    if not path:
+        raise OSError("libkomega_block not found; set KOMEGA_BLOCK_LIB")
+    try:
+        _block = ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
+    except OSError:
+        found = None if lapack else ctypes.util.find_library("lapack")
+        if not found:
+            raise
+        ctypes.CDLL(found, mode=ctypes.RTLD_GLOBAL)
+        _block = ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
+    return _block
+
+
+def _block_int(name, v, lowest):
+    """v as an int in lowest..INT_MAX; ValueError otherwise (no wrap-around
+    of a ctypes int, no bool, no fraction, no string, no NaN)."""
+    try:
+        ok = (not isinstance(v, (bool, np.bool_, str, bytes))
+              and int(v) == v and lowest <= int(v) <= _INT_MAX)
+    except (TypeError, ValueError, OverflowError):
+        ok = False
+    if not ok:
+        raise ValueError("%s must be an integer in %d..%d (C int)"
+                         % (name, lowest, _INT_MAX))
+    return int(v)
+
+
+def _block_real(name, v):
+    """v as a float; ValueError for what is not a real number. The value
+    itself (finite, not negative) is checked by the library: status 7."""
+    try:
+        ok = (not isinstance(v, (bool, np.bool_, str, bytes))
+              and not np.iscomplexobj(v) and np.ndim(v) == 0)
+        val = float(v) if ok else 0.0
+    except (TypeError, ValueError, OverflowError):
+        ok = False
+    if not ok:
+        raise ValueError("%s must be a real number" % name)
+    return val
+
+
+def solve_block(H, B, z, left=None, shadow=None, itermax=1000,
+                threshold=1e-12, Hdag=None, lib=None):
+    """Solve ``(z_k - H) X_k = B`` for a block ``B`` (ndim, nrhs) at all shifts.
+
+    H, Hdag : matrices or callables acting on a block (ndim, nrhs);
+              ``Hdag`` defaults to the conjugate transpose of a matrix ``H``.
+    left    : (ndim, nl) projection vectors ``u_a``; default: ``B`` itself.
+    shadow  : shadow block (ndim, nrhs); default: ``B``.
+    threshold : the iteration stops when the Frobenius norm of the residual
+              block, divided by that of ``B``, is not larger than it at
+              all shifts.
+
+    Returns `BlockResult`: ``x[a, b, k] = u_a^dagger (z_k - H)^-1 B[:, b]``
+    (the input ``g`` of `ss_eig` when the shifts are those of `ss_points`),
+    ``status`` (3 integers, see `BLOCK_STATUS_MESSAGE` for ``status[1]``),
+    the number of iterations, ``converged`` and the relative residual norms.
+    ``x`` has the layout of ``g`` only when ``nl == nrhs`` (as with
+    ``left=None``). ``residual`` is None when the initialization failed
+    (``iterations`` is then 0) and an array of NaN when the iteration ended
+    with ``status[1] >= 2``; ``status[2]`` is a shift index counted from 1
+    (0 if none).
+
+    ``itermax`` must be an integer in 0..INT_MAX (0: no limit) and
+    ``threshold`` a real number, ValueError otherwise; so are sizes which do
+    not fit a C int.
+    """
+    lib = lib or _block or load_block()
+    itermax = _block_int("itermax", itermax, 0)
+    threshold = _block_real("threshold", threshold)
+    B = np.asarray(B)
+    if B.ndim != 2:
+        raise ValueError("B must have the shape (ndim, nrhs)")
+    ndim, nrhs = B.shape
+    left = B if left is None else np.asarray(left)
+    if left.ndim != 2 or left.shape[0] != ndim:
+        raise ValueError("left must have the shape (ndim, nl)")
+    nl = left.shape[1]
+    z = np.ascontiguousarray(np.atleast_1d(z), dtype=np.complex128)
+    if z.ndim != 1:
+        raise ValueError("z must be a list of shifts")
+    nz = z.size
+    for name, v in (("ndim", ndim), ("nrhs", nrhs), ("nl", nl), ("nz", nz)):
+        _block_int(name, v, 1)
+    if nl * nrhs * nz > _INT_MAX or nrhs * nrhs * nz > _INT_MAX:
+        raise ValueError("problem too large for C int")
+    if callable(H):
+        mv = H
+        if Hdag is None:
+            raise ValueError("Hdag is needed when H is a callable")
+        mvd = Hdag if callable(Hdag) else (lambda v, a=np.asarray(Hdag): a @ v)
+    else:
+        Hm = np.asarray(H)
+        mv = lambda v: Hm @ v
+        if Hdag is None:
+            Hd = Hm.conj().T
+            mvd = lambda v: Hd @ v
+        else:
+            mvd = Hdag if callable(Hdag) else (lambda v, a=np.asarray(Hdag): a @ v)
+    Lh = np.asarray(left).conj().T
+    v2 = np.asfortranarray(B, dtype=np.complex128).copy(order="F")
+    v4 = np.asfortranarray(B if shadow is None else shadow,
+                           dtype=np.complex128).copy(order="F")
+    if v4.shape != v2.shape:
+        raise ValueError("shadow must have the shape of B")
+    v12 = np.zeros_like(v2, order="F")
+    v14 = np.zeros_like(v2, order="F")
+    x = np.zeros((nl, nrhs, nz), dtype=np.complex128, order="F")
+    r_l = np.zeros((nl, nrhs), dtype=np.complex128, order="F")
+    status = (ctypes.c_int * 3)()
+    res = np.zeros(nz)
+    lib.komega_bbicg_init(_i(ndim), _i(nrhs), _i(nl), _i(nz), _p(x), _p(z),
+                          _i(itermax), ctypes.byref(ctypes.c_double(threshold)),
+                          _p(v2), _p(v4), status, None)
+    if status[1] != 0:
+        return BlockResult(x, tuple(status), 0, False, None)
+    try:
+        while True:
+            v12[...] = mv(v2)
+            v14[...] = mvd(v4)
+            r_l[...] = Lh @ v2
+            lib.komega_bbicg_update(_p(v12), _p(v2), _p(v14), _p(v4), _p(x),
+                                    _p(r_l), status)
+            if status[0] < 0:
+                break
+        if status[1] < 2:
+            lib.komega_bbicg_getresidual(_p(res))
+        else:
+            res[:] = np.nan
+        return BlockResult(x.copy(), tuple(status), abs(status[0]),
+                           status[1] == 0, res)
+    finally:
+        lib.komega_bbicg_finalize()

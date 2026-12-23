@@ -35,7 +35,8 @@
 #
 #   3. The C convenience layer komega_wrap.h (test_wrap.c), compared with a
 #      direct solution, and the example programs example/c/green_chain.c,
-#      example/c/eigen_ss.c, example/c/dos_kpm.c and example/c/evolve_chain.c.
+#      example/c/eigen_ss.c, example/c/dos_kpm.c, example/c/evolve_chain.c and
+#      example/c/eigen_block.c.
 #
 #   4. Optional Python tests of the C interface and of the ShiftK.out sample
 #      program (see the section below; skipped without python3 + numpy).
@@ -330,6 +331,28 @@ else
 fi
 rm -f test_expm.o test_expm.x test_expm_build.log
 
+# Shifted block BiCG solver (libkomega_block, which needs LAPACK), also
+# together with the Sakurai-Sugiura routines.
+if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
+     -c "${srcdir}/test_block.c" -o test_block.o >test_block_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_block.x test_block.o \
+     "${top_builddir}/src/libkomega_block.la" "${top_builddir}/src/libkomega_ss.la" \
+     "${top_builddir}/src/libkomega.la" \
+     ${LAPACK_LIBS} ${BLAS_LIBS} -lm >>test_block_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./test_block.x 2>&1); then
+    note "PASS test_block: $(printf '%s\n' "${out}" | tail -n 1)"
+  else
+    note "FAIL test_block"
+    printf '%s\n' "${out}" | grep -v '^ok' | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL test_block: build failed"
+  cat test_block_build.log
+  fail=1
+fi
+rm -f test_block.o test_block.x test_block_build.log
+
 # The same layer on several processes (MPI build only): a failure on one
 # process must stop all of them. A process left waiting in a reduction shows
 # up as a timeout, so the run is put under "timeout" when that exists.
@@ -388,6 +411,38 @@ if [ -n "${WRAP_DEFS}" ] && command -v "${MPIRUN:-mpirun}" >/dev/null 2>&1; then
     fail=1
   fi
   rm -f test_expm_mpi.o test_expm_mpi.x test_expm_mpi_build.log
+fi
+
+# The block solver on several processes (MPI build only): data which differ
+# between the processes, and stop decisions which must be the same on all of
+# them.
+if [ -n "${WRAP_DEFS}" ]; then
+  MPIRUN=${MPIRUN:-mpirun}
+  NPROCS=${KOMEGA_TEST_NPROCS:-2}
+  if ! command -v "${MPIRUN}" >/dev/null 2>&1; then
+    note "SKIP test_block_mpi: ${MPIRUN} not found"
+  elif ${WRAP_CC} ${CFLAGS} -I"${srcdir}/../src" -c "${srcdir}/test_block_mpi.c" \
+         -o test_block_mpi.o >test_block_mpi_build.log 2>&1 &&
+       "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_block_mpi.x \
+         test_block_mpi.o "${top_builddir}/src/libkomega_block.la" \
+         "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} \
+         ${BLAS_LIBS} -lm >>test_block_mpi_build.log 2>&1; then
+    TIMEOUT=""
+    if command -v timeout >/dev/null 2>&1; then TIMEOUT="timeout 120"; fi
+    if out=$(${TIMEOUT} "${LIBTOOL}" --mode=execute "${MPIRUN}" ${MPIRUN_FLAGS:-} \
+               -np "${NPROCS}" ./test_block_mpi.x 2>&1); then
+      note "PASS test_block_mpi (${NPROCS} processes): $(printf '%s\n' "${out}" | tail -n 1)"
+    else
+      note "FAIL test_block_mpi (${NPROCS} processes; exit status 124 = timeout = hang)"
+      printf '%s\n' "${out}" | tail -n 20
+      fail=1
+    fi
+  else
+    note "FAIL test_block_mpi: build failed"
+    cat test_block_mpi_build.log
+    fail=1
+  fi
+  rm -f test_block_mpi.o test_block_mpi.x test_block_mpi_build.log
 fi
 
 # The example program of the tutorial (example/c/green_chain.c). It checks its
@@ -474,6 +529,28 @@ else
   fail=1
 fi
 rm -f evolve_chain.o evolve_chain.x evolve_chain_build.log
+
+# The example of the block solver (example/c/eigen_block.c): degenerate
+# eigenvalues of a ring, compared with the analytic ones.
+if ${CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/eigen_block.c" \
+     -o eigen_block.o >eigen_block_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o eigen_block.x \
+     eigen_block.o "${top_builddir}/src/libkomega_block.la" \
+     "${top_builddir}/src/libkomega_ss.la" "${top_builddir}/src/libkomega.la" \
+     ${LAPACK_LIBS} ${BLAS_LIBS} -lm >>eigen_block_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./eigen_block.x 2>&1); then
+    note "PASS example/c/eigen_block: $(printf '%s\n' "${out}" | grep 'max |E')"
+  else
+    note "FAIL example/c/eigen_block"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL example/c/eigen_block: build failed"
+  cat eigen_block_build.log
+  fail=1
+fi
+rm -f eigen_block.o eigen_block.x eigen_block_build.log
 
 # 4. Python tests (optional): the C interface driven through ctypes and compared
 # with dense direct solves (python/test_komega.py), and the ShiftK.out sample

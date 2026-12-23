@@ -29,7 +29,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
 
  * fortranコンパイラ
  * BLASライブラリ
- * LAPACKライブラリ(ミニアプリのみ使用)
+ * LAPACKライブラリ(`libkomega_ss`, `libkomega_expm`, `libkomega_block`, テスト, ミニアプリで使用. `libkomega` 自体はBLASのみ)
  * MPIライブラリ(Optional)
  
 # Documents
