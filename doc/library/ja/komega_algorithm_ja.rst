@@ -268,3 +268,87 @@ end do :math:`j`
 すべての求積点での線形方程式はシフトクリロフ部分空間法で同時に解かれるので,
 行列ベクトル積の回数は(最も収束の遅いシフト点についての)線形方程式1本分であり,
 求積点ごとに加わるのはスカラーと射影ベクトルの演算だけである.
+
+.. _kpmalgorithm:
+
+カーネル多項式法
+----------------
+
+カーネル多項式法では, エルミート行列 :math:`{\hat H}` の関数を
+チェビシェフ多項式 :math:`T_n(x) = \cos(n \arccos x)` で展開する.
+固有値が :math:`[-1, 1]` に入るように行列をスケールし,
+
+.. math::
+
+   {\tilde H} = \frac{{\hat H} - b}{a}, \qquad
+   a = \frac{(E_{\rm max} - E_{\rm min}) (1 + \epsilon)}{2}, \qquad
+   b = \frac{E_{\rm max} + E_{\rm min}}{2},
+
+モーメント
+
+.. math::
+
+   \mu_n = \langle {\boldsymbol l} | T_n({\tilde H}) | {\boldsymbol r} \rangle
+   = \langle {\boldsymbol l} | {\boldsymbol v}_n \rangle
+
+を三項漸化式
+
+.. math::
+
+   {\boldsymbol v}_0 = {\boldsymbol r}, \qquad
+   {\boldsymbol v}_1 = {\tilde H} {\boldsymbol v}_0, \qquad
+   {\boldsymbol v}_{n+1} = 2 {\tilde H} {\boldsymbol v}_n - {\boldsymbol v}_{n-1}
+
+から求める. モーメント1つにつき行列ベクトル積が1回必要である.
+:math:`{\boldsymbol l} = {\boldsymbol r}` の場合は,
+関係式 :math:`2 T_m T_n = T_{m+n} + T_{|m-n|}` により, 1回の積からモーメントが2つ得られる.
+
+.. math::
+
+   \mu_{2n} = 2 \langle {\boldsymbol v}_n | {\boldsymbol v}_n \rangle - \mu_0, \qquad
+   \mu_{2n+1} = 2 \langle {\boldsymbol v}_n | {\boldsymbol v}_{n+1} \rangle - \mu_1 .
+
+:math:`|x| \le 1` では :math:`|T_n(x)| \le 1` なので,
+:math:`{\boldsymbol v}_n` のノルムが :math:`{\boldsymbol r}` のノルムを超えることはない.
+この区間の外では :math:`T_n` は :math:`n` とともに指数関数的に増大する.
+本ライブラリは, :math:`{\boldsymbol v}_n` のノルムが :math:`{\boldsymbol r}` のノルムを超えた時点で停止する.
+これにより発散は検出されるが, :math:`[E_{\rm min}, E_{\rm max}]` の外にある固有値は,
+:math:`{\boldsymbol r}` での重みが小さければ, それ以前に高次のモーメントを狂わせることがある( :ref:`kpm` 参照).
+
+:math:`x = (E - b) / a = \cos \theta` として, スペクトル関数は
+
+.. math::
+
+   \langle {\boldsymbol l} | \delta(E - {\hat H}) | {\boldsymbol r} \rangle
+   \approx \frac{1}{\pi a \sin \theta}
+   \left[ g_0 \mu_0 + 2 \sum_{n=1}^{N-1} g_n \mu_n \cos(n \theta) \right] ,
+
+複素エネルギー :math:`z` でのグリーン関数は
+
+.. math::
+
+   \langle {\boldsymbol l} | (z - {\hat H})^{-1} | {\boldsymbol r} \rangle
+   \approx \frac{1}{a s}
+   \left[ g_0 \mu_0 + 2 \sum_{n=1}^{N-1} g_n \mu_n w^n \right] ,
+   \qquad \zeta = \frac{z - b}{a}, \quad s = \sqrt{\zeta^2 - 1}, \quad w = \zeta - s
+
+となる. 平方根の分枝は :math:`|w| \le 1` となるものをとる.
+因子 :math:`g_n` がなければ2番目の式は :math:`N \to \infty` で厳密であり,
+:math:`z` が区間から離れていれば :math:`|w|^N` で収束する.
+区間上(:math:`\zeta = x` が実数で :math:`|x| < 1`)では遅延グリーン関数の分枝
+:math:`s = i \sin \theta`, :math:`w = e^{-i \theta}` をとる. そこでは :math:`|w| = 1` であり,
+打ち切られた級数は振動する(Gibbs振動).
+カーネルの因子 :math:`g_n` は高次のモーメントを減衰させてこの振動を取り除くが,
+その代わりに分解能が有限になる.
+
+.. math::
+
+   g_n^{\rm Jackson} = \frac{(N - n + 1) \cos(q n) + \sin(q n) \cot q}{N + 1},
+   \quad q = \frac{\pi}{N + 1}; \qquad
+   g_n^{\rm Lorentz} = \frac{\sinh[\lambda (1 - n / N)]}{\sinh \lambda} .
+
+Jacksonカーネルは :math:`\delta(E - E_k)` を, 幅 :math:`\sigma \approx (\pi a / N) \sin \theta`
+のガウス関数に近い非負のピークに置き換える.
+Lorentzカーネルは半値半幅 :math:`\lambda a \sin \theta / N` のローレンツ関数に近いピークに置き換える.
+これは :math:`z \approx E + i \lambda a \sin \theta / N` でのグリーン関数に相当する.
+A. Weiße, G. Wellein, A. Alvermann, H. Fehske, Rev. Mod. Phys. **78**, 275 (2006) を参照.

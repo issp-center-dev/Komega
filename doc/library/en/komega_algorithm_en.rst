@@ -273,3 +273,87 @@ Those with :math:`|\xi_i| < 1` give :math:`\lambda_i = \gamma + \rho \xi_i`, and
 The linear equations at all the quadrature points are solved at once
 by the shifted Krylov method: the matrix-vector products are those of a single linear solve
 (of the slowest shift), and each point adds only operations on scalars and on the projected vectors.
+
+.. _kpmalgorithm:
+
+Kernel polynomial method
+------------------------
+
+The kernel polynomial method expands a function of a Hermitian matrix :math:`{\hat H}`
+in the Chebyshev polynomials :math:`T_n(x) = \cos(n \arccos x)`.
+The matrix is scaled so that its eigenvalues are in :math:`[-1, 1]`,
+
+.. math::
+
+   {\tilde H} = \frac{{\hat H} - b}{a}, \qquad
+   a = \frac{(E_{\rm max} - E_{\rm min}) (1 + \epsilon)}{2}, \qquad
+   b = \frac{E_{\rm max} + E_{\rm min}}{2},
+
+and the moments
+
+.. math::
+
+   \mu_n = \langle {\boldsymbol l} | T_n({\tilde H}) | {\boldsymbol r} \rangle
+   = \langle {\boldsymbol l} | {\boldsymbol v}_n \rangle
+
+are obtained from the three-term recurrence
+
+.. math::
+
+   {\boldsymbol v}_0 = {\boldsymbol r}, \qquad
+   {\boldsymbol v}_1 = {\tilde H} {\boldsymbol v}_0, \qquad
+   {\boldsymbol v}_{n+1} = 2 {\tilde H} {\boldsymbol v}_n - {\boldsymbol v}_{n-1},
+
+with one matrix-vector product for each moment.
+For :math:`{\boldsymbol l} = {\boldsymbol r}`, the relation
+:math:`2 T_m T_n = T_{m+n} + T_{|m-n|}` gives two moments for each product:
+
+.. math::
+
+   \mu_{2n} = 2 \langle {\boldsymbol v}_n | {\boldsymbol v}_n \rangle - \mu_0, \qquad
+   \mu_{2n+1} = 2 \langle {\boldsymbol v}_n | {\boldsymbol v}_{n+1} \rangle - \mu_1 .
+
+Since :math:`|T_n(x)| \le 1` for :math:`|x| \le 1`,
+the norm of :math:`{\boldsymbol v}_n` never exceeds that of :math:`{\boldsymbol r}`.
+Outside this interval :math:`T_n` grows exponentially with :math:`n`;
+the library stops when the norm of :math:`{\boldsymbol v}_n` exceeds that of :math:`{\boldsymbol r}`.
+This catches a divergence, but an eigenvalue outside :math:`[E_{\rm min}, E_{\rm max}]`
+with a small weight in :math:`{\boldsymbol r}` can spoil the higher moments before that happens (see :ref:`kpm`).
+
+With :math:`x = (E - b) / a = \cos \theta`, the spectral function is
+
+.. math::
+
+   \langle {\boldsymbol l} | \delta(E - {\hat H}) | {\boldsymbol r} \rangle
+   \approx \frac{1}{\pi a \sin \theta}
+   \left[ g_0 \mu_0 + 2 \sum_{n=1}^{N-1} g_n \mu_n \cos(n \theta) \right] ,
+
+and the Green's function at a complex energy :math:`z` is
+
+.. math::
+
+   \langle {\boldsymbol l} | (z - {\hat H})^{-1} | {\boldsymbol r} \rangle
+   \approx \frac{1}{a s}
+   \left[ g_0 \mu_0 + 2 \sum_{n=1}^{N-1} g_n \mu_n w^n \right] ,
+   \qquad \zeta = \frac{z - b}{a}, \quad s = \sqrt{\zeta^2 - 1}, \quad w = \zeta - s ,
+
+where the branch of the square root is that with :math:`|w| \le 1`.
+Without the factors :math:`g_n` the second formula is exact for :math:`N \to \infty`,
+and it converges as :math:`|w|^N` when :math:`z` is away from the interval.
+On the interval (:math:`\zeta = x` real, :math:`|x| < 1`) the retarded branch
+:math:`s = i \sin \theta`, :math:`w = e^{-i \theta}` is taken; :math:`|w| = 1` there
+and the truncated series oscillates (Gibbs oscillation).
+The factors :math:`g_n` of a kernel damp the high moments and remove it,
+at the price of a finite resolution:
+
+.. math::
+
+   g_n^{\rm Jackson} = \frac{(N - n + 1) \cos(q n) + \sin(q n) \cot q}{N + 1},
+   \quad q = \frac{\pi}{N + 1}; \qquad
+   g_n^{\rm Lorentz} = \frac{\sinh[\lambda (1 - n / N)]}{\sinh \lambda} .
+
+The Jackson kernel replaces :math:`\delta(E - E_k)` by a non-negative peak
+which is nearly a Gaussian of the width :math:`\sigma \approx (\pi a / N) \sin \theta`,
+and the Lorentz kernel by nearly a Lorentzian of the half width :math:`\lambda a \sin \theta / N`,
+i.e. the Green's function at :math:`z \approx E + i \lambda a \sin \theta / N`.
+See A. Weiße, G. Wellein, A. Alvermann and H. Fehske, Rev. Mod. Phys. **78**, 275 (2006).
