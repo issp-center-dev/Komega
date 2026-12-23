@@ -688,7 +688,7 @@ Fortranから使う場合や, ラッパーを使わずにMPIでベクトルを�
 ビルドと実行
 ~~~~~~~~~~~~
 
-:ref:`tutorial` と同様に, ``install_dir`` はインストール先の絶対パスである.
+``install_dir`` はインストール先の絶対パスを表す.
 
 .. code-block:: bash
 

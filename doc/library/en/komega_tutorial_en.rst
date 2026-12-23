@@ -687,7 +687,7 @@ with the two right-hand sides both copies are found.
 Building and running
 ~~~~~~~~~~~~~~~~~~~~
 
-As in :ref:`tutorial`, ``install_dir`` is the absolute path of the installation prefix.
+``install_dir`` stands for the absolute path of the installation prefix.
 
 .. code-block:: bash
 
