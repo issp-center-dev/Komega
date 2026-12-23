@@ -90,19 +90,37 @@ static void dense_solve(int n, const double complex *h, double complex z, double
  * enforced everywhere, and the present size is read from /proc). */
 #if defined(__linux__)
 #include <sys/resource.h>
+#include <unistd.h>
+#if defined(__SANITIZE_ADDRESS__)
+#define KOMEGA_TEST_ASAN 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define KOMEGA_TEST_ASAN 1
+#endif
+#endif
 static struct rlimit as_saved;
 /* Limit the address space to the present size + extra bytes; 0 if it could
  * not be done. */
 static int limit_address_space(size_t extra) {
-  FILE *fp = fopen("/proc/self/statm", "r");
+  FILE *fp;
   unsigned long pages = 0;
+  long page = sysconf(_SC_PAGESIZE);
   struct rlimit lim;
+#if defined(KOMEGA_TEST_ASAN)
+  /* (this allocator aborts where malloc would return NULL) */
+  (void)extra; (void)fp; (void)pages; (void)page; (void)lim;
+  return 0;
+#endif
+  /* KOMEGA_TEST_NO_RLIMIT: for a run time which cannot work under the limit */
+  if (getenv("KOMEGA_TEST_NO_RLIMIT") != NULL || page <= 0) return 0;
+  fp = fopen("/proc/self/statm", "r");
   if (fp == NULL) return 0;
   if (fscanf(fp, "%lu", &pages) != 1) pages = 0;
   fclose(fp);
   if (pages == 0 || getrlimit(RLIMIT_AS, &as_saved) != 0) return 0;
   lim = as_saved;
-  lim.rlim_cur = (rlim_t)pages * 4096u + (rlim_t)extra;
+  if (pages > (RLIM_INFINITY - (rlim_t)extra) / (rlim_t)page) return 0;
+  lim.rlim_cur = (rlim_t)pages * (rlim_t)page + (rlim_t)extra;
   if (as_saved.rlim_max != RLIM_INFINITY && lim.rlim_cur > as_saved.rlim_max) return 0;
   return setrlimit(RLIMIT_AS, &lim) == 0;
 }
