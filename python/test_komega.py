@@ -608,6 +608,25 @@ class TestSakuraiSugiura(unittest.TestCase):
         w_ref = (np.abs(q[:, 8:10].conj().T @ b) ** 2).sum()
         self.assertLess(abs(out.weight[i] - w_ref), 1e-8)
 
+    def test_accuracy_at_the_documented_sizes(self):
+        """Exact pole models: the sizes the manual gives as accurate."""
+        def worst(m, nl, nq, nmom):
+            rng = np.random.default_rng(11)
+            e = np.linspace(-0.8, 0.8, m)
+            if nl == 1:
+                u = np.ones((1, m), dtype=complex)
+            else:
+                u = (rng.standard_normal((nl, m)) + 1j * rng.standard_normal((nl, m))) / np.sqrt(2)
+            z = komega.ss_points(nq, 0.0, 1.0)
+            g = np.einsum("ai,bi,ij->abj", u, u.conj(), 1.0 / (z[None, :] - e[:, None]))
+            out = komega.ss_eig(g, 0.0, 1.0, nmom)
+            self.assertEqual(out.rank, m)
+            self.assertEqual(len(out.eig), m)
+            return np.abs(np.sort(out.eig.real) - e).max() + np.abs(out.eig.imag).max()
+        self.assertLess(worst(4, 1, 32, 8), 1e-12)       # 6e-15 in the manual
+        self.assertLess(worst(6, 1, 64, 16), 1e-10)      # 9e-13
+        self.assertLess(worst(24, 4, 64, 16), 1e-8)      # 6 per channel: 7e-11
+
     def test_argument_checks(self):
         g = np.ones(8, dtype=complex)
         with self.assertRaises(ValueError):

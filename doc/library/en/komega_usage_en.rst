@@ -1213,6 +1213,55 @@ Remarks
    The result must not be trusted when ``status(2)`` equals ``nl*nmom``;
    compare the eigenvalues obtained with other ``nmom`` and ``nq``.
    :ref:`tutorialss` shows this with an example.
+-  **The accuracy falls with the number of eigenvalues inside the circle per channel**
+   (the number of eigenvalues which have a weight in ``g``, divided by ``nl``),
+   and nothing reports it: ``status`` is 0, and the rank is below ``nl*nmom``.
+   The table shows the largest error of the eigenvalues in units of the radius,
+   for a model :math:`g(z) = \sum_i R^{(i)} / (z - \lambda_i)` given exactly,
+   with real :math:`\lambda_i` at equal distances over 80 % of the diameter
+   and weights of the same size
+   (for ``nl`` > 1, random vectors :math:`{\boldsymbol u}_a`, median of five sets;
+   the relative errors of the weights were 2 to 40 times larger):
+
+   .. csv-table::
+      :header: "eigenvalues per channel", "``nl`` = 1", "``nl`` = 2", "``nl`` = 4"
+
+      2, 2e-16, 8e-16, 2e-15
+      4, 6e-15, 2e-13, 2e-13
+      6, 9e-13, 2e-11, 7e-11
+      8, 1e-10, 5e-09, 2e-08
+      10, 9e-09, 3e-07, 3e-06
+
+   About one digit is lost for each further eigenvalue per channel.
+   With ``nl`` = 1, 12 eigenvalues gave 2e-06, and with 16 only 14 were found
+   (rank 14, errors of 7e-02).
+   The other conditions make it worse, in the same model with 8 eigenvalues and ``nl`` = 1 (1e-10 above):
+
+   -  eigenvalues which occupy only a part of the diameter:
+      4e-09 for 60 %, 1e-06 for 40 %, 3e-02 for 20 % of it;
+   -  weights of different size: 2e-08, 1e-06 and 2e-01
+      when the smallest weight is :math:`10^{-4}`, :math:`10^{-6}` and :math:`10^{-8}` of the largest;
+   -  irregular positions: for random positions the median of 20 cases was 1e-08 and the worst 8e-07
+      (7e-07 and 2e-02 with 10 eigenvalues).
+
+   ``nq``, ``nmom`` and ``tol`` do not change these numbers (3e-11 to 5e-10 for ``nq`` = 32 to 512
+   and ``nmom`` = 9 to 64), nor do eigenvalues outside the circle,
+   so that the comparison of the preceding item does not detect this loss.
+   What helps:
+
+   -  a circle which contains few eigenvalues and is filled by them
+      (several small circles in place of a large one);
+   -  more channels: with 24 eigenvalues in the circle the error was
+      5e-02 for ``nl`` = 1 and 2 (eigenvalues missing), 5e-09 for ``nl`` = 3 and 5e-11 for ``nl`` = 4
+      (the right-hand sides can be solved together with :ref:`block`);
+   -  as a test, the same eigenvalues from a second circle (another center and radius).
+      In a scan of the cases above the difference of the two eigenvalues was within a factor of 10
+      of the true error for nine eigenvalues out of ten; it was up to 5e+03 times smaller than the true error in the worst case,
+      so that it is an indication and not a bound.
+      The difference of the weights is a weaker test
+      (within a factor of 40 for 95 % of them, and far too small in the worst cases).
+
+   The reason is given in :ref:`ssalgorithm`.
 
 .. _kpm:
 

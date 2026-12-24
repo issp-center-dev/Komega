@@ -270,6 +270,20 @@ Those with :math:`|\xi_i| < 1` give :math:`\lambda_i = \gamma + \rho \xi_i`, and
    R^{(i)} = \rho (1 + \xi_i^{n_q})
    \left[ U \Sigma^{1/2} Q \right]_{1:n_l, i} \left[ Q^{-1} \Sigma^{1/2} W^\dagger \right]_{i, 1:n_l} .
 
+The number of eigenvalues which can be obtained accurately in one circle is limited.
+The moments are sums of the powers :math:`\xi_i^k`, so that
+:math:`T_0 = V^T D V` with the (block) Vandermonde matrix :math:`V_{ki} = \xi_i^{k-1}`
+of the eigenvalues and the weights in :math:`D`.
+For :math:`\xi_i` on a line (the eigenvalues of a Hermitian matrix lie on a diameter of the circle)
+the condition number of such a matrix grows exponentially with the number of its nodes,
+and so does the error of the :math:`\xi_i` computed from the rounded moments;
+small weights and nodes close to each other (in units of the radius) add to it.
+With :math:`n_l` channels the same number of eigenvalues needs powers up to :math:`1/n_l` of the degree only,
+which is why more channels help.
+The measured errors are listed in the remarks of :ref:`ss`.
+This is a property of the moments :math:`M_k`, not of the quadrature:
+:math:`n_q`, :math:`m` and the cut-off of the singular values do not change it.
+
 The linear equations at all the quadrature points are solved at once
 by the shifted Krylov method: the matrix-vector products are those of a single linear solve
 (of the slowest shift), and each point adds only operations on scalars and on the projected vectors.
