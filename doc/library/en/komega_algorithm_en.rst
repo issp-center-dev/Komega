@@ -307,7 +307,7 @@ This result does not cover every case met here
 we take it as the reason to expect, not as a proof,
 that the errors of the :math:`\xi_i` computed from the rounded moments grow
 quickly with the number of eigenvalues in the circle, and more so for small weights in :math:`D`
-and for nodes close to each other in units of the radius.
+and for nodes close to each other.
 With :math:`n_l` channels the same number of eigenvalues can be represented with
 :math:`1/n_l` of the powers, provided that the vectors :math:`{\boldsymbol a}^{(i)}`, :math:`{\boldsymbol b}^{(i)}`
 of different eigenvalues are independent enough:
