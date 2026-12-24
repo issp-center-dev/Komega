@@ -314,14 +314,14 @@ for the rows of the table whose error is not below ``1e-8``.
 -  Do not let the circle pass close to an eigenvalue.
 -  Keep the number of eigenvalues inside the circle small.
    The circle of this example contains six of them (error 4e-12).
-   The accuracy falls by about one digit for each further eigenvalue per right-hand side
-   (with one right-hand side, about 1e-10 of the radius for eight eigenvalues in the best case,
-   and much worse when their weights differ or when they fill only a part of the circle),
-   without an error code and whatever ``NMOM`` and ``NQ`` are,
-   so that the test of the preceding item does not show it.
-   Use several small circles, or several right-hand sides (:ref:`tutorialblock`),
-   and compare with the result of a second circle.
-   The numbers are in the remarks of :ref:`ss`.
+   In the experiments listed in the remarks of :ref:`ss`,
+   the accuracy fell by about one digit for each further eigenvalue per right-hand side,
+   with a status of 0 and a rank below ``nl*nmom``,
+   and other ``NMOM`` and ``NQ`` did not recover it:
+   the comparison of the results of different ``NMOM`` and ``NQ`` described above can fail to show this loss.
+   Use several small circles, or several independent right-hand sides (:ref:`tutorialblock`),
+   and compare with the eigenvalues obtained from a second circle of another center and radius
+   (an indication, not a bound).
 
 Degenerate eigenvalues
 ~~~~~~~~~~~~~~~~~~~~~~

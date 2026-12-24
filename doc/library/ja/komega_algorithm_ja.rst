@@ -265,19 +265,50 @@ end do :math:`j`
    \left[ U \Sigma^{1/2} Q \right]_{1:n_l, i} \left[ Q^{-1} \Sigma^{1/2} W^\dagger \right]_{i, 1:n_l}
 
 となる.
-1つの円で精度よく求められる固有値の数には限りがある.
-モーメントは冪 :math:`\xi_i^k` の和であるから,
-固有値の(ブロック)Vandermonde行列 :math:`V_{ki} = \xi_i^{k-1}` と重みを並べた :math:`D` を用いて
-:math:`T_0 = V^T D V` と書ける.
-:math:`\xi_i` が直線上にある場合(エルミート行列の固有値は円の直径の上にある),
-このような行列の条件数は節点の数とともに指数関数的に増大し,
-丸められたモーメントから計算される :math:`\xi_i` の誤差も同様に増大する.
-重みが小さい場合や, 節点どうしが(半径を単位として)近い場合にはさらに悪くなる.
-チャンネルが :math:`n_l` 個あれば, 同じ数の固有値に対して必要な冪の次数は :math:`1/n_l` で済む.
-チャンネルを増やすと改善するのはこのためである.
-実測した誤差は :ref:`ss` の注意に示す.
-これはモーメント :math:`M_k` の性質であって求積の性質ではないので,
-:math:`n_q`, :math:`m`, 特異値の打ち切りを変えても変わらない.
+
+固有値の精度はこれらの行列の条件数に左右される.
+:math:`n_l = 1` で重みを持つ固有値が :math:`n` 個の場合, 上の :math:`M_k` の表式から
+
+.. math::
+
+   T_0 = V D V^T, \qquad T_1 = V D \Xi V^T, \qquad
+   V_{ki} = \xi_i^{k-1} \quad (k = 1, \ldots, m; \; i = 1, \ldots, n),
+
+   D = {\rm diag} \left[ \frac{R^{(i)}}{\rho (1 + \xi_i^{n_q})} \right], \qquad
+   \Xi = {\rm diag} (\xi_i)
+
+となる. :math:`V` は :math:`\xi_i` の :math:`m \times n` Vandermonde行列である
+(:math:`V^T` は転置であり, 複素共役はとらない).
+:math:`n_l > 1` で固有値が縮退していない場合は
+:math:`R^{(i)} = {\boldsymbol a}^{(i)} {\boldsymbol b}^{(i)\dagger}`
+(エルミートな :math:`{\hat H}` では
+:math:`a^{(i)}_a = \langle {\boldsymbol u}_a | \phi_i \rangle`,
+:math:`b^{(i)}_b = \langle {\boldsymbol v}_b | \phi_i \rangle`)
+であり, :math:`V` の列はこれらのベクトルとのKronecker積に置き換わる:
+
+.. math::
+
+   T_0 = \sum_{i=1}^{n} \frac{1}{\rho (1 + \xi_i^{n_q})}
+   \left( {\boldsymbol w}_i \otimes {\boldsymbol a}^{(i)} \right)
+   \left( {\boldsymbol w}_i \otimes {\boldsymbol b}^{(i)*} \right)^T ,
+   \qquad {\boldsymbol w}_i = (1, \xi_i, \ldots, \xi_i^{m-1})^T
+
+(:math:`T_1` では和の中に因子 :math:`\xi_i` が加わる).
+節点が実数(エルミート行列の固有値は円の直径の上にある)で,
+すべて正であるか原点について対称に並んでいるVandermonde行列
+の条件数は, 節点の数とともに少なくとも指数関数的に増大する
+[W. Gautschi and G. Inglese, Numer. Math. **52**, 241 (1988)].
+このため, 丸められたモーメントから計算される :math:`\xi_i` の誤差は
+円内の固有値の数とともに急速に大きくなると予想される.
+:math:`D` の重みが小さい場合や, 節点どうしが半径を単位として近い場合にはさらに大きくなると予想される.
+チャンネルが :math:`n_l` 個あれば, 同じ数の固有値を :math:`1/n_l` の数の冪で表すことができる.
+ただし, 異なる固有値のベクトル :math:`{\boldsymbol a}^{(i)}`, :math:`{\boldsymbol b}^{(i)}`
+が十分に独立である場合に限る.
+同じベクトルや比例するベクトル :math:`{\boldsymbol u}_a` をチャンネルとして加えても何も得られない.
+あるモデルについて測定した誤差を :ref:`ss` の注意に示す. それらはこの描像と合っているが,
+測定値であって上界ではない.
+そこでは, :math:`n_q` や :math:`m` を増やしても, 特異値の打ち切りを変えても精度は回復しなかった.
+これは, 精度の低下が求積ではなくモーメント :math:`M_k` 自体から来ている場合に予想される通りである.
 
 すべての求積点での線形方程式はシフトクリロフ部分空間法で同時に解かれるので,
 行列ベクトル積の回数は(最も収束の遅いシフト点についての)線形方程式1本分であり,

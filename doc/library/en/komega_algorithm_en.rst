@@ -270,19 +270,50 @@ Those with :math:`|\xi_i| < 1` give :math:`\lambda_i = \gamma + \rho \xi_i`, and
    R^{(i)} = \rho (1 + \xi_i^{n_q})
    \left[ U \Sigma^{1/2} Q \right]_{1:n_l, i} \left[ Q^{-1} \Sigma^{1/2} W^\dagger \right]_{i, 1:n_l} .
 
-The number of eigenvalues which can be obtained accurately in one circle is limited.
-The moments are sums of the powers :math:`\xi_i^k`, so that
-:math:`T_0 = V^T D V` with the (block) Vandermonde matrix :math:`V_{ki} = \xi_i^{k-1}`
-of the eigenvalues and the weights in :math:`D`.
-For :math:`\xi_i` on a line (the eigenvalues of a Hermitian matrix lie on a diameter of the circle)
-the condition number of such a matrix grows exponentially with the number of its nodes,
-and so does the error of the :math:`\xi_i` computed from the rounded moments;
-small weights and nodes close to each other (in units of the radius) add to it.
-With :math:`n_l` channels the same number of eigenvalues needs powers up to :math:`1/n_l` of the degree only,
-which is why more channels help.
-The measured errors are listed in the remarks of :ref:`ss`.
-This is a property of the moments :math:`M_k`, not of the quadrature:
-:math:`n_q`, :math:`m` and the cut-off of the singular values do not change it.
+The accuracy of the eigenvalues depends on the conditioning of these matrices.
+For :math:`n_l = 1` and :math:`n` eigenvalues with a weight, the expression of :math:`M_k` above gives
+
+.. math::
+
+   T_0 = V D V^T, \qquad T_1 = V D \Xi V^T, \qquad
+   V_{ki} = \xi_i^{k-1} \quad (k = 1, \ldots, m; \; i = 1, \ldots, n),
+
+   D = {\rm diag} \left[ \frac{R^{(i)}}{\rho (1 + \xi_i^{n_q})} \right], \qquad
+   \Xi = {\rm diag} (\xi_i)
+
+with the :math:`m \times n` Vandermonde matrix :math:`V` of the :math:`\xi_i`
+(:math:`V^T` is the transpose, without complex conjugation).
+For :math:`n_l > 1` and a simple eigenvalue,
+:math:`R^{(i)} = {\boldsymbol a}^{(i)} {\boldsymbol b}^{(i)\dagger}`
+(:math:`a^{(i)}_a = \langle {\boldsymbol u}_a | \phi_i \rangle` and
+:math:`b^{(i)}_b = \langle {\boldsymbol v}_b | \phi_i \rangle` for a Hermitian :math:`{\hat H}`),
+and the columns of :math:`V` are replaced by their Kronecker products with these vectors,
+
+.. math::
+
+   T_0 = \sum_{i=1}^{n} \frac{1}{\rho (1 + \xi_i^{n_q})}
+   \left( {\boldsymbol w}_i \otimes {\boldsymbol a}^{(i)} \right)
+   \left( {\boldsymbol w}_i \otimes {\boldsymbol b}^{(i)*} \right)^T ,
+   \qquad {\boldsymbol w}_i = (1, \xi_i, \ldots, \xi_i^{m-1})^T
+
+(with :math:`T_1` having the additional factor :math:`\xi_i` in the sum).
+The condition number of a Vandermonde matrix with real nodes
+(the eigenvalues of a Hermitian matrix lie on a diameter of the circle)
+which are all positive or placed symmetrically about the origin
+grows at least exponentially with the number of nodes
+[W. Gautschi and G. Inglese, Numer. Math. **52**, 241 (1988)],
+so that the errors of the :math:`\xi_i` computed from the rounded moments are expected to grow
+quickly with the number of eigenvalues in the circle, and more so for small weights in :math:`D`
+and for nodes close to each other in units of the radius.
+With :math:`n_l` channels the same number of eigenvalues can be represented with
+:math:`1/n_l` of the powers, provided that the vectors :math:`{\boldsymbol a}^{(i)}`, :math:`{\boldsymbol b}^{(i)}`
+of different eigenvalues are independent enough:
+channels with the same or proportional vectors :math:`{\boldsymbol u}_a` add nothing.
+The errors measured for a model are listed in the remarks of :ref:`ss`; they agree with this picture,
+but they are measurements and not bounds.
+There, increasing :math:`n_q` or :math:`m` or changing the cut-off of the singular values
+did not recover the accuracy, as expected if the loss comes from the moments :math:`M_k` themselves
+and not from the quadrature.
 
 The linear equations at all the quadrature points are solved at once
 by the shifted Krylov method: the matrix-vector products are those of a single linear solve

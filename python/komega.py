@@ -472,14 +472,13 @@ def ss_eig(g, center, radius, nmom, tol=1e-12, lib=None):
     degenerate eigenvalue share its residue), and the numerical rank of the
     Hankel matrix (if it equals nl*nmom, increase nmom).
 
-    The accuracy falls by about one digit for each further eigenvalue inside
-    the circle per channel (eigenvalues with a weight in g, divided by nl):
-    with nl = 1 and equal weights the errors were 6e-15, 9e-13, 1e-10 and
-    9e-09 of the radius for 4, 6, 8 and 10 eigenvalues spread over the
-    diameter, and larger for weights of different size or eigenvalues in a
-    part of the circle only. Nothing reports it (the rank stays below
-    nl*nmom) and nq, nmom and tol do not change it: use small circles or more
-    channels, and compare with the result of a second circle.
+    The accuracy can fall quickly with the number of eigenvalues inside the
+    circle per channel, without any error and with a rank below nl*nmom; in
+    the experiments listed in the manual (remarks of komega_ss_eig) other
+    nq, nmom and tol did not recover it. Use small circles or more channels
+    with independent vectors (`solve_block` solves the right-hand sides
+    together), and compare with the eigenvalues from a second circle of
+    another center and radius (an indication, not a bound).
     """
     lib = lib or _ss or load_ss()
     g = np.asarray(g)

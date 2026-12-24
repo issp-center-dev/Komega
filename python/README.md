@@ -77,12 +77,13 @@ if `out.rank == nl * nmom`, increase it. For degenerate eigenvalues pass
 `g[a, b, j]` of shape `(nl, nl, nq)` built from `nl` right-hand sides (see
 `TestSakuraiSugiura` in `test_komega.py`).
 
-Keep the number of eigenvalues inside the circle small: the accuracy falls by
-about one digit for each further eigenvalue per channel (with `nl = 1`, about
-1e-10 of the radius for 8 eigenvalues in the best case), and neither
-`out.rank` nor other `nmom` / `nq` show it. Use small circles or more
-channels (`nl`), and compare with the result of a second circle; the manual
-lists the numbers.
+Keep the number of eigenvalues inside the circle small: the accuracy can fall
+quickly with their number per channel, without an error and with
+`out.rank < nl * nmom`, and in the experiments listed in the manual (remarks
+of `komega_ss_eig`) other `nmom` / `nq` / `tol` did not recover it. Use small
+circles or more channels with independent vectors (`komega.solve_block`
+solves the right-hand sides together), and compare with the eigenvalues from
+a second circle of another center and radius (an indication, not a bound).
 
 ### Density of states and Green's function (kernel polynomial method)
 

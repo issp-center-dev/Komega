@@ -1213,55 +1213,80 @@ Remarks
    The result must not be trusted when ``status(2)`` equals ``nl*nmom``;
    compare the eigenvalues obtained with other ``nmom`` and ``nq``.
    :ref:`tutorialss` shows this with an example.
--  **The accuracy falls with the number of eigenvalues inside the circle per channel**
-   (the number of eigenvalues which have a weight in ``g``, divided by ``nl``),
-   and nothing reports it: ``status`` is 0, and the rank is below ``nl*nmom``.
+-  **The accuracy can fall with the number of eigenvalues inside the circle, and nothing signals it.**
+   The following numbers were measured for a model given exactly,
+
+   .. math::
+
+      g_{ab}(z) = \sum_i \frac{a^{(i)}_a a^{(i)*}_b}{z - \lambda_i},
+
+   on the circle of center 0 and radius 1 with ``nq`` = 128, ``nmom`` = 32 and ``tol`` = :math:`10^{-12}`,
+   for real :math:`\lambda_i` at equal distances from -0.8 to 0.8.
+   For ``nl`` = 1 all the weights are 1; for ``nl`` > 1 the components of :math:`{\boldsymbol a}^{(i)}`
+   are independent complex normal random numbers of unit variance, and the median of five sets is given.
    The table shows the largest error of the eigenvalues in units of the radius,
-   for a model :math:`g(z) = \sum_i R^{(i)} / (z - \lambda_i)` given exactly,
-   with real :math:`\lambda_i` at equal distances over 80 % of the diameter
-   and weights of the same size
-   (for ``nl`` > 1, random vectors :math:`{\boldsymbol u}_a`, median of five sets;
-   the relative errors of the weights were 2 to 40 times larger):
+   against the number of eigenvalues per channel (their number divided by ``nl``).
+   These are measurements for this model, not bounds for other problems.
 
    .. csv-table::
-      :header: "eigenvalues per channel", "``nl`` = 1", "``nl`` = 2", "``nl`` = 4"
+      :header: "eigenvalues per channel", "``nl`` = 1", "``nl`` = 2", "``nl`` = 3", "``nl`` = 4"
 
-      2, 2e-16, 8e-16, 2e-15
-      4, 6e-15, 2e-13, 2e-13
-      6, 9e-13, 2e-11, 7e-11
-      8, 1e-10, 5e-09, 2e-08
-      10, 9e-09, 3e-07, 3e-06
+      2, 4e-16, 1e-15, 1e-15, 4e-15
+      4, 8e-15, 2e-13, 1e-12, 2e-13
+      6, 1e-12, 2e-11, 5e-11, 8e-11
+      8, 1e-10, 5e-09, 5e-09, 2e-08
+      10, 2e-08, 6e-07, 2e-06, 4e-06
 
-   About one digit is lost for each further eigenvalue per channel.
-   With ``nl`` = 1, 12 eigenvalues gave 2e-06, and with 16 only 14 were found
-   (rank 14, errors of 7e-02).
-   The other conditions make it worse, in the same model with 8 eigenvalues and ``nl`` = 1 (1e-10 above):
+   In these runs:
 
-   -  eigenvalues which occupy only a part of the diameter:
-      4e-09 for 60 %, 1e-06 for 40 %, 3e-02 for 20 % of it;
-   -  weights of different size: 2e-08, 1e-06 and 2e-01
-      when the smallest weight is :math:`10^{-4}`, :math:`10^{-6}` and :math:`10^{-8}` of the largest;
-   -  irregular positions: for random positions the median of 20 cases was 1e-08 and the worst 8e-07
-      (7e-07 and 2e-02 with 10 eigenvalues).
+   -  the error grew by about one digit for each further eigenvalue per channel;
+   -  the relative errors of the weights were 1 to 40 times the errors of the eigenvalues;
+   -  ``status(1)`` was 0, and the rank ``status(2)`` was the number of eigenvalues, below ``nl*nmom``;
+   -  the pairs (``nq``, ``nmom``) = (32, 8), (64, 16), (64, 32), (128, 64) and (256, 64)
+      (those with ``nl*nmom`` larger than the number of eigenvalues) gave the same medians within a factor of 4.
+      With ``nmom`` = 64, one of the 40 eigenvalues of the last row for ``nl`` = 4 was not returned
+      in two of the five sets (rank 39, error of 4e-02).
 
-   ``nq``, ``nmom`` and ``tol`` do not change these numbers (3e-11 to 5e-10 for ``nq`` = 32 to 512
-   and ``nmom`` = 9 to 64), nor do eigenvalues outside the circle,
-   so that the comparison of the preceding item does not detect this loss.
-   What helps:
+   With ``nl`` = 1, 12 eigenvalues gave 3e-06; with 14 and 16 eigenvalues only 13 and 14 were returned
+   (errors of 6e-02 and 7e-02).
+   Variations of the case of 8 eigenvalues with ``nl`` = 1 (1e-10 in the table):
 
-   -  a circle which contains few eigenvalues and is filled by them
-      (several small circles in place of a large one);
-   -  more channels: with 24 eigenvalues in the circle the error was
-      5e-02 for ``nl`` = 1 and 2 (eigenvalues missing), 5e-09 for ``nl`` = 3 and 5e-11 for ``nl`` = 4
-      (the right-hand sides can be solved together with :ref:`block`);
-   -  as a test, the same eigenvalues from a second circle (another center and radius).
-      In a scan of the cases above the difference of the two eigenvalues was within a factor of 10
-      of the true error for nine eigenvalues out of ten; it was up to 5e+03 times smaller than the true error in the worst case,
-      so that it is an indication and not a bound.
-      The difference of the weights is a weaker test
-      (within a factor of 40 for 95 % of them, and far too small in the worst cases).
+   -  eigenvalues from :math:`-s` to :math:`s`: 4e-09 for :math:`s` = 0.6, 1e-06 for 0.4, 3e-02 for 0.2;
+   -  weights :math:`10^{-d u_i}` with random :math:`u_i` uniform in [0, 1],
+      the first weight 1 and the last :math:`10^{-d}` (median of five sets):
+      4e-10, 3e-08, 2e-06 and 2e-01 for :math:`d` = 2, 4, 6 and 8;
+   -  random positions, uniform in [-0.85, 0.85] with distances of at least 0.3 / (number of eigenvalues):
+      median of 20 sets 2e-08 and worst 1e-06 (9e-07 and 2e-02 with 10 eigenvalues);
+   -  other parameters: for ``nq`` = 32 to 512, ``nmom`` = 9 to 128 and ``tol`` = 0 to :math:`10^{-8}`
+      the error stayed between 3e-11 and 5e-10.
+      Increasing ``nq`` or ``nmom`` or changing ``tol`` did not recover the accuracy;
+      these parameters still decide the quadrature error and the rank as described in the preceding remarks;
+   -  one to four additional eigenvalues outside the circle at 1.05 to 3 (weight 1): 1e-10 to 4e-10
+      (well separated from those inside, and with ``nq`` = 128 and ``nmom`` = 32, which leave room for them).
 
-   The reason is given in :ref:`ssalgorithm`.
+   A status of 0, a rank below ``nl*nmom`` and the agreement of the results of different ``nmom`` and ``nq``
+   (preceding remark) can therefore all fail to reveal this loss.
+   What helped in these experiments:
+
+   -  fewer eigenvalues in the circle, which fill it (several small circles in place of a large one);
+   -  more channels, provided that their vectors are independent.
+      For 24 eigenvalues in one circle the error was 5e-02 for ``nl`` = 1 (16 eigenvalues returned),
+      4e-02 for ``nl`` = 2, 5e-09 for ``nl`` = 3 and 8e-11 for ``nl`` = 4 (medians as in the table).
+      A second channel with the same or a proportional vector changed nothing
+      (1e-10 for 8 eigenvalues, against 2e-13 with an independent random vector).
+      The right-hand sides can be solved together with :ref:`block`;
+   -  as a test, the same eigenvalues from a second circle with another center and radius.
+      This was tried with the center 0.07 and the radius 1.05 (same ``nq`` and ``nmom``) for the models above
+      (4 to 12 eigenvalues for ``nl`` = 1, 8 to 40 for ``nl`` = 2 to 4),
+      matching each computed eigenvalue with the nearest one of the second circle.
+      For 91 % of the 1289 eigenvalues with a true error above :math:`10^{-13}`,
+      the difference between the two estimates of the same eigenvalue was between 1/10 and 10 times the true error;
+      for 4 % of them the true error was more than 10 times the difference, 9e+03 times at most.
+      It is an indication, not a bound.
+      The difference of the weights is a weaker test (between 1/10 and 10 times the true error for 90 %,
+      but the true error was up to 2e+07 times larger).
+
+   A reason is given in :ref:`ssalgorithm`.
 
 .. _kpm:
 
