@@ -312,6 +312,16 @@ for the rows of the table whose error is not below ``1e-8``.
 -  A simple test of the result is to repeat the last step with other ``NMOM`` and ``NQ``
    and to compare the eigenvalues.
 -  Do not let the circle pass close to an eigenvalue.
+-  Keep the number of eigenvalues inside the circle small.
+   The circle of this example contains six of them (error 4e-12).
+   In the experiments listed in the remarks of :ref:`ss`,
+   the accuracy fell by about one digit for each further eigenvalue per right-hand side,
+   with a status of 0 and a rank below ``nl*nmom``,
+   and other ``NMOM`` and ``NQ`` did not recover it:
+   the comparison of the results of different ``NMOM`` and ``NQ`` described above can fail to show this loss.
+   Use several small circles, or several independent right-hand sides (:ref:`tutorialblock`),
+   and compare with the eigenvalues obtained from a second circle of another center and radius
+   (an indication, not a bound).
 
 Degenerate eigenvalues
 ~~~~~~~~~~~~~~~~~~~~~~

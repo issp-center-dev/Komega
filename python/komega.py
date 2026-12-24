@@ -471,6 +471,14 @@ def ss_eig(g, center, radius, nmom, tol=1e-12, lib=None):
     residues of g (``<u_a|phi><phi|v_b>`` for a Hermitian H; the copies of a
     degenerate eigenvalue share its residue), and the numerical rank of the
     Hankel matrix (if it equals nl*nmom, increase nmom).
+
+    The accuracy can fall quickly with the number of eigenvalues inside the
+    circle per channel, without any error and with a rank below nl*nmom; in
+    the experiments listed in the manual (remarks of komega_ss_eig) other
+    nq, nmom and tol did not recover it. Use small circles or more channels
+    with independent vectors (`solve_block` solves the right-hand sides
+    together), and compare with the eigenvalues from a second circle of
+    another center and radius (an indication, not a bound).
     """
     lib = lib or _ss or load_ss()
     g = np.asarray(g)
