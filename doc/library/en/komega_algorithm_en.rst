@@ -297,12 +297,15 @@ and the columns of :math:`V` are replaced by their Kronecker products with these
    \qquad {\boldsymbol w}_i = (1, \xi_i, \ldots, \xi_i^{m-1})^T
 
 (with :math:`T_1` having the additional factor :math:`\xi_i` in the sum).
-The condition number of a Vandermonde matrix with real nodes
-(the eigenvalues of a Hermitian matrix lie on a diameter of the circle)
+For a Hermitian matrix and a circle with a real center the nodes :math:`\xi_i` are real.
+The condition number of a square Vandermonde matrix with real nodes
 which are all positive or placed symmetrically about the origin
 grows at least exponentially with the number of nodes
-[W. Gautschi and G. Inglese, Numer. Math. **52**, 241 (1988)],
-so that the errors of the :math:`\xi_i` computed from the rounded moments are expected to grow
+[W. Gautschi and G. Inglese, Numer. Math. **52**, 241 (1988)].
+This result does not cover every case met here
+(:math:`V` is rectangular, and the nodes can have both signs without being symmetric);
+we take it as the reason to expect, not as a proof,
+that the errors of the :math:`\xi_i` computed from the rounded moments grow
 quickly with the number of eigenvalues in the circle, and more so for small weights in :math:`D`
 and for nodes close to each other in units of the radius.
 With :math:`n_l` channels the same number of eigenvalues can be represented with
