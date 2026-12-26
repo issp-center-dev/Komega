@@ -253,6 +253,25 @@ else
   fail=1
 fi
 rm -f test_solver_guards.o test_solver_guards.x test_solver_guards_build.log
+# Converged shifts stay frozen (all the four solvers, also at a restart).
+if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
+     -c "${srcdir}/test_frozen_shift.c" -o test_frozen_shift.o >test_frozen_shift_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_frozen_shift.x \
+     test_frozen_shift.o "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
+     -lm >>test_frozen_shift_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./test_frozen_shift.x 2>&1); then
+    note "PASS test_frozen_shift: $(printf '%s\n' "${out}" | tail -n 1)"
+  else
+    note "FAIL test_frozen_shift"
+    printf '%s\n' "${out}" | grep FAILED | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL test_frozen_shift: build failed"
+  cat test_frozen_shift_build.log
+  fail=1
+fi
+rm -f test_frozen_shift.o test_frozen_shift.x test_frozen_shift_build.log
 # Sakurai-Sugiura routines (libkomega_ss, which needs LAPACK).
 if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
      -c "${srcdir}/test_ss.c" -o test_ss.o >test_ss_build.log 2>&1 &&
