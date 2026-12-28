@@ -1,0 +1,80 @@
+name: Publish the manuals
+
+# Started by hand only (Actions -> "Publish the manuals" -> Run workflow).
+# It builds the manuals of the chosen ref and REPLACES the content of the
+# gh-pages branch (https://issp-center-dev.github.io/Komega/) by
+#
+#   index.html                     choice of the language
+#   en/, ja/                       the HTML manuals
+#   en/komega.pdf, ja/komega.pdf   the PDF manuals
+#   library/.../_build/html/*.html, software/.../_build/html/*.html
+#                                  stubs which send the addresses of the
+#                                  manuals before 3.0.0 to the new pages
+#   library/{en,ja}/_build/latex/komega.pdf, software/{en,ja}/_build/latex/shiftk.pdf
+#                                  copies of the new PDF at the old addresses
+#
+# Everything else on gh-pages (the HTML of 2020 and the Sphinx sources and
+# build products committed there) is removed by the new commit; the history
+# of the branch is kept.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or tag to build the manuals from"
+        required: true
+        default: master
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Sphinx, the theme and LaTeX
+        run: |
+          python3 -m pip install -r doc/requirements.txt
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends latexmk \
+            texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended \
+            lmodern texlive-lang-japanese
+
+      - name: Build
+        run: |
+          make -C doc check
+          make -C doc html pdf
+          make -C doc redirects
+
+      - name: Lay out the site
+        run: |
+          site="${RUNNER_TEMP}/site"
+          cp -r doc/_build/html "${site}"
+          touch "${site}/.nojekyll"
+          for l in en ja; do
+            cp "doc/_build/latex/${l}/komega.pdf" "${site}/${l}/komega.pdf"
+            mkdir -p "${site}/library/${l}/_build/latex" "${site}/software/${l}/_build/latex"
+            cp "doc/_build/latex/${l}/komega.pdf" "${site}/library/${l}/_build/latex/komega.pdf"
+            cp "doc/_build/latex/${l}/komega.pdf" "${site}/software/${l}/_build/latex/shiftk.pdf"
+          done
+
+      - name: Commit to gh-pages
+        run: |
+          sha="$(git rev-parse --short HEAD)"
+          git fetch origin gh-pages
+          git worktree add "${RUNNER_TEMP}/pages" origin/gh-pages
+          cd "${RUNNER_TEMP}/pages"
+          git rm -r -q .
+          cp -r "${RUNNER_TEMP}/site/." .
+          git add -A
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Manuals of ${{ inputs.ref }} (${sha})"
+          git push origin HEAD:gh-pages

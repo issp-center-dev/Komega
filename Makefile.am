@@ -81,19 +81,12 @@ uninstall-local:
 	rmdir "$(DESTDIR)$(pkgdatadir)" 2>/dev/null || :
 
 docs:
-	cd doc/library/ja/;make latexpdfja; make html
-	cd doc/library/en/;make latexpdfja; make html
-	cd doc/software/ja/;make latexpdfja; make html
-	cd doc/software/en/;make latexpdfja; make html
-
-pngdocs:
-	cd doc/library/ja/;sed -i -e "s/mathjax/pngmath/g" conf.py; make latexpdfja; make html
-	cd doc/library/en/;sed -i -e "s/mathjax/pngmath/g" conf.py; make latexpdfja; make html
-	cd doc/software/ja/;sed -i -e "s/mathjax/pngmath/g" conf.py; make latexpdfja; make html
-	cd doc/software/en/;sed -i -e "s/mathjax/pngmath/g" conf.py; make latexpdfja; make html
+	cd $(srcdir)/doc && $(MAKE) html pdf
 
 docs-clean:
-	cd doc/library/ja/; make clean; sed -i -e "s/pngmath/mathjax/g" conf.py
-	cd doc/library/en/; make clean; sed -i -e "s/pngmath/mathjax/g" conf.py
-	cd doc/software/ja/; make clean; sed -i -e "s/pngmath/mathjax/g" conf.py
-	cd doc/software/en/; make clean; sed -i -e "s/pngmath/mathjax/g" conf.py
+	cd $(srcdir)/doc && $(MAKE) clean
+
+# "EXTRA_DIST = doc" copies the whole directory: leave the built manuals out.
+dist-hook:
+	rm -rf $(distdir)/doc/_build
+	find $(distdir)/doc -name __pycache__ -prune -exec rm -rf {} \;

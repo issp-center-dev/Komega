@@ -574,6 +574,9 @@ distdir: $(DISTFILES)
 	      || exit 1; \
 	  fi; \
 	done
+	$(MAKE) $(AM_MAKEFLAGS) \
+	  top_distdir="$(top_distdir)" distdir="$(distdir)" \
+	  dist-hook
 	-test -n "$(am__skip_mode_fix)" \
 	|| find "$(distdir)" -type d ! -perm -755 \
 		-exec chmod u+rwx,go+rx {} \; -o \
@@ -816,7 +819,7 @@ uninstall-am: uninstall-local
 .PHONY: $(am__recursive_targets) CTAGS GTAGS TAGS all all-am \
 	am--refresh check check-am clean clean-cscope clean-generic \
 	clean-libtool cscope cscopelist-am ctags ctags-am dist \
-	dist-all dist-bzip2 dist-gzip dist-lzip dist-shar dist-tarZ \
+	dist-all dist-bzip2 dist-gzip dist-hook dist-lzip dist-shar dist-tarZ \
 	dist-xz dist-zip distcheck distclean distclean-generic \
 	distclean-hdr distclean-libtool distclean-tags distcleancheck \
 	distdir distuninstallcheck dvi dvi-am html html-am info \
@@ -907,22 +910,15 @@ uninstall-local:
 	rmdir "$(DESTDIR)$(pkgdatadir)" 2>/dev/null || :
 
 docs:
-	cd doc/library/ja/;make latexpdfja; make html
-	cd doc/library/en/;make latexpdfja; make html
-	cd doc/software/ja/;make latexpdfja; make html
-	cd doc/software/en/;make latexpdfja; make html
-
-pngdocs:
-	cd doc/library/ja/;sed -i -e "s/mathjax/pngmath/g" conf.py; make latexpdfja; make html
-	cd doc/library/en/;sed -i -e "s/mathjax/pngmath/g" conf.py; make latexpdfja; make html
-	cd doc/software/ja/;sed -i -e "s/mathjax/pngmath/g" conf.py; make latexpdfja; make html
-	cd doc/software/en/;sed -i -e "s/mathjax/pngmath/g" conf.py; make latexpdfja; make html
+	cd $(srcdir)/doc && $(MAKE) html pdf
 
 docs-clean:
-	cd doc/library/ja/; make clean; sed -i -e "s/pngmath/mathjax/g" conf.py
-	cd doc/library/en/; make clean; sed -i -e "s/pngmath/mathjax/g" conf.py
-	cd doc/software/ja/; make clean; sed -i -e "s/pngmath/mathjax/g" conf.py
-	cd doc/software/en/; make clean; sed -i -e "s/pngmath/mathjax/g" conf.py
+	cd $(srcdir)/doc && $(MAKE) clean
+
+# "EXTRA_DIST = doc" copies the whole directory: leave the built manuals out.
+dist-hook:
+	rm -rf $(distdir)/doc/_build
+	find $(distdir)/doc -name __pycache__ -prune -exec rm -rf {} \;
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.

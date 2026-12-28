@@ -244,3 +244,35 @@ jobs:
           LD_LIBRARY_PATH="${prefix}/lib" "${prefix}/bin/ShiftK.out" step2.def | grep "  Converged in iteration"
           python3 "${prefix}/share/komega/python/shiftk.py" step3.def
           test "$(wc -l < output/dynamicalG.dat)" -eq 61
+
+  # The manuals (doc/en and doc/ja): the two languages must have the same
+  # pages and labels, and the HTML must build without a warning (the Makefile
+  # of doc/ passes "-W --keep-going"). The PDF is not built here (it needs a
+  # LaTeX installation with Japanese support); "make docs" builds it locally.
+  docs:
+    name: manuals (HTML, en and ja)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Sphinx and the theme
+        run: python3 -m pip install -r doc/requirements.txt
+
+      - name: Same pages and labels in English and Japanese
+        run: make -C doc check
+
+      - name: Build the HTML (warnings are errors)
+        run: make -C doc html
+
+      - name: Redirect stubs for the addresses of the old manuals
+        run: make -C doc redirects
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manual-html
+          path: doc/_build/html
+          retention-days: 7

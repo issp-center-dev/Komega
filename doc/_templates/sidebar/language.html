@@ -1,0 +1,7 @@
+{#- Link to the same page of the manual in the other language.
+    The two manuals are built side by side (.../en and .../ja) with the same
+    page names, which doc/check_parity.py verifies. -#}
+<nav class="sidebar-language" aria-label="{{ language_nav_label }}">
+  <a href="{{ pathto('../' ~ other_language ~ '/' ~ pagename ~ '.html', 1) }}"
+     hreflang="{{ other_language }}" lang="{{ other_language }}">{{ other_language_label }}</a>
+</nav>

@@ -412,12 +412,8 @@ Icon
 Network Trash Folder
 Temporary Items
 .apdisk
-doc/library/ja/_build/html/
 *.so
-doc/library/ja/_build/
-doc/library/en/_build/
-doc/software/ja/_build
-doc/software/en/_build/
+doc/_build/
 doc/html/
 doc/latex/
 autom4te.cache/

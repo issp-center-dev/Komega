@@ -1,0 +1,7 @@
+# Python packages needed to build the manuals (make docs, or make -C doc html).
+# The PDF also needs LaTeX with latexmk (and uplatex + dvipdfmx for Japanese).
+sphinx>=7.0
+furo>=2024.1.29
+sphinx-copybutton>=0.5.2
+sphinx-design>=0.6.0
+myst-parser>=3.0
