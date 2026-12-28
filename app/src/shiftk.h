@@ -34,8 +34,11 @@ For more details, See ‘COPYING.LESSER’ in the root directory of this library
  *
  * MPI: the library uses MPI_COMM_WORLD when the calling program has called
  * MPI_Init before shiftk_init (or shiftk_run), and runs serially otherwise.
- * With MPI an error aborts the job (MPI_Abort) instead of returning, and the
- * vectors are the local parts of each process.
+ * With MPI an error aborts the job (MPI_Abort) instead of returning, the
+ * vectors are the local parts of each process (in the order of the ranks),
+ * every process must make the same calls, and the conditions of ShiftK.out
+ * hold: the spin chain only, and 2^n processes (test/test_shiftk_mpi.c).
+ * A program which has not called MPI_Init (Python too) runs serially.
  */
 
 #include <complex.h>
@@ -82,7 +85,8 @@ int shiftk_set_ham_file(const char *filename);
 /* ... or the spin chain of the namelist HAM (matrix-free). */
 int shiftk_set_ham_chain(const int *nsite, const double *Jx, const double *Jy,
                          const double *Jz, const double *Dz);
-/* Parameters of the namelist CG. maxloops <= 0: the dimension.
+/* Parameters of the namelist CG. maxloops <= 0: the dimension (with MPI,
+ * that of the vectors of one process: give a number then).
  * The threshold is 10^(-convfactor), 0 <= convfactor <= 300.
  * Default: (dimension, 8). */
 int shiftk_set_cg(const int *maxloops, const int *convfactor);

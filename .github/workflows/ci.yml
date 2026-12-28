@@ -20,8 +20,8 @@ jobs:
           # MPI leg: builds and links the library with -D__MPI and runs
           # "make check". The Fortran drivers do not pass an MPI communicator
           # (serial code paths of the MPI build); the C tests test_kpm,
-          # test_wrap_mpi, test_expm_mpi and test_block_mpi are run on
-          # KOMEGA_TEST_NPROCS processes, and none of them may be skipped
+          # test_wrap_mpi, test_expm_mpi, test_block_mpi and test_shiftk_mpi
+          # and ShiftK.out are run on KOMEGA_TEST_NPROCS processes, and none of them may be skipped
           # (see the "no test was skipped" step).
           # -fallow-argument-mismatch is required because komega_math.F90 calls
           # MPI_Allreduce with both COMPLEX(8) and REAL(8) buffers, which
@@ -85,6 +85,13 @@ jobs:
             grep "^PASS test_wrap_mpi (${{ matrix.nprocs }} processes)" check.log
             grep "^PASS test_expm_mpi (${{ matrix.nprocs }} processes)" check.log
             grep "^PASS test_block_mpi (${{ matrix.nprocs }} processes)" check.log
+            # libshiftk and ShiftK.out on several processes (a power of two,
+            # which nprocs is): the step interface after MPI_Init, the restart
+            # with output/RHSVec.dat<rank> of every process, and its refusal
+            # without the file of one process (no hang).
+            grep "^PASS test_shiftk_mpi (${{ matrix.nprocs }} processes)" check.log
+            grep "^PASS ShiftK.out restart with a generated vector (${{ matrix.nprocs }} processes)" check.log
+            grep "^PASS ShiftK.out restart without output/RHSVec.dat.* is refused (${{ matrix.nprocs }} processes" check.log
           fi
 
   configure-zdot-smoke:
@@ -209,17 +216,19 @@ jobs:
 
       # The installed Python front end of the sample program finds the
       # installed libshiftk and libkomega by itself (no SHIFTK_LIB /
-      # KOMEGA_LIB) and writes the same file as the installed ShiftK.out.
+      # KOMEGA_LIB, and no LD_LIBRARY_PATH: it is not set in this step; BLAS
+      # and LAPACK are in the system directories here) and writes the same
+      # file as the installed ShiftK.out.
       - name: Installed shiftk.py on an installed sample
         run: |
           prefix="${RUNNER_TEMP}/prefix"
-          export LD_LIBRARY_PATH="${prefix}/lib"
+          unset LD_LIBRARY_PATH SHIFTK_LIB KOMEGA_LIB KOMEGA_BLAS KOMEGA_LAPACK
           test -f "${prefix}/include/shiftk.h"
           for w in exe py; do
             cp -r "${prefix}/share/komega/sample/chain_complex" "${RUNNER_TEMP}/run_${w}"
           done
           cd "${RUNNER_TEMP}/run_exe"
-          "${prefix}/bin/ShiftK.out" namelist.def
+          LD_LIBRARY_PATH="${prefix}/lib" "${prefix}/bin/ShiftK.out" namelist.def
           cd "${RUNNER_TEMP}/run_py"
           python3 "${prefix}/share/komega/python/shiftk.py" namelist.def
           cmp output/dynamicalG.dat "${RUNNER_TEMP}/run_exe/output/dynamicalG.dat"
@@ -232,6 +241,6 @@ jobs:
           cp -r "${prefix}/share/komega/sample/restart" "${RUNNER_TEMP}/run_restart"
           cd "${RUNNER_TEMP}/run_restart"
           python3 "${prefix}/share/komega/python/shiftk.py" step1.def | grep "Not Converged in iteration"
-          "${prefix}/bin/ShiftK.out" step2.def | grep "  Converged in iteration"
+          LD_LIBRARY_PATH="${prefix}/lib" "${prefix}/bin/ShiftK.out" step2.def | grep "  Converged in iteration"
           python3 "${prefix}/share/komega/python/shiftk.py" step3.def
           test "$(wc -l < output/dynamicalG.dat)" -eq 61
