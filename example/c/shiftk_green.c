@@ -58,6 +58,10 @@ static void direct_solve(int n, double complex *a, double complex *x) {
   }
 }
 
+/* Like fmax(), but a NaN is kept (fmax() and a comparison with ">" drop it,
+ * and the check of the result would pass). */
+static double max_or_nan(double a, double b) { return (b > a || b != b) ? b : a; }
+
 int main(void) {
   /* [setup] */
   int nsite = 6;                                   /* 2^6 = 64 states */
@@ -125,7 +129,7 @@ int main(void) {
     gref = 0.0;
     for (i = 0; i < ndim; i++) gref += conj(b[i]) * col[i];
     err = cabs(g[iz] - gref);
-    if (err > maxerr) maxerr = err;
+    maxerr = max_or_nan(maxerr, err);
     printf("%8.3f %6.3f %15.8e %15.8e %9.2e\n", creal(z[iz]), cimag(z[iz]),
            creal(g[iz]), cimag(g[iz]), err);
   }
