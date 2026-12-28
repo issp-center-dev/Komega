@@ -1,6 +1,6 @@
 # Changes of Kω
 
-## 3.0.0
+## 3.0.0 (2026-12-28)
 
 The first release since 2.0.0. The shifted solvers got error handling, tests and a C layer;
 four methods were added, each with a reference section, a tutorial and an example program
