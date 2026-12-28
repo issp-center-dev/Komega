@@ -3,11 +3,29 @@
 チュートリアル
 ==============
 
-この章では, ``komega_wrap.h`` (:ref:`cwrapper`)を通して本ライブラリを使う
-Cプログラムの全体を順に説明し, 同じ計算をライブラリのルーチンを直接呼び出して行う
-Fortranプログラム(:ref:`tutorialfortran`), 次に櫻井・杉浦法で固有値を求めるプログラム
-(:ref:`tutorialss`), カーネル多項式法で状態密度を求めるプログラム
-(:ref:`tutorialkpm`), 時間発展のプログラム(:ref:`tutorialexpm`),
-Shifted block BiCG法で縮退した固有値を分離するプログラム(:ref:`tutorialblock`)を説明する.
-最後にPythonからライブラリを試す方法を示す.
+各ページでは, 1つのサンプルプログラムの全体を順に説明する.
+最初のページは ``komega_wrap.h`` (:ref:`cwrapper`)を通して本ライブラリを使うCプログラム,
+次のページは同じ計算をライブラリのルーチンを直接呼び出して行うFortranプログラムである.
+その後のページでは手法を1つずつ扱い, 最後にPythonからライブラリを試す方法を示す.
 
+.. toctree::
+   :maxdepth: 1
+   :caption: ライブラリ
+
+   green_c
+   green_fortran
+   ss
+   kpm
+   expm
+   block
+   python
+
+ミニアプリ ShiftK (:ref:`shiftk`)には別のチュートリアルがある.
+
+.. toctree::
+   :maxdepth: 1
+   :caption: ミニアプリ ShiftK
+
+   shiftk_python
+   shiftk_restart
+   shiftk_c

@@ -1,5 +1,7 @@
-Python command
---------------
+.. _shiftkpython:
+
+ShiftK from Python (shiftk.py)
+------------------------------
 
 Requirements: Python 3 and NumPy, and :math:`K\omega` built as shared libraries
 (the default of ``configure``).
@@ -16,7 +18,7 @@ or, for an installed :math:`K\omega`,
    $ cp -r PREFIX/share/komega/sample/chain_complex . ; cd chain_complex
    $ python3 PREFIX/share/komega/python/shiftk.py namelist.def
 
-This reads the input file of the previous chapter, prints the same messages
+This reads the input file of ``ShiftK.out`` (:ref:`fileformat`), prints the same messages
 and writes the same files
 (``output/dynamicalG.dat``, ``output/TriDiagComp.dat``, ``output/ResVec.dat0``,
 ``residual.dat``) as ``ShiftK.out namelist.def``; ``calctype = "restart"`` and

@@ -1,10 +1,12 @@
-概要
-====
+.. _shiftk:
+
+ミニアプリ ShiftK
+=================
 
 本資料はISSP Math
 Libraryの内の, Krylov部分空間法に基づくシフト線形方程式群ライブラリ
 :math:`K\omega` を用いた Green関数計算用ミニアプリのマニュアルです. 
-ライブラリに関する使用方法については, " :math:`K\omega` マニュアル"に記載しました. 
+ライブラリに関する使用方法については, :ref:`reference` に記載しました. 
 
 ソフトウェア概要
 ----------------
@@ -45,3 +47,11 @@ Libraryの内の, Krylov部分空間法に基づくシフト線形方程式群�
 
 .. ただし, 各手法を手動で選択させ計算させることも可能となっています. 
 
+.. toctree::
+   :maxdepth: 1
+
+   prerequisite
+   flow
+   library
+   format
+   license

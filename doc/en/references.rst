@@ -1,7 +1,7 @@
 .. _ref:
 
-Reference
-=========
+References
+==========
 
 [1] A. Frommer, Computing **70**, 87 (2003).
 

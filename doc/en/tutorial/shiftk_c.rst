@@ -1,7 +1,7 @@
 .. _shiftkc:
 
-Calling the library from C
---------------------------
+ShiftK: calling the library from C
+----------------------------------
 
 ``example/c/shiftk_green.c`` computes the Green's function of a spin chain at
 five frequencies and compares it with a direct solution.

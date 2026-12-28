@@ -1,7 +1,7 @@
 .. _shiftkrestart:
 
-Example of restart and recalculation
-------------------------------------
+ShiftK: example of restart and recalculation
+--------------------------------------------
 
 The sample ``app/sample/restart`` (a 12-dimensional complex Hamiltonian from
 files) has three input files which differ in the namelists ``cg`` and ``dyn``:

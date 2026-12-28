@@ -10,18 +10,19 @@
 #. 計算結果ファイル出力(係数, 残差ベクトル, 動的グリーン関数)
 
 の流れで計算を行います
-(図 :num:`calcflow` ). 
-使用の流れおよび各ファイルの詳細については, :ref:`usage` ,
+(:numref:`calcflow`). 
+使用の流れおよび各ファイルの詳細については, :ref:`shiftkusage` ,
 :ref:`fileformat` にそれぞれ記載してあります. 
 
 .. _calcflow:
      
 .. figure:: ../../figs/flow_ja.png
 	    :width: 8cm
+	    :alt: 上記の5つの手順の流れ図
             
             計算の流れ.
 
-.. _usage:
+.. _shiftkusage:
 
 使用の流れ
 ----------

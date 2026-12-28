@@ -1,3 +1,5 @@
+.. _tutorialgreen:
+
 Green's function of a chain (C)
 -------------------------------
 

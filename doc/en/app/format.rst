@@ -72,7 +72,7 @@ Hamiltonian and the RHS vector.
 ``"ham"`` namelist is read only when
  ``InHam`` is not specified.
  The parameters in this namelist are used to generate
- the Hamiltonian of the one-dimensional spin chain (See Fig. :num:`spin`)
+ the Hamiltonian of the one-dimensional spin chain (see :numref:`spin`)
 
 .. math::
 
@@ -100,6 +100,7 @@ Hamiltonian and the RHS vector.
 .. _spin:
      
 .. figure:: ../../figs/spin.png
+            :alt: Diagram of the one-dimensional spin chain
 
             Schematic picture of the one-dimensional spin chain.
 

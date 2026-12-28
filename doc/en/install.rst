@@ -53,7 +53,7 @@ The header files for C/C++ (``komega.h``, ``komega_wrap.h``, ``komega_expm_wrap.
 are stored in ``install_dir/include``.
 The library of the sample program (``libshiftk``) and its header ``shiftk.h`` are stored with them,
 and its Python front end ``shiftk.py`` with ``komega.py`` to ``install_dir/share/komega/python``
-(see the manual of the sample program).
+(see :ref:`shiftklib`).
 The sample inputs of the sample program (the directories in ``app/sample``: ``denovo``, ``from_file``, ``chain_real``, ``chain_complex`` and ``restart``)
 are stored to ``install_dir/share/komega/sample``,
 and the example programs of :ref:`tutorial` to ``install_dir/share/komega/example``.

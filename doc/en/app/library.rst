@@ -45,6 +45,9 @@ The module files (``.mod``) of the program are not installed:
 the interface of the library is the C interface,
 which Fortran programs can call through ``ISO_C_BINDING``.
 
+Walk-throughs are in the tutorials: the Python command (:ref:`shiftkpython`),
+restart and recalculation (:ref:`shiftkrestart`) and the C example (:ref:`shiftkc`).
+
 Python module
 -------------
 

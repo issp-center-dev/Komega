@@ -1,5 +1,7 @@
-Pythonコマンド
---------------
+.. _shiftkpython:
+
+PythonからShiftKを使う (shiftk.py)
+----------------------------------
 
 必要なもの: Python 3, NumPy, および共有ライブラリとしてビルドされた :math:`K\omega`
 (``configure`` のデフォルト).
@@ -16,7 +18,7 @@ Pythonコマンド
    $ cp -r PREFIX/share/komega/sample/chain_complex . ; cd chain_complex
    $ python3 PREFIX/share/komega/python/shiftk.py namelist.def
 
-前章の入力ファイルを読み込み, ``ShiftK.out namelist.def`` と同じメッセージを出力し,
+``ShiftK.out`` の入力ファイル(:ref:`fileformat`)を読み込み, ``ShiftK.out namelist.def`` と同じメッセージを出力し,
 同じファイル
 (``output/dynamicalG.dat``, ``output/TriDiagComp.dat``, ``output/ResVec.dat0``,
 ``residual.dat``)を書き出します.

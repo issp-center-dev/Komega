@@ -43,6 +43,9 @@ LOBPCG法による基底状態, :math:`K\omega` ライブラリを用いたShift
 ライブラリのインターフェースはCインターフェースであり,
 Fortranプログラムからは ``ISO_C_BINDING`` を通して呼び出せます.
 
+使い方の例はチュートリアルにあります: Pythonコマンド(:ref:`shiftkpython`),
+リスタートと再計算(:ref:`shiftkrestart`), Cのサンプル(:ref:`shiftkc`).
+
 Pythonモジュール
 ----------------
 

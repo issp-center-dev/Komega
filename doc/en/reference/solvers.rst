@@ -1,7 +1,7 @@
 .. _usage:
 
-Usage
-=====
+Shifted solvers (libkomega)
+===========================
 
 The calculation is done to utilize functions by the following
 procedures.

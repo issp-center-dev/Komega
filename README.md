@@ -67,7 +67,7 @@ The changes since version 2.0.0, and what a program written for 2.0.0 has to kno
      * `from_file/`: Sample files to input both Hamiltonian and the right-hand side initial vector
      * `chain_real/`, `chain_complex/`: Small `from_file`-type samples (12 sites) used by `make check`; see `python/README.md`
      * `restart/`: A three-step example of an interrupted run, its restart and a recalculation at other frequencies
- * `example/c/`, `example/fortran/`: Example programs using the library (see the tutorial in the library manual)
+ * `example/c/`, `example/fortran/`: Example programs using the library (see the tutorials in the manual)
  * `python/`: Python helpers to try the library and to test it, and `shiftk.py`, the Python front end of the sample program (see `python/README.md`)
  * `NEWS.md`: Changes of each release
  * `doc/`: The documents directory (Japanese and English)
@@ -110,7 +110,7 @@ For more details, please see the manual.
    runs the same calculation from Python (serial; Python 3 and NumPy), and its `--method kpm` / `--method ss`
    options compute with the kernel polynomial and Sakurai-Sugiura methods;
    `example/c/shiftk_green.c` calls the library from C.
-   See "Library and Python front end" in the manual of the sample program.
+   See "Library and Python front end" in the manual.
    With MPI use `ShiftK.out`, or call the library from a program which has called `MPI_Init`.
 
 # Usage of libraries

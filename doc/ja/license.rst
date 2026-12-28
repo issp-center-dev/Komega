@@ -1,3 +1,5 @@
+.. _license:
+
 プログラムの再配布
 ==================
 
@@ -30,6 +32,7 @@ Autoconfを使わずにKomegaをビルドする
 Autoconfの使用に支障がある場合には, 以下の簡易版のMakefileを使うと良い (タブに注意).
 
 .. code-block:: makefile
+   :force:
 
    F90 = gfortran
    FFLAGS = -fopenmp -g -O2 #-D__MPI -D__NO_ZDOT -D__KOMEGA_THREAD

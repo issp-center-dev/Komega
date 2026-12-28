@@ -7,7 +7,7 @@ Pythonからライブラリを試す
 Python 3とNumPy, および共有ライブラリ(``libkomega.so``)が必要である.
 これらはテスト用のツールであり, ライブラリのサポートされたPythonインターフェースではない
 (同じディレクトリの ``shiftk.py`` はミニアプリのPythonフロントエンドで,
-``komega.py`` とともにインストールされる. ミニアプリのマニュアルを参照).
+``komega.py`` とともにインストールされる. :ref:`shiftklib` を参照).
 
 .. code-block:: python
 

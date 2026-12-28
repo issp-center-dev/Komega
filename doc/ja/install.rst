@@ -51,7 +51,7 @@ C/C++用のヘッダファイル (``komega.h``, ``komega_wrap.h``, ``komega_expm
 ``install_dir/include`` に置かれる.
 ミニアプリのライブラリ (``libshiftk``) とそのヘッダファイル ``shiftk.h`` も同じ場所に,
 ミニアプリのPythonフロントエンド ``shiftk.py`` と ``komega.py`` は ``install_dir/share/komega/python`` に置かれる
-(ミニアプリのマニュアルを参照).
+(:ref:`shiftklib` を参照).
 また, ミニアプリのサンプル入力 (``app/sample`` 以下の ``denovo``, ``from_file``, ``chain_real``, ``chain_complex``, ``restart``) が
 ``install_dir/share/komega/sample`` に,
 :ref:`tutorial` のサンプルプログラムが ``install_dir/share/komega/example`` に置かれる.

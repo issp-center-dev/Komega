@@ -69,7 +69,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
      * `from_file/`: ハミルトニアンや右辺ベクトルの入力ファイルを用いる場合の例
      * `chain_real/`, `chain_complex/`: `make check`で使われる小規模な(12サイト)`from_file`型の例. `python/README.md`を参照
      * `restart/`: 中断した計算, そのリスタート, 別の周波数での再計算の3段階の例
- * `example/c/`, `example/fortran/`: ライブラリを使うプログラムの例(ライブラリのマニュアルのチュートリアルを参照)
+ * `example/c/`, `example/fortran/`: ライブラリを使うプログラムの例(マニュアルのチュートリアルを参照)
  * `python/`: ライブラリを試す, テストするためのPythonの補助スクリプトと, ミニアプリのPythonフロントエンド`shiftk.py`(`python/README.md`を参照)
  * `NEWS.md`: 各リリースの変更点(英語)
  * `doc/`: ドキュメント用ディレクトリ
@@ -112,7 +112,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
    とするとPythonから同じ計算ができ(逐次. Python 3とNumPyが必要), `--method kpm` / `--method ss`
    オプションで多項式展開法・櫻井-杉浦法による計算ができる.
    `example/c/shiftk_green.c`はCからライブラリを呼び出す例.
-   ミニアプリのマニュアルの「ライブラリとPythonフロントエンド」を参照.
+   マニュアルの「ライブラリとPythonフロントエンド」を参照.
    MPI並列には`ShiftK.out`を使うか, `MPI_Init`を呼んだプログラムからライブラリを呼び出す.
 
 # ライブラリの使用方法

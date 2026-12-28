@@ -1,11 +1,13 @@
-Overview
-========
+.. _shiftk:
+
+Sample program ShiftK
+=====================
 
 This is document for the sample program which uses
 K :math:`\omega` library in the ISSP Math Library;
 this program computes the Green's function with :math:`K\omega`.
-For the details of K :math:`\omega` library, See
-":math:`K\omega` manual" in this package.
+For the details of K :math:`\omega` library, see
+:ref:`reference`.
 
 Calculation in this program
 ---------------------------
@@ -41,3 +43,11 @@ of :math:`{\hat H}` (a real- or a complex- number).
 
 -  :math:`{\hat H}` of real numbers (and complex :math:`z`) : Shifted Conjugate Orthogonal Conjugate Gradient(COCG) method
 
+.. toctree::
+   :maxdepth: 1
+
+   prerequisite
+   flow
+   library
+   format
+   license

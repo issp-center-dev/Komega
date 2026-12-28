@@ -1,7 +1,7 @@
 Overall procedure
 =================
 
-This program performs simulation as follows (See Fig. :num:`calcflow` ):
+This program performs simulation as follows (see :numref:`calcflow`):
 
 #. Read a input file for the numerical condition.
 #. (Optional) Read input files for the Hamiltonian and the right hand side vector.
@@ -13,12 +13,15 @@ This program performs simulation as follows (See Fig. :num:`calcflow` ):
      
 .. figure:: ../../figs/flow_en.png
 	    :width: 8cm
+	    :alt: Flow chart of the five steps listed above
 
             Schematic flow of the calculation of this program.
 
 
 We introduce the detailed procedure as follows.
 The format of each file is written in :ref:`fileformat`.
+
+.. _shiftkusage:
 
 Calculation from scratch
 ------------------------

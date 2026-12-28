@@ -1,3 +1,5 @@
+.. _license:
+
 Re-distribution of this library
 ===============================
 
@@ -32,6 +34,7 @@ If you do not want to use Autotools for your distributed program with :math:`K\o
 you can use the following simple Makefile (please care about TAB).
 
 .. code-block:: makefile
+   :force:
 
    F90 = gfortran
    FFLAGS = -fopenmp -g -O2 #-D__MPI -D__NO_ZDOT -D__KOMEGA_THREAD
