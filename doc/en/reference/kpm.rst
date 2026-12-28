@@ -1,7 +1,7 @@
 .. _kpm:
 
-Kernel polynomial method
-------------------------
+Kernel polynomial method (libkomega)
+------------------------------------
 
 The following routines compute the Chebyshev moments
 

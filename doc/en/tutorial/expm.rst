@@ -13,7 +13,7 @@ A particle is put on one site of a Hermitian tight-binding chain of 200 sites, a
    which goes towards the ground state,
 
 are computed and compared with the analytic solution of the chain.
-The solvers of the previous sections are not used.
+The solvers of the other tutorials are not used.
 
 Building and running
 ~~~~~~~~~~~~~~~~~~~~

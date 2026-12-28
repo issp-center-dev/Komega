@@ -35,19 +35,20 @@ ShiftK: Cからライブラリを呼び出す
 
 .. code-block:: bash
 
-   $ cc -O2 -IPREFIX/include -c shiftk_green.c
+   $ cc -O2 -Iinstall_dir/include -c shiftk_green.c
    $ gfortran -fopenmp -o shiftk_green shiftk_green.o \
-       -LPREFIX/lib -lshiftk -lkomega -llapack -lblas -lm
-   $ LD_LIBRARY_PATH=PREFIX/lib:$LD_LIBRARY_PATH ./shiftk_green
+       -Linstall_dir/lib -lshiftk -lkomega -llapack -lblas -lm
+   $ LD_LIBRARY_PATH=install_dir/lib:$LD_LIBRARY_PATH ./shiftk_green
    # dimension 64, BiCG, 43 iterations
    ...
    max |G - G_direct| = 2.943e-11
 
-``PREFIX/lib`` がシステムのディレクトリでない場合は, 上のように実行時に ``LD_LIBRARY_PATH``
-に含める(または ``-Wl,-rpath,PREFIX/lib`` をつけてリンクする)必要があります.
-``PREFIX/share/komega/example/c`` の ``Makefile`` は両方の手順を行います.
+``install_dir`` はインストール先の絶対パスを表します.
+``install_dir/lib`` がシステムのディレクトリでない場合は, 上のように実行時に ``LD_LIBRARY_PATH``
+に含める(または ``-Wl,-rpath,install_dir/lib`` をつけてリンクする)必要があります.
+``install_dir/share/komega/example/c`` の ``Makefile`` は両方の手順を行います.
 このディレクトリを書き込み可能な場所にコピーして
-``make KOMEGA=PREFIX BLAS_LIBS=... LAPACK_LIBS=... run_shiftk`` としてください
+``make KOMEGA=install_dir BLAS_LIBS=... LAPACK_LIBS=... run_shiftk`` としてください
 (``run_shiftk`` の代わりに ``shiftk_green`` とするとビルドのみ).
 ライブラリのビルドディレクトリでの ``make check`` も, このサンプルをビルドして実行します.
 ヘッダーはC++からもインクルードできます.

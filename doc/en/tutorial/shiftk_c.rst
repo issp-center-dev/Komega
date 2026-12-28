@@ -35,19 +35,20 @@ which built the library (it adds the Fortran run-time libraries):
 
 .. code-block:: bash
 
-   $ cc -O2 -IPREFIX/include -c shiftk_green.c
+   $ cc -O2 -Iinstall_dir/include -c shiftk_green.c
    $ gfortran -fopenmp -o shiftk_green shiftk_green.o \
-       -LPREFIX/lib -lshiftk -lkomega -llapack -lblas -lm
-   $ LD_LIBRARY_PATH=PREFIX/lib:$LD_LIBRARY_PATH ./shiftk_green
+       -Linstall_dir/lib -lshiftk -lkomega -llapack -lblas -lm
+   $ LD_LIBRARY_PATH=install_dir/lib:$LD_LIBRARY_PATH ./shiftk_green
    # dimension 64, BiCG, 43 iterations
    ...
    max |G - G_direct| = 2.943e-11
 
-``PREFIX/lib`` must be in ``LD_LIBRARY_PATH`` at run time as above
-(or link with ``-Wl,-rpath,PREFIX/lib``) unless it is a system directory.
-The ``Makefile`` in ``PREFIX/share/komega/example/c`` does both steps:
+``install_dir`` stands for the absolute path of the installation prefix.
+``install_dir/lib`` must be in ``LD_LIBRARY_PATH`` at run time as above
+(or link with ``-Wl,-rpath,install_dir/lib``) unless it is a system directory.
+The ``Makefile`` in ``install_dir/share/komega/example/c`` does both steps:
 copy that directory to a writable place and type
-``make KOMEGA=PREFIX BLAS_LIBS=... LAPACK_LIBS=... run_shiftk``
+``make KOMEGA=install_dir BLAS_LIBS=... LAPACK_LIBS=... run_shiftk``
 (``shiftk_green`` instead of ``run_shiftk`` only builds);
 ``make check`` in the build directory of the library also builds and runs this example.
 The header can be included from C++ as well.

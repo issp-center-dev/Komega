@@ -20,8 +20,8 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
 | 多数の `z` でのGreen関数 `<i\|(z-H)^{-1}\|j>` を同時に | シフト型 CG / COCG / BiCG | `libkomega` | BLAS | 対応 |
 | 複素平面上の円の内側の固有値とその重み | 櫻井・杉浦法(シフト型ソルバーの解の後処理) | `libkomega_ss` | LAPACK | 不要(射影された解だけを扱う) |
 | スペクトル全体の状態密度とGreen関数(積の回数は固定) | カーネル多項式法(KPM) | `libkomega` | BLAS | 対応 |
-| `exp(cH)v`(実時間・虚時間発展), 誤差の見積もり付き | Krylov部分空間法 | `libkomega_expm` | LAPACK | 対応 |
-| 複数の右辺のGreen関数を1つのKrylov過程で | シフト型ブロックBiCG | `libkomega_block` | LAPACK | 対応 |
+| `exp(cH)v`(実時間・虚時間発展), 誤差の見積もり付き | クリロフ部分空間法 | `libkomega_expm` | LAPACK | 対応 |
+| 複数の右辺のGreen関数を1つのKrylov過程で | Shifted block BiCG法 | `libkomega_block` | LAPACK | 対応 |
 
 それぞれについて, リファレンスの節, サンプルプログラム付きのチュートリアル
 (`example/c/`. シフト型ソルバーは `example/fortran/` にもある)があり, Pythonから試すこともできる(`python/README.md`).
@@ -114,7 +114,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
    サンプルのディレクトリで`python3 ../../../python/shiftk.py namelist.def`
    (インストール後は`python3 install_dir/share/komega/python/shiftk.py namelist.def`)
    とするとPythonから同じ計算ができ(逐次. Python 3とNumPyが必要), `--method kpm` / `--method ss`
-   オプションで多項式展開法・櫻井-杉浦法による計算ができる.
+   オプションでカーネル多項式法と櫻井・杉浦法による計算ができる.
    `example/c/shiftk_green.c`はCからライブラリを呼び出す例.
    マニュアルの「ライブラリとPythonフロントエンド」を参照.
    MPI並列には`ShiftK.out`を使うか, `MPI_Init`を呼んだプログラムからライブラリを呼び出す.

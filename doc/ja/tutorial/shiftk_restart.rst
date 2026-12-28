@@ -37,6 +37,16 @@ ShiftK: リスタートと再計算の例
       ...
       Num. of Iteration (Previous Run) :           12
 
+インストールされた :math:`K\omega` を使う場合は(``install_dir`` はインストール先の絶対パスを表します),
+サンプルをコピーして, インストールされたフロントエンドを使います.
+
+.. code-block:: bash
+
+   $ cp -r install_dir/share/komega/sample/restart . ; cd restart
+   $ python3 install_dir/share/komega/python/shiftk.py step1.def     # または install_dir/bin/ShiftK.out step1.def
+   $ python3 install_dir/share/komega/python/shiftk.py step2.def
+   $ python3 install_dir/share/komega/python/shiftk.py step3.def
+
 2番目のステップのあとの ``output/dynamicalG.dat`` は,
 中断しない計算(``calctype = "normal"``, ``maxloops = 120``)のものと同じになり,
 3番目のステップのあとは新しいグリッドでのGreen関数が入ります.

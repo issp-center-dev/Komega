@@ -11,12 +11,13 @@ PythonからShiftKを使う (shiftk.py)
    $ cd app/sample/chain_complex
    $ python3 ../../../python/shiftk.py namelist.def
 
-インストール済みの :math:`K\omega` を使う場合は次のようにします.
+インストール済みの :math:`K\omega` を使う場合は次のようにします
+(``install_dir`` はインストール先の絶対パスを表します).
 
 .. code-block:: bash
 
-   $ cp -r PREFIX/share/komega/sample/chain_complex . ; cd chain_complex
-   $ python3 PREFIX/share/komega/python/shiftk.py namelist.def
+   $ cp -r install_dir/share/komega/sample/chain_complex . ; cd chain_complex
+   $ python3 install_dir/share/komega/python/shiftk.py namelist.def
 
 ``ShiftK.out`` の入力ファイル(:ref:`fileformat`)を読み込み, ``ShiftK.out namelist.def`` と同じメッセージを出力し,
 同じファイル
@@ -40,8 +41,8 @@ PythonからShiftKを使う (shiftk.py)
   (例えばBLASライブラリが標準の場所にない場合の
   ``KOMEGA_BLAS=/opt/OpenBLAS/lib/libopenblas.so`` . これらは ``libshiftk`` より先にロードされます).
 
-多項式展開法(KPM)によるGreen関数
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+カーネル多項式法(KPM)によるGreen関数
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: bash
 
@@ -55,7 +56,7 @@ Chebyshevモーメント
 :math:`\mu_n = \langle i | T_n({\tilde H}) | i \rangle` を
 高々 ``nmom`` 回のハミルトニアン-ベクトル積で計算し,
 そこからすべての周波数でのGreen関数を求めます
-(:math:`K\omega` ライブラリの ``komega_kpm_*`` . ライブラリのマニュアルを参照).
+(:math:`K\omega` ライブラリの ``komega_kpm_*`` . :ref:`kpm` を参照).
 ハミルトニアンはエルミートでなければなりません.
 
 * ``output/dynamicalG_kpm.dat`` : コメント2行のあと, 周波数ごとに1行,
@@ -105,8 +106,8 @@ Jacksonカーネルを使うとピークが目に見えて広がります.
 * :math:`K\omega` ライブラリのルーチンはChebyshevベクトルが増大すると停止します.
   また, 有限でない結果はエラーです.
 
-櫻井-杉浦法による固有値
-~~~~~~~~~~~~~~~~~~~~~~~
+櫻井・杉浦法による固有値
+~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: bash
 
@@ -118,7 +119,7 @@ Jacksonカーネルを使うとピークが目に見えて広がります.
      output/ss_eig.dat is written.
 
 円 :math:`|z - {\tt center}| = {\tt radius}` 上の ``nq`` 個の点でのGreen関数を
-Shifted COCG/BiCG法で計算し(全点を1つのKrylov部分空間で),
+Shifted COCG/BiCG法で計算し(全点を1つのクリロフ部分空間で),
 そのモーメントから円内の固有値を求めます
 (:math:`K\omega` ライブラリの ``komega_ss_eig``).
 入力ファイルの周波数は円のデフォルト値にのみ使われます.
@@ -151,7 +152,7 @@ Shifted COCG/BiCG法で計算し(全点を1つのKrylov部分空間で),
 * 重みが無視できるほど小さい(例えば :math:`10^{-12}`)固有値は,
   丸め誤差レベルの偽の解であることがあります. ``nq`` や円を変えると変化します.
 * 円内の固有値の数が多いと精度が落ちます
-  (ライブラリのマニュアルの ``komega_ss_eig`` の注意を参照).
+  (:ref:`ss` の ``komega_ss_eig`` の注意を参照).
   小さな円を使ってください.
   表示されるランクが ``nmom`` に達した場合は警告が出力されます.
   線形方程式が収束しなかった場合の終了ステータスは3です.

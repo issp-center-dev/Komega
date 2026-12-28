@@ -5,7 +5,7 @@ Convenience layer for C/C++ (komega_wrap.h)
 
 ``komega_wrap.h`` is a header-only layer on top of the shifted BiCG routines
 for C/C++ programs. It contains only ``static inline`` functions which call
-the routines above, so no additional library is needed.
+these routines (:ref:`usage`), so no additional library is needed.
 It runs the whole sequence of :ref:`init` (or :ref:`restart`), :ref:`update`,
 :ref:`getcoef`, :ref:`getvec` and :ref:`finalize`;
 the user supplies the matrix-vector products as callback functions.

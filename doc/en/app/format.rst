@@ -100,7 +100,7 @@ Hamiltonian and the RHS vector.
 .. _spin:
      
 .. figure:: ../../figs/spin.png
-            :alt: Diagram of the one-dimensional spin chain
+            :alt: A ring of N sites numbered 1 to N, each with a spin drawn as an arrow. The bond between sites 1 and 2 is labelled with the 3 by 3 matrix of the couplings Jx, Jy, Jz and Dz between the two spins.
 
             Schematic picture of the one-dimensional spin chain.
 

@@ -11,12 +11,13 @@ Requirements: Python 3 and NumPy, and :math:`K\omega` built as shared libraries
    $ cd app/sample/chain_complex
    $ python3 ../../../python/shiftk.py namelist.def
 
-or, for an installed :math:`K\omega`,
+or, for an installed :math:`K\omega`
+(``install_dir`` stands for the absolute path of the installation prefix),
 
 .. code-block:: bash
 
-   $ cp -r PREFIX/share/komega/sample/chain_complex . ; cd chain_complex
-   $ python3 PREFIX/share/komega/python/shiftk.py namelist.def
+   $ cp -r install_dir/share/komega/sample/chain_complex . ; cd chain_complex
+   $ python3 install_dir/share/komega/python/shiftk.py namelist.def
 
 This reads the input file of ``ShiftK.out`` (:ref:`fileformat`), prints the same messages
 and writes the same files
@@ -55,7 +56,7 @@ the input file. The Chebyshev moments
 :math:`\mu_n = \langle i | T_n({\tilde H}) | i \rangle` are computed with
 ``nmom`` Hamiltonian-vector products at most, and the Green's function is
 summed from them at all the frequencies
-(``komega_kpm_*`` of the :math:`K\omega` library; see its manual).
+(``komega_kpm_*`` of the :math:`K\omega` library; see :ref:`kpm`).
 The Hamiltonian must be Hermitian.
 
 * ``output/dynamicalG_kpm.dat``: two comment lines, then one line per
@@ -159,7 +160,7 @@ Remarks:
 * An eigenvalue with a negligible weight (e.g. :math:`10^{-12}`) can be an
   artifact at the rounding-error level; it changes with ``nq`` or the circle.
 * The accuracy falls with the number of eigenvalues inside the circle
-  (see the remarks of ``komega_ss_eig`` in the manual of the library):
+  (see the remarks of ``komega_ss_eig`` in :ref:`ss`):
   use small circles. If the printed rank reaches ``nmom``, a warning is
   written; if the linear equations did not converge, the exit status is 3.
 

@@ -5,7 +5,7 @@
 
 サンプル ``example/fortran/green_chain.F90``
 (``install_dir/share/komega/example/fortran/`` にインストールされる)は,
-前節のグリーン関数を, Shifted BiCG法のルーチンを直接呼び出して計算する.
+:ref:`tutorialgreen` と同じ鎖模型のグリーン関数を, Shifted BiCG法のルーチンを直接呼び出して計算する.
 Fortranには補助層はなく, その必要もない.
 反復のループはプログラムの側に書き, ライブラリの呼び出しの間で行列との2つの積を計算する
 (:ref:`usage` のリバースコミュニケーション).

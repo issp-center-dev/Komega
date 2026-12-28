@@ -27,7 +27,7 @@ LIBRARY = {
 }
 SOFTWARE = {
     'index': 'app/index', 'genindex': 'genindex', 'search': 'search',
-    'shiftk_overview': 'app/index', 'shiftk_copy': 'app/license',
+    'shiftk_overview': 'app/index', 'shiftk_copy': 'license',
     'shiftk_env': 'app/prerequisite', 'shiftk_flow': 'app/flow',
     'shiftk_lib': 'app/library', 'shiftk_format': 'app/format',
     'shiftk_contact': 'contact',

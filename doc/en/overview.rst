@@ -36,7 +36,7 @@ matrix-vector products supplied by the caller (the library never sees the matrix
      - shifted CG, COCG, BiCG
 
        | Reference: :ref:`usage`
-       | Tutorial: :ref:`tutorialgreen`
+       | Tutorial: :ref:`tutorialgreen`, :ref:`tutorialfortran`
      - ``libkomega``
 
        | needs BLAS

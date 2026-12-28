@@ -4,7 +4,7 @@
 ====
 
 本資料はISSP Math
-Libraryの内の、Krylov部分空間法に基づくシフト線形方程式群ソルバーライブラリ
+Libraryの内の, クリロフ部分空間法に基づくシフト線形方程式群ソルバーライブラリ
 :math:`K\omega`\ に関するマニュアルである. 本ライブラリは,
 (射影付き)シフト線形問題
 
@@ -13,11 +13,11 @@ Libraryの内の、Krylov部分空間法に基づくシフト線形方程式群�
 .. math::
 
    \begin{align}
-     G_{i j}(z) = \langle i | (z {\hat I} -{\hat H})^{-1}| j \rangle \equiv 
+     G_{i j}(z) = \langle i | (z {\hat I} -{\hat H})^{-1}| j \rangle \equiv
      {\boldsymbol \varphi}_i^{*} \cdot (z{\hat I}-{\hat H})^{-1} {\boldsymbol \varphi}_j
      \end{align}
 
-を, Krylov部分空間法を用いて解くためのルーチンを提供する.
+を, クリロフ部分空間法を用いて解くためのルーチンを提供する.
 言語はfortranを用いる.
 シフト型ソルバーとカーネル多項式法(ライブラリ ``libkomega``)はBLASのみを使用する.
 以下に挙げる他の3つの手法のライブラリは, これに加えてLAPACKを使用する(:ref:`install`).
@@ -34,10 +34,10 @@ Libraryの内の、Krylov部分空間法に基づくシフト線形方程式群�
      - 手法と説明のある場所
      - ライブラリ
    * - 多数の :math:`z` での上記のGreen関数を同時に
-     - シフト型 CG, COCG, BiCG
+     - Shifted CG, COCG, BiCG法
 
        | リファレンス: :ref:`usage`
-       | チュートリアル: :ref:`tutorialgreen`
+       | チュートリアル: :ref:`tutorialgreen`, :ref:`tutorialfortran`
      - ``libkomega``
 
        | 必要なもの: BLAS
@@ -61,7 +61,7 @@ Libraryの内の、Krylov部分空間法に基づくシフト線形方程式群�
        | 必要なもの: BLAS
        | MPI: 対応
    * - :math:`\exp(c{\hat H}){\boldsymbol v}` (実時間・虚時間発展), 誤差の見積もり付き
-     - Krylov部分空間法
+     - クリロフ部分空間法
 
        | リファレンス: :ref:`expm`
        | チュートリアル: :ref:`tutorialexpm`
@@ -70,7 +70,7 @@ Libraryの内の、Krylov部分空間法に基づくシフト線形方程式群�
        | 必要なもの: LAPACK
        | MPI: 対応
    * - 複数の右辺のGreen関数を1つのKrylov過程で
-     - シフト型ブロックBiCG
+     - Shifted block BiCG法
 
        | リファレンス: :ref:`block`
        | チュートリアル: :ref:`tutorialblock`

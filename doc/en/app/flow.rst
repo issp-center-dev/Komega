@@ -1,3 +1,5 @@
+.. _shiftkflow:
+
 Overall procedure
 =================
 

@@ -5,7 +5,7 @@ C/C++向けの補助ヘッダ (komega_wrap.h)
 
 ``komega_wrap.h`` は, C/C++のプログラムからShifted BiCGライブラリを使うための
 ヘッダのみの補助層である.
-上記のルーチンを呼び出す ``static inline`` 関数だけからなるので, 追加でリンクするライブラリはない.
+これらのルーチン(:ref:`usage`)を呼び出す ``static inline`` 関数だけからなるので, 追加でリンクするライブラリはない.
 :ref:`init` (もしくは :ref:`restart`), :ref:`update`,
 :ref:`getcoef`, :ref:`getvec`, :ref:`finalize` の一連の呼び出しを行い,
 行列ベクトル積はユーザーがコールバック関数として与える.

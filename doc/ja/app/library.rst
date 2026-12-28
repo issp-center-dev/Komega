@@ -19,11 +19,11 @@ LOBPCG法による基底状態, :math:`K\omega` ライブラリを用いたShift
    * - フロントエンド
      - 用途
    * - ``ShiftK.out``
-     - 前章の計算. **MPIによる並列計算** もできます.
+     - :ref:`shiftkflow` の計算. **MPIによる並列計算** もできます.
    * - ``python3 shiftk.py``
      - 同じ入力ファイルで同じ出力ファイルを書く同じ計算(1プロセス)と,
        **ShiftK.outにない手法** :
-       多項式展開法(KPM)によるGreen関数, 櫻井-杉浦法による固有値.
+       カーネル多項式法(KPM)によるGreen関数, 櫻井・杉浦法による固有値.
        Pythonモジュール(``import shiftk``)としても使えます.
    * - Cインターフェース ``shiftk.h``
      - 自作のC, C++, Fortranプログラムからライブラリを呼び出す場合
@@ -31,13 +31,14 @@ LOBPCG法による基底状態, :math:`K\omega` ライブラリを用いたShift
 
 ``ShiftK.out`` 自体はライブラリを呼び出す数行の主プログラムであり,
 3つのフロントエンドは同じコードを実行します.
-``make install`` により次のものがインストールされます.
+``make install`` により次のものがインストールされます
+(``install_dir`` はインストール先を表します. :ref:`install` を参照).
 
-* ``libshiftk`` が ``PREFIX/lib`` に, ``shiftk.h`` が ``PREFIX/include`` に,
+* ``libshiftk`` が ``install_dir/lib`` に, ``shiftk.h`` が ``install_dir/include`` に,
 * ``shiftk.py`` と ``komega.py`` (``shiftk.py`` が使う :math:`K\omega` ライブラリのローダー)
-  が ``PREFIX/share/komega/python`` に,
-* Cのサンプルプログラムが ``PREFIX/share/komega/example/c`` に,
-* サンプル入力が ``PREFIX/share/komega/sample`` に.
+  が ``install_dir/share/komega/python`` に,
+* Cのサンプルプログラムが ``install_dir/share/komega/example/c`` に,
+* サンプル入力が ``install_dir/share/komega/sample`` に.
 
 本プログラムのモジュールファイル(``.mod``)はインストールされません.
 ライブラリのインターフェースはCインターフェースであり,
@@ -52,7 +53,7 @@ Pythonモジュール
 .. code-block:: python
 
    import numpy as np
-   import shiftk       # python/ (インストール後は PREFIX/share/komega/python)を PYTHONPATH に追加
+   import shiftk       # python/ (インストール後は install_dir/share/komega/python)を PYTHONPATH に追加
 
    with shiftk.session(logfile="shiftk.log"):       # init ... finalize
        shiftk.set_ham_chain(nsite=8, Jx=1.0, Jy=1.0, Jz=1.0, Dz=0.0)
@@ -112,11 +113,11 @@ Pythonモジュール
    * - ``info()``, ``get_rhs()``, ``get_z()``
      - 次元, 手法, パラメーター. ベクトルおよび入力ファイルの周波数のコピー.
    * - ``kpm(z, nmom=200, kernel="none", ...)``
-     - 多項式展開法によるGreen関数. 区間は上記のとおり検査されます
+     - カーネル多項式法によるGreen関数. 区間は :ref:`shiftkpython` に記載のとおり検査されます
        (``RuntimeError`` / ``ValueError``).
        ``emin`` と ``emax`` を与えて ``check=False`` とすると検査を省きます.
    * - ``ss(center, radius, nq=32, nmom=8, tol=1e-12)``
-     - 櫻井-杉浦法による円内の固有値.
+     - 櫻井・杉浦法による円内の固有値.
 
 ライブラリのエラーは ``shiftk.ShiftKError`` を送出します.
 その属性 ``code`` は :ref:`shiftkapi` のエラーコードです.
@@ -316,6 +317,6 @@ Cインターフェースのリファレンス
   ディスクが一杯でも他の方法では報告されないため,
   書き出したファイルはすべて検査されます(サイズと最終行).
   そのため出力ファイルは通常のファイルでなければなりません(``/dev/null`` へのリンクは不可).
-* 多項式展開法と櫻井-杉浦法のオプションには, 呼び出している
+* カーネル多項式法と櫻井・杉浦法のオプションには, 呼び出している
   :math:`K\omega` ライブラリのルーチンの制限があります.
   積はPythonを通して1回ずつ呼び出されます.

@@ -53,7 +53,7 @@ The names of the routines is defined as follows.
 
    -  Allocate the solution vectors. It is noted that the length of each
       solution vector is not always equal to :math:`N_H`.
-      In fact, the its length in the previous section is :math:`N_L`.
+      In fact, its length in :ref:`algorithm` is :math:`N_L`.
       In this case, the length of the (bi-)conjugate gradient vector
       :math:`{\bf p}_k (k=1,\cdots N_z)` also
       becomes :math:`N_L`.

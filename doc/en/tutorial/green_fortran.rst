@@ -5,7 +5,7 @@ The same Green's function from Fortran
 
 The example ``example/fortran/green_chain.F90``
 (installed to ``install_dir/share/komega/example/fortran/``)
-computes the Green's function of the previous section by calling the shifted BiCG routines directly.
+computes the Green's function of the tight-binding chain of :ref:`tutorialgreen` by calling the shifted BiCG routines directly.
 There is no convenience layer in Fortran, and none is needed:
 the loop over the iterations is written in the program,
 which computes the two products with the matrix between the calls of the library

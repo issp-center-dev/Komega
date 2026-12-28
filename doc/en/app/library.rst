@@ -19,7 +19,7 @@ There are three ways to use it.
    * - Front end
      - Use it for
    * - ``ShiftK.out``
-     - The calculation of the previous chapter, also
+     - The calculation of :ref:`shiftkflow`, also
        **in parallel with MPI**.
    * - ``python3 shiftk.py``
      - The same calculation with the same input file and the same output
@@ -34,12 +34,13 @@ There are three ways to use it.
 ``ShiftK.out`` itself is a main program of a few lines which calls the
 library, so that the three front ends execute the same code.
 ``make install`` installs
+(``install_dir`` stands for the installation prefix, see :ref:`install`)
 
-* ``libshiftk`` in ``PREFIX/lib`` and ``shiftk.h`` in ``PREFIX/include``,
+* ``libshiftk`` in ``install_dir/lib`` and ``shiftk.h`` in ``install_dir/include``,
 * ``shiftk.py`` and ``komega.py`` (the loader of the :math:`K\omega` library
-  which ``shiftk.py`` uses) in ``PREFIX/share/komega/python``,
-* the C example in ``PREFIX/share/komega/example/c``,
-* the samples in ``PREFIX/share/komega/sample``.
+  which ``shiftk.py`` uses) in ``install_dir/share/komega/python``,
+* the C example in ``install_dir/share/komega/example/c``,
+* the samples in ``install_dir/share/komega/sample``.
 
 The module files (``.mod``) of the program are not installed:
 the interface of the library is the C interface,
@@ -54,7 +55,7 @@ Python module
 .. code-block:: python
 
    import numpy as np
-   import shiftk       # add python/ (installed: PREFIX/share/komega/python) to PYTHONPATH
+   import shiftk       # add python/ (installed: install_dir/share/komega/python) to PYTHONPATH
 
    with shiftk.session(logfile="shiftk.log"):       # init ... finalize
        shiftk.set_ham_chain(nsite=8, Jx=1.0, Jy=1.0, Jz=1.0, Dz=0.0)
@@ -118,7 +119,7 @@ or to the standard output if it is empty.
        frequencies of the input file.
    * - ``kpm(z, nmom=200, kernel="none", ...)``
      - Green's function by the kernel polynomial method. The interval is
-       checked as described above (``RuntimeError`` / ``ValueError``);
+       checked as described in :ref:`shiftkpython` (``RuntimeError`` / ``ValueError``);
        ``check=False`` with ``emin`` and ``emax`` skips the check.
    * - ``ss(center, radius, nq=32, nmom=8, tol=1e-12)``
      - Eigenvalues in a circle by the Sakurai-Sugiura method.

@@ -103,7 +103,7 @@ but it works on the solutions of the solvers in `libkomega`.
   vector. Before, the vector was computed again in the restart; it starts from random numbers
   and its iteration is limited by `maxloops` too, so that after a run interrupted by a small
   `maxloops` the restart used another vector and gave a wrong result without any message.
-- The manual has a new chapter on the sample program, "Library and Python front end"
+- The manual has a new page on the sample program, "Library and Python front end"
   (English and Japanese), with the reference of the C interface, and three tutorial pages
   (the Python command, restart and recalculation, the C example).
 

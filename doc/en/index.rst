@@ -52,7 +52,8 @@ Where to start
 
    .. grid-item-card:: A calculation without writing a program
 
-      The sample program ShiftK, from the command line, from Python or from C.
+      The sample program ShiftK, from the command line or from Python.
+      Its library can also be called from C.
 
       * :ref:`ShiftK from Python <shiftkpython>`
       * :ref:`Manual of ShiftK <shiftk>`
@@ -76,6 +77,8 @@ After the installation (:ref:`install`), the first example is built and run as f
          $ cd work
          $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas run
 
+      ``BLAS_LIBS`` is the BLAS library of your system (the default of the example ``Makefile`` is ``-lblas``).
+      For a library built with MPI, add ``FC=mpif90``.
       The program is explained in :ref:`tutorialgreen`.
 
    .. tab-item:: Fortran
@@ -86,6 +89,8 @@ After the installation (:ref:`install`), the first example is built and run as f
          $ cd work_fortran
          $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas run
 
+      ``BLAS_LIBS`` is the BLAS library of your system (the default of the example ``Makefile`` is ``-lblas``).
+      For a library built with MPI, add ``FC=mpif90``.
       The program is explained in :ref:`tutorialfortran`.
 
    .. tab-item:: Python
@@ -95,6 +100,7 @@ After the installation (:ref:`install`), the first example is built and run as f
          $ cp -r install_dir/share/komega/sample/chain_complex . ; cd chain_complex
          $ python3 install_dir/share/komega/python/shiftk.py namelist.def
 
+      This needs Python 3 and NumPy.
       This runs the sample program ShiftK and is explained in :ref:`shiftkpython`.
 
 Contents

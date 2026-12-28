@@ -38,6 +38,16 @@ files) has three input files which differ in the namelists ``cg`` and ``dyn``:
       ...
       Num. of Iteration (Previous Run) :           12
 
+With an installed :math:`K\omega` (``install_dir`` stands for the absolute path of the
+installation prefix), copy the sample and use the installed front ends:
+
+.. code-block:: bash
+
+   $ cp -r install_dir/share/komega/sample/restart . ; cd restart
+   $ python3 install_dir/share/komega/python/shiftk.py step1.def     # or: install_dir/bin/ShiftK.out step1.def
+   $ python3 install_dir/share/komega/python/shiftk.py step2.def
+   $ python3 install_dir/share/komega/python/shiftk.py step3.def
+
 After the second step ``output/dynamicalG.dat`` is the same as that of an
 uninterrupted run (``calctype = "normal"`` with ``maxloops = 120``), and after
 the third step it contains the Green's function on the new grid.

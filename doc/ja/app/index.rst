@@ -4,7 +4,7 @@
 =================
 
 本資料はISSP Math
-Libraryの内の, Krylov部分空間法に基づくシフト線形方程式群ライブラリ
+Libraryの内の, クリロフ部分空間法に基づくシフト線形方程式群ライブラリ
 :math:`K\omega` を用いた Green関数計算用ミニアプリのマニュアルです. 
 ライブラリに関する使用方法については, :ref:`reference` に記載しました. 
 
@@ -47,6 +47,8 @@ Libraryの内の, Krylov部分空間法に基づくシフト線形方程式群�
 
 .. ただし, 各手法を手動で選択させ計算させることも可能となっています. 
 
+本プログラムはライブラリと同じライセンス(:ref:`lgplicense`)で配布されています.
+
 .. toctree::
    :maxdepth: 1
 
@@ -54,4 +56,3 @@ Libraryの内の, Krylov部分空間法に基づくシフト線形方程式群�
    flow
    library
    format
-   license

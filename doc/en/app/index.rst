@@ -43,6 +43,8 @@ of :math:`{\hat H}` (a real- or a complex- number).
 
 -  :math:`{\hat H}` of real numbers (and complex :math:`z`) : Shifted Conjugate Orthogonal Conjugate Gradient(COCG) method
 
+This program is distributed under the same license as the library (:ref:`lgplicense`).
+
 .. toctree::
    :maxdepth: 1
 
@@ -50,4 +52,3 @@ of :math:`{\hat H}` (a real- or a complex- number).
    flow
    library
    format
-   license

@@ -39,6 +39,8 @@ suppress_warnings = ['myst.header']
 copybutton_prompt_text = r'\$ '
 copybutton_prompt_is_regexp = True
 copybutton_only_copy_prompt_lines = True
+# ... but the lines which continue a command ("\" at the end) are
+copybutton_line_continuation_character = '\\'
 
 # -- HTML ---------------------------------------------------------------------
 html_theme = 'furo'
