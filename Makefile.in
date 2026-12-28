@@ -909,11 +909,13 @@ uninstall-local:
 	rmdir "$(DESTDIR)$(exampledir)" 2>/dev/null || :; \
 	rmdir "$(DESTDIR)$(pkgdatadir)" 2>/dev/null || :
 
+# The manuals are built below the build directory (doc/_build), so that an
+# out-of-tree build does not write into the source tree.
 docs:
-	cd $(srcdir)/doc && $(MAKE) html pdf
+	$(MAKE) -C $(srcdir)/doc html pdf BUILDDIR=$(abs_builddir)/doc/_build
 
 docs-clean:
-	cd $(srcdir)/doc && $(MAKE) clean
+	$(MAKE) -C $(srcdir)/doc clean BUILDDIR=$(abs_builddir)/doc/_build
 
 # "EXTRA_DIST = doc" copies the whole directory: leave the built manuals out.
 dist-hook:

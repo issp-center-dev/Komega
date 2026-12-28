@@ -2,8 +2,9 @@
 """Check that the English and the Japanese manual have the same structure.
 
 Compared, page by page: the set of pages, the labels (``.. _name:``), the
-entries of the toctrees and the files pulled in by literalinclude / include /
-figure (flow_en.png and flow_ja.png count as the same figure).  The link to
+entries of the toctrees and the files pulled in by literalinclude / include
+(with their options, e.g. start-after / end-before / lines) and figure
+(flow_en.png and flow_ja.png count as the same figure).  The link to
 the other language in the sidebar relies on the pages having the same names.
 
 Usage: python3 check_parity.py        (exit status 1 if something differs)
@@ -28,8 +29,25 @@ def pages(lang):
 
 def items(text):
     labels = sorted(re.findall(r'^\.\. _([^:\n]+):[ \t\r]*$', text, re.M))
-    files = sorted(re.sub(r'_(en|ja)\.', '_LANG.', m) for m in re.findall(
-        r'^\s*\.\. (?:literalinclude|include|figure|image)::\s*(\S+)', text, re.M))
+    # included files with the options which select a part of them
+    # (literalinclude: start-after, end-before, lines, language, ...)
+    files = []
+    lines = text.split('\n')
+    for i, line in enumerate(lines):
+        m = re.match(r'^(\s*)\.\. (literalinclude|include|figure|image)::\s*(\S+)', line)
+        if not m:
+            continue
+        entry = re.sub(r'_(en|ja)\.', '_LANG.', m.group(3))
+        if m.group(2) in ('literalinclude', 'include'):
+            options = []
+            for opt in lines[i + 1:]:
+                o = re.match(r'^\s+:([a-z-]+):\s*(.*?)\s*$', opt)
+                if not o:
+                    break
+                options.append('%s=%s' % (o.group(1), o.group(2)))
+            entry += ' [' + ', '.join(sorted(options)) + ']'
+        files.append(entry)
+    files.sort()
     toc = []
     for block in re.findall(r'^\.\. toctree::\s*\n((?:[ \t]+\S.*\n|[ \t]*\n)*)', text, re.M):
         toc += [e.strip() for e in block.splitlines()
