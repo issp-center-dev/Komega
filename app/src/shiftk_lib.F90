@@ -37,7 +37,8 @@
 !! - 6 : Wrong order of the calls
 !!       (e.g. shiftk_init is called twice without shiftk_finalize).
 !! - 7 : Not available with this number of processes.
-!! - 8 : An output file can not be opened.
+!! - 8 : An output file can not be opened or written.
+!! - 9 : The memory can not be allocated.
 !!
 !! The state is kept in modules: only one calculation at a time.
 !! With MPI (the calling program has called MPI_INIT) an error aborts
@@ -86,10 +87,10 @@ END SUBROUTINE c2f
 !
 SUBROUTINE flush_out()
   !
-  USE shiftk_vals, ONLY : stdout
+  USE shiftk_vals, ONLY : stdout, ios_msg
   !
-  FLUSH(stdout)
-  FLUSH(6)
+  FLUSH(stdout, IOSTAT = ios_msg)
+  FLUSH(6, IOSTAT = ios_msg)
   !
 END SUBROUTINE flush_out
 !
@@ -98,10 +99,11 @@ END SUBROUTINE flush_out
 SUBROUTINE reset_state()
   !
   USE shiftk_vals, ONLY : ierr_shiftk, lactive, lham, lcg, lrhs, ldyn, lerange, lfiles, lrhsgen, &
-  &                       inham, invec, calctype, outrestart, nomega
+  &                       inham, invec, calctype, outrestart, nomega, e_res
   USE shiftk_io, ONLY : shiftk_env
   !
   ierr_shiftk = 0
+  e_res(1:2) = 0d0
   CALL shiftk_env()
   lactive = .TRUE.
   lham = .FALSE.
@@ -124,7 +126,7 @@ END SUBROUTINE reset_state
 SUBROUTINE free_state()
   !
   USE shiftk_vals, ONLY : lactive, lham, lcg, lrhs, ldyn, lerange, rhs, alpha, beta, r_l_save, &
-  &                       inpunit, stdout
+  &                       inpunit, stdout, ios_msg
   USE ham_prod_mod, ONLY : finalize_ham
   USE dyn_mod, ONLY : dyn_free
   !
@@ -138,10 +140,10 @@ SUBROUTINE free_state()
   IF(ALLOCATED(r_l_save)) DEALLOCATE(r_l_save)
   !
   INQUIRE(inpunit, opened = lopen)
-  IF(lopen) CLOSE(inpunit)
+  IF(lopen) CLOSE(inpunit, IOSTAT = ios_msg)
   !
   IF(stdout == logunit) THEN
-     CLOSE(logunit)
+     CLOSE(logunit, IOSTAT = ios_msg)
      stdout = 6
   END IF
   !
@@ -191,6 +193,7 @@ SUBROUTINE setup_from_input()
      CALL input_parameter_ham()
      IF(ierr_shiftk /= 0) RETURN
      CALL onthefly_init()
+     IF(ierr_shiftk /= 0) RETURN
 #if defined(DEBUG)
      CALL print_ham()
 #endif
@@ -208,6 +211,7 @@ SUBROUTINE setup_from_input()
   !
   IF(invec == "") THEN
      CALL lobpcg_driver()
+     IF(ierr_shiftk /= 0) RETURN
      lerange = .TRUE.
   ELSE
      CALL input_rhs_vector()
@@ -335,7 +339,7 @@ END FUNCTION shiftk_finalize
 !
 FUNCTION shiftk_setup(fname) RESULT(ierr) BIND(C, NAME='shiftk_setup')
   !
-  USE shiftk_vals, ONLY : ierr_shiftk, lactive, lham, lcg, lrhs, inpunit
+  USE shiftk_vals, ONLY : ierr_shiftk, lactive, lham, lcg, lrhs, inpunit, ios_msg
   USE shiftk_io, ONLY : open_input
   !
   CHARACTER(KIND=C_CHAR),INTENT(IN) :: fname(*) !< [in] Name of the input file
@@ -361,7 +365,7 @@ FUNCTION shiftk_setup(fname) RESULT(ierr) BIND(C, NAME='shiftk_setup')
   IF(ierr_shiftk == 0) CALL setup_from_input()
   !
   INQUIRE(inpunit, opened = lopen)
-  IF(lopen) CLOSE(inpunit)
+  IF(lopen) CLOSE(inpunit, IOSTAT = ios_msg)
   !
   ierr = ierr_shiftk
   CALL flush_out()
@@ -462,10 +466,8 @@ FUNCTION shiftk_set_ham_chain(nsite0, Jx0, Jy0, Jz0, Dz0) RESULT(ierr) &
   Jz = Jz0
   Dz = Dz0
   CALL setup_parameter_ham()
-  IF(ierr_shiftk == 0) THEN
-     CALL onthefly_init()
-     lham = .TRUE.
-  END IF
+  IF(ierr_shiftk == 0) CALL onthefly_init()
+  IF(ierr_shiftk == 0) lham = .TRUE.
   !
   ierr = ierr_shiftk
   CALL flush_out()
@@ -513,7 +515,7 @@ FUNCTION shiftk_set_rhs_file(fname) RESULT(ierr) BIND(C, NAME='shiftk_set_rhs_fi
   CHARACTER(KIND=C_CHAR),INTENT(IN) :: fname(*) !< [in] Name of the file
   INTEGER(C_INT) :: ierr !< 0 or the error code
   !
-  CHARACTER(256) :: fname_f
+  CHARACTER(256) :: fname_f, invec_in
   INTEGER :: ierr0
   REAL(8) :: e_min0, e_max0
   !
@@ -529,12 +531,20 @@ FUNCTION shiftk_set_rhs_file(fname) RESULT(ierr) BIND(C, NAME='shiftk_set_rhs_fi
      RETURN
   END IF
   !
+  ! A vector which is set already is kept if the file can not be read
+  ! (input_rhs_vector replaces it only by a complete vector)
+  !
   ierr_shiftk = 0
+  invec_in = invec
   invec = fname_f
   CALL keep_range(e_min0, e_max0, .FALSE.)
   CALL input_rhs_vector()
   CALL keep_range(e_min0, e_max0, .TRUE.)
-  IF(ierr_shiftk == 0) lrhs = .TRUE.
+  IF(ierr_shiftk == 0) THEN
+     lrhs = .TRUE.
+  ELSE
+     invec = invec_in
+  END IF
   !
   ierr = ierr_shiftk
   CALL flush_out()
@@ -564,11 +574,11 @@ SUBROUTINE keep_range(e_min0, e_max0, lback)
 END SUBROUTINE keep_range
 !
 !> Compute the ground state with the LOBPCG method and set the right hand
-!! side vector as ShiftK.out does (the staggered S_z applied to it)
+!! side vector as ShiftK.out does (S_z of the first site applied to it)
 !
 FUNCTION shiftk_set_rhs_ground() RESULT(ierr) BIND(C, NAME='shiftk_set_rhs_ground')
   !
-  USE shiftk_vals, ONLY : lactive, lham, lrhs, lerange, invec
+  USE shiftk_vals, ONLY : ierr_shiftk, lactive, lham, lrhs, lerange, invec
   USE lobpcg_mod, ONLY : lobpcg_driver
   !
   INTEGER(C_INT) :: ierr !< 0 or the error code
@@ -579,11 +589,14 @@ FUNCTION shiftk_set_rhs_ground() RESULT(ierr) BIND(C, NAME='shiftk_set_rhs_groun
   END IF
   !
   CALL default_cg()
-  invec = ""
+  ierr_shiftk = 0
   CALL lobpcg_driver()
-  lerange = .TRUE.
-  lrhs = .TRUE.
-  ierr = 0
+  IF(ierr_shiftk == 0) THEN
+     invec = ""
+     lerange = .TRUE.
+     lrhs = .TRUE.
+  END IF
+  ierr = ierr_shiftk
   CALL flush_out()
   !
 END FUNCTION shiftk_set_rhs_ground
@@ -592,18 +605,31 @@ END FUNCTION shiftk_set_rhs_ground
 !
 FUNCTION shiftk_set_rhs(vec) RESULT(ierr) BIND(C, NAME='shiftk_set_rhs')
   !
-  USE shiftk_vals, ONLY : lactive, lham, lrhs, rhs, ndim, e_min, e_max, lerange, lrhsgen
+  USE shiftk_vals, ONLY : ierr_shiftk, lactive, lham, lrhs, rhs, ndim, e_min, e_max, lerange, lrhsgen, &
+  &                       shiftk_alloc_fail
   !
   COMPLEX(C_DOUBLE_COMPLEX),INTENT(IN) :: vec(*) !< [in] (ndim) Vector
   INTEGER(C_INT) :: ierr !< 0 or the error code
+  !
+  INTEGER :: ierr0
   !
   IF(.NOT. (lactive .AND. lham)) THEN
      ierr = 6
      RETURN
   END IF
   !
-  IF(ALLOCATED(rhs)) DEALLOCATE(rhs)
-  ALLOCATE(rhs(ndim))
+  ! A vector which is set already keeps its storage
+  !
+  IF(.NOT. ALLOCATED(rhs)) THEN
+     ALLOCATE(rhs(ndim), STAT = ierr0)
+     IF(ierr0 /= 0) THEN
+        ierr_shiftk = 0
+        CALL shiftk_alloc_fail("the right hand side vector")
+        ierr = ierr_shiftk
+        CALL flush_out()
+        RETURN
+     END IF
+  END IF
   rhs(1:ndim) = vec(1:ndim)
   lrhsgen = .FALSE.
   IF(.NOT. lerange) THEN
@@ -623,7 +649,7 @@ FUNCTION shiftk_green(nz, z0, mode, outrestart0, g, status) RESULT(ierr) &
 & BIND(C, NAME='shiftk_green')
   !
   USE shiftk_vals, ONLY : ierr_shiftk, lactive, lham, lrhs, ldyn, lfiles, &
-  &                       nomega, z, calctype, outrestart, x_l
+  &                       nomega, z, calctype, outrestart, x_l, shiftk_alloc_fail
   USE dyn_mod, ONLY : dyn_solve, dyn_free
   !
   INTEGER(C_INT),INTENT(IN) :: nz !< [in] Number of frequencies
@@ -640,7 +666,10 @@ FUNCTION shiftk_green(nz, z0, mode, outrestart0, g, status) RESULT(ierr) &
   !! the number of iterations
   INTEGER(C_INT) :: ierr !< 0 or the error code
   !
-  INTEGER :: status0(3)
+  INTEGER :: status0(3), ierr0, nomega_in
+  LOGICAL :: outrestart_in
+  CHARACTER(256) :: calctype_in
+  COMPLEX(8),ALLOCATABLE :: z_in(:) ! Frequencies of the input file (shiftk_setup)
   !
   status(1:3) = 0
   !
@@ -656,12 +685,25 @@ FUNCTION shiftk_green(nz, z0, mode, outrestart0, g, status) RESULT(ierr) &
   !
   CALL default_cg()
   !
+  ! The frequencies and the parameters of the input file (shiftk_setup)
+  ! are put back at the end: shiftk_solve and shiftk_get_z remain usable.
+  !
   ierr_shiftk = 0
-  nomega = nz
+  nomega_in = nomega
+  calctype_in = calctype
+  outrestart_in = outrestart
+  IF(ldyn) CALL MOVE_ALLOC(z, z_in)
   IF(ALLOCATED(z)) DEALLOCATE(z)
-  ALLOCATE(z(nomega))
+  ALLOCATE(z(nz), STAT = ierr0)
+  IF(ierr0 /= 0) THEN
+     IF(ldyn) CALL MOVE_ALLOC(z_in, z)
+     CALL shiftk_alloc_fail("the frequencies")
+     ierr = ierr_shiftk
+     CALL flush_out()
+     RETURN
+  END IF
+  nomega = nz
   z(1:nomega) = z0(1:nomega)
-  ldyn = .FALSE.
   !
   IF(mode == 0) THEN
      calctype = "normal"
@@ -681,6 +723,11 @@ FUNCTION shiftk_green(nz, z0, mode, outrestart0, g, status) RESULT(ierr) &
      status(1:3) = status0(1:3)
   END IF
   CALL dyn_free()
+  !
+  nomega = nomega_in
+  calctype = calctype_in
+  outrestart = outrestart_in
+  IF(ldyn) CALL MOVE_ALLOC(z_in, z)
   !
   ierr = ierr_shiftk
   CALL flush_out()
@@ -708,20 +755,30 @@ FUNCTION shiftk_ham_prod(veci, veco) RESULT(ierr) BIND(C, NAME='shiftk_ham_prod'
   !
 END FUNCTION shiftk_ham_prod
 !
-!> The smallest and the largest eigenvalue of the Hamiltonian
-!! (computed with the LOBPCG method if they are not known yet)
+!> Estimates of the smallest and the largest eigenvalue of the Hamiltonian
+!! (computed with the LOBPCG method if they are not known yet).
+!! They are Rayleigh quotients, i.e. they are inside the spectrum, and the
+!! iteration is limited by maxloops: the residual norm and the flag tell
+!! whether they can be used as the bounds of the spectrum.
 !
-FUNCTION shiftk_energy_range(e_min0, e_max0) RESULT(ierr) BIND(C, NAME='shiftk_energy_range')
+FUNCTION shiftk_energy_range(e_min0, e_max0, res0, converged) RESULT(ierr) &
+& BIND(C, NAME='shiftk_energy_range')
   !
-  USE shiftk_vals, ONLY : lactive, lham, lerange, e_min, e_max
+  USE shiftk_vals, ONLY : ierr_shiftk, lactive, lham, lerange, e_min, e_max, e_res, threshold
   USE lobpcg_mod, ONLY : lobpcg_range
   !
-  REAL(C_DOUBLE),INTENT(OUT) :: e_min0 !< [out] Smallest eigenvalue
-  REAL(C_DOUBLE),INTENT(OUT) :: e_max0 !< [out] Largest eigenvalue
+  REAL(C_DOUBLE),INTENT(OUT) :: e_min0 !< [out] Estimate of the smallest eigenvalue
+  REAL(C_DOUBLE),INTENT(OUT) :: e_max0 !< [out] Estimate of the largest eigenvalue
+  REAL(C_DOUBLE),INTENT(OUT) :: res0
+  !< [out] The larger of the residual norms |H x - e x| of the two (normalized) vectors
+  INTEGER(C_INT),INTENT(OUT) :: converged
+  !< [out] 1: both residual norms are below the threshold of shiftk_set_cg, 0: not
   INTEGER(C_INT) :: ierr !< 0 or the error code
   !
   e_min0 = 0d0
   e_max0 = 0d0
+  res0 = 0d0
+  converged = 0
   !
   IF(.NOT. (lactive .AND. lham)) THEN
      ierr = 6
@@ -730,12 +787,20 @@ FUNCTION shiftk_energy_range(e_min0, e_max0) RESULT(ierr) BIND(C, NAME='shiftk_e
   !
   IF(.NOT. lerange) THEN
      CALL default_cg()
+     ierr_shiftk = 0
      CALL lobpcg_range()
+     IF(ierr_shiftk /= 0) THEN
+        ierr = ierr_shiftk
+        CALL flush_out()
+        RETURN
+     END IF
      lerange = .TRUE.
   END IF
   !
   e_min0 = e_min
   e_max0 = e_max
+  res0 = MAXVAL(e_res(1:2))
+  IF(res0 < threshold) converged = 1
   ierr = 0
   CALL flush_out()
   !
@@ -796,7 +861,7 @@ FUNCTION shiftk_get_rhs(vec) RESULT(ierr) BIND(C, NAME='shiftk_get_rhs')
   !
 END FUNCTION shiftk_get_rhs
 !
-!> Copy the frequencies of the input file (before shiftk_solve)
+!> Copy the frequencies of the input file (after shiftk_setup, before shiftk_solve)
 !
 FUNCTION shiftk_get_z(z0) RESULT(ierr) BIND(C, NAME='shiftk_get_z')
   !

@@ -11,12 +11,15 @@ skipped when it does not exist and ``SHIFTK_EXE`` is not set);
 ``SHIFTK_SAMPLE`` : the sample directory (default ``<repo>/app/sample``).
 """
 import contextlib
+import io
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 import unittest
+import warnings
 
 import numpy as np
 
@@ -58,7 +61,7 @@ def run_front(front, work, namelist, *options):
     r = subprocess.run(cmd, cwd=work, text=True, stdout=subprocess.PIPE,
                        stderr=subprocess.STDOUT)
     if r.returncode != 0:
-        raise AssertionError("%s failed (%d):\n%s" % (cmd, r.returncode, r.stdout[-3000:]))
+        raise AssertionError("%s failed (%d):\n%s" % (cmd, r.returncode, r.stdout[-1500:]))
     return r.stdout
 
 
@@ -163,9 +166,11 @@ class FrontEnds(unittest.TestCase):
             H = dense_h(inf.ndim)
             self.assertLess(np.abs(H - H.conj().T).max(), 1e-14)
             ref = dense_g(H, shiftk.get_rhs(), z)
-            emin, emax = shiftk.energy_range()
+            er = shiftk.energy_range()
             ev = np.linalg.eigvalsh(H)
-            self.assertLess(abs(emin - ev[0]) + abs(emax - ev[-1]), 1e-4)
+            self.assertTrue(er.converged)
+            self.assertLess(er.residual, shiftk.info().threshold)
+            self.assertLess(abs(er.emin - ev[0]) + abs(er.emax - ev[-1]), 1e-4)
             shiftk.finalize()
         self.assertLess(np.abs(z - z2).max(), DIGIT * max(1.0, np.abs(z).max()))
         self.assertLess(np.abs(ref - g2).max(), DIGIT * scale)
@@ -298,7 +303,8 @@ class Restart(unittest.TestCase):
             self.assertGreater(np.abs(shiftk.get_rhs() - b).max(), 1e-3)
             res = shiftk.green(z, mode="restart")
             self.assertTrue(res.converged)
-            self.assertLess(np.abs(shiftk.get_rhs() - b).max(), 1e-14)
+            # the file has 17 digits: the vector read back is the same bits
+            self.assertTrue(np.array_equal(shiftk.get_rhs(), b))
             self.assertLess(np.abs(res.g - dense_g(H, b, z)).max(), 1e-8)
             # a vector given by the caller is not replaced
             shiftk.set_rhs(2.0 * b)
@@ -529,6 +535,456 @@ class Errors(unittest.TestCase):
             self.assertEqual(r.returncode, 1)
             self.assertIn("Cannot open input file", r.stdout)
             self.assertNotIn("Done", r.stdout)
+
+
+def run_rc(front, work, namelist, *options):
+    """Like `run_front`, but returns (exit status, output)."""
+    if front == "exe":
+        cmd = [EXE, namelist]
+    else:
+        cmd = [sys.executable, os.path.join(HERE, "shiftk.py"), namelist] + list(options)
+    r = subprocess.run(cmd, cwd=work, text=True, stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT)
+    return r.returncode, r.stdout
+
+
+class Robustness(unittest.TestCase):
+    """Nothing in the input or in the file system stops the calling program:
+    the library returns a code (the exit status of both commands is 1)."""
+
+    code = Errors.code
+    usable = Errors.usable
+
+    def test_residual_dat_is_a_directory(self):
+        for front in ("py", "exe"):
+            if front == "exe" and not os.path.exists(EXE):
+                continue
+            with workdir("chain_real") as work:
+                os.mkdir("residual.dat")
+                rc, out = run_rc(front, work, "namelist.def")
+                self.assertEqual(rc, 1, out[-2000:])
+                self.assertIn("Cannot open residual.dat", out)
+                self.assertNotIn("Done", out)
+        with workdir("chain_real") as tmp:
+            os.mkdir("residual.dat")
+            shiftk.init(os.path.join(tmp, "log"))
+            shiftk.setup("namelist.def")
+            z = shiftk.get_z()
+            self.code(8, shiftk.solve)
+            self.code(6, shiftk.solve)        # solve has used the frequencies
+            # without the files of ShiftK.out the calculation works, and the
+            # solver was left in order by the failure
+            self.assertTrue(shiftk.green(z).converged)
+            self.usable(tmp)
+
+    def test_read_only_directory(self):
+        with workdir("chain_real") as work:
+            ro = os.path.join(work, "ro")
+            copy_sample("chain_real", ro)
+            os.chmod(ro, stat.S_IRUSR | stat.S_IXUSR)
+            try:
+                if os.access(ro, os.W_OK):
+                    self.skipTest("the directory can not be made read-only (root ?)")
+                for front in ("py", "exe"):
+                    if front == "exe" and not os.path.exists(EXE):
+                        continue
+                    rc, out = run_rc(front, ro, "namelist.def")
+                    self.assertEqual(rc, 1, out[-2000:])
+                    self.assertIn("Cannot open residual.dat", out)
+                rc, out = run_rc("py", ro, "namelist.def", "--method", "kpm")
+                self.assertEqual(rc, 1, out[-2000:])
+                os.chdir(ro)
+                shiftk.init(os.path.join(work, "log"))
+                shiftk.setup("namelist.def")
+                z = shiftk.get_z()
+                self.code(8, shiftk.solve)
+                self.code(8, shiftk.green, z, outrestart=True)
+                H = shiftk_tool.read_hamiltonian(FILES[0])
+                b = shiftk_tool.read_vector(FILES[1])
+                res = shiftk.green(z)
+                self.assertLess(np.abs(res.g - dense_g(H, b, z)).max(), 1e-7)
+                shiftk.finalize()
+                self.code(8, shiftk.init, "log")       # the log file itself
+                os.chdir(work)
+            finally:
+                os.chdir(work)
+                os.chmod(ro, stat.S_IRWXU)
+            self.usable(work)
+
+    def test_messages_can_not_be_written(self):
+        if not os.path.exists("/dev/full"):
+            self.skipTest("no /dev/full")
+        with workdir("chain_real") as work:
+            H = shiftk_tool.read_hamiltonian(FILES[0])
+            b = shiftk_tool.read_vector(FILES[1])
+            shiftk.init("/dev/full")
+            shiftk.setup("namelist.def")
+            z = shiftk.get_z()
+            res = shiftk.green(z)
+            self.assertLess(np.abs(res.g - dense_g(H, b, z)).max(), 1e-7)
+            # an output file must be a file: what was written is read back
+            os.symlink("/dev/full", "residual.dat")
+            self.code(8, shiftk.solve)
+            self.usable(work)
+
+    def test_full_disk(self):
+        """A file that can not be written completely is the code 8. (The
+        disk is "full" at a file size limit; gfortran reports no error of
+        the WRITE and CLOSE statements then, so the end of the file is read.)"""
+        try:
+            import resource                                # noqa: F401
+        except ImportError:
+            self.skipTest("no resource module")
+        code = r"""
+import os, resource, sys
+sys.path.insert(0, %r)
+import numpy as np
+import shiftk
+
+def code(func, *args, **kwargs):
+    try:
+        func(*args, **kwargs)
+    except shiftk.ShiftKError as e:
+        return e.code
+    return 0
+
+def limit(n):
+    resource.setrlimit(resource.RLIMIT_FSIZE, (n, hard))
+
+hard = resource.getrlimit(resource.RLIMIT_FSIZE)[1]
+with open("namelist.def") as f:
+    text = f.read()
+assert "outrestart = .TRUE." in text
+with open("norestart.def", "w") as f:
+    f.write(text.replace("outrestart = .TRUE.", "outrestart = .FALSE."))
+out = []
+limit(300)
+out.append(code(shiftk.run, "namelist.def"))            # residual.dat
+shiftk.init("")
+shiftk.setup("namelist.def")
+out.append(code(shiftk.green, [0.1j], outrestart=True))  # output/TriDiagComp.dat
+limit(700)
+shiftk.set_cg(1, 10)
+out.append(code(shiftk.green, [0.1j], outrestart=True))  # output/ResVec.dat0
+limit(hard)
+out.append(code(shiftk.green, [0.1j], outrestart=True))
+shiftk.finalize()
+out.append(code(shiftk.run, "namelist.def"))
+sys.stdout.flush()
+print("RESULT", out)
+""" % HERE
+        with workdir("chain_real") as tmp:
+            r = subprocess.run([sys.executable, "-c", code], cwd=tmp, text=True,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               restore_signals=False)      # SIGXFSZ stays ignored
+            self.assertEqual(r.returncode, 0, r.stdout[-1500:])
+            self.assertIn("RESULT [8, 8, 8, 0, 0]", r.stdout, r.stdout[-1500:])
+            for name in ("residual.dat", "output/TriDiagComp.dat", "output/ResVec.dat0"):
+                self.assertEqual(r.stdout.count("Cannot write " + name), 1, name)
+            # a longer file of an earlier run is cut to the new length
+            n = os.path.getsize(os.path.join("output", "dynamicalG.dat"))
+            self.assertEqual(n, 41 * 53)
+
+    def test_sizes_in_the_files(self):
+        """Sizes read from a file are checked before anything is allocated."""
+        with workdir("chain_real") as tmp:
+            shiftk.init(os.path.join(tmp, "log"))
+            for head in ("4 4 2000000000", "4 4 17", "2000000000 2000000000 2000000000",
+                         "4 4 0", "0 0 1", "-4 -4 1", "4 4 99999999999999"):
+                with open("huge.dat", "w") as f:
+                    f.write("%%MatrixMarket matrix coordinate complex hermitian\n"
+                            + head + "\n1 1 1.0 0.0\n")
+                self.code(2, shiftk.set_ham_file, "huge.dat")
+            shiftk.set_ham_file(FILES[0])
+            shiftk.set_rhs_file(FILES[1])
+            shiftk.green([0.1j], outrestart=True)
+            with open(os.path.join("output", "TriDiagComp.dat")) as f:
+                lines = f.read().split("\n")
+            for n in ("2000000000", "-1", "99999999999999"):
+                with open(os.path.join("output", "TriDiagComp.dat"), "w") as f:
+                    f.write("\n".join([n] + lines[1:]))
+                self.code(4, shiftk.green, [0.1j], mode="recalc")
+                self.code(4, shiftk.green, [0.1j], mode="restart")
+            self.usable(tmp)
+
+    def test_memory(self):
+        """An allocation that fails is the code 9, in a process whose address
+        space is limited (the interpreter must survive)."""
+        try:
+            import resource                                # noqa: F401
+        except ImportError:
+            self.skipTest("no resource module")
+        code = r"""
+import os, resource, sys
+sys.path.insert(0, %r)
+import numpy as np
+import shiftk
+shiftk.load()
+shiftk.init("log")
+shiftk.set_ham_chain(nsite=3)
+shiftk.green                                        # everything is loaded
+shiftk.finalize()
+resource.setrlimit(resource.RLIMIT_AS, (3 << 30, 3 << 30))
+
+def code(func, *args, **kwargs):
+    try:
+        func(*args, **kwargs)
+    except shiftk.ShiftKError as e:
+        return e.code
+    return 0
+
+out = []
+# a Hamiltonian file whose header claims a huge dimension
+with open("huge.dat", "w") as f:
+    f.write("%%%%MatrixMarket matrix coordinate complex hermitian\n"
+            "2000000000 2000000000 1\n1 1 1.0 0.0\n")
+shiftk.init("log")
+shiftk.set_ham_file("huge.dat")
+out.append(code(shiftk.set_rhs_ground))
+out.append(code(shiftk.energy_range))
+with open("vec.dat", "w") as f:
+    f.write("2000000000\n1.0 0.0\n")
+out.append(code(shiftk.set_rhs_file, "vec.dat"))
+shiftk.finalize()
+# the chain of 30 sites
+shiftk.init("log")
+out.append(code(shiftk.set_ham_chain, nsite=30))
+shiftk.set_ham_chain(nsite=3)
+shiftk.set_rhs(np.ones(8))
+# a huge number of iterations to store, a huge number of frequencies
+shiftk.set_cg(2000000000, 8)
+out.append(code(shiftk.green, [0.1j], outrestart=True))
+shiftk.set_cg(0, 8)
+res = shiftk.green([0.3 + 0.2j], outrestart=True)
+out.append(res.converged)
+shiftk.finalize()
+with open("nomega.def", "w") as f:
+    f.write("&filename\n/\n&ham\n nsite = 3\n/\n&cg\n/\n&dyn\n nomega = 2000000000\n/\n")
+out.append(code(shiftk.run, "nomega.def"))
+print("RESULT", out)
+""" % HERE
+        with workdir() as tmp:
+            env = dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
+            r = subprocess.run([sys.executable, "-c", code], cwd=tmp, text=True, env=env,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            self.assertEqual(r.returncode, 0, r.stdout[-1500:])
+            self.assertIn("RESULT [9, 9, 9, 9, 9, True, 9]", r.stdout, r.stdout[-1500:])
+
+    def test_failed_replacement(self):
+        """A setting that fails after a successful one leaves the old one."""
+        with workdir("chain_real") as tmp:
+            H = shiftk_tool.read_hamiltonian(FILES[0])
+            b = shiftk_tool.read_vector(FILES[1])
+            z = np.array([0.3 + 0.2j, -1.0 + 0.5j])
+            shiftk.init(os.path.join(tmp, "log"))
+            shiftk.set_ham_file(FILES[0])
+            shiftk.set_rhs_file(FILES[1])
+            with open("short.dat", "w") as f:
+                f.write("12\n0.0 0.0\n")
+            for bad in ("short.dat", "no_such_file.dat"):
+                self.code(3, shiftk.set_rhs_file, bad)
+                self.assertTrue(np.array_equal(shiftk.get_rhs(), b))
+                self.assertLess(np.abs(shiftk.green(z).g - dense_g(H, b, z)).max(), 1e-7)
+            # the same after a vector from an array and after the ground state
+            shiftk.set_rhs(2.0 * b)
+            self.code(3, shiftk.set_rhs_file, "short.dat")
+            self.assertTrue(np.array_equal(shiftk.get_rhs(), 2.0 * b))
+            shiftk.set_rhs_ground()
+            g = shiftk.get_rhs()
+            er = shiftk.energy_range()
+            self.code(3, shiftk.set_rhs_file, "short.dat")
+            self.assertTrue(np.array_equal(shiftk.get_rhs(), g))
+            self.assertEqual(shiftk.energy_range(), er)
+            # a second Hamiltonian is refused, the first one stays
+            self.code(6, shiftk.set_ham_file, "no_such_file.dat")
+            self.code(6, shiftk.set_ham_chain, nsite=3)
+            self.assertLess(np.abs(shiftk.ham_prod(b) - H @ b).max(), 1e-13)
+            shiftk.finalize()
+            # setup which fails in the middle: what was set stays consistent
+            with open("namelist.def") as f:
+                text = f.read()
+            with open("bad.def", "w") as f:
+                f.write(text.replace('"zvo_Excited.dat"', '"short.dat"'))
+            shiftk.init(os.path.join(tmp, "log"))
+            self.code(3, shiftk.setup, "bad.def")
+            self.code(6, shiftk.setup, "namelist.def")     # the Hamiltonian is set
+            self.code(6, shiftk.get_rhs)
+            self.code(6, shiftk.green, z)
+            self.code(6, shiftk.solve)
+            self.assertLess(np.abs(shiftk.ham_prod(b) - H @ b).max(), 1e-13)
+            shiftk.set_rhs_file(FILES[1])
+            self.assertLess(np.abs(shiftk.green(z).g - dense_g(H, b, z)).max(), 1e-7)
+            self.usable(tmp)
+
+    def test_green_keeps_the_input_frequencies(self):
+        with workdir("chain_real") as tmp:
+            shiftk.init(os.path.join(tmp, "log"))
+            shiftk.setup("namelist.def")
+            z = shiftk.get_z()
+            inf = shiftk.info()
+            self.assertEqual(z.size, 41)
+            shiftk.green(np.array([0.5 + 0.3j, 0.1j]))
+            shiftk.ss(-0.1, 0.45)
+            self.code(4, shiftk.green, [0.1j], mode="recalc")     # also after an error
+            self.assertEqual(shiftk.info(), inf)
+            self.assertTrue(np.array_equal(shiftk.get_z(), z))
+            shiftk.solve()                    # as the input file says
+            zf, gf = read_g(os.path.join("output", "dynamicalG.dat"))
+            self.assertEqual(zf.size, 41)
+            self.assertTrue(os.path.exists(os.path.join("output", "TriDiagComp.dat")))
+            self.code(6, shiftk.get_z)        # solve has used them
+            shiftk.finalize()
+
+
+class Bounds(unittest.TestCase):
+    """The energy range of LOBPCG and the bounds of the kernel polynomial method."""
+
+    def namelist(self, **replace):
+        with open(os.path.join(SAMPLE, "chain_complex", "namelist.def")) as f:
+            text = f.read()
+        for old, new in replace.items():
+            self.assertIn(old, text)
+            text = text.replace(old, new)
+        with open("test.def", "w") as f:
+            f.write(text)
+
+    def test_energy_range(self):
+        with workdir("chain_complex") as tmp:
+            H = shiftk_tool.read_hamiltonian(FILES[0])
+            ev = np.linalg.eigvalsh(H)
+            shiftk.init(os.path.join(tmp, "log"))
+            shiftk.set_ham_file(FILES[0])
+            shiftk.set_cg(200, 10)
+            er = shiftk.energy_range()
+            self.assertTrue(er.converged)
+            self.assertLess(er.residual, 1e-10)
+            self.assertLess(abs(er.emin - ev[0]) + abs(er.emax - ev[-1]), 1e-9)
+            shiftk.finalize()
+            shiftk.init(os.path.join(tmp, "log"))
+            shiftk.set_ham_file(FILES[0])
+            shiftk.set_cg(1, 10)
+            er = shiftk.energy_range()
+            self.assertFalse(er.converged)
+            self.assertGreater(er.residual, 1e-3)
+            # Rayleigh quotients: inside the spectrum, and the residual
+            # bounds the distance to an eigenvalue
+            self.assertGreaterEqual(er.emin, ev[0] - 1e-12)
+            self.assertLessEqual(er.emax, ev[-1] + 1e-12)
+            self.assertLessEqual(np.abs(ev - er.emin).min(), er.residual)
+            self.assertLessEqual(np.abs(ev - er.emax).min(), er.residual)
+            with open(os.path.join(tmp, "log")) as f:
+                self.assertIn("WARNING ! LOBPCG did not converge", f.read())
+            shiftk.finalize()
+
+    def test_unconverged_bounds_are_refused(self):
+        with workdir("chain_complex") as work:
+            H = shiftk_tool.read_hamiltonian(FILES[0])
+            b = shiftk_tool.read_vector(FILES[1])
+            ev = np.linalg.eigvalsh(H)
+            self.namelist(**{"maxloops = 120": "maxloops = 1"})
+            rc, out = run_rc("py", work, "test.def", "--method", "kpm")
+            self.assertEqual(rc, 1, out[-2000:])
+            self.assertIn("not converged", out)
+            self.assertIn("--emin", out)
+            self.assertFalse(os.path.exists(os.path.join("output", "dynamicalG_kpm.dat")))
+            self.assertFalse(os.path.exists(os.path.join("output", "kpm_moments.dat")))
+            # one bound is not enough
+            rc, out = run_rc("py", work, "test.def", "--method", "kpm", "--emax", "3.0")
+            self.assertEqual(rc, 1, out[-2000:])
+            # with both bounds it works (the estimates are inside them), and
+            # says that they could not be verified
+            rc, out = run_rc("py", work, "test.def", "--method", "kpm", "--nmom", "600",
+                             "--emin", str(ev[0] - 0.1), "--emax", str(ev[-1] + 0.1))
+            self.assertEqual(rc, 0, out[-2000:])
+            self.assertIn("could not be verified", out)
+            z, g = read_g(os.path.join("output", "dynamicalG_kpm.dat"))
+            self.assertLess(np.abs(g - dense_g(H, b, z)).max(), 1e-4 * np.abs(g).max())
+            shiftk.init(os.path.join(work, "log"))
+            shiftk.setup("test.def")
+            with self.assertRaises(RuntimeError) as cm:
+                shiftk.kpm(shiftk.get_z())
+            self.assertNotIsInstance(cm.exception, shiftk.ShiftKError)
+            with warnings.catch_warnings(record=True) as w:
+                warnings.simplefilter("always")
+                shiftk.kpm(shiftk.get_z(), emin=ev[0] - 0.1, emax=ev[-1] + 0.1)
+            self.assertTrue(any(issubclass(x.category, RuntimeWarning) for x in w))
+            shiftk.finalize()
+
+    def test_too_narrow_bounds_are_an_error(self):
+        with workdir("chain_complex") as work:
+            H = shiftk_tool.read_hamiltonian(FILES[0])
+            b = shiftk_tool.read_vector(FILES[1])
+            ev, vec = np.linalg.eigh(H)
+            width = ev[-1] - ev[0]
+            self.namelist()
+            # slightly too narrow on either side: beyond the margin of 1 %
+            for lo, hi in ((ev[0] + 0.02 * width, ev[-1] + 0.1),
+                           (ev[0] - 0.1, ev[-1] - 0.02 * width)):
+                shutil.rmtree("output", ignore_errors=True)
+                rc, out = run_rc("py", work, "test.def", "--method", "kpm",
+                                 "--emin", "%.17g" % lo, "--emax", "%.17g" % hi)
+                self.assertEqual(rc, 1, out[-2000:])
+                self.assertIn("not inside the interval", out)
+                self.assertFalse(os.path.exists(os.path.join("output", "dynamicalG_kpm.dat")))
+            # an eigenvalue outside without weight in the vector is not seen by
+            # the Chebyshev vectors (komega.kpm_moments), but by this check
+            shiftk.init(os.path.join(work, "log"))
+            shiftk.set_ham_file(FILES[0])
+            shiftk.set_cg(200, 10)
+            b0 = b - vec[:, -1] * (vec[:, -1].conj() @ b)
+            shiftk.set_rhs(b0)
+            z = np.linspace(-3.0, 3.0, 7) + 0.2j
+            lo, hi = ev[0] - 0.1, ev[-1] - 0.02 * width
+            if ev[-2] < hi:
+                shiftk.kpm(z, emin=lo, emax=hi, check=False)      # nothing is noticed
+            self.assertRaises(ValueError, shiftk.kpm, z, emin=lo, emax=hi)
+            # with weight, komega.kpm_moments stops too
+            shiftk.set_rhs(b)
+            self.assertRaises(ValueError, shiftk.kpm, z, nmom=2000, emin=lo, emax=hi,
+                              check=False)
+            # bounds which enclose the spectrum
+            res = shiftk.kpm(z, nmom=600, emin=ev[0] - 0.1, emax=ev[-1] + 0.1)
+            self.assertLess(np.abs(res.g - dense_g(H, b, z)).max(), 1e-6)
+            self.assertRaises(ValueError, shiftk.kpm, z, emin=1.0, emax=1.0)
+            self.assertRaises(ValueError, shiftk.kpm, z, emin=float("nan"), emax=1.0)
+            shiftk.finalize()
+
+    def test_errors_of_komega_end_the_command(self):
+        """main() turns what komega.py raises into a message and the status 1."""
+        with workdir("chain_complex") as tmp:
+            for exc in (RuntimeError("komega_ss_eig: LAPACK failed"),
+                        FloatingPointError("not finite"), ValueError("invalid")):
+                def boom(*args, **kwargs):
+                    raise exc
+                old, err = komega.ss_eig, io.StringIO()
+                komega.ss_eig = boom
+                try:
+                    with contextlib.redirect_stderr(err), \
+                            contextlib.redirect_stdout(io.StringIO()):
+                        rc = shiftk.main(["namelist.def", "--method", "ss"])
+                finally:
+                    komega.ss_eig = old
+                self.assertEqual(rc, 1)
+                self.assertEqual(err.getvalue().strip(), "shiftk.py: %s" % exc)
+                self.assertFalse(os.path.exists(os.path.join("output", "ss_eig.dat")))
+                shiftk.init(os.path.join(tmp, "log"))      # the library was released
+                shiftk.finalize()
+
+    def test_lapack_of_the_environment_is_loaded(self):
+        """KOMEGA_LAPACK is loaded before libshiftk (a wrong path is an error)."""
+        with workdir("chain_complex") as work:
+            cmd = [sys.executable, os.path.join(HERE, "shiftk.py"), "namelist.def"]
+            env = dict(os.environ, KOMEGA_LAPACK=os.path.join(work, "no_such_lapack.so"))
+            r = subprocess.run(cmd, cwd=work, text=True, env=env,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            self.assertEqual(r.returncode, 1, r.stdout[-2000:])
+            self.assertIn("no_such_lapack.so", r.stdout)
+            lapack = os.environ.get("KOMEGA_LAPACK") or os.environ.get("KOMEGA_BLAS")
+            if lapack:
+                env = dict(os.environ, KOMEGA_LAPACK=lapack)
+                r = subprocess.run(cmd, cwd=work, text=True, env=env,
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                self.assertEqual(r.returncode, 0, r.stdout[-2000:])
 
 
 if __name__ == "__main__":

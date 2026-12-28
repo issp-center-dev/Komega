@@ -444,7 +444,7 @@ END SUBROUTINE ham_prod_onthefly
 !
 SUBROUTINE onthefly_init()
   !
-  USE shiftk_vals, ONLY : ndim
+  USE shiftk_vals, ONLY : ndim, shiftk_alloc_fail
   USE ham_vals, ONLY : ud, du, para, pair
 #if defined(__MPI)
   USE ham_vals, ONLY : veci_buf
@@ -452,10 +452,17 @@ SUBROUTINE onthefly_init()
   !
   IMPLICIT NONE
   !
-  ALLOCATE(ud(ndim), du(ndim), para(ndim), pair(ndim))
+  INTEGER :: ierr
+  !
+  CALL finalize_ham()
+  ALLOCATE(ud(ndim), du(ndim), para(ndim), pair(ndim), STAT = ierr)
 #if defined(__MPI)
-  ALLOCATE(veci_buf(ndim))
+  IF(ierr == 0) ALLOCATE(veci_buf(ndim), STAT = ierr)
 #endif
+  IF(ierr /= 0) THEN
+     CALL finalize_ham()
+     CALL shiftk_alloc_fail("the Hamiltonian of the chain")
+  END IF
   !
 END SUBROUTINE onthefly_init
 !
@@ -463,7 +470,6 @@ END SUBROUTINE onthefly_init
 !
 SUBROUTINE finalize_ham()
   !
-  USE shiftk_vals, ONLY : inham
   USE ham_vals, ONLY : ud, du, para, pair, ham, ham_indx
 #if defined(__MPI)
   USE ham_vals, ONLY : veci_buf
@@ -471,14 +477,17 @@ SUBROUTINE finalize_ham()
   !
   IMPLICIT NONE
   !
-  IF(inham == "") THEN
-     IF(ALLOCATED(ud)) DEALLOCATE(ud, du, para, pair)
+  ! Whatever is allocated (also after a failure in the middle of a setting)
+  !
+  IF(ALLOCATED(ud)) DEALLOCATE(ud)
+  IF(ALLOCATED(du)) DEALLOCATE(du)
+  IF(ALLOCATED(para)) DEALLOCATE(para)
+  IF(ALLOCATED(pair)) DEALLOCATE(pair)
 #if defined(__MPI)
-     IF(ALLOCATED(veci_buf)) DEALLOCATE(veci_buf)
+  IF(ALLOCATED(veci_buf)) DEALLOCATE(veci_buf)
 #endif
-  ELSE
-     IF(ALLOCATED(ham)) DEALLOCATE(ham, ham_indx)
-  END IF
+  IF(ALLOCATED(ham)) DEALLOCATE(ham)
+  IF(ALLOCATED(ham_indx)) DEALLOCATE(ham_indx)
   !
 END SUBROUTINE finalize_ham
 !

@@ -41,33 +41,40 @@ CONTAINS
 !
 SUBROUTINE lobpcg_driver()
   !
-  USE shiftk_vals, ONLY : ndim, rhs, stdout, lrhsgen
+  USE shiftk_vals, ONLY : ios_msg
+  USE shiftk_vals, ONLY : ndim, rhs, stdout, lrhsgen, shiftk_alloc_fail
 #if defined(DEBUG)
   USE shiftk_vals, ONLY : nproc
 #endif  
   !
   IMPLICIT NONE
   !
-  INTEGER :: idim
+  INTEGER :: idim, ierr
+  COMPLEX(8),ALLOCATABLE :: rhs0(:)
 #if defined(DEBUG)
   INTEGER :: fo = 20
 #endif
   COMPLEX(8),allocatable :: x(:,:), hx(:,:) ! x(:,1) = w, x(:,2) = x, x(:,3) = p
   REAL(8),allocatable :: x_r(:), x_i(:)
   !
-  WRITE(stdout,*) 
-  WRITE(stdout,*) "##########  Calculation of the Ground State ##########"
-  WRITE(stdout,*)
+  WRITE(stdout,*,IOSTAT=ios_msg) 
+  WRITE(stdout,*,IOSTAT=ios_msg) "##########  Calculation of the Ground State ##########"
+  WRITE(stdout,*,IOSTAT=ios_msg)
   !
-  ALLOCATE(x(ndim,3), hx(ndim,3), x_r(ndim), x_i(ndim))
+  ! The right hand side vector is replaced only when everything is allocated
+  !
+  ALLOCATE(x(ndim,3), hx(ndim,3), x_r(ndim), x_i(ndim), rhs0(ndim), STAT = ierr)
+  IF(ierr /= 0) THEN
+     CALL shiftk_alloc_fail("the LOBPCG method")
+     RETURN
+  END IF
   CALL lobpcg_minmax(x,hx,x_r,x_i)
   !
-  WRITE(stdout,*) 
-  WRITE(stdout,*) "##########  Generate Right Hand Side Vector ##########"
-  WRITE(stdout,*)
+  WRITE(stdout,*,IOSTAT=ios_msg) 
+  WRITE(stdout,*,IOSTAT=ios_msg) "##########  Generate Right Hand Side Vector ##########"
+  WRITE(stdout,*,IOSTAT=ios_msg)
   !
-  IF(ALLOCATED(rhs)) DEALLOCATE(rhs)
-  ALLOCATE(rhs(ndim))
+  CALL MOVE_ALLOC(rhs0, rhs)
   !
   DO idim = 1, ndim
      IF(MOD(idim, 2) == 1) THEN
@@ -106,23 +113,24 @@ END SUBROUTINE lobpcg_driver
 !
 SUBROUTINE lobpcg_minmax(x,hx,x_r,x_i)
   !
-  USE shiftk_vals, ONLY : ndim, e_min, e_max, stdout
+  USE shiftk_vals, ONLY : ios_msg
+  USE shiftk_vals, ONLY : ndim, e_min, e_max, e_res, stdout
   !
   IMPLICIT NONE
   !
   COMPLEX(8),INTENT(OUT) :: x(ndim,3), hx(ndim,3) !< Work: x(:,1) = w, x(:,2) = x, x(:,3) = p
   REAL(8),INTENT(OUT) :: x_r(ndim), x_i(ndim) !< Work: random numbers
   !
-  WRITE(stdout,*)
-  WRITE(stdout,*) "  Compute Maximum energy"
-  WRITE(stdout,*)
-  CALL lobpcg(-1,x,hx,x_r,x_i,e_max)
-  WRITE(stdout,*) "    E_max = ", e_max
-  WRITE(stdout,*)
-  WRITE(stdout,*) "  Compute Minimum energy"
-  WRITE(stdout,*)
-  CALL lobpcg(1,x,hx,x_r,x_i,e_min)
-  WRITE(stdout,*) "    E_min = ", e_min
+  WRITE(stdout,*,IOSTAT=ios_msg)
+  WRITE(stdout,*,IOSTAT=ios_msg) "  Compute Maximum energy"
+  WRITE(stdout,*,IOSTAT=ios_msg)
+  CALL lobpcg(-1,x,hx,x_r,x_i,e_max,e_res(2))
+  WRITE(stdout,*,IOSTAT=ios_msg) "    E_max = ", e_max
+  WRITE(stdout,*,IOSTAT=ios_msg)
+  WRITE(stdout,*,IOSTAT=ios_msg) "  Compute Minimum energy"
+  WRITE(stdout,*,IOSTAT=ios_msg)
+  CALL lobpcg(1,x,hx,x_r,x_i,e_min,e_res(1))
+  WRITE(stdout,*,IOSTAT=ios_msg) "    E_min = ", e_min
   !
 END SUBROUTINE lobpcg_minmax
 !
@@ -131,18 +139,24 @@ END SUBROUTINE lobpcg_minmax
 !
 SUBROUTINE lobpcg_range()
   !
-  USE shiftk_vals, ONLY : ndim, stdout
+  USE shiftk_vals, ONLY : ios_msg
+  USE shiftk_vals, ONLY : ndim, stdout, shiftk_alloc_fail
   !
   IMPLICIT NONE
   !
+  INTEGER :: ierr
   COMPLEX(8),allocatable :: x(:,:), hx(:,:)
   REAL(8),allocatable :: x_r(:), x_i(:)
   !
-  WRITE(stdout,*) 
-  WRITE(stdout,*) "##########  Calculation of the Ground State ##########"
-  WRITE(stdout,*)
+  WRITE(stdout,*,IOSTAT=ios_msg) 
+  WRITE(stdout,*,IOSTAT=ios_msg) "##########  Calculation of the Ground State ##########"
+  WRITE(stdout,*,IOSTAT=ios_msg)
   !
-  ALLOCATE(x(ndim,3), hx(ndim,3), x_r(ndim), x_i(ndim))
+  ALLOCATE(x(ndim,3), hx(ndim,3), x_r(ndim), x_i(ndim), STAT = ierr)
+  IF(ierr /= 0) THEN
+     CALL shiftk_alloc_fail("the LOBPCG method")
+     RETURN
+  END IF
   CALL lobpcg_minmax(x,hx,x_r,x_i)
   DEALLOCATE(x, hx, x_r, x_i)
   !
@@ -150,8 +164,9 @@ END SUBROUTINE lobpcg_range
 !
 ! Core routine for the LOBPCG method
 !
-SUBROUTINE lobpcg(itarget,x,hx,x_r,x_i,eig)
+SUBROUTINE lobpcg(itarget,x,hx,x_r,x_i,eig,res)
   !
+  USE shiftk_vals, ONLY : ios_msg
   USE shiftk_vals, ONLY : ndim, maxloops, threshold, stdout
   USE ham_prod_mod, ONLY : ham_prod
   !  
@@ -161,7 +176,9 @@ SUBROUTINE lobpcg(itarget,x,hx,x_r,x_i,eig)
   COMPLEX(8),INTENT(OUT) :: x(ndim,3), hx(ndim,3) ! x(:,1) = w, x(:,2) = x, x(:,3) = p
   REAL(8),INTENT(OUT) :: x_r(ndim), x_i(ndim)
   REAL(8),INTENT(OUT) :: eig
+  REAL(8),INTENT(OUT) :: res !< [out] Norm of the residual vector H x - eig x of the result
   !
+  LOGICAL :: lconv
   INTEGER :: lwork = 5, info, iter, ii, jj, jtarget
   REAL(8) :: dnorm, rwork(7), eig3(3)
   COMPLEX(8) :: hsub(3,3), ovrp(3,3), work(5)
@@ -178,15 +195,22 @@ SUBROUTINE lobpcg(itarget,x,hx,x_r,x_i,eig)
   hx(1:ndim,3) = CMPLX(0d0, 0d0, KIND(0d0))
   eig = DBLE(zdotcMPI(ndim, x(1:ndim,2), hx(1:ndim,2)))
   !
-  WRITE(stdout,'(a)') "    Iter      Residual      Energy" 
+  WRITE(stdout,'(a)',IOSTAT=ios_msg) "    Iter      Residual      Energy" 
+  !
+  lconv = .FALSE.
+  res = HUGE(0d0)
   !
   DO iter = 1, maxloops
      !
      x(1:ndim, 1) = hx(1:ndim, 2) - eig * x(1:ndim, 2)
      !
      dnorm = SQRT(DBLE(zdotcMPI(ndim, x(1:ndim, 1), x(1:ndim, 1))))
-     WRITE(stdout,'(i8,2e15.5)') iter, dnorm, eig
-     IF(dnorm < threshold) exit
+     WRITE(stdout,'(i8,2e15.5)',IOSTAT=ios_msg) iter, dnorm, eig
+     res = dnorm
+     IF(dnorm < threshold) THEN
+        lconv = .TRUE.
+        exit
+     END IF
      !
      IF(iter /= 1) THEN
         x(1:ndim, 1) = x(1:ndim, 1) / dnorm
@@ -237,6 +261,17 @@ SUBROUTINE lobpcg(itarget,x,hx,x_r,x_i,eig)
      END DO
      !
   END DO
+  !
+  ! The iteration ended at maxloops: the residual of the last vector.
+  ! The eigenvalue is then only an estimate (inside the spectrum), and the
+  ! vector is not an eigenvector.
+  !
+  IF(.NOT. lconv) THEN
+     x(1:ndim, 1) = hx(1:ndim, 2) - eig * x(1:ndim, 2)
+     res = SQRT(DBLE(zdotcMPI(ndim, x(1:ndim, 1), x(1:ndim, 1))))
+     IF(.NOT. res < threshold) WRITE(stdout,'(a,e15.5)',IOSTAT=ios_msg) &
+     &  "  WARNING ! LOBPCG did not converge within maxloops. Residual : ", res
+  END IF
   !
 END SUBROUTINE lobpcg
 !

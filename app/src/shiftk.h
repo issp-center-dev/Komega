@@ -53,7 +53,8 @@ extern "C" {
 #define SHIFTK_ERR_ARG       5 /* invalid argument or parameter */
 #define SHIFTK_ERR_STATE     6 /* wrong order of the calls */
 #define SHIFTK_ERR_NPROC     7 /* not available with this number of processes */
-#define SHIFTK_ERR_OUTPUT    8 /* output file can not be opened */
+#define SHIFTK_ERR_OUTPUT    8 /* output file can not be opened or written */
+#define SHIFTK_ERR_MEMORY    9 /* memory can not be allocated */
 
 /* mode of shiftk_green (calctype of the namelist DYN) */
 #define SHIFTK_NORMAL  0 /* from scratch */
@@ -82,7 +83,8 @@ int shiftk_set_ham_file(const char *filename);
 int shiftk_set_ham_chain(const int *nsite, const double *Jx, const double *Jy,
                          const double *Jz, const double *Dz);
 /* Parameters of the namelist CG. maxloops <= 0: the dimension.
- * The threshold is 10^(-convfactor). Default: (dimension, 8). */
+ * The threshold is 10^(-convfactor), 0 <= convfactor <= 300.
+ * Default: (dimension, 8). */
 int shiftk_set_cg(const int *maxloops, const int *convfactor);
 
 /* Set the right hand side vector: from a file in the format of ShiftK.out, */
@@ -107,17 +109,24 @@ int shiftk_green(const int *nz, const double _Complex *z, const int *mode,
 
 /* out = H * in */
 int shiftk_ham_prod(const double _Complex *in, double _Complex *out);
-/* Smallest and largest eigenvalue (LOBPCG; computed once). */
-int shiftk_energy_range(double *e_min, double *e_max);
+/* Estimates of the smallest and the largest eigenvalue (LOBPCG; computed
+ * once). They are Rayleigh quotients: e_min is not below and e_max is not
+ * above the true values. res: the larger residual norm |H x - e x| of the
+ * two normalized vectors; converged: 1 if it is below the threshold of
+ * shiftk_set_cg, 0 if the iteration ended at maxloops. Values which are not
+ * converged must not be used as the bounds of the spectrum. */
+int shiftk_energy_range(double *e_min, double *e_max, double *res, int *converged);
 
 /* ndim: dimension; lbicg: 1 BiCG, 0 COCG; nomega: number of frequencies of
- * the input file (0 without shiftk_setup or after shiftk_solve);
+ * the input file (0 without shiftk_setup or after shiftk_solve; shiftk_green
+ * with its own frequencies does not change it);
  * maxloops, threshold: 0 if not set yet. */
 int shiftk_get_info(int *ndim, int *lbicg, int *nomega, int *maxloops,
                     double *threshold);
 /* Copy of the right hand side vector -> vec[ndim]. */
 int shiftk_get_rhs(double _Complex *vec);
-/* Frequencies of the input file -> z[nomega] (before shiftk_solve). */
+/* Frequencies of the input file -> z[nomega] (after shiftk_setup, before
+ * shiftk_solve; shiftk_green does not change them). */
 int shiftk_get_z(double _Complex *z);
 
 #ifdef __cplusplus

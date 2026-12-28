@@ -20,7 +20,8 @@ its C interface (``app/src/shiftk.h``) and is both
 * a module::
 
       import numpy as np
-      import shiftk
+      import shiftk       # in python/ of the source tree, or with the installed
+                          # <prefix>/share/komega/python in PYTHONPATH
 
       with shiftk.session(logfile="shiftk.log"):
           shiftk.set_ham_chain(nsite=8, Jx=1.0, Jy=1.0, Jz=1.0, Dz=0.0)
@@ -56,6 +57,7 @@ import ctypes.util
 import glob
 import os
 import sys
+import warnings
 from collections import namedtuple
 
 import numpy as np
@@ -66,7 +68,8 @@ __all__ = ["load", "ShiftKError", "ERROR_MESSAGE", "MODES", "run", "init",
            "finalize", "session", "setup", "solve", "set_ham_file",
            "set_ham_chain", "set_cg", "set_rhs_file", "set_rhs_ground",
            "set_rhs", "green", "ham_prod", "energy_range", "info", "get_rhs",
-           "get_z", "GreenResult", "Info", "kpm", "ss", "KPMResult", "main"]
+           "get_z", "GreenResult", "Info", "kpm", "ss", "KPMResult", "EnergyRange",
+           "main"]
 
 #: error codes of the library (shiftk.h)
 ERROR_MESSAGE = {
@@ -77,7 +80,8 @@ ERROR_MESSAGE = {
     5: "invalid argument or parameter",
     6: "wrong order of the calls",
     7: "not available with this number of processes",
-    8: "an output file can not be opened",
+    8: "an output file can not be opened or written",
+    9: "the memory can not be allocated",
 }
 
 #: ``mode`` of `green` (calctype of the namelist DYN)
@@ -86,6 +90,7 @@ MODES = {"normal": 0, "restart": 1, "recalc": 2}
 GreenResult = namedtuple("GreenResult", "g status iterations converged")
 Info = namedtuple("Info", "ndim bicg nomega maxloops threshold")
 KPMResult = namedtuple("KPMResult", "z g mu emin emax")
+EnergyRange = namedtuple("EnergyRange", "emin emax residual converged")
 
 _MAXPATH = 255
 _lib = None
@@ -133,7 +138,19 @@ def load(path=None):
     if komega._lib is None:
         kpath = os.environ.get("KOMEGA_LIB") or _komega_for(path)
         komega.load(kpath)
-    lib = ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
+    # libshiftk needs LAPACK (LOBPCG): as komega.load_ss does, load the one
+    # of KOMEGA_LAPACK first, or look it up if libshiftk does not load
+    lapack = os.environ.get("KOMEGA_LAPACK")
+    if lapack:
+        ctypes.CDLL(lapack, mode=ctypes.RTLD_GLOBAL)
+    try:
+        lib = ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
+    except OSError:
+        found = None if lapack else ctypes.util.find_library("lapack")
+        if not found:
+            raise
+        ctypes.CDLL(found, mode=ctypes.RTLD_GLOBAL)
+        lib = ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
     for name in ("shiftk_run", "shiftk_init", "shiftk_finalize", "shiftk_setup",
                  "shiftk_solve", "shiftk_set_ham_file", "shiftk_set_ham_chain",
                  "shiftk_set_cg", "shiftk_set_rhs_file", "shiftk_set_rhs_ground",
@@ -249,7 +266,7 @@ def set_rhs_file(filename):
 
 def set_rhs_ground():
     """Right-hand side vector as ShiftK.out makes it without ``InVec``:
-    the ground state (LOBPCG) with the staggered S_z applied."""
+    the ground state (LOBPCG) with S_z of the first site applied."""
     _call("shiftk_set_rhs_ground")
 
 
@@ -305,11 +322,20 @@ def ham_prod(vec):
 
 
 def energy_range():
-    """(E_min, E_max): the extreme eigenvalues of H by LOBPCG (computed once
-    in a calculation; Ritz values, i.e. slightly inside the true range)."""
-    emin, emax = ctypes.c_double(0.0), ctypes.c_double(0.0)
-    _call("shiftk_energy_range", ctypes.byref(emin), ctypes.byref(emax))
-    return emin.value, emax.value
+    """`EnergyRange` (emin, emax, residual, converged): estimates of the
+    extreme eigenvalues of H by LOBPCG (computed once in a calculation).
+
+    They are Rayleigh quotients, i.e. inside the true range. ``residual`` is
+    the larger norm ``|H x - e x|`` of the two vectors and ``converged``
+    tells whether it is below the threshold of `set_cg`: the LOBPCG
+    iteration is limited by ``maxloops`` too, and values that are not
+    converged must not be used as the bounds of the spectrum.
+    """
+    emin, emax, res = (ctypes.c_double(0.0) for _ in range(3))
+    conv = ctypes.c_int(0)
+    _call("shiftk_energy_range", ctypes.byref(emin), ctypes.byref(emax),
+          ctypes.byref(res), ctypes.byref(conv))
+    return EnergyRange(emin.value, emax.value, res.value, bool(conv.value))
 
 
 def info():
@@ -330,32 +356,81 @@ def get_rhs():
 
 
 def get_z():
-    """Frequencies of the input file (after `setup`, before `solve`)."""
+    """Frequencies of the input file (after `setup`, before `solve`;
+    `green`, `kpm` and `ss` do not change them)."""
     z = np.zeros(max(info().nomega, 1), dtype=np.complex128)
     _call("shiftk_get_z", _p(z))
     return z
 
 
 # ------------------------------------------- methods ShiftK.out does not have
-def kpm(z, nmom=200, kernel="none", kparam=4.0, margin=0.01, emin=None, emax=None):
+def kpm(z, nmom=200, kernel="none", kparam=4.0, margin=0.01, emin=None,
+        emax=None, check=True):
     """Green's function at ``z`` with the kernel polynomial method.
 
     The Chebyshev moments ``<rhs|T_n(H~)|rhs>`` are computed by
     `komega.kpm_moments` with the Hamiltonian of the library (which must be
     Hermitian) and summed by `komega.kpm_green`; see there for ``nmom``,
-    ``kernel``, ``kparam`` and ``margin``. ``emin`` / ``emax`` must enclose
-    the spectrum; by default they are the values of `energy_range`.
+    ``kernel``, ``kparam`` and ``margin``.
+
+    ``emin`` / ``emax`` must enclose the spectrum: the method works on the
+    interval ``[c - a, c + a]`` with ``c = (emax + emin) / 2`` and
+    ``a = (emax - emin) (1 + margin) / 2``, and an eigenvalue outside of it
+    spoils the result. They are checked with `energy_range` (LOBPCG):
+
+    * A bound that is not given is the LOBPCG estimate moved outwards by its
+      residual norm. This needs converged estimates: otherwise (``maxloops``
+      also limits LOBPCG) a `RuntimeError` tells to give ``emin`` and
+      ``emax`` or to raise ``maxloops``.
+    * Given bounds are compared with the estimates, which are inside the
+      spectrum whether converged or not: an estimate outside the interval
+      proves that an eigenvalue is outside, and is a `ValueError`. If the
+      estimates are not converged the opposite can not be told, and a
+      `RuntimeWarning` says so. ``check=False`` skips this (and the LOBPCG
+      run) when both bounds are given.
+
+    `komega.kpm_moments` raises `ValueError` when the Chebyshev vectors
+    grow (an eigenvalue outside with a visible weight in the vector), and a
+    result that is not finite is a `FloatingPointError`: nothing is
+    returned in these cases.
 
     Returns `KPMResult` (z, g, mu, emin, emax).
     """
-    if emin is None or emax is None:
-        lo, hi = energy_range()
-        emin = lo if emin is None else emin
-        emax = hi if emax is None else emax
+    given = emin is not None and emax is not None
+    if check or not given:
+        er = energy_range()
+        if not given:
+            if not er.converged:
+                raise RuntimeError(
+                    "kpm: the bounds of the spectrum by LOBPCG are not "
+                    "converged (residual %.3e; maxloops also limits LOBPCG): "
+                    "give emin and emax (--emin, --emax), or raise maxloops"
+                    % er.residual)
+            emin = er.emin - er.residual if emin is None else emin
+            emax = er.emax + er.residual if emax is None else emax
+        emin, emax, margin = float(emin), float(emax), float(margin)
+        if not (np.isfinite([emin, emax, margin]).all() and emin < emax
+                and margin >= 0.0):
+            raise ValueError("kpm: emin < emax and margin >= 0 are required")
+        cen, half = 0.5 * (emax + emin), 0.5 * (emax - emin) * (1.0 + margin)
+        tol = 1e-12 * max(abs(emin), abs(emax), 2.0 * half)
+        if er.emin < cen - half - tol or er.emax > cen + half + tol:
+            raise ValueError(
+                "kpm: the spectrum is not inside the interval [%.9g, %.9g] "
+                "of emin = %.9g, emax = %.9g, margin = %g: LOBPCG finds "
+                "eigenvalues down to %.9g and up to %.9g"
+                % (cen - half, cen + half, emin, emax, margin, er.emin, er.emax))
+        if not er.converged:
+            warnings.warn(
+                "kpm: the LOBPCG estimates of the extreme eigenvalues are not "
+                "converged (residual %.3e): the given emin and emax could "
+                "not be verified" % er.residual, RuntimeWarning, stacklevel=2)
     z = np.asarray(z, dtype=np.complex128)
     mu = komega.kpm_moments(ham_prod, get_rhs(), nmom, emin, emax, margin=margin)
     g = komega.kpm_green(mu, emin, emax, z.reshape(-1), kernel=kernel,
                          kparam=kparam, margin=margin)
+    if not (np.isfinite(mu).all() and np.isfinite(g).all()):
+        raise FloatingPointError("kpm: the result is not finite")
     return KPMResult(z, g.reshape(z.shape), mu, emin, emax)
 
 
@@ -450,15 +525,17 @@ def main(argv=None):
                     "output files of ShiftK.out (default); kpm: Green's "
                     "function by the kernel polynomial method; ss: eigenvalues "
                     "in a circle by the Sakurai-Sugiura method")
-    g = ap.add_argument_group("kpm")
+    g = ap.add_argument_group("kpm and ss")
     g.add_argument("--nmom", type=int, default=None,
                    help="number of Chebyshev moments (kpm, default 200) or of "
                    "moments of the contour integral (ss, default 8)")
+    g = ap.add_argument_group("kpm")
     g.add_argument("--kernel", choices=sorted(komega.KPM_KERNELS), default="none")
     g.add_argument("--kparam", type=float, default=4.0, help="parameter of the Lorentz kernel")
     g.add_argument("--margin", type=float, default=0.01)
     g.add_argument("--emin", type=float, default=None,
-                   help="lower bound of the spectrum (default: LOBPCG)")
+                   help="lower bound of the spectrum (default: LOBPCG, which "
+                   "must converge within maxloops)")
     g.add_argument("--emax", type=float, default=None,
                    help="upper bound of the spectrum (default: LOBPCG)")
     g = ap.add_argument_group("ss")
@@ -481,7 +558,8 @@ def main(argv=None):
         run(args.namelist)
         print("\n #####  Done  #####\n")
         return 0
-    except (ShiftKError, ValueError, OSError) as e:
+    except (RuntimeError, ValueError, OSError, ArithmeticError) as e:
+        # ShiftKError and what komega.py raises (ValueError, RuntimeError)
         sys.stdout.flush()
         print("shiftk.py: %s" % e, file=sys.stderr)
         return 1

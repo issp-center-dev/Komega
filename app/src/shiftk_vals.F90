@@ -36,9 +36,14 @@ MODULE shiftk_vals
   & maxloops, & ! Max. number of iteraction
   & iter_old   ! Number of iteraction of previous run
   !
+  INTEGER,SAVE :: &
+  & ios_msg = 0 !< IOSTAT of the messages: a message which can not be
+  !               written (full disk) must not stop the calling program
+  !
   REAL(8),SAVE :: &
   & e_min,  & ! Minimum energy
   & e_max,  & ! Maximum energy
+  & e_res(2) = 0d0, & !< Residual norms of the LOBPCG vectors of e_min and e_max
   & threshold ! Convergence Threshold
   !
   COMPLEX(8),SAVE :: &
@@ -107,6 +112,19 @@ FUNCTION shiftk_errunit() RESULT(iunit)
   !
 END FUNCTION shiftk_errunit
 !
+!> An allocation failed: message and the error code 9.
+!
+SUBROUTINE shiftk_alloc_fail(what)
+  !
+  IMPLICIT NONE
+  !
+  CHARACTER(*),INTENT(IN) :: what !< [in] What could not be allocated
+  !
+  WRITE(shiftk_errunit(),*,IOSTAT=ios_msg) "ERROR ! Cannot allocate the memory for ", what
+  CALL shiftk_fail(9)
+  !
+END SUBROUTINE shiftk_alloc_fail
+!
 !> Record an error of the library.
 !! In a run on several processes (MPI is initialized) the job is aborted here,
 !! as the program always did; otherwise the status is kept and the caller returns.
@@ -133,7 +151,8 @@ SUBROUTINE shiftk_fail(code)
      ! The message of the error is in the buffer of the standard output,
      ! which MPI_ABORT does not write.
      !
-     FLUSH(6)
+     FLUSH(6, IOSTAT = ios_msg)
+     FLUSH(shiftk_errunit(), IOSTAT = ios_msg)
      CALL MPI_ABORT(MPI_COMM_WORLD, 1, ierr)
   END IF
 #endif
