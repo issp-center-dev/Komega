@@ -100,6 +100,12 @@ For more details, please see the manual.
    (add `install_dir/lib` to the environment variable `LD_LIBRARY_PATH` beforehand).
  * When the software works well, the files such as `dynamicalG.dat` will be generated.
  * The details of the file format of `namelist.def` is written in the manual.
+ * The computational part of the sample program is the library `libshiftk` (C header `shiftk.h`).
+   `python3 python/shiftk.py namelist.def` (installed: `install_dir/share/komega/python/shiftk.py`)
+   runs the same calculation from Python (serial; Python 3 and NumPy), and its `--method kpm` / `--method ss`
+   options compute with the kernel polynomial and Sakurai-Sugiura methods;
+   `example/c/shiftk_green.c` calls the library from C.
+   See "Library and Python front end" in the manual of the sample program. Use `ShiftK.out` for MPI.
 
 # Usage of libraries
 
