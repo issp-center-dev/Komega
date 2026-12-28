@@ -76,6 +76,7 @@ jobs:
         run: |
           if grep '^SKIP' check.log; then exit 1; fi
           if [ "${{ matrix.fc }}" = "mpif90" ]; then
+            grep "^PASS test_kpm (${{ matrix.nprocs }} processes)" check.log
             grep "^PASS test_wrap_mpi (${{ matrix.nprocs }} processes)" check.log
             grep "^PASS test_expm_mpi (${{ matrix.nprocs }} processes)" check.log
             grep "^PASS test_block_mpi (${{ matrix.nprocs }} processes)" check.log
@@ -116,8 +117,11 @@ jobs:
       - name: Install build dependencies
         run: |
           brew install gcc
+          # NumPy is optional here (see "make check" below): its installation
+          # must not fail the job.
           python3 -m pip install --user --break-system-packages numpy \
-            || python3 -m pip install --user numpy
+            || python3 -m pip install --user numpy \
+            || echo "numpy not installed: the Python tests will be skipped"
 
       - name: Refresh generated build files
         run: |
