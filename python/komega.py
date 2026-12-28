@@ -14,7 +14,9 @@ Typical use::
 Locating the shared libraries
 -----------------------------
 ``KOMEGA_LIB``  : path of libkomega.so / .dylib (default: looked up in
-                  ``<repo>/src/.libs`` and then with the system loader).
+                  ``<repo>/src/.libs``, in ``<prefix>/lib`` or ``lib64`` when
+                  this file is installed in ``<prefix>/share/komega/python``,
+                  and then with the system loader).
 ``KOMEGA_BLAS`` : path of the BLAS shared library.  libkomega does not record
                   its BLAS dependency, so BLAS has to be loaded first with
                   global symbol visibility (default: openblas / blas found by
@@ -81,10 +83,14 @@ _ss = None
 
 def _find_komega():
     here = os.path.dirname(os.path.abspath(__file__))
-    for pat in ("libkomega.so", "libkomega.dylib", "libkomega.so.*"):
-        hits = sorted(glob.glob(os.path.join(here, "..", "src", ".libs", pat)))
-        if hits:
-            return hits[0]
+    # build tree, then the installed tree (this file in PREFIX/share/komega/python)
+    for d in (os.path.join(here, "..", "src", ".libs"),
+              os.path.join(here, "..", "..", "..", "lib"),
+              os.path.join(here, "..", "..", "..", "lib64")):
+        for pat in ("libkomega.so", "libkomega.dylib", "libkomega.so.*"):
+            hits = sorted(glob.glob(os.path.join(d, pat)))
+            if hits:
+                return hits[0]
     return ctypes.util.find_library("komega")
 
 

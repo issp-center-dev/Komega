@@ -37,10 +37,12 @@
 #      direct solution, and the example programs
 #      example/fortran/green_chain.F90, example/c/green_chain.c,
 #      example/c/eigen_ss.c, example/c/dos_kpm.c, example/c/evolve_chain.c and
-#      example/c/eigen_block.c.
+#      example/c/eigen_block.c; example/c/shiftk_green.c calls libshiftk, the
+#      library of the sample program.
 #
-#   4. Optional Python tests of the C interface and of the ShiftK.out sample
-#      program (see the section below; skipped without python3 + numpy).
+#   4. Optional Python tests of the C interface, of the ShiftK.out sample
+#      program and of libshiftk driven from Python (python/test_shiftk.py)
+#      (see the section below; skipped without python3 + numpy).
 #
 # Exit status is non-zero if any check fails, so "make check" fails the build.
 #
@@ -594,6 +596,30 @@ else
 fi
 rm -f eigen_block.o eigen_block.x eigen_block_build.log
 
+# The example of libshiftk, the library of the sample program, called from C
+# (example/c/shiftk_green.c with app/src/shiftk.h), compared with a direct
+# solution. It does not call MPI_Init: in an MPI build the library runs
+# serially, as it does when it is loaded from Python.
+if ${CC} ${CFLAGS} -I"${srcdir}/../app/src" -c "${exdir}/shiftk_green.c" \
+     -o shiftk_green.o >shiftk_green_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o shiftk_green.x \
+     shiftk_green.o "${top_builddir}/app/src/libshiftk.la" \
+     "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
+     -lm >>shiftk_green_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./shiftk_green.x 2>&1); then
+    note "PASS example/c/shiftk_green: $(printf '%s\n' "${out}" | grep 'max |G')"
+  else
+    note "FAIL example/c/shiftk_green"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL example/c/shiftk_green: build failed"
+  cat shiftk_green_build.log
+  fail=1
+fi
+rm -f shiftk_green.o shiftk_green.x shiftk_green_build.log shiftk_green.log
+
 # 4. Python tests (optional): the C interface driven through ctypes and compared
 # with dense direct solves (python/test_komega.py), and the ShiftK.out sample
 # program run on the small "chain" samples (python/shiftk_tool.py check).
@@ -652,6 +678,33 @@ else
       fi
     done
   fi
+
+  # libshiftk (the library of ShiftK.out) driven from Python: python/shiftk.py
+  # against ShiftK.out and dense solves, restart / recalc, the KPM and
+  # Sakurai-Sugiura options, and the error codes (python/test_shiftk.py).
+  shiftk_lib=""
+  for cand in "${top_builddir}/app/src/.libs/libshiftk.so" \
+              "${top_builddir}/app/src/.libs/libshiftk.dylib"; do
+    if [ -f "${cand}" ]; then shiftk_lib=${cand}; break; fi
+  done
+  if [ -z "${komega_lib}" ] || [ -z "${shiftk_lib}" ]; then
+    skip_or_fail "test_shiftk.py: shared libshiftk not built"
+  elif [ ! -x "${shiftk}" ]; then
+    skip_or_fail "test_shiftk.py: ${shiftk} not built (run make first)"
+  elif ! KOMEGA_LIB="${komega_lib}" SHIFTK_LIB="${shiftk_lib}" PYTHONPATH="${pydir}" \
+         "${PYTHON}" -c "import shiftk; shiftk.load()" >python_load.log 2>&1; then
+    tail -n 2 python_load.log
+    skip_or_fail "test_shiftk.py: cannot load libshiftk (set KOMEGA_BLAS?)"
+  elif KOMEGA_LIB="${komega_lib}" SHIFTK_LIB="${shiftk_lib}" SHIFTK_EXE="${shiftk}" \
+         SHIFTK_SAMPLE="${sampledir}" "${PYTHON}" "${pydir}/test_shiftk.py" \
+         >python_test.log 2>&1; then
+    note "PASS test_shiftk.py: $(grep '^Ran ' python_test.log)"
+  else
+    note "FAIL test_shiftk.py"
+    tail -n 40 python_test.log
+    fail=1
+  fi
+  rm -f python_load.log python_test.log
 fi
 
 note "==================================="
