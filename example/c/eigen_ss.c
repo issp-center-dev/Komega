@@ -66,6 +66,10 @@ static void chain_project(const double complex *v, double complex *r_l, void *ct
 #define M_PI 3.14159265358979323846
 #endif
 
+/* Like fmax(), but a NaN is kept (fmax() and a comparison with ">" drop it,
+ * and the check of the result would pass). */
+static double max_or_nan(double a, double b) { return (b > a || b != b) ? b : a; }
+
 int main(void) {
   chain_t chain = {1.0, 0};
   double complex rhs[NSITE], z[NQ], g[NQ], eig[NMOM], weight[NMOM];
@@ -122,8 +126,8 @@ int main(void) {
     if (nexact < neig) {
       printf("%14.10f %14.10f %14.6e %14.6e\n", creal(eig[nexact]), e,
              creal(weight[nexact]), w);
-      err_e = fmax(err_e, cabs(eig[nexact] - e));
-      err_w = fmax(err_w, cabs(weight[nexact] - w));
+      err_e = max_or_nan(err_e, cabs(eig[nexact] - e));
+      err_w = max_or_nan(err_w, cabs(weight[nexact] - w));
     }
     nexact++;
   }

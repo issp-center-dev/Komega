@@ -47,6 +47,10 @@ static void ring_matvec(const double complex *v, double complex *out) {
 #define NQ 128             /* quadrature points on the circle */
 #define NMOM 16            /* block moments: room for NRHS * NMOM poles */
 
+/* Like fmax(), but a NaN is kept (fmax() and a comparison with ">" drop it,
+ * and the check of the result would pass). */
+static double max_or_nan(double a, double b) { return (b > a || b != b) ? b : a; }
+
 int main(void) {
   static double complex v2[NSITE * NRHS], v4[NSITE * NRHS], v12[NSITE * NRHS],
       v14[NSITE * NRHS], r_l[NRHS * NRHS], g[NRHS * NRHS * NQ], z[NQ],
@@ -125,9 +129,10 @@ int main(void) {
       for (a = 0; a < NRHS; a++)
         for (b = 0; b < NRHS; b++) {
           double exact = 2.0 / NSITE * cos(2.0 * M_PI * k * (site[a] - site[b]) / NSITE);
-          err_w = fmax(err_w, cabs(w1[a + NRHS * b] + w2[a + NRHS * b] - exact));
+          err_w = max_or_nan(err_w, cabs(w1[a + NRHS * b] + w2[a + NRHS * b] - exact));
         }
-      err_e = fmax(err_e, fmax(cabs(eig[2 * npair] - e), cabs(eig[2 * npair + 1] - e)));
+      err_e = max_or_nan(err_e, cabs(eig[2 * npair] - e));
+      err_e = max_or_nan(err_e, cabs(eig[2 * npair + 1] - e));
       printf("%14.10f %14.10f %14.10f %14.6e %14.6e\n", creal(eig[2 * npair]),
              creal(eig[2 * npair + 1]), e, creal(w1[NRHS] + w2[NRHS]),
              2.0 / NSITE * cos(2.0 * M_PI * k * (site[0] - site[1]) / NSITE));

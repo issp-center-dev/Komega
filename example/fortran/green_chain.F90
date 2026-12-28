@@ -115,8 +115,9 @@ PROGRAM green_chain
   !
   COMPLEX(8) :: z(nz), x(nl,nz), r_l(nl)
   COMPLEX(8) :: v2(nsite), v4(nsite), v12(nsite), v14(nsite)
-  REAL(8) :: res(nz), err
+  REAL(8) :: res(nz), err, diff
   INTEGER :: status(3), iter, iz
+  LOGICAL :: lok
   !
   ! [setup]
   ! Frequencies omega_k + i eta, equally spaced in [-2.5, 2.5]
@@ -168,16 +169,21 @@ PROGRAM green_chain
   !
   WRITE(*,'(a)') "#    omega       Re G          Im G       residual"
   err = 0d0
+  lok = .TRUE.
   DO iz = 1, nz
      WRITE(*,'(f10.4,2e14.6,e10.1)') DBLE(z(iz)), DBLE(x(1,iz)), AIMAG(x(1,iz)), res(iz)
-     err = MAX(err, ABS(x(1,iz) - direct(z(iz))))
+     diff = ABS(x(1,iz) - direct(z(iz)))
+     !
+     ! Every error is tested by itself, with a negated comparison:
+     ! MAX can drop a NaN, and "diff >= 1d-8" is false for a NaN.
+     !
+     IF(.NOT. (diff < 1d-8)) lok = .FALSE.
+     err = MAX(err, diff)
   END DO
   WRITE(*,'(a,e9.2)') "max |G - G_direct| = ", err
   !
-  ! (The negated comparison also catches a NaN)
-  !
-  IF(.NOT. (err < 1d-8)) THEN
-     WRITE(*,'(a)') "FAILED: the result differs from the direct solution"
+  IF(.NOT. lok) THEN
+     WRITE(*,'(a)') "FAILED: an error is not below 1e-8 (or is NaN)"
      STOP 1
   END IF
   WRITE(*,'(a)') "OK"

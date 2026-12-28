@@ -55,6 +55,10 @@ static void chain_matvec(const double complex *v, double complex *out) {
 #define NE 13              /* energies at which rho is printed */
 /* [parameters-end] */
 
+/* Like fmax(), but a NaN is kept (fmax() and a comparison with ">" drop it,
+ * and the check of the result would pass). */
+static double max_or_nan(double a, double b) { return (b > a || b != b) ? b : a; }
+
 int main(void) {
   /* [init] */
   /* All the eigenvalues of H must be in [emin, emax]: here |E| < 2 HOPPING. */
@@ -108,7 +112,7 @@ int main(void) {
         double q = k * M_PI / (NSITE + 1.0), s = sin(q);
         ex += 2.0 * s * s / (NSITE + 1.0) * cos(n * acos((-2.0 * HOPPING * cos(q) - b) / a));
       }
-      if (cabs(mu[n] - ex) > err_mu) err_mu = cabs(mu[n] - ex);
+      err_mu = max_or_nan(err_mu, cabs(mu[n] - ex));
     }
     printf("   max |mu - mu_exact| = %.2e\n", err_mu);
 
@@ -125,7 +129,7 @@ int main(void) {
     for (i = 0; i < NE; i++) {
       double ex = sqrt(4.0 * HOPPING * HOPPING - e[i] * e[i]) / (2.0 * M_PI * HOPPING * HOPPING);
       printf("  %6.2f   %10.6f   %10.6f\n", e[i], creal(dos[i]), ex);
-      if (fabs(creal(dos[i]) - ex) > err_dos) err_dos = fabs(creal(dos[i]) - ex);
+      err_dos = max_or_nan(err_dos, fabs(creal(dos[i]) - ex));
     }
     printf("max |rho - rho_exact| = %.2e\n\n", err_dos);
 
