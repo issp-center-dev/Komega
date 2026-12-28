@@ -4,7 +4,8 @@ Tutorial
 ========
 
 This chapter walks through a complete C program which uses the library
-through ``komega_wrap.h`` (:ref:`cwrapper`), then a second one which finds
+through ``komega_wrap.h`` (:ref:`cwrapper`) and the same calculation in Fortran,
+which calls the routines of the library directly (:ref:`tutorialfortran`), then a second one which finds
 eigenvalues with the Sakurai-Sugiura method (:ref:`tutorialss`),
 a third one which computes a density of states with the kernel polynomial method
 (:ref:`tutorialkpm`), a fourth one for the time evolution (:ref:`tutorialexpm`),
@@ -158,6 +159,105 @@ mean that the iteration cannot be continued with this right-hand side vector.
 ``state`` is updated only for ``KOMEGA_CONVERGED`` and ``KOMEGA_ITERMAX``;
 otherwise it is left as it was.
 At the end, the program releases the restart data with ``komega_bicg_state_free(&state)``.
+
+.. _tutorialfortran:
+
+The same Green's function from Fortran
+--------------------------------------
+
+The example ``example/fortran/green_chain.F90``
+(installed to ``install_dir/share/komega/example/fortran/``)
+computes the Green's function of the previous section by calling the shifted BiCG routines directly.
+There is no convenience layer in Fortran, and none is needed:
+the loop over the iterations is written in the program,
+which computes the two products with the matrix between the calls of the library
+(the reverse communication of :ref:`usage`).
+The other solvers (``komega_cg_r``, ``komega_cg_c``, ``komega_cocg``) are used in the same way;
+they need one product per iteration and no shadow vector.
+
+Building and running
+~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: bash
+
+   $ cp -r install_dir/share/komega/example/fortran work
+   $ cd work
+   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas run
+
+Use the Fortran compiler which was used for the library (``FC=...``, ``FCFLAGS=...``):
+the module file ``komega_bicg.mod`` in ``install_dir/include`` can be read only by that compiler.
+``make check`` in the build directory of the library also builds and runs this example.
+
+The output is
+
+.. code-block:: none
+
+   Converged in 100 iterations
+   #    omega       Re G          Im G       residual
+      -2.5000 -0.656105E+00 -0.723359E-01   0.7E-10
+      ...
+   max |G - G_direct| =  0.50E-14
+   OK
+
+The last digits depend on the compiler and the BLAS library.
+
+Step 1: the matrix
+~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/fortran/green_chain.F90
+   :language: fortran
+   :start-after: [model]
+   :end-before: [model-end]
+
+The library never sees this module. ``matvec`` computes :math:`{\hat H}{\boldsymbol v}`
+or :math:`{\hat H}^\dagger{\boldsymbol v}`; ``direct`` is used only to check the result.
+
+Step 2: initialization
+~~~~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/fortran/green_chain.F90
+   :language: fortran
+   :start-after: [use]
+   :end-before: [use-end]
+
+.. literalinclude:: ../../../example/fortran/green_chain.F90
+   :language: fortran
+   :start-after: [setup]
+   :end-before: [setup-end]
+
+``v2`` holds the right-hand side vector before the first iteration
+and the residual vector afterwards (the library updates it); ``v4`` is the shadow vector,
+which can be any vector not orthogonal to the right-hand side (here the same one).
+``x(nl,nz)`` receives the projected solutions; ``itermax`` is the upper limit of the iterations,
+and with ``itermax > 0`` the library also stores the data for a restart (:ref:`restart`).
+In an MPI program the communicator is given as the last, optional, argument.
+
+Step 3: the loop
+~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/fortran/green_chain.F90
+   :language: fortran
+   :start-after: [loop]
+   :end-before: [loop-end]
+
+Before each call of ``komega_BICG_update`` the program gives the projection ``r_l`` of the
+residual vector (here its component at the site :math:`i_0`)
+and the products ``v12`` :math:`= {\hat H}` ``v2`` and ``v14`` :math:`= {\hat H}^\dagger` ``v4``.
+The iteration ends when ``status(1)`` is negative.
+
+Step 4: the result
+~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/fortran/green_chain.F90
+   :language: fortran
+   :start-after: [result]
+   :end-before: [result-end]
+
+``status(2)`` tells why the iteration ended: ``0`` for convergence, ``1`` when ``itermax`` was reached,
+``2`` to ``4`` for a breakdown and ``5`` when NaN or Inf appeared (:ref:`update`).
+Test it before using ``x``.
+``komega_BICG_finalize`` must be called on every path, also after a failure:
+only one calculation can be active at a time, and the next ``*_init`` needs the arrays released.
 
 .. _tutorialss:
 
