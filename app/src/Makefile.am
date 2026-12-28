@@ -9,6 +9,9 @@ include_HEADERS = shiftk.h
 libshiftk_la_SOURCES = dyn_mod.F90 ham_prod.F90 lobpcg_mod.F90 \
                        shiftk_io.F90 shiftk_vals.F90 shiftk_lib.F90
 libshiftk_la_LIBADD = $(top_builddir)/src/libkomega.la $(LAPACK_LIBS) $(BLAS_LIBS)
+# Shared-library version (libtool -version-info current:revision:age; the
+# rule is written in src/Makefile.am). libshiftk is new in 3.0.0.
+libshiftk_la_LDFLAGS = -version-info 0:0:0
 
 bin_PROGRAMS = ShiftK.out
 

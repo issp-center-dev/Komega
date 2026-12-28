@@ -144,6 +144,9 @@ libshiftk_la_DEPENDENCIES = $(top_builddir)/src/libkomega.la \
 am_libshiftk_la_OBJECTS = dyn_mod.lo ham_prod.lo lobpcg_mod.lo \
 	shiftk_io.lo shiftk_vals.lo shiftk_lib.lo
 libshiftk_la_OBJECTS = $(am_libshiftk_la_OBJECTS)
+libshiftk_la_LINK = $(LIBTOOL) $(AM_V_lt) --tag=FC $(AM_LIBTOOLFLAGS) \
+	$(LIBTOOLFLAGS) --mode=link $(FCLD) $(AM_FCFLAGS) $(FCFLAGS) \
+	$(libshiftk_la_LDFLAGS) $(LDFLAGS) -o $@
 AM_V_lt = $(am__v_lt_@AM_V@)
 am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
 am__v_lt_0 = --silent
@@ -353,6 +356,9 @@ libshiftk_la_SOURCES = dyn_mod.F90 ham_prod.F90 lobpcg_mod.F90 \
                        shiftk_io.F90 shiftk_vals.F90 shiftk_lib.F90
 
 libshiftk_la_LIBADD = $(top_builddir)/src/libkomega.la $(LAPACK_LIBS) $(BLAS_LIBS)
+# Shared-library version (libtool -version-info current:revision:age; the
+# rule is written in src/Makefile.am). libshiftk is new in 3.0.0.
+libshiftk_la_LDFLAGS = -version-info 0:0:0
 ShiftK_out_SOURCES = shiftk.F90
 AM_FCFLAGS = -I$(top_builddir) -I$(top_builddir)/src
 # libkomega and BLAS are named again: not every linker follows the
@@ -479,7 +485,7 @@ clean-libLTLIBRARIES:
 	}
 
 libshiftk.la: $(libshiftk_la_OBJECTS) $(libshiftk_la_DEPENDENCIES) $(EXTRA_libshiftk_la_DEPENDENCIES) 
-	$(AM_V_FCLD)$(FCLINK) -rpath $(libdir) $(libshiftk_la_OBJECTS) $(libshiftk_la_LIBADD) $(LIBS)
+	$(AM_V_FCLD)$(libshiftk_la_LINK) -rpath $(libdir) $(libshiftk_la_OBJECTS) $(libshiftk_la_LIBADD) $(LIBS)
 
 ShiftK.out$(EXEEXT): $(ShiftK_out_OBJECTS) $(ShiftK_out_DEPENDENCIES) $(EXTRA_ShiftK_out_DEPENDENCIES) 
 	@rm -f ShiftK.out$(EXEEXT)
