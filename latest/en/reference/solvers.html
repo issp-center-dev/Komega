@@ -1,0 +1,1170 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Schematic workflow of this library" href="workflow.html"><link rel="prev" title="Library reference" href="index.html">
+        <link rel="prefetch" href="../_static/komega.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/komega.svg"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
+        <title>Shifted solvers (libkomega) - Kω 3.0.0 (development) manual</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/komega.css?v=4b33e36c" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f8f8f8;
+  --color-code-foreground: black;
+  --color-brand-primary: #1b6b1f;
+  --color-brand-content: #17641b;
+  --color-brand-visited: #5b4a8a;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">Kω 3.0.0 (development) manual</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo" src="../_static/komega.svg" alt="Logo"/>
+  </div>
+  
+  <span class="sidebar-brand-text">Kω 3.0.0 (development) manual</span>
+  
+</a><nav class="sidebar-language" aria-label="Language">
+  <a href="../../ja/reference/solvers.html"
+     hreflang="ja" lang="ja">日本語</a>
+</nav>
+<nav class="sidebar-language sidebar-version" aria-label="Version"
+     data-komega-versions data-lang="en" data-page="reference/solvers">
+  <a href="../../../index.html">All versions</a>
+</nav>
+<script defer src="../../../versions.js"></script><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tutorial/index.html">Tutorial</a><input aria-label="Toggle navigation of Tutorial" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_c.html">Green’s function of a chain (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_fortran.html">The same Green’s function from Fortran</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">Density of states by the kernel polynomial method (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/expm.html">Time evolution (C, Krylov-subspace method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/block.html">Degenerate eigenvalues with the block solver (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/python.html">Trying the library from Python</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_python.html">ShiftK from Python (shiftk.py)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_restart.html">ShiftK: example of restart and recalculation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_c.html">ShiftK: calling the library from C</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">Library reference</a><input aria-label="Toggle navigation of Library reference" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Shifted solvers (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="workflow.html">Schematic workflow of this library</a></li>
+<li class="toctree-l2"><a class="reference internal" href="cwrapper.html">Convenience layer for C/C++ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ss.html">Sakurai-Sugiura method (libkomega_ss)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="kpm.html">Kernel polynomial method (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="expm.html">Krylov-subspace time evolution (libkomega_expm)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="block.html">Shifted block BiCG method (libkomega_block)</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../app/index.html">Sample program ShiftK</a><input aria-label="Toggle navigation of Sample program ShiftK" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../app/prerequisite.html">Prerequisite</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/flow.html">Overall procedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/library.html">Library and Python front end</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/format.html">Format of files</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">Release notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../license.html">Re-distribution of this library</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../contact.html">Contact</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">References</a></li>
+</ul>
+
+</div></div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          
+
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="shifted-solvers-libkomega">
+<span id="usage"></span><h1>Shifted solvers (libkomega)<a class="headerlink" href="#shifted-solvers-libkomega" title="Link to this heading">¶</a></h1>
+<p>The calculation is done to utilize functions by the following
+procedures.</p>
+<ul class="simple">
+<li><p>Initialization (<a class="reference internal" href="#init"><span class="std std-ref">*_init</span></a>)</p></li>
+<li><p>Update results iteratively (<a class="reference internal" href="#update"><span class="std std-ref">*_update</span></a>)</p></li>
+<li><p>(Optional) Take the information for the restart (<a class="reference internal" href="#getcoef"><span class="std std-ref">*_getcoef</span></a>, <a class="reference internal" href="#getvec"><span class="std std-ref">*_getvec</span></a>)</p></li>
+<li><p>Finalization (<a class="reference internal" href="#finalize"><span class="std std-ref">*_finalize</span></a>)</p></li>
+</ul>
+<p>The restart calculation can be done by the following procedures.</p>
+<ul class="simple">
+<li><p>Initialization with the information of the previous calculation (<a class="reference internal" href="#restart"><span class="std std-ref">*_restart</span></a>)</p></li>
+<li><p>Update results iteratively (<a class="reference internal" href="#update"><span class="std std-ref">*_update</span></a>)</p></li>
+<li><p>(Optional) Take the information for the further restart (<a class="reference internal" href="#getcoef"><span class="std std-ref">*_getcoef</span></a>, <a class="reference internal" href="#getvec"><span class="std std-ref">*_getvec</span></a>)</p></li>
+<li><p>Finalization (<a class="reference internal" href="#finalize"><span class="std std-ref">*_finalize</span></a>)</p></li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Since <span class="math notranslate nohighlight">\(K\omega\)</span> is <strong>not</strong> thread safe,
+these routine must be called from the outside of the OpenMP-parallel region.
+If you want to call <span class="math notranslate nohighlight">\(K\omega\)</span> routine in the parallel region
+(i.e. plan to solve different equations among threads),
+please use <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> option of <code class="docutils literal notranslate"><span class="pre">configure</span></code>
+(<strong>Experimental</strong>).</p>
+</div>
+<p>For FORTRAN, the modules can be called by</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">USE </span><span class="n">komega_cg_r</span><span class="w"> </span><span class="c">! Conjugate-gradient method for real vectors</span>
+<span class="k">USE </span><span class="n">komega_cg_c</span><span class="w"> </span><span class="c">! Conjugate-gradient method for complex vectors</span>
+<span class="k">USE </span><span class="n">komega_cocg</span><span class="w"> </span><span class="c">! Conjugate-orthogonal conjugate-gradient mehod</span>
+<span class="k">USE </span><span class="n">komega_bicg</span><span class="w"> </span><span class="c">! Biconjugate-gradient method</span>
+</pre></div>
+</div>
+<p>When we call <span class="math notranslate nohighlight">\(K\omega\)</span> from C/C++ codes,
+we should include the header file as</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cp">#include komega.h</span>
+</pre></div>
+</div>
+<p>Scalar arguments should be passed as pointers.
+Also, the communicator argument for the routine should be
+transformed from the C/C++’s one to the fortran’s one as follows.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">comm_f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MPI_Comm_c2f</span><span class="p">(</span><span class="n">comm_c</span><span class="p">);</span>
+</pre></div>
+</div>
+<section id="details-of-each-routines">
+<h2>Details of each routines<a class="headerlink" href="#details-of-each-routines" title="Link to this heading">¶</a></h2>
+<section id="init">
+<span id="id1"></span><h3>*_init<a class="headerlink" href="#init" title="Link to this heading">¶</a></h3>
+<p>Set and initialize internal variables in libraries. These routines
+should be called first before solving the shifted equation.</p>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_cg_r_init</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_cg_c_init</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_cocg_init</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_bicg_init</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_cg_r_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">comm</span><span class="p">);</span>
+<span class="n">komega_cg_c_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">comm</span><span class="p">);</span>
+<span class="n">komega_cocg_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">comm</span><span class="p">);</span>
+<span class="n">komega_bicg_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">comm</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>Parameters</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">ndim</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The dimension of solution vectors for the linearized equation.
+<code class="docutils literal notranslate"><span class="pre">ndim</span></code> for the dimension of variables in other routine is
+equal to this.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nl</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The dimension of projected solution vectors.
+<code class="docutils literal notranslate"><span class="pre">nl</span></code> for the dimension of variables in other routine is
+equal to this.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nz</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The number of shifted points.
+<code class="docutils literal notranslate"><span class="pre">nz</span></code> for the dimension of variables in other routine is
+equal to this.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="o">*</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! (for "CG_R_init", "CG_C_init")</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="o">*</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! (for other cases)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The solution vector. In this procedure, <code class="docutils literal notranslate"><span class="pre">0</span></code> vector is returned.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">z</span><span class="p">(</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! (for "CG_R_init", "CG_C_init")</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">z</span><span class="p">(</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! (for other cases)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>Shifted points.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">itermax</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The maximum iteration number for allocating arrays for the restart calculation.
+When <code class="docutils literal notranslate"><span class="pre">itermax=0</span></code> , these arrays are not allocated,
+and the restart calculation described later becomes unavailable.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">threshold</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The threshold value for the convergence determination.
+When the 2-norm of the residual vector for the seed equation
+becomes smaller than this value, the calculation is finished.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">),</span><span class="k">OPTIONAL</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">comm</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>Optional argument. Communicators for MPI such as <code class="docutils literal notranslate"><span class="pre">MPI_COMM_WORLD</span></code>.
+Only for MPI / Hybrid parallelization.
+For C compiler, just pass <code class="docutils literal notranslate"><span class="pre">NULL</span></code> to omit this argment.</p>
+</div></blockquote>
+</div></blockquote>
+</section>
+<section id="restart">
+<span id="id2"></span><h3>*_restart<a class="headerlink" href="#restart" title="Link to this heading">¶</a></h3>
+<p>For the restart calculation, these routines are used instead of <a class="reference internal" href="#init"><span class="std std-ref">*_init</span></a>.
+Set and initialize internal variables in libraries.
+These routines should be called first before solving the shifted equation.</p>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_cg_r_restart</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="p">&amp;</span><span class="w">                 </span><span class="n">iter_old</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">alpha_save</span><span class="p">,</span><span class="w"> </span><span class="n">beta_save</span><span class="p">,</span><span class="w"> </span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_cg_c_restart</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="p">&amp;</span><span class="w">                 </span><span class="n">iter_old</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">alpha_save</span><span class="p">,</span><span class="w"> </span><span class="n">beta_save</span><span class="p">,</span><span class="w"> </span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_cocg_restart</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="p">&amp;</span><span class="w">                 </span><span class="n">iter_old</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">alpha_save</span><span class="p">,</span><span class="w"> </span><span class="n">beta_save</span><span class="p">,</span><span class="w"> </span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_bicg_restart</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="p">&amp;</span><span class="w">                 </span><span class="n">iter_old</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">,</span><span class="w"> </span><span class="n">alpha_save</span><span class="p">,</span><span class="w"> </span><span class="n">beta_save</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="p">&amp;</span><span class="w">                 </span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_cg_r_restart</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span>
+<span class="o">&amp;</span><span class="w">                 </span><span class="o">&amp;</span><span class="n">iter_old</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">alpha_save</span><span class="p">,</span><span class="w"> </span><span class="n">beta_save</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">comm</span><span class="p">);</span>
+<span class="n">komega_cg_c_restart</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span>
+<span class="o">&amp;</span><span class="w">                 </span><span class="o">&amp;</span><span class="n">iter_old</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">alpha_save</span><span class="p">,</span><span class="w"> </span><span class="n">beta_save</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">comm</span><span class="p">);</span>
+<span class="n">komega_cocg_restart</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span>
+<span class="o">&amp;</span><span class="w">                 </span><span class="o">&amp;</span><span class="n">iter_old</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">alpha_save</span><span class="p">,</span><span class="w"> </span><span class="n">beta_save</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">comm</span><span class="p">);</span>
+<span class="n">komega_bicg_restart</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span>
+<span class="o">&amp;</span><span class="w">                 </span><span class="o">&amp;</span><span class="n">iter_old</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">,</span><span class="w"> </span><span class="n">alpha_save</span><span class="p">,</span><span class="w"> </span><span class="n">beta_save</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span>
+<span class="o">&amp;</span><span class="w">                 </span><span class="o">&amp;</span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">comm</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>Parameters</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">ndim</span>
+<span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nl</span>
+<span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nz</span>
+<span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="o">*</span><span class="n">nz</span><span class="p">)</span>
+<span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">z</span><span class="p">(</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! (for "CG_R_restart", "CG_C_restart")</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">z</span><span class="p">(</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! (Other)</span>
+<span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">itermax</span>
+<span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">threshold</span>
+<span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">),</span><span class="k">OPTIONAL</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">comm</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The definition is same as <a class="reference internal" href="#init"><span class="std std-ref">*_init</span></a>. See the parameters in <a class="reference internal" href="#init"><span class="std std-ref">*_init</span></a>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The error code is returned.</p>
+<p>First component(<code class="docutils literal notranslate"><span class="pre">status(1)</span></code>)</p>
+<blockquote>
+<div><p>If the iteration has to stop
+(the solution is converged, <code class="docutils literal notranslate"><span class="pre">itermax</span></code> is reached, a breakdown occurs, or NaN/Inf appears),
+the current total number of iteration with the minus sign is returned.
+In other cases, this routine returns the current total number of iteration.
+The calculation is continuable only when <code class="docutils literal notranslate"><span class="pre">status(1)</span></code> is the positive value;
+otherwise the result is meaningless even if the calculation is continued.</p>
+</div></blockquote>
+<p>Second component(<code class="docutils literal notranslate"><span class="pre">status(2)</span></code>)</p>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">1</span></code> is returned if <code class="docutils literal notranslate"><span class="pre">itermax</span></code> is set as a finite value and the
+convergence condition is not satisfied at the <code class="docutils literal notranslate"><span class="pre">itermax</span></code>-th iteration.
+<code class="docutils literal notranslate"><span class="pre">3</span></code> is returned if <span class="math notranslate nohighlight">\(\pi_{\rm seed}\)</span> becomes 0.
+<code class="docutils literal notranslate"><span class="pre">5</span></code> is returned if NaN or Inf is found in the saved data or appears while they are replayed.
+In other cases, <code class="docutils literal notranslate"><span class="pre">0</span></code> is returned.
+(<code class="docutils literal notranslate"><span class="pre">2</span></code> and <code class="docutils literal notranslate"><span class="pre">4</span></code> of <a class="reference internal" href="#update"><span class="std std-ref">*_update</span></a> are not returned by this routine,
+which only replays the saved coefficients.)
+If <code class="docutils literal notranslate"><span class="pre">itermax</span></code> is positive and smaller than <code class="docutils literal notranslate"><span class="pre">iter_old</span></code>, the limit of the iterations
+is regarded as <code class="docutils literal notranslate"><span class="pre">iter_old</span></code>; that is, <code class="docutils literal notranslate"><span class="pre">1</span></code> is returned unless the calculation is converged
+(or <code class="docutils literal notranslate"><span class="pre">5</span></code> applies).</p>
+</div></blockquote>
+<p>Third component(<code class="docutils literal notranslate"><span class="pre">status(3)</span></code>)</p>
+<blockquote>
+<div><p>The index of the seed point is returned.</p>
+</div></blockquote>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">iter_old</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The number of iteration for the previous calculation.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="c">! (for "CG_R_restart")</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="c">! (Other)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The residual vector at the last step for the previous calculation.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v12</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="c">! (for "CG_R_restart")</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v12</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="c">! (Other)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The residual vector at the second from the last step for the previous calculation.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">alpha_save</span><span class="p">(</span><span class="n">iter_old</span><span class="p">)</span><span class="w"> </span><span class="c">! (for "CG_R_restart", "CG_C_restart")</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">alpha_save</span><span class="p">(</span><span class="n">iter_old</span><span class="p">)</span><span class="w"> </span><span class="c">! (Other)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The parameters <span class="math notranslate nohighlight">\(\alpha\)</span> obtained by the
+previous calculation at each steps by (Bi)CG methods.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">beta_save</span><span class="p">(</span><span class="n">iter_old</span><span class="p">)</span><span class="w"> </span><span class="c">! (for "CG_R_restart", "CG_C_restart")</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">beta_save</span><span class="p">(</span><span class="n">iter_old</span><span class="p">)</span><span class="w"> </span><span class="c">! (Other)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The parameters <span class="math notranslate nohighlight">\(\beta\)</span> obtained
+by the previous calculation at each steps by (Bi)CG methods.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">z_seed</span><span class="w"> </span><span class="c">! (for "CG_R_restart", "CG_C_restart")</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">z_seed</span><span class="w"> </span><span class="c">! (Other)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The value of the seed shift for the previous calculation.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">iter_old</span><span class="p">)</span><span class="w"> </span><span class="c">! (for "CG_R_restart")</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">iter_old</span><span class="p">)</span><span class="w"> </span><span class="c">! (Other)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The projected residual vector at each iteration for the previous calculation.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v4</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="c">! BiCG only</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The shadow residual vector at the last step for the previous calculation.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v14</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="c">! BiCG only</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The shadow residual vector at the second last step for the previous calculation.</p>
+</div></blockquote>
+<p>For BiCG, save all four residual vectors along with the coefficients.
+In restart, v12 and v14 are the previous residuals returned by getvec,
+not matrix-vector products. The restart routine itself only replays the saved
+iterations, so new shifts can remain unconverged: inspect status and the residual estimates.
+When <code class="docutils literal notranslate"><span class="pre">status(1)</span></code> is positive (this includes <code class="docutils literal notranslate"><span class="pre">itermax=0</span></code>, which as in <a class="reference internal" href="#init"><span class="std std-ref">*_init</span></a>
+means no limit and no storage of restart data), the iteration can be continued with <a class="reference internal" href="#update"><span class="std std-ref">*_update</span></a>.</p>
+</div></blockquote>
+</section>
+<section id="update">
+<span id="id3"></span><h3>*_update<a class="headerlink" href="#update" title="Link to this heading">¶</a></h3>
+<p>It is called alternately with the matrix-vector product
+in the loop and updates the solution.</p>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_cg_r_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_cg_c_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_cocg_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_bicg_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_cg_r_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">);</span>
+<span class="n">komega_cg_c_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">);</span>
+<span class="n">komega_cocg_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">);</span>
+<span class="n">komega_bicg_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>Parameters</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v12</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="c">! (for "CG_R_update")</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v12</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="c">! (Other)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The product of the residual vector (<code class="docutils literal notranslate"><span class="pre">v2</span></code>) and the matrix.
+This routine returns the 2-norm of the updated residual vector
+as a first element of this array.
+This returned value is used, for examples, for printing the convergence profile.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="c">! (for "CG_R_update")</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="c">! (Other)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The residual vector is input and the updated residual vector is output.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v14</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="c">! BiCG only</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>For BiCG, on entry v14 must contain the adjoint product
+<span class="math notranslate nohighlight">\(H^\dagger v_4\)</span> (not the shifted product). It is overwritten.
+For Hermitian H only, this is equal to <span class="math notranslate nohighlight">\(Hv_4\)</span>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v4</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="c">! BiCG only</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The shadow residual vector is input and the updated vector is output.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The error code is returned.</p>
+<p>First component (<code class="docutils literal notranslate"><span class="pre">status(1)</span></code>)</p>
+<blockquote>
+<div><p>If the iteration has to stop
+(the solution is converged, <code class="docutils literal notranslate"><span class="pre">itermax</span></code> is reached, a breakdown occurs, or NaN/Inf appears),
+the current total number of iteration with the minus sign is returned.
+In other cases,
+this routine returns the current total number of iteration.
+The calculation is continuable only when <code class="docutils literal notranslate"><span class="pre">status(1)</span></code> is the positive value;
+otherwise the result is meaningless even if the calculation is continued.</p>
+</div></blockquote>
+<p>Second component (<code class="docutils literal notranslate"><span class="pre">status(2)</span></code>)</p>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">1</span></code> is returned if <code class="docutils literal notranslate"><span class="pre">itermax</span></code> is set as a finite value in the
+<a class="reference internal" href="#init"><span class="std std-ref">*_init</span></a> routine and the convergence condition is not satisfied
+at the <code class="docutils literal notranslate"><span class="pre">itermax</span></code>-th iteration.
+<code class="docutils literal notranslate"><span class="pre">2</span></code> is returned if <span class="math notranslate nohighlight">\(\alpha\)</span> diverges.
+<code class="docutils literal notranslate"><span class="pre">3</span></code> is returned if <span class="math notranslate nohighlight">\(\pi_{\rm seed}\)</span> becomes 0.
+In the case of <code class="docutils literal notranslate"><span class="pre">COCG_update</span></code> or <code class="docutils literal notranslate"><span class="pre">BiCG_update</span></code>,
+<code class="docutils literal notranslate"><span class="pre">4</span></code> is returned if the residual vector and
+the shadow residual vector are orthogonal.
+<code class="docutils literal notranslate"><span class="pre">5</span></code> is returned if NaN or Inf appears (for example in the vectors given by the user).
+When it is detected before the solution is updated,
+<code class="docutils literal notranslate"><span class="pre">x</span></code> keeps the value of the previous iteration.
+In other cases, <code class="docutils literal notranslate"><span class="pre">0</span></code> is returned.</p>
+</div></blockquote>
+<p>Third component (<code class="docutils literal notranslate"><span class="pre">status(3)</span></code>)</p>
+<blockquote>
+<div><p>The index of the seed point is returned.
+When the iteration stops because of a breakdown or NaN/Inf found
+for a particular shift point, the index of that shift point is returned instead.</p>
+</div></blockquote>
+</div></blockquote>
+</div></blockquote>
+</section>
+<section id="getcoef">
+<span id="id4"></span><h3>*_getcoef<a class="headerlink" href="#getcoef" title="Link to this heading">¶</a></h3>
+<p>Get the coefficients used in the restart calculation.
+To call these routines,
+<code class="docutils literal notranslate"><span class="pre">itermax</span></code> in <a class="reference internal" href="#init"><span class="std std-ref">*_init</span></a> routine must not be <code class="docutils literal notranslate"><span class="pre">0</span></code> .</p>
+<p>The total number of iteration (<code class="docutils literal notranslate"><span class="pre">iter_old</span></code>) used in this routine
+is computed by using <code class="docutils literal notranslate"><span class="pre">status</span></code> which is an output of <a class="reference internal" href="#update"><span class="std std-ref">*_update</span></a> as follows:</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="n">iter_old</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">ABS</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+</pre></div>
+</div>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_cg_r_getcoef</span><span class="p">(</span><span class="n">alpha_save</span><span class="p">,</span><span class="w"> </span><span class="n">beta_save</span><span class="p">,</span><span class="w"> </span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_cg_c_getcoef</span><span class="p">(</span><span class="n">alpha_save</span><span class="p">,</span><span class="w"> </span><span class="n">beta_save</span><span class="p">,</span><span class="w"> </span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_cocg_getcoef</span><span class="p">(</span><span class="n">alpha_save</span><span class="p">,</span><span class="w"> </span><span class="n">beta_save</span><span class="p">,</span><span class="w"> </span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_bicg_getcoef</span><span class="p">(</span><span class="n">alpha_save</span><span class="p">,</span><span class="w"> </span><span class="n">beta_save</span><span class="p">,</span><span class="w"> </span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_cg_r_getcoef</span><span class="p">(</span><span class="n">alpha_save</span><span class="p">,</span><span class="w"> </span><span class="n">beta_save</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">);</span>
+<span class="n">komega_cg_c_getcoef</span><span class="p">(</span><span class="n">alpha_save</span><span class="p">,</span><span class="w"> </span><span class="n">beta_save</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">);</span>
+<span class="n">komega_cocg_getcoef</span><span class="p">(</span><span class="n">alpha_save</span><span class="p">,</span><span class="w"> </span><span class="n">beta_save</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">);</span>
+<span class="n">komega_bicg_getcoef</span><span class="p">(</span><span class="n">alpha_save</span><span class="p">,</span><span class="w"> </span><span class="n">beta_save</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>Parameters</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">alpha_save</span><span class="p">(</span><span class="n">iter_old</span><span class="p">)</span><span class="w"> </span><span class="c">! (for "CG_R_restart", "CG_C_restart")</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">alpha_save</span><span class="p">(</span><span class="n">iter_old</span><span class="p">)</span><span class="w"> </span><span class="c">! (Other)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The parameters <span class="math notranslate nohighlight">\(\alpha\)</span> of the (Bi)CG method at each iteration.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">beta_save</span><span class="p">(</span><span class="n">iter_old</span><span class="p">)</span><span class="w"> </span><span class="c">! (for "CG_R_restart", "CG_C_restart")</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">beta_save</span><span class="p">(</span><span class="n">iter_old</span><span class="p">)</span><span class="w"> </span><span class="c">! (Other)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The parameters <span class="math notranslate nohighlight">\(\beta\)</span> of the (Bi)CG method at each iteration.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">z_seed</span><span class="w"> </span><span class="c">! (for "CG_R_restart", "CG_C_restart")</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">z_seed</span><span class="w"> </span><span class="c">! (Other)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>Seed shift.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">iter_old</span><span class="p">)</span><span class="w"> </span><span class="c">! ("CG_R_restart")</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">iter_old</span><span class="p">)</span><span class="w"> </span><span class="c">! (Other)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The projected residual vectors at each iteration.</p>
+</div></blockquote>
+</div></blockquote>
+</section>
+<section id="getvec">
+<span id="id5"></span><h3>*_getvec<a class="headerlink" href="#getvec" title="Link to this heading">¶</a></h3>
+<p>Get the residual vectors to use the restart calculation.
+To call these routines,
+<code class="docutils literal notranslate"><span class="pre">itermax</span></code> in the <a class="reference internal" href="#init"><span class="std std-ref">*_init</span></a> routine must not be <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_cg_r_getvec</span><span class="p">(</span><span class="n">r_old</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_cg_c_getvec</span><span class="p">(</span><span class="n">r_old</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_cocg_getvec</span><span class="p">(</span><span class="n">r_old</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_bicg_getvec</span><span class="p">(</span><span class="n">r_old</span><span class="p">,</span><span class="w"> </span><span class="n">r_tilde_old</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_cg_r_getvec</span><span class="p">(</span><span class="n">r_old</span><span class="p">);</span>
+<span class="n">komega_cg_c_getvec</span><span class="p">(</span><span class="n">r_old</span><span class="p">);</span>
+<span class="n">komega_cocg_getvec</span><span class="p">(</span><span class="n">r_old</span><span class="p">);</span>
+<span class="n">komega_bicg_getvec</span><span class="p">(</span><span class="n">r_old</span><span class="p">,</span><span class="w"> </span><span class="n">r_tilde_old</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>Parameters</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">r_old</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="c">! (for "CG_R_getvec")</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">r_old</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="c">! (Other)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The residual vector at the second last step in the previous calculation.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">r_tilde_old</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The shadow residual vector at the second last step in the previous calculation.</p>
+</div></blockquote>
+</div></blockquote>
+</section>
+<section id="getresidual">
+<h3>*_getresidual<a class="headerlink" href="#getresidual" title="Link to this heading">¶</a></h3>
+<p>Get the values of 2-norm of the residual vector at each shift points.
+These routines can be called from anywhere between <a class="reference internal" href="#init"><span class="std std-ref">*_init</span></a>
+and <a class="reference internal" href="#finalize"><span class="std std-ref">*_finalize</span></a> .
+These routines do not affect the calculation results.</p>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_cg_r_getresidual</span><span class="p">(</span><span class="n">res</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_cg_c_getresidual</span><span class="p">(</span><span class="n">res</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_cocg_getresidual</span><span class="p">(</span><span class="n">res</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_bicg_getresidual</span><span class="p">(</span><span class="n">res</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_cg_r_getresidual</span><span class="p">(</span><span class="n">res</span><span class="p">);</span>
+<span class="n">komega_cg_c_getresidual</span><span class="p">(</span><span class="n">res</span><span class="p">);</span>
+<span class="n">komega_cocg_getresidual</span><span class="p">(</span><span class="n">res</span><span class="p">);</span>
+<span class="n">komega_bicg_getresidual</span><span class="p">(</span><span class="n">res</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>Parameters</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">res</span><span class="p">(</span><span class="n">nz</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The values of 2-norm of the residual vector at each shift points are
+returned.
+The solution at a shift point which has converged is not updated any
+more, and the value at the iteration where it converged is returned
+(0 if it had converged long before the end of the replayed iterations
+of a restart).</p>
+</div></blockquote>
+</div></blockquote>
+</section>
+<section id="komega-bicg-getdiag">
+<h3>komega_bicg_getdiag<a class="headerlink" href="#komega-bicg-getdiag" title="Link to this heading">¶</a></h3>
+<p>Get the scalars of the most recent call of <code class="docutils literal notranslate"><span class="pre">komega_bicg_update</span></code>
+(shifted BiCG only).
+It is meant for finding out where a breakdown (<code class="docutils literal notranslate"><span class="pre">status(2)</span></code> = 2, 3, 4)
+or NaN/Inf (<code class="docutils literal notranslate"><span class="pre">status(2)</span></code> = 5) appeared.
+No communication is done, so that it can be called on any process
+anywhere between <a class="reference internal" href="#init"><span class="std std-ref">*_init</span></a> and <a class="reference internal" href="#finalize"><span class="std std-ref">*_finalize</span></a>;
+it does not affect the calculation results.</p>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_bicg_getdiag</span><span class="p">(</span><span class="n">stage</span><span class="p">,</span><span class="w"> </span><span class="n">iter</span><span class="p">,</span><span class="w"> </span><span class="n">seed</span><span class="p">,</span><span class="w"> </span><span class="n">values</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_bicg_getdiag</span><span class="p">(</span><span class="o">&amp;</span><span class="n">stage</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">iter</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">seed</span><span class="p">,</span><span class="w"> </span><span class="n">values</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>Parameters</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">stage</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>How far the update went.
+<code class="docutils literal notranslate"><span class="pre">0</span></code>: no update yet. <code class="docutils literal notranslate"><span class="pre">2</span></code>: <span class="math notranslate nohighlight">\(\rho\)</span> was computed. <code class="docutils literal notranslate"><span class="pre">3</span></code>: <span class="math notranslate nohighlight">\(\beta\)</span>.
+<code class="docutils literal notranslate"><span class="pre">5</span></code>: the denominator of <span class="math notranslate nohighlight">\(\alpha\)</span>. <code class="docutils literal notranslate"><span class="pre">6</span></code>: <span class="math notranslate nohighlight">\(\alpha\)</span>.
+<code class="docutils literal notranslate"><span class="pre">7</span></code>: the projected residual <code class="docutils literal notranslate"><span class="pre">r_l</span></code> and the recurrences of the shifted equations are being checked.
+<code class="docutils literal notranslate"><span class="pre">8</span></code>: they passed. <code class="docutils literal notranslate"><span class="pre">9</span></code>: the data for the restart were stored and <code class="docutils literal notranslate"><span class="pre">x</span></code> was updated.
+<code class="docutils literal notranslate"><span class="pre">10</span></code>: the residual vectors were updated. <code class="docutils literal notranslate"><span class="pre">11</span></code>: seed switching. <code class="docutils literal notranslate"><span class="pre">13</span></code>: the norm of the residual was computed.
+<code class="docutils literal notranslate"><span class="pre">15</span></code>: the update was completed.
+When the update stops with a breakdown or NaN/Inf, this is the last stage it reached.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">iter</span><span class="p">,</span><span class="w"> </span><span class="n">seed</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The iteration of that update and the index of the seed frequency.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">values</span><span class="p">(</span><span class="mi">14</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>(The number of the elements is <code class="docutils literal notranslate"><span class="pre">KOMEGA_BICG_DIAG_VALUE_COUNT</span></code> in <code class="docutils literal notranslate"><span class="pre">komega.h</span></code>.)
+<code class="docutils literal notranslate"><span class="pre">values(1)</span></code>, <code class="docutils literal notranslate"><span class="pre">values(2)</span></code>: the inner product of the shadow residual vector and the residual vector
+(<span class="math notranslate nohighlight">\(\rho\)</span>) on this process and summed over the processes.
+<code class="docutils literal notranslate"><span class="pre">values(3)</span></code>: <span class="math notranslate nohighlight">\(\beta\)</span>.
+<code class="docutils literal notranslate"><span class="pre">values(4)</span></code>, <code class="docutils literal notranslate"><span class="pre">values(5)</span></code>: the inner product of the shadow residual vector and
+<span class="math notranslate nohighlight">\((z_{\rm seed} - H)\)</span> times the residual vector, on this process and summed.
+<code class="docutils literal notranslate"><span class="pre">values(6)</span></code>: the denominator of <span class="math notranslate nohighlight">\(\alpha\)</span>.
+<code class="docutils literal notranslate"><span class="pre">values(7)</span></code>, <code class="docutils literal notranslate"><span class="pre">values(8)</span></code>: the previous and the new <span class="math notranslate nohighlight">\(\alpha\)</span>.
+<code class="docutils literal notranslate"><span class="pre">values(9)</span></code>, <code class="docutils literal notranslate"><span class="pre">values(10)</span></code>: the first local element of the updated residual vector and
+of the updated shadow residual vector.
+<code class="docutils literal notranslate"><span class="pre">values(11)</span></code>, <code class="docutils literal notranslate"><span class="pre">values(12)</span></code>: the squared norm of the residual vector on this process and summed.
+<code class="docutils literal notranslate"><span class="pre">values(13)</span></code>, <code class="docutils literal notranslate"><span class="pre">values(14)</span></code>: <span class="math notranslate nohighlight">\(z_{\rm seed}\)</span> and <span class="math notranslate nohighlight">\(\pi_{\rm seed}\)</span>.
+Elements which were not computed before the update stopped are zero.</p>
+</div></blockquote>
+</div></blockquote>
+</section>
+<section id="finalize">
+<span id="id6"></span><h3>*_finalize<a class="headerlink" href="#finalize" title="Link to this heading">¶</a></h3>
+<p>Release memories of the arrays stored in the library.</p>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_cg_r_finalize</span><span class="p">()</span>
+<span class="k">CALL </span><span class="n">komega_cg_c_finalize</span><span class="p">()</span>
+<span class="k">CALL </span><span class="n">komega_cocg_finalize</span><span class="p">()</span>
+<span class="k">CALL </span><span class="n">komega_bicg_finalize</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_cg_r_finalize</span><span class="p">();</span>
+<span class="n">komega_cg_c_finalize</span><span class="p">();</span>
+<span class="n">komega_cocg_finalize</span><span class="p">();</span>
+<span class="n">komega_bicg_finalize</span><span class="p">();</span>
+</pre></div>
+</div>
+</div></blockquote>
+</section>
+</section>
+<section id="sample-codes-for-using-shifted-bicg-library">
+<h2>Sample codes for using shifted BiCG library<a class="headerlink" href="#sample-codes-for-using-shifted-bicg-library" title="Link to this heading">¶</a></h2>
+<p>As a typical example, the usage of shifted BiCG library is shown below.</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">PROGRAM </span><span class="n">my_prog</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">USE </span><span class="n">komega_bicg</span><span class="p">,</span><span class="w"> </span><span class="k">ONLY</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">komega_bicg_init</span><span class="p">,</span><span class="w"> </span><span class="n">komega_bicg_restart</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w">                       </span><span class="n">komega_bicg_update</span><span class="p">,</span><span class="w"> </span><span class="n">komega_bicg_getcoef</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w">                       </span><span class="n">komega_bicg_getvec</span><span class="p">,</span><span class="w"> </span><span class="n">komega_bicg_finalize</span>
+<span class="w">  </span><span class="k">USE </span><span class="n">solve_cc_routines</span><span class="p">,</span><span class="w"> </span><span class="k">ONLY</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">input_size</span><span class="p">,</span><span class="w"> </span><span class="n">input_restart</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w">                             </span><span class="n">projection</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w">                             </span><span class="n">hamiltonian_prod</span><span class="p">,</span><span class="w"> </span><span class="n">generate_system</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w">                             </span><span class="n">output_restart</span><span class="p">,</span><span class="w"> </span><span class="n">output_result</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">IMPLICIT NONE</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">SAVE</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">ndim</span><span class="p">,</span><span class="w">    </span><span class="p">&amp;</span><span class="w"> </span><span class="c">! Size of Hilvert space</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w">      </span><span class="p">&amp;</span><span class="w"> </span><span class="c">! Number of frequencies</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w">      </span><span class="p">&amp;</span><span class="w"> </span><span class="c">! Number of Left vector</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span><span class="w"> </span><span class="c">! Max. number of iteraction</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">iter_old</span><span class="w">   </span><span class="c">! Number of iteraction of previous run</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">SAVE</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">threshold</span><span class="w"> </span><span class="c">! Convergence Threshold</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">SAVE</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">z_seed</span><span class="w"> </span><span class="c">! Seed frequency</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">ALLOCATABLE</span><span class="p">,</span><span class="k">SAVE</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">z</span><span class="p">(:)</span><span class="w">         </span><span class="c">! (nz): Frequency</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">ALLOCATABLE</span><span class="p">,</span><span class="k">SAVE</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">ham</span><span class="p">(:,:),</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">rhs</span><span class="p">(:),</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">v12</span><span class="p">(:),</span><span class="w"> </span><span class="n">v2</span><span class="p">(:),</span><span class="w"> </span><span class="p">&amp;</span><span class="w"> </span><span class="c">! (ndim): Working vector</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">v14</span><span class="p">(:),</span><span class="w"> </span><span class="n">v4</span><span class="p">(:),</span><span class="w"> </span><span class="p">&amp;</span><span class="w"> </span><span class="c">! (ndim): Working vector</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">r_l</span><span class="p">(:),</span><span class="w"> </span><span class="p">&amp;</span><span class="w"> </span><span class="c">! (nl) : Projeccted residual vector</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">x</span><span class="p">(:,:)</span><span class="w"> </span><span class="c">! (nl,nz) : Projected result</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="c">! Variables for Restart</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">ALLOCATABLE</span><span class="p">,</span><span class="k">SAVE</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">alpha</span><span class="p">(:),</span><span class="w"> </span><span class="n">beta</span><span class="p">(:)</span><span class="w"> </span><span class="c">! (iter_old)</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">ALLOCATABLE</span><span class="p">,</span><span class="k">SAVE</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">(:,:)</span><span class="w"> </span><span class="c">! (nl,iter_old) Projected residual vectors</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="c">! Variables for Restart</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="kt">INTEGER</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">iter</span><span class="p">,</span><span class="w">    </span><span class="p">&amp;</span><span class="w"> </span><span class="c">! Counter for Iteration</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="kt">LOGICAL</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">restart_in</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span><span class="w"> </span><span class="c">! If .TRUE., sestart from the previous result</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w"> </span><span class="n">restart_out</span><span class="w">   </span><span class="c">! If .TRUE., save datas for the next run</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="c">! Input Size of vectors, numerical conditions</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">CALL </span><span class="n">input_size</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">nl</span><span class="p">,</span><span class="n">nz</span><span class="p">)</span>
+<span class="w">  </span><span class="k">CALL </span><span class="n">input_condition</span><span class="p">(</span><span class="n">itermax</span><span class="p">,</span><span class="n">threshold</span><span class="p">,</span><span class="n">restart_in</span><span class="p">,</span><span class="n">restart_out</span><span class="p">)</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">ALLOCATE</span><span class="p">(</span><span class="n">v12</span><span class="p">(</span><span class="n">ndim</span><span class="p">),</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="n">ndim</span><span class="p">),</span><span class="w"> </span><span class="n">v14</span><span class="p">(</span><span class="n">ndim</span><span class="p">),</span><span class="w"> </span><span class="n">v4</span><span class="p">(</span><span class="n">ndim</span><span class="p">),</span><span class="w"> </span><span class="n">r_l</span><span class="p">(</span><span class="n">nl</span><span class="p">),</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w">        </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">nz</span><span class="p">),</span><span class="w"> </span><span class="n">z</span><span class="p">(</span><span class="n">nz</span><span class="p">),</span><span class="w"> </span><span class="n">ham</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">ndim</span><span class="p">),</span><span class="w"> </span><span class="n">rhs</span><span class="p">(</span><span class="n">ndim</span><span class="p">))</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">CALL </span><span class="n">generate_system</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">ham</span><span class="p">,</span><span class="w"> </span><span class="n">rhs</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">)</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span>
+<span class="w">  </span><span class="k">WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="s2">"#####  CG Initialization  #####"</span>
+<span class="w">  </span><span class="k">WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">IF</span><span class="p">(</span><span class="n">restart_in</span><span class="p">)</span><span class="w"> </span><span class="k">THEN</span>
+<span class="w">    </span><span class="c">!</span>
+<span class="w">    </span><span class="k">CALL </span><span class="n">input_restart</span><span class="p">(</span><span class="n">iter_old</span><span class="p">,</span><span class="w"> </span><span class="n">zseed</span><span class="p">,</span><span class="w"> </span><span class="n">alpha</span><span class="p">,</span><span class="w"> </span><span class="n">beta</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">)</span>
+<span class="w">    </span><span class="c">!</span>
+<span class="w">    </span><span class="k">IF</span><span class="p">(</span><span class="n">restart_out</span><span class="p">)</span><span class="w"> </span><span class="k">THEN</span>
+<span class="k">       CALL </span><span class="n">komega_bicg_restart</span><span class="p">(</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">       </span><span class="p">&amp;</span><span class="w">    </span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">       </span><span class="p">&amp;</span><span class="w">    </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">iter_old</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">,</span><span class="w"> </span><span class="n">alpha</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">       </span><span class="p">&amp;</span><span class="w">    </span><span class="n">beta</span><span class="p">,</span><span class="w"> </span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">)</span>
+<span class="w">    </span><span class="k">ELSE</span>
+<span class="k">       CALL </span><span class="n">komega_bicg_restart</span><span class="p">(</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">       </span><span class="p">&amp;</span><span class="w">    </span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">       </span><span class="p">&amp;</span><span class="w">    </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">iter_old</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">,</span><span class="w"> </span><span class="n">alpha</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">       </span><span class="p">&amp;</span><span class="w">    </span><span class="n">beta</span><span class="p">,</span><span class="w"> </span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">)</span>
+<span class="w">    </span><span class="k">END IF</span>
+<span class="w">    </span><span class="c">!</span>
+<span class="w">    </span><span class="c">! These vectors were saved in BiCG routine</span>
+<span class="w">    </span><span class="c">!</span>
+<span class="w">    </span><span class="k">DEALLOCATE</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span><span class="w"> </span><span class="n">beta</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">)</span>
+<span class="w">    </span><span class="c">!</span>
+<span class="w">    </span><span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">GOTO</span><span class="w"> </span><span class="mi">10</span>
+<span class="w">    </span><span class="c">!</span>
+<span class="w">  </span><span class="k">ELSE</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="c">! Generate Right Hand Side Vector</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="n">v2</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rhs</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">)</span>
+<span class="w">     </span><span class="n">v4</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">)</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="k">IF</span><span class="p">(</span><span class="n">restart_out</span><span class="p">)</span><span class="w"> </span><span class="k">THEN</span>
+<span class="k">        CALL </span><span class="n">komega_bicg_init</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">)</span>
+<span class="w">     </span><span class="k">ELSE</span>
+<span class="k">        CALL </span><span class="n">komega_bicg_init</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">)</span>
+<span class="w">     </span><span class="k">END IF</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">  </span><span class="k">END IF</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="c">! BiCG Loop</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span>
+<span class="w">  </span><span class="k">WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="s2">"#####  CG Iteration  #####"</span>
+<span class="w">  </span><span class="k">WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">DO </span><span class="n">iter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="c">! Projection of Residual vector into the space</span>
+<span class="w">     </span><span class="c">! spaned by left vectors</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="n">r_l</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">nl</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">projection</span><span class="p">(</span><span class="n">v2</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">nl</span><span class="p">))</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="c">! Matrix-vector product</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="k">CALL </span><span class="n">hamiltonian_prod</span><span class="p">(</span><span class="n">Ham</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v12</span><span class="p">)</span>
+<span class="w">     </span><span class="c">! This example assumes Hermitian Ham. For general Ham,</span>
+<span class="w">     </span><span class="c">! replace the next call by the adjoint product H^dagger*v4.</span>
+<span class="w">     </span><span class="k">CALL </span><span class="n">hamiltonian_prod</span><span class="p">(</span><span class="n">Ham</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">)</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="c">! Update result x with BiCG</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="k">CALL </span><span class="n">komega_bicg_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="k">WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="s1">'(a,i,a,3i,a,e15.5)'</span><span class="p">)</span><span class="w"> </span><span class="s2">"lopp : "</span><span class="p">,</span><span class="w"> </span><span class="n">iter</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">     </span><span class="p">&amp;</span><span class="w">                             </span><span class="s2">", status : "</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="mi">3</span><span class="p">),</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">     </span><span class="p">&amp;</span><span class="w">                             </span><span class="s2">", Res. : "</span><span class="p">,</span><span class="w"> </span><span class="nb">DBLE</span><span class="p">(</span><span class="n">v12</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+<span class="w">     </span><span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">EXIT</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">  </span><span class="k">END DO</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">THEN</span>
+<span class="k">     WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="s2">"  Converged in iteration "</span><span class="p">,</span><span class="w"> </span><span class="nb">ABS</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+<span class="w">  </span><span class="k">ELSE IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="k">THEN</span>
+<span class="k">     WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="s2">"  Not Converged in iteration "</span><span class="p">,</span><span class="w"> </span><span class="nb">ABS</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+<span class="w">  </span><span class="k">ELSE IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="k">THEN</span>
+<span class="k">     WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="s2">"  Alpha becomes infinity"</span><span class="p">,</span><span class="w"> </span><span class="nb">ABS</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+<span class="w">  </span><span class="k">ELSE IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">3</span><span class="p">)</span><span class="w"> </span><span class="k">THEN</span>
+<span class="k">     WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="s2">"  Pi_seed becomes zero"</span><span class="p">,</span><span class="w"> </span><span class="nb">ABS</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+<span class="w">  </span><span class="k">ELSE IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">4</span><span class="p">)</span><span class="w"> </span><span class="k">THEN</span>
+<span class="k">  WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="s2">"  Residual &amp; Shadow residual are orthogonal"</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">  </span><span class="p">&amp;</span><span class="w">          </span><span class="nb">ABS</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+<span class="w">  </span><span class="k">END IF</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="c">! Total number of iteration</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="n">iter_old</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">ABS</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="c">! Get these vectors for restart in the Next run</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">IF</span><span class="p">(</span><span class="n">restart_out</span><span class="p">)</span><span class="w"> </span><span class="k">THEN</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="k">ALLOCATE</span><span class="p">(</span><span class="n">alpha</span><span class="p">(</span><span class="n">iter_old</span><span class="p">),</span><span class="w"> </span><span class="n">beta</span><span class="p">(</span><span class="n">iter_old</span><span class="p">),</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">iter_old</span><span class="p">))</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="k">CALL </span><span class="n">komega_bicg_getcoef</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span><span class="w"> </span><span class="n">beta</span><span class="p">,</span><span class="w"> </span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">)</span>
+<span class="w">     </span><span class="k">CALL </span><span class="n">komega_bicg_getvec</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="n">v14</span><span class="p">)</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="k">CALL </span><span class="n">output_restart</span><span class="p">(</span><span class="n">iter_old</span><span class="p">,</span><span class="w"> </span><span class="n">z_seed</span><span class="p">,</span><span class="w"> </span><span class="n">alpha</span><span class="p">,</span><span class="w"> </span><span class="n">beta</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">     </span><span class="p">&amp;</span><span class="w">                   </span><span class="n">r_l_save</span><span class="p">,</span><span class="w"> </span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">)</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="k">DEALLOCATE</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span><span class="w"> </span><span class="n">beta</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">)</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">  </span><span class="k">END IF</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="mi">10</span><span class="w"> </span><span class="k">CONTINUE</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="c">! Deallocate all intrinsic vectors</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">CALL </span><span class="n">komega_bicg_finalize</span><span class="p">()</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="c">! Output to a file</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">CALL </span><span class="n">output_result</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">)</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">DEALLOCATE</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">)</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span>
+<span class="w">  </span><span class="k">WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="s2">"#####  Done  #####"</span>
+<span class="w">  </span><span class="k">WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="k">END PROGRAM </span><span class="n">my_prog</span>
+</pre></div>
+</div>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="workflow.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Schematic workflow of this library</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="index.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Library reference</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2016- The University of Tokyo
+            </div>
+            Made with 
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Shifted solvers (libkomega)</a><ul>
+<li><a class="reference internal" href="#details-of-each-routines">Details of each routines</a><ul>
+<li><a class="reference internal" href="#init">*_init</a></li>
+<li><a class="reference internal" href="#restart">*_restart</a></li>
+<li><a class="reference internal" href="#update">*_update</a></li>
+<li><a class="reference internal" href="#getcoef">*_getcoef</a></li>
+<li><a class="reference internal" href="#getvec">*_getvec</a></li>
+<li><a class="reference internal" href="#getresidual">*_getresidual</a></li>
+<li><a class="reference internal" href="#komega-bicg-getdiag">komega_bicg_getdiag</a></li>
+<li><a class="reference internal" href="#finalize">*_finalize</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#sample-codes-for-using-shifted-bicg-library">Sample codes for using shifted BiCG library</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=ceb27d55"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=b8bcef97"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    </body>
+</html>

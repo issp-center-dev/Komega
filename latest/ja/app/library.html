@@ -1,0 +1,719 @@
+<!doctype html>
+<html class="no-js" lang="ja" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="索引" href="../genindex.html"><link rel="search" title="検索" href="../search.html"><link rel="next" title="ファイルフォーマット" href="format.html"><link rel="prev" title="計算の流れ" href="flow.html">
+        <link rel="prefetch" href="../_static/komega.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/komega.svg"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
+        <title>ライブラリとPythonフロントエンド - Kω 3.0.0 (開発版) マニュアル</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/komega.css?v=4b33e36c" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f8f8f8;
+  --color-code-foreground: black;
+  --color-brand-primary: #1b6b1f;
+  --color-brand-content: #17641b;
+  --color-brand-visited: #5b4a8a;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">Kω 3.0.0 (開発版) マニュアル</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo" src="../_static/komega.svg" alt="Logo"/>
+  </div>
+  
+  <span class="sidebar-brand-text">Kω 3.0.0 (開発版) マニュアル</span>
+  
+</a><nav class="sidebar-language" aria-label="言語">
+  <a href="../../en/app/library.html"
+     hreflang="en" lang="en">English</a>
+</nav>
+<nav class="sidebar-language sidebar-version" aria-label="バージョン"
+     data-komega-versions data-lang="ja" data-page="app/library">
+  <a href="../../../index.html">すべてのバージョン</a>
+</nav>
+<script defer src="../../../versions.js"></script><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="検索" name="q" aria-label="検索">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">はじめに</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../overview.html">概要</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">インストール方法</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tutorial/index.html">チュートリアル</a><input aria-label="Toggle navigation of チュートリアル" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_c.html">鎖模型のグリーン関数 (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_fortran.html">同じグリーン関数をFortranから計算する</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/ss.html">円の内側の固有値 (C, 櫻井・杉浦法)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">カーネル多項式法による状態密度 (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/expm.html">時間発展 (C, クリロフ部分空間法)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/block.html">ブロックソルバーによる縮退した固有値 (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/python.html">Pythonからライブラリを試す</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_python.html">PythonからShiftKを使う (shiftk.py)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_restart.html">ShiftK: リスタートと再計算の例</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_c.html">ShiftK: Cからライブラリを呼び出す</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">リファレンス</span></p>
+<ul class="current">
+<li class="toctree-l1 has-children"><a class="reference internal" href="../reference/index.html">ライブラリリファレンス</a><input aria-label="Toggle navigation of ライブラリリファレンス" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../reference/solvers.html">シフト型ソルバー (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/workflow.html">プログラム内でのライブラリの動作イメージ</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/cwrapper.html">C/C++向けの補助ヘッダ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/ss.html">櫻井・杉浦法 (libkomega_ss)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/kpm.html">カーネル多項式法 (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/expm.html">クリロフ部分空間法による時間発展 (libkomega_expm)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/block.html">Shifted block BiCG法 (libkomega_block)</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../algorithm.html">アルゴリズム</a></li>
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">ミニアプリ ShiftK</a><input aria-label="Toggle navigation of ミニアプリ ShiftK" checked="" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="prerequisite.html">要件</a></li>
+<li class="toctree-l2"><a class="reference internal" href="flow.html">計算の流れ</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">ライブラリとPythonフロントエンド</a></li>
+<li class="toctree-l2"><a class="reference internal" href="format.html">ファイルフォーマット</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">このソフトウェアについて</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">リリースノート</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../license.html">プログラムの再配布</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../contact.html">問い合わせ先</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">参考文献</a></li>
+</ul>
+
+</div></div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          
+
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="python">
+<span id="shiftklib"></span><h1>ライブラリとPythonフロントエンド<a class="headerlink" href="#python" title="Link to this heading">¶</a></h1>
+<section id="id1">
+<h2>構成<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h2>
+<p>本プログラムの計算部分はFortranライブラリ <code class="docutils literal notranslate"><span class="pre">libshiftk</span></code> になっています.
+ハミルトニアンとベクトルの積(ファイルから読み込んだ行列, または行列を保持しないスピン鎖),
+LOBPCG法による基底状態, <span class="math notranslate nohighlight">\(K\omega\)</span> ライブラリを用いたShifted COCG/BiCG法の反復,
+リスタートファイルの入出力がこのライブラリに含まれます.
+利用方法は次の3通りです.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 22.0%" />
+<col style="width: 78.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>フロントエンド</p></th>
+<th class="head"><p>用途</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ShiftK.out</span></code></p></td>
+<td><p><a class="reference internal" href="flow.html#shiftkflow"><span class="std std-ref">計算の流れ</span></a> の計算. <strong>MPIによる並列計算</strong> もできます.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">python3</span> <span class="pre">shiftk.py</span></code></p></td>
+<td><p>同じ入力ファイルで同じ出力ファイルを書く同じ計算(1プロセス)と,
+<strong>ShiftK.outにない手法</strong> :
+カーネル多項式法(KPM)によるGreen関数, 櫻井・杉浦法による固有値.
+Pythonモジュール(<code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">shiftk</span></code>)としても使えます.</p></td>
+</tr>
+<tr class="row-even"><td><p>Cインターフェース <code class="docutils literal notranslate"><span class="pre">shiftk.h</span></code></p></td>
+<td><p>自作のC, C++, Fortranプログラムからライブラリを呼び出す場合
+(MPIプログラムからも可. <a class="reference internal" href="#shiftklimits"><span class="std std-ref">制限事項</span></a> を参照).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">ShiftK.out</span></code> 自体はライブラリを呼び出す数行の主プログラムであり,
+3つのフロントエンドは同じコードを実行します.
+<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">install</span></code> により次のものがインストールされます
+(<code class="docutils literal notranslate"><span class="pre">install_dir</span></code> はインストール先を表します. <a class="reference internal" href="../install.html#install"><span class="std std-ref">インストール方法</span></a> を参照).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">libshiftk</span></code> が <code class="docutils literal notranslate"><span class="pre">install_dir/lib</span></code> に, <code class="docutils literal notranslate"><span class="pre">shiftk.h</span></code> が <code class="docutils literal notranslate"><span class="pre">install_dir/include</span></code> に,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">shiftk.py</span></code> と <code class="docutils literal notranslate"><span class="pre">komega.py</span></code> (<code class="docutils literal notranslate"><span class="pre">shiftk.py</span></code> が使う <span class="math notranslate nohighlight">\(K\omega\)</span> ライブラリのローダー)
+が <code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/python</span></code> に,</p></li>
+<li><p>Cのサンプルプログラムが <code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/example/c</span></code> に,</p></li>
+<li><p>サンプル入力が <code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/sample</span></code> に.</p></li>
+</ul>
+<p>本プログラムのモジュールファイル(<code class="docutils literal notranslate"><span class="pre">.mod</span></code>)はインストールされません.
+ライブラリのインターフェースはCインターフェースであり,
+Fortranプログラムからは <code class="docutils literal notranslate"><span class="pre">ISO_C_BINDING</span></code> を通して呼び出せます.</p>
+<p>使い方の例はチュートリアルにあります: Pythonコマンド(<a class="reference internal" href="../tutorial/shiftk_python.html#shiftkpython"><span class="std std-ref">PythonからShiftKを使う (shiftk.py)</span></a>),
+リスタートと再計算(<a class="reference internal" href="../tutorial/shiftk_restart.html#shiftkrestart"><span class="std std-ref">ShiftK: リスタートと再計算の例</span></a>), Cのサンプル(<a class="reference internal" href="../tutorial/shiftk_c.html#shiftkc"><span class="std std-ref">ShiftK: Cからライブラリを呼び出す</span></a>).</p>
+</section>
+<section id="id2">
+<h2>Pythonモジュール<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">shiftk</span>       <span class="c1"># python/ (インストール後は install_dir/share/komega/python)を PYTHONPATH に追加</span>
+
+<span class="k">with</span> <span class="n">shiftk</span><span class="o">.</span><span class="n">session</span><span class="p">(</span><span class="n">logfile</span><span class="o">=</span><span class="s2">"shiftk.log"</span><span class="p">):</span>       <span class="c1"># init ... finalize</span>
+    <span class="n">shiftk</span><span class="o">.</span><span class="n">set_ham_chain</span><span class="p">(</span><span class="n">nsite</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">Jx</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">Jy</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">Jz</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">Dz</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
+    <span class="n">shiftk</span><span class="o">.</span><span class="n">set_cg</span><span class="p">(</span><span class="n">maxloops</span><span class="o">=</span><span class="mi">300</span><span class="p">,</span> <span class="n">convfactor</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+    <span class="n">shiftk</span><span class="o">.</span><span class="n">set_rhs_ground</span><span class="p">()</span>                      <span class="c1"># LOBPCG (ShiftK.outと同じ)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">shiftk</span><span class="o">.</span><span class="n">info</span><span class="p">())</span>                         <span class="c1"># ndim=256, bicg=False, ...</span>
+    <span class="n">er</span> <span class="o">=</span> <span class="n">shiftk</span><span class="o">.</span><span class="n">energy_range</span><span class="p">()</span>                   <span class="c1"># er.emin = -3.651..., er.emax = 2.0</span>
+
+    <span class="n">z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.1</span><span class="n">j</span>
+    <span class="n">res</span> <span class="o">=</span> <span class="n">shiftk</span><span class="o">.</span><span class="n">green</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>                        <span class="c1"># Shifted COCG</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">res</span><span class="o">.</span><span class="n">converged</span><span class="p">,</span> <span class="n">res</span><span class="o">.</span><span class="n">iterations</span><span class="p">,</span> <span class="n">res</span><span class="o">.</span><span class="n">g</span><span class="p">)</span>
+
+    <span class="n">kpm</span> <span class="o">=</span> <span class="n">shiftk</span><span class="o">.</span><span class="n">kpm</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">nmom</span><span class="o">=</span><span class="mi">1000</span><span class="p">)</span>               <span class="c1"># 同じGをKPMで</span>
+    <span class="nb">print</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">kpm</span><span class="o">.</span><span class="n">g</span> <span class="o">-</span> <span class="n">res</span><span class="o">.</span><span class="n">g</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>              <span class="c1"># 1e-13程度</span>
+
+    <span class="n">eig</span><span class="p">,</span> <span class="n">lin</span> <span class="o">=</span> <span class="n">shiftk</span><span class="o">.</span><span class="n">ss</span><span class="p">(</span><span class="n">center</span><span class="o">=-</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">radius</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">eig</span><span class="o">.</span><span class="n">eig</span><span class="p">,</span> <span class="n">eig</span><span class="o">.</span><span class="n">weight</span><span class="p">,</span> <span class="n">lin</span><span class="o">.</span><span class="n">converged</span><span class="p">)</span>    <span class="c1"># -3.1284..., 0.0973...</span>
+</pre></div>
+</div>
+<p>ライブラリのメッセージは <code class="docutils literal notranslate"><span class="pre">init</span></code> / <code class="docutils literal notranslate"><span class="pre">session</span></code> に与えたファイルに,
+空文字列の場合は標準出力に書かれます.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 38.0%" />
+<col style="width: 62.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>関数</p></th>
+<th class="head"><p>意味</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">run(namelist)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ShiftK.out</span> <span class="pre">namelist</span></code> の計算全体.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">init(logfile=&quot;&quot;)</span></code>, <code class="docutils literal notranslate"><span class="pre">finalize()</span></code>, <code class="docutils literal notranslate"><span class="pre">session(logfile=&quot;&quot;)</span></code></p></td>
+<td><p>計算の開始と終了. <code class="docutils literal notranslate"><span class="pre">session</span></code> は両方を行うコンテキストマネージャーです.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">setup(namelist)</span></code>, <code class="docutils literal notranslate"><span class="pre">solve()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">run</span></code> を2段階に分けたもの. <code class="docutils literal notranslate"><span class="pre">setup</span></code> のあと,
+入力ファイルのハミルトニアン, ベクトル, 周波数が設定された状態になり
+(<code class="docutils literal notranslate"><span class="pre">get_z()</span></code>, <code class="docutils literal notranslate"><span class="pre">get_rhs()</span></code>, <code class="docutils literal notranslate"><span class="pre">ham_prod</span></code> など),
+<code class="docutils literal notranslate"><span class="pre">solve</span></code> が計算してファイルを書き出します.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">set_ham_file(filename)</span></code>, <code class="docutils literal notranslate"><span class="pre">set_ham_chain(nsite,</span> <span class="pre">Jx,</span> <span class="pre">Jy,</span> <span class="pre">Jz,</span> <span class="pre">Dz)</span></code></p></td>
+<td><p>ファイル(<a class="reference internal" href="format.html#ham"><span class="std std-ref">InHamファイル</span></a>)からのハミルトニアン,
+またはネームリスト <code class="docutils literal notranslate"><span class="pre">ham</span></code> のスピン鎖.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">set_cg(maxloops=0,</span> <span class="pre">convfactor=8)</span></code></p></td>
+<td><p>ネームリスト <code class="docutils literal notranslate"><span class="pre">cg</span></code> (0: 次元). 何度でも呼べます.
+<code class="docutils literal notranslate"><span class="pre">maxloops</span></code> <span class="math notranslate nohighlight">\(\ge 0\)</span>, <span class="math notranslate nohighlight">\(0 \le\)</span> <code class="docutils literal notranslate"><span class="pre">convfactor</span></code> <span class="math notranslate nohighlight">\(\le 300\)</span>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">set_rhs_file(filename)</span></code>, <code class="docutils literal notranslate"><span class="pre">set_rhs_ground()</span></code>, <code class="docutils literal notranslate"><span class="pre">set_rhs(vec)</span></code></p></td>
+<td><p>右辺ベクトル. ファイル(<a class="reference internal" href="format.html#vec"><span class="std std-ref">InVecファイル</span></a>)から,
+<code class="docutils literal notranslate"><span class="pre">InVec</span></code> なしの <code class="docutils literal notranslate"><span class="pre">ShiftK.out</span></code> と同じ生成, または配列から.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">green(z,</span> <span class="pre">mode=&quot;normal&quot;,</span> <span class="pre">outrestart=False)</span></code></p></td>
+<td><p>複素周波数の配列に対する <span class="math notranslate nohighlight">\(G(z)\)</span>. <code class="docutils literal notranslate"><span class="pre">mode</span></code> は <code class="docutils literal notranslate"><span class="pre">calctype</span></code> です.
+<code class="docutils literal notranslate"><span class="pre">outrestart</span></code> を指定すると <code class="docutils literal notranslate"><span class="pre">output/</span></code> にリスタートファイルを書き出します.
+<code class="docutils literal notranslate"><span class="pre">(g,</span> <span class="pre">status,</span> <span class="pre">iterations,</span> <span class="pre">converged)</span></code> を返します.
+収束しなかった計算はエラーにはなりません.
+反復を行わない <code class="docutils literal notranslate"><span class="pre">mode=&quot;recalc&quot;</span></code> では <code class="docutils literal notranslate"><span class="pre">converged</span></code> は <code class="docutils literal notranslate"><span class="pre">None</span></code> です.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ham_prod(vec)</span></code></p></td>
+<td><p>積 <span class="math notranslate nohighlight">\({\hat H}{\boldsymbol v}\)</span>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">energy_range()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(emin,</span> <span class="pre">emax,</span> <span class="pre">residual,</span> <span class="pre">converged)</span></code> : 最小・最大固有値(LOBPCG),
+その残差ノルムの大きい方, それが <code class="docutils literal notranslate"><span class="pre">set_cg</span></code> の閾値より小さいかどうか.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">info()</span></code>, <code class="docutils literal notranslate"><span class="pre">get_rhs()</span></code>, <code class="docutils literal notranslate"><span class="pre">get_z()</span></code></p></td>
+<td><p>次元, 手法, パラメーター. ベクトルおよび入力ファイルの周波数のコピー.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">kpm(z,</span> <span class="pre">nmom=200,</span> <span class="pre">kernel=&quot;none&quot;,</span> <span class="pre">...)</span></code></p></td>
+<td><p>カーネル多項式法によるGreen関数. 区間は <a class="reference internal" href="../tutorial/shiftk_python.html#shiftkpython"><span class="std std-ref">PythonからShiftKを使う (shiftk.py)</span></a> に記載のとおり検査されます
+(<code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> / <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>).
+<code class="docutils literal notranslate"><span class="pre">emin</span></code> と <code class="docutils literal notranslate"><span class="pre">emax</span></code> を与えて <code class="docutils literal notranslate"><span class="pre">check=False</span></code> とすると検査を省きます.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ss(center,</span> <span class="pre">radius,</span> <span class="pre">nq=32,</span> <span class="pre">nmom=8,</span> <span class="pre">tol=1e-12)</span></code></p></td>
+<td><p>櫻井・杉浦法による円内の固有値.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>ライブラリのエラーは <code class="docutils literal notranslate"><span class="pre">shiftk.ShiftKError</span></code> を送出します.
+その属性 <code class="docutils literal notranslate"><span class="pre">code</span></code> は <a class="reference internal" href="#shiftkapi"><span class="std std-ref">Cインターフェースのリファレンス</span></a> のエラーコードです.
+<code class="docutils literal notranslate"><span class="pre">finalize()</span></code> のあと, ライブラリは再び使えます.</p>
+</section>
+<section id="c">
+<span id="shiftkapi"></span><h2>Cインターフェースのリファレンス<a class="headerlink" href="#c" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">shiftk.h</span></code> で宣言されています.
+すべての関数は <code class="docutils literal notranslate"><span class="pre">int</span></code> を返し, 0または次のコードのいずれかです.
+引数はすべてポインターです. 文字列はヌル終端で, 255文字までです.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 8.0%" />
+<col style="width: 30.0%" />
+<col style="width: 62.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>コード</p></th>
+<th class="head"><p>名前</p></th>
+<th class="head"><p>意味</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SHIFTK_OK</span></code></p></td>
+<td><p>エラーなし.</p></td>
+</tr>
+<tr class="row-odd"><td><p>1</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SHIFTK_ERR_INPUT</span></code></p></td>
+<td><p>入力ファイル(ネームリスト)を開けない, または読めない.</p></td>
+</tr>
+<tr class="row-even"><td><p>2</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SHIFTK_ERR_HAM</span></code></p></td>
+<td><p>ハミルトニアンのファイルを開けない, 読めない,
+行列が正方でない, または添字が範囲外.</p></td>
+</tr>
+<tr class="row-odd"><td><p>3</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SHIFTK_ERR_VEC</span></code></p></td>
+<td><p>ベクトルのファイルを開けない, 読めない,
+または次元がハミルトニアンと異なる.</p></td>
+</tr>
+<tr class="row-even"><td><p>4</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SHIFTK_ERR_RESTART</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">output/</span></code> のリスタートファイルを開けない, 読めない,
+または次元が正しくない(生成された右辺ベクトルの <code class="docutils literal notranslate"><span class="pre">RHSVec.dat*</span></code> を含む).</p></td>
+</tr>
+<tr class="row-odd"><td><p>5</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SHIFTK_ERR_ARG</span></code></p></td>
+<td><p>引数またはパラメーターが不正
+(<code class="docutils literal notranslate"><span class="pre">calctype</span></code>, 周波数の数, サイト数など).</p></td>
+</tr>
+<tr class="row-even"><td><p>6</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SHIFTK_ERR_STATE</span></code></p></td>
+<td><p>呼び出しの順序が正しくない(下記参照).</p></td>
+</tr>
+<tr class="row-odd"><td><p>7</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SHIFTK_ERR_NPROC</span></code></p></td>
+<td><p>このプロセス数では利用できない.</p></td>
+</tr>
+<tr class="row-even"><td><p>8</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SHIFTK_ERR_OUTPUT</span></code></p></td>
+<td><p>出力ファイルを開けない, または書き込めない
+(ディスクが一杯の場合を含む. 出力ファイルは通常のファイルでなければならない).</p></td>
+</tr>
+<tr class="row-odd"><td><p>9</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SHIFTK_ERR_MEMORY</span></code></p></td>
+<td><p>メモリーを確保できない
+(<code class="docutils literal notranslate"><span class="pre">libkomega</span></code> 内部の確保は対象外. <a class="reference internal" href="#shiftklimits"><span class="std std-ref">制限事項</span></a> を参照).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>呼び出しの順序: <code class="docutils literal notranslate"><span class="pre">shiftk_init</span></code> → ハミルトニアン
+(<code class="docutils literal notranslate"><span class="pre">shiftk_set_ham_file</span></code> または <code class="docutils literal notranslate"><span class="pre">shiftk_set_ham_chain</span></code>, 1回) →
+必要なら <code class="docutils literal notranslate"><span class="pre">shiftk_set_cg</span></code> → 右辺ベクトル
+(<code class="docutils literal notranslate"><span class="pre">shiftk_set_rhs*</span></code>, 繰り返し可) → <code class="docutils literal notranslate"><span class="pre">shiftk_green</span></code> (何回でも)
+→ <code class="docutils literal notranslate"><span class="pre">shiftk_finalize</span></code>.
+<code class="docutils literal notranslate"><span class="pre">shiftk_setup</span></code> は <code class="docutils literal notranslate"><span class="pre">shiftk_init</span></code> と <code class="docutils literal notranslate"><span class="pre">shiftk_green</span></code> の間の手順を置き換えます.
+<code class="docutils literal notranslate"><span class="pre">shiftk_finalize</span></code> の前に2回目の <code class="docutils literal notranslate"><span class="pre">shiftk_init</span></code> (または <code class="docutils literal notranslate"><span class="pre">shiftk_run</span></code>)を呼ぶと
+<code class="docutils literal notranslate"><span class="pre">SHIFTK_ERR_STATE</span></code> が返ります.
+状態はライブラリ内に保持されるため, 1つのプロセスで同時に行える計算は1つであり,
+複数のスレッドから関数を呼んではいけません.
+エラーのあとは <code class="docutils literal notranslate"><span class="pre">shiftk_finalize</span></code> を呼んでやり直してください.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">shiftk_run</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">namelist</span><span class="p">);</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">ShiftK.out</span> <span class="pre">namelist</span></code> の計算全体
+(<code class="docutils literal notranslate"><span class="pre">shiftk_init</span></code> と <code class="docutils literal notranslate"><span class="pre">shiftk_finalize</span></code> の間で呼んではいけません).</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">shiftk_init</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">logfile</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">shiftk_finalize</span><span class="p">(</span><span class="kt">void</span><span class="p">);</span>
+</pre></div>
+</div>
+<p>計算の開始と終了. メッセージは <code class="docutils literal notranslate"><span class="pre">logfile</span></code> に, 空文字列の場合は標準出力に書かれます.
+<code class="docutils literal notranslate"><span class="pre">shiftk_finalize</span></code> はメモリを解放し, 常に0を返します.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">shiftk_setup</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">namelist</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">shiftk_solve</span><span class="p">(</span><span class="kt">void</span><span class="p">);</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">shiftk_setup</span></code> は入力ファイル(<a class="reference internal" href="format.html#modpara"><span class="std std-ref">ファイル名および計算条件指定ファイル</span></a>)を読み込み,
+ハミルトニアン, 右辺ベクトル, パラメーターを設定します.
+<code class="docutils literal notranslate"><span class="pre">shiftk_init</span></code> の直後に呼ばなければなりません.
+<code class="docutils literal notranslate"><span class="pre">shiftk_solve</span></code> は入力ファイルの周波数でGreen関数を計算し,
+<code class="docutils literal notranslate"><span class="pre">ShiftK.out</span></code> のファイルを書き出します.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">shiftk_set_ham_file</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">filename</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">shiftk_set_ham_chain</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">nsite</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="o">*</span><span class="n">Jx</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="o">*</span><span class="n">Jy</span><span class="p">,</span>
+<span class="w">                         </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="o">*</span><span class="n">Jz</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="o">*</span><span class="n">Dz</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">shiftk_set_cg</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">maxloops</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">convfactor</span><span class="p">);</span>
+</pre></div>
+</div>
+<p>ファイル(<a class="reference internal" href="format.html#ham"><span class="std std-ref">InHamファイル</span></a>)からのハミルトニアン, またはネームリスト <code class="docutils literal notranslate"><span class="pre">ham</span></code> のスピン鎖
+(<a class="reference internal" href="format.html#spin"><span class="std std-ref">1次元スピン系の模式図.</span></a> . 次元は <span class="math notranslate nohighlight">\(2^{\tt nsite}\)</span>, 逐次計算では <code class="docutils literal notranslate"><span class="pre">nsite</span></code> は1から30).
+<code class="docutils literal notranslate"><span class="pre">shiftk_set_cg</span></code> は反復の最大数
+(<code class="docutils literal notranslate"><span class="pre">maxloops</span></code> <span class="math notranslate nohighlight">\(\le 0\)</span> : 次元)と閾値
+<span class="math notranslate nohighlight">\(10^{-{\tt convfactor}}\)</span> (<span class="math notranslate nohighlight">\(0 \le\)</span> <code class="docutils literal notranslate"><span class="pre">convfactor</span></code> <span class="math notranslate nohighlight">\(\le 300\)</span>)を設定します.
+呼ばない場合は次元と <span class="math notranslate nohighlight">\(10^{-8}\)</span> です. これらはLOBPCG法でも使われます.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">shiftk_set_rhs_file</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">filename</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">shiftk_set_rhs_ground</span><span class="p">(</span><span class="kt">void</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">shiftk_set_rhs</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="kt">_Complex</span><span class="w"> </span><span class="o">*</span><span class="n">vec</span><span class="p">);</span>
+</pre></div>
+</div>
+<p>右辺ベクトル. ファイル(<a class="reference internal" href="format.html#vec"><span class="std std-ref">InVecファイル</span></a>)から,
+<code class="docutils literal notranslate"><span class="pre">InVec</span></code> なしの <code class="docutils literal notranslate"><span class="pre">ShiftK.out</span></code> と同じ生成(LOBPCG法による基底状態),
+またはハミルトニアンの次元の配列から.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">shiftk_green</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="kt">_Complex</span><span class="w"> </span><span class="o">*</span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">mode</span><span class="p">,</span>
+<span class="w">                 </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">outrestart</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="kt">_Complex</span><span class="w"> </span><span class="o">*</span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">status</span><span class="p">);</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">nz</span></code> 個の周波数 <code class="docutils literal notranslate"><span class="pre">z</span></code> でのGreen関数 → <code class="docutils literal notranslate"><span class="pre">g[nz]</span></code>.
+<code class="docutils literal notranslate"><span class="pre">mode</span></code> : <code class="docutils literal notranslate"><span class="pre">SHIFTK_NORMAL</span></code> (0), <code class="docutils literal notranslate"><span class="pre">SHIFTK_RESTART</span></code> (1), <code class="docutils literal notranslate"><span class="pre">SHIFTK_RECALC</span></code> (2).
+入力ファイルの <code class="docutils literal notranslate"><span class="pre">calctype</span></code> に対応します.
+<code class="docutils literal notranslate"><span class="pre">outrestart</span></code> が0でなければ, リスタートファイルを <code class="docutils literal notranslate"><span class="pre">output/</span></code> に書き出します
+(モード0と1. <code class="docutils literal notranslate"><span class="pre">shiftk_set_rhs_ground</span></code> のベクトルの場合は <code class="docutils literal notranslate"><span class="pre">RHSVec.dat*</span></code> も書き出し, モード1がこれを読み込みます).
+<code class="docutils literal notranslate"><span class="pre">status[3]</span></code> は <span class="math notranslate nohighlight">\(K\omega\)</span> ライブラリのステータスです.
+反復が収束したとき <code class="docutils literal notranslate"><span class="pre">status[1]</span></code> は0で, <code class="docutils literal notranslate"><span class="pre">status[0]</span></code> の絶対値が反復回数です.
+<strong>収束しなかった計算も0を返します</strong> . <code class="docutils literal notranslate"><span class="pre">status[1]</span></code> を確認してください.
+<code class="docutils literal notranslate"><span class="pre">SHIFTK_RECALC</span></code> では反復を行わないので, <code class="docutils literal notranslate"><span class="pre">status</span></code> は収束について何も示しません.
+結果の精度は保存された反復の精度です.
+その他のファイルは書き出されません. <code class="docutils literal notranslate"><span class="pre">shiftk_setup</span></code> の周波数は保持されます.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">shiftk_ham_prod</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="kt">_Complex</span><span class="w"> </span><span class="o">*</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="kt">_Complex</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">shiftk_energy_range</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="o">*</span><span class="n">e_min</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="o">*</span><span class="n">e_max</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="o">*</span><span class="n">res</span><span class="p">,</span>
+<span class="w">                        </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">converged</span><span class="p">);</span>
+</pre></div>
+</div>
+<p>積 <code class="docutils literal notranslate"><span class="pre">out</span></code> <span class="math notranslate nohighlight">\(= {\hat H}\)</span> <code class="docutils literal notranslate"><span class="pre">in</span></code>, およびLOBPCG法による最小・最大固有値.
+これらはRayleigh商なので真の区間の内側にあります
+(<code class="docutils literal notranslate"><span class="pre">e_min</span></code> は真の値より小さくならず, <code class="docutils literal notranslate"><span class="pre">e_max</span></code> は真の値より大きくなりません.
+収束していないときは大きく内側になることがあります).
+収束した値は保持されます. <code class="docutils literal notranslate"><span class="pre">shiftk_set_cg</span></code> のあと,
+および収束していない間は呼び出すたびに, 計算し直されます.
+<code class="docutils literal notranslate"><span class="pre">res</span></code> は2つの残差ノルム <span class="math notranslate nohighlight">\(|{\hat H}{\boldsymbol x} - e {\boldsymbol x}|\)</span> の大きい方,
+<code class="docutils literal notranslate"><span class="pre">converged</span></code> はそれが <code class="docutils literal notranslate"><span class="pre">shiftk_set_cg</span></code> の閾値より小さければ1, そうでなければ0です
+(反復は <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> で制限されます).
+収束していない値をスペクトルの範囲として使わないでください.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="kt">int</span><span class="w"> </span><span class="nf">shiftk_get_info</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">lbicg</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">nomega</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">maxloops</span><span class="p">,</span>
+<span class="w">                    </span><span class="kt">double</span><span class="w"> </span><span class="o">*</span><span class="n">threshold</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">shiftk_get_rhs</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="kt">_Complex</span><span class="w"> </span><span class="o">*</span><span class="n">vec</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">shiftk_get_z</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="kt">_Complex</span><span class="w"> </span><span class="o">*</span><span class="n">z</span><span class="p">);</span>
+</pre></div>
+</div>
+<p>次元, 手法(1: BiCG, 0: COCG), 入力ファイルの周波数の数
+(<code class="docutils literal notranslate"><span class="pre">shiftk_setup</span></code> を使わない場合と <code class="docutils literal notranslate"><span class="pre">shiftk_solve</span></code> のあとは0),
+反復のパラメーター(未設定なら0).
+右辺ベクトル(<code class="docutils literal notranslate"><span class="pre">vec[ndim]</span></code>)および入力ファイルの周波数(<code class="docutils literal notranslate"><span class="pre">z[nomega]</span></code>)のコピー.</p>
+</section>
+<section id="shiftklimits">
+<span id="id3"></span><h2>制限事項<a class="headerlink" href="#shiftklimits" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><strong>MPI.</strong> 呼び出し側のプログラムが <code class="docutils literal notranslate"><span class="pre">shiftk_init</span></code> または <code class="docutils literal notranslate"><span class="pre">shiftk_run</span></code> の前に
+<code class="docutils literal notranslate"><span class="pre">MPI_Init</span></code> を呼んでいれば(<code class="docutils literal notranslate"><span class="pre">ShiftK.out</span></code> はそうします),
+ライブラリは <code class="docutils literal notranslate"><span class="pre">MPI_COMM_WORLD</span></code> を使い, そうでなければ逐次で動作します.
+ライブラリ自身が <code class="docutils literal notranslate"><span class="pre">MPI_Init</span></code> を呼ぶことはありません.
+したがってPythonフロントエンドは, MPIつきでビルドしたライブラリでも逐次です
+(その場合, MPIの共有ライブラリをロードできる必要があります).
+並列計算では, エラー時にコードを返さずジョブを中断し(<code class="docutils literal notranslate"><span class="pre">MPI_Abort</span></code>),
+ベクトルは各プロセスのローカル部分であり,
+<code class="docutils literal notranslate"><span class="pre">ShiftK.out</span></code> の条件(スピン鎖のみ, プロセス数は <span class="math notranslate nohighlight">\(2^n\)</span>)が適用されます.
+すべてのプロセスが同じ呼び出しを行う必要があります.
+<code class="docutils literal notranslate"><span class="pre">maxloops</span></code> のデフォルトは1プロセスの次元なので, 値を指定してください.
+MPIビルドの <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> はこの使い方をテストします(<code class="docutils literal notranslate"><span class="pre">test/test_shiftk_mpi.c</span></code>).</p></li>
+<li><p><strong>メモリー.</strong> <code class="docutils literal notranslate"><span class="pre">libshiftk</span></code> 自身の確保の失敗はエラーコード9になります.
+<code class="docutils literal notranslate"><span class="pre">libkomega</span></code> 内部の確保(ソルバーのベクトル, および <code class="docutils literal notranslate"><span class="pre">outrestart</span></code>
+のときの <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> 反復分の保存領域)にはステータスがなく,
+そこでメモリーが足りなくなるとプロセスが終了します(Pythonインタープリターも同様).
+<code class="docutils literal notranslate"><span class="pre">libshiftk</span></code> は事前に同じ量の確保を試み, 明らかに不可能なサイズはこれで検出されますが,
+保証ではありません.</p></li>
+<li><p>1つのプロセスで同時に行える計算は1つで, スレッドセーフではありません(上記).</p></li>
+<li><p>ライブラリのメッセージはFortranが出力します.
+標準出力をファイルにリダイレクトした場合, 呼び出し側のCやPythonプログラムの出力との順序は,
+呼び出しの前に毎回自分の出力をフラッシュしたときにのみ保たれます
+(<code class="docutils literal notranslate"><span class="pre">shiftk.py</span></code> はそうしています). または <code class="docutils literal notranslate"><span class="pre">shiftk_init</span></code> のログファイルを使ってください.</p></li>
+<li><p>ファイルは <code class="docutils literal notranslate"><span class="pre">ShiftK.out</span></code> と同様にカレントディレクトリで読み書きされます
+(<code class="docutils literal notranslate"><span class="pre">output/</span></code>, <code class="docutils literal notranslate"><span class="pre">residual.dat</span></code>).
+ディスクが一杯でも他の方法では報告されないため,
+書き出したファイルはすべて検査されます(サイズと最終行).
+そのため出力ファイルは通常のファイルでなければなりません(<code class="docutils literal notranslate"><span class="pre">/dev/null</span></code> へのリンクは不可).</p></li>
+<li><p>カーネル多項式法と櫻井・杉浦法のオプションには, 呼び出している
+<span class="math notranslate nohighlight">\(K\omega\)</span> ライブラリのルーチンの制限があります.
+積はPythonを通して1回ずつ呼び出されます.</p></li>
+</ul>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="format.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">ファイルフォーマット</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="flow.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">計算の流れ</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2016- The University of Tokyo
+            </div>
+            Made with 
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">ライブラリとPythonフロントエンド</a><ul>
+<li><a class="reference internal" href="#id1">構成</a></li>
+<li><a class="reference internal" href="#id2">Pythonモジュール</a></li>
+<li><a class="reference internal" href="#c">Cインターフェースのリファレンス</a></li>
+<li><a class="reference internal" href="#shiftklimits">制限事項</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=57a8c6fb"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=b8bcef97"></script>
+    <script src="../_static/translations.js?v=4755f45a"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    </body>
+</html>

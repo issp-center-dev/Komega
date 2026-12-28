@@ -1,0 +1,805 @@
+<!doctype html>
+<html class="no-js" lang="ja" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="索引" href="../genindex.html"><link rel="search" title="検索" href="../search.html"><link rel="next" title="クリロフ部分空間法による時間発展 (libkomega_expm)" href="expm.html"><link rel="prev" title="櫻井・杉浦法 (libkomega_ss)" href="ss.html">
+        <link rel="prefetch" href="../_static/komega.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/komega.svg"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
+        <title>カーネル多項式法 (libkomega) - Kω 3.0.0 (開発版) マニュアル</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/komega.css?v=4b33e36c" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f8f8f8;
+  --color-code-foreground: black;
+  --color-brand-primary: #1b6b1f;
+  --color-brand-content: #17641b;
+  --color-brand-visited: #5b4a8a;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">Kω 3.0.0 (開発版) マニュアル</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo" src="../_static/komega.svg" alt="Logo"/>
+  </div>
+  
+  <span class="sidebar-brand-text">Kω 3.0.0 (開発版) マニュアル</span>
+  
+</a><nav class="sidebar-language" aria-label="言語">
+  <a href="../../en/reference/kpm.html"
+     hreflang="en" lang="en">English</a>
+</nav>
+<nav class="sidebar-language sidebar-version" aria-label="バージョン"
+     data-komega-versions data-lang="ja" data-page="reference/kpm">
+  <a href="../../../index.html">すべてのバージョン</a>
+</nav>
+<script defer src="../../../versions.js"></script><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="検索" name="q" aria-label="検索">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">はじめに</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../overview.html">概要</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">インストール方法</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tutorial/index.html">チュートリアル</a><input aria-label="Toggle navigation of チュートリアル" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_c.html">鎖模型のグリーン関数 (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_fortran.html">同じグリーン関数をFortranから計算する</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/ss.html">円の内側の固有値 (C, 櫻井・杉浦法)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">カーネル多項式法による状態密度 (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/expm.html">時間発展 (C, クリロフ部分空間法)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/block.html">ブロックソルバーによる縮退した固有値 (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/python.html">Pythonからライブラリを試す</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_python.html">PythonからShiftKを使う (shiftk.py)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_restart.html">ShiftK: リスタートと再計算の例</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_c.html">ShiftK: Cからライブラリを呼び出す</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">リファレンス</span></p>
+<ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">ライブラリリファレンス</a><input aria-label="Toggle navigation of ライブラリリファレンス" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="solvers.html">シフト型ソルバー (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="workflow.html">プログラム内でのライブラリの動作イメージ</a></li>
+<li class="toctree-l2"><a class="reference internal" href="cwrapper.html">C/C++向けの補助ヘッダ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ss.html">櫻井・杉浦法 (libkomega_ss)</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">カーネル多項式法 (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="expm.html">クリロフ部分空間法による時間発展 (libkomega_expm)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="block.html">Shifted block BiCG法 (libkomega_block)</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../algorithm.html">アルゴリズム</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../app/index.html">ミニアプリ ShiftK</a><input aria-label="Toggle navigation of ミニアプリ ShiftK" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../app/prerequisite.html">要件</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/flow.html">計算の流れ</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/library.html">ライブラリとPythonフロントエンド</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/format.html">ファイルフォーマット</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">このソフトウェアについて</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">リリースノート</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../license.html">プログラムの再配布</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../contact.html">問い合わせ先</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">参考文献</a></li>
+</ul>
+
+</div></div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          
+
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="libkomega">
+<span id="kpm"></span><h1>カーネル多項式法 (libkomega)<a class="headerlink" href="#libkomega" title="Link to this heading">¶</a></h1>
+<p>以下のルーチンは, エルミート行列 <span class="math notranslate nohighlight">\({\hat H}\)</span> のチェビシェフモーメント</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\mu_n^{(a)} = \langle {\boldsymbol l}_a | T_n({\tilde H}) | {\boldsymbol r} \rangle ,
+\qquad {\tilde H} = \frac{{\hat H} - b}{a}\]</div>
+</div>
+<p>を計算し, それからスペクトル関数
+<span class="math notranslate nohighlight">\(\langle {\boldsymbol l}_a | \delta(E - {\hat H}) | {\boldsymbol r} \rangle\)</span>
+およびグリーン関数
+<span class="math notranslate nohighlight">\(\langle {\boldsymbol l}_a | (z - {\hat H})^{-1} | {\boldsymbol r} \rangle\)</span> を再構成する
+( <a class="reference internal" href="../algorithm.html#kpmalgorithm"><span class="std std-ref">カーネル多項式法</span></a> 参照).
+これらは <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> に入っており, BLASのみを必要とする.
+Fortranのモジュール名は <code class="docutils literal notranslate"><span class="pre">komega_kpm</span></code> であり, C/C++用のプロトタイプは <code class="docutils literal notranslate"><span class="pre">komega.h</span></code> にある.</p>
+<p>エネルギーは</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[a = \frac{(E_{\rm max} - E_{\rm min}) (1 + \epsilon)}{2}, \qquad
+b = \frac{E_{\rm max} + E_{\rm min}}{2}\]</div>
+</div>
+<p>によりスケールされる.
+<code class="docutils literal notranslate"><span class="pre">emin</span></code>, <code class="docutils literal notranslate"><span class="pre">emax</span></code>, <code class="docutils literal notranslate"><span class="pre">margin</span></code> (<span class="math notranslate nohighlight">\(\epsilon \ge 0\)</span>)はユーザーが与える.
+<span class="math notranslate nohighlight">\({\hat H}\)</span> <strong>のすべての固有値が</strong> <code class="docutils literal notranslate"><span class="pre">[emin,</span> <span class="pre">emax]</span></code> <strong>に入っていなければならない</strong>.
+安全な範囲は, たとえばGershgorinの円から,
+もしくはLanczos法の両端のRitz値を十分に広げることで得られる
+(Ritz値そのものはスペクトルの内側にある).
+厳密である必要はないが, エネルギー分解能は <span class="math notranslate nohighlight">\(a\)</span> に比例する.
+ライブラリがこの範囲を検証することはできない(この節の最後の「注意」を参照).</p>
+<p><code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_kpm_update</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_kpm_finalize</span></code> は,
+ソルバーと同様にリバースコミュニケーションでモーメントを計算する.
+これらの内部状態はソルバーのものとは独立であり,
+ソルバーの使用中(その <code class="docutils literal notranslate"><span class="pre">*_init</span></code> と <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code> の間)にも使うことができる.
+ただし, 同時に計算できるモーメントは1組だけである
+(ライブラリを <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> でビルドした場合はスレッドごとに1組).
+<code class="docutils literal notranslate"><span class="pre">komega_kpm_dos</span></code> と <code class="docutils literal notranslate"><span class="pre">komega_kpm_green</span></code> は内部状態を持たず, 通信も行わない.
+モーメントを保存しておけば, 後から任意のエネルギー, 任意のカーネルで使うことができる.</p>
+<p>ベクトルは <code class="docutils literal notranslate"><span class="pre">COMPLEX(8)</span></code> である. 実対称行列の場合も複素ベクトルを用いる.</p>
+<p>MPIプログラムでは, <code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_kpm_update</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_kpm_finalize</span></code>
+は集団的(collective)なルーチンである. ソルバーの場合と同様に,
+コミュニケーターのすべてのプロセスが同じ順序で呼び出さなければならない.
+異なる順序で呼び出すプロセスがあっても, ライブラリはそれを検出しない
+(たとえば1つのプロセスだけが <code class="docutils literal notranslate"><span class="pre">komega_kpm_finalize</span></code> を呼んだ後に <code class="docutils literal notranslate"><span class="pre">komega_kpm_update</span></code> を呼ぶと,
+そのプロセスは <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">4</span></code> で戻るが, 他のプロセスは和の計算の中でそのプロセスを待ち続ける).</p>
+<p>手順は次の通りである.</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="n">v2</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">r</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">)</span><span class="w">                 </span><span class="c">! 右辺ベクトル</span>
+<span class="k">CALL </span><span class="n">komega_kpm_init</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nmom</span><span class="p">,</span><span class="w"> </span><span class="n">emin</span><span class="p">,</span><span class="w"> </span><span class="n">emax</span><span class="p">,</span><span class="w"> </span><span class="n">margin</span><span class="p">,</span><span class="w"> </span><span class="n">idouble</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+<span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">STOP</span><span class="w"> </span><span class="s2">"invalid argument"</span>
+<span class="k">DO</span>
+<span class="k">   </span><span class="n">v_l</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">nl</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="n">projection</span><span class="w"> </span><span class="n">of</span><span class="w"> </span><span class="n">v2</span><span class="w"> </span><span class="p">]</span><span class="w">     </span><span class="c">! idouble = 1 では不要</span>
+<span class="w">   </span><span class="n">v12</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="n">H</span><span class="w"> </span><span class="n">v2</span><span class="w"> </span><span class="p">]</span><span class="w">               </span><span class="c">! idouble = 0 の最後の呼び出しでは不要</span>
+<span class="w">   </span><span class="k">CALL </span><span class="n">komega_kpm_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v_l</span><span class="p">,</span><span class="w"> </span><span class="n">mu</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+<span class="w">   </span><span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">EXIT</span>
+<span class="k">END DO</span>
+<span class="k">CALL </span><span class="n">komega_kpm_finalize</span><span class="p">()</span>
+<span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">STOP</span><span class="w"> </span><span class="s2">"failed"</span>
+<span class="k">CALL </span><span class="n">komega_kpm_dos</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nmom</span><span class="p">,</span><span class="w"> </span><span class="n">mu</span><span class="p">,</span><span class="w"> </span><span class="n">emin</span><span class="p">,</span><span class="w"> </span><span class="n">emax</span><span class="p">,</span><span class="w"> </span><span class="n">margin</span><span class="p">,</span><span class="w"> </span><span class="n">kernel</span><span class="p">,</span><span class="w"> </span><span class="n">kparam</span><span class="p">,</span><span class="w"> </span><span class="n">ne</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">,</span><span class="w"> </span><span class="n">dos</span><span class="p">,</span><span class="w"> </span><span class="n">istat</span><span class="p">)</span>
+</pre></div>
+</div>
+<section id="komega-kpm-init">
+<h2>komega_kpm_init<a class="headerlink" href="#komega-kpm-init" title="Link to this heading">¶</a></h2>
+<p>構文</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_kpm_init</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nmom</span><span class="p">,</span><span class="w"> </span><span class="n">emin</span><span class="p">,</span><span class="w"> </span><span class="n">emax</span><span class="p">,</span><span class="w"> </span><span class="n">margin</span><span class="p">,</span><span class="w"> </span><span class="n">idouble</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_kpm_init</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nmom</span><span class="p">,</span><span class="w"> </span><span class="n">emin</span><span class="p">,</span><span class="w"> </span><span class="n">emax</span><span class="p">,</span><span class="w"> </span><span class="n">margin</span><span class="p">,</span><span class="w"> </span><span class="n">idouble</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_kpm_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nmom</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">emin</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">emax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">margin</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">idouble</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">comm</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>パラメーター</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">ndim</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>ベクトルの次元(MPIプログラムではそのプロセスが持つ次元). <code class="docutils literal notranslate"><span class="pre">ndim</span> <span class="pre">&gt;=</span> <span class="pre">0</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nl</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>ベクトル <span class="math notranslate nohighlight">\({\boldsymbol l}_a\)</span> の数. <code class="docutils literal notranslate"><span class="pre">nl</span> <span class="pre">&gt;=</span> <span class="pre">1</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nmom</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>モーメントの数(<span class="math notranslate nohighlight">\(n = 0, \ldots,\)</span> <code class="docutils literal notranslate"><span class="pre">nmom-1</span></code>). <code class="docutils literal notranslate"><span class="pre">nmom</span> <span class="pre">&gt;=</span> <span class="pre">1</span></code>.
+エネルギー分解能は <code class="docutils literal notranslate"><span class="pre">1/nmom</span></code> に比例する(<code class="docutils literal notranslate"><span class="pre">komega_kpm_dos</span></code> を参照).</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">emin</span><span class="p">,</span><span class="w"> </span><span class="n">emax</span><span class="p">,</span><span class="w"> </span><span class="n">margin</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>すべての固有値を含む区間と, 相対的な余裕 <span class="math notranslate nohighlight">\(\epsilon\)</span> (例: <code class="docutils literal notranslate"><span class="pre">0.01</span></code>).
+後者は, 再構成が特異になるスケール後の区間の両端から固有値を離すためのものである.
+<code class="docutils literal notranslate"><span class="pre">emin</span> <span class="pre">&lt;</span> <span class="pre">emax</span></code>, <code class="docutils literal notranslate"><span class="pre">margin</span> <span class="pre">&gt;=</span> <span class="pre">0</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">idouble</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">0</span></code>: <code class="docutils literal notranslate"><span class="pre">komega_kpm_update</span></code> の1回の呼び出しでモーメントを1つ得る
+(呼び出しは <code class="docutils literal notranslate"><span class="pre">nmom</span></code> 回, 行列ベクトル積は <code class="docutils literal notranslate"><span class="pre">nmom-1</span></code> 回).</p>
+<p><code class="docutils literal notranslate"><span class="pre">1</span></code>: <span class="math notranslate nohighlight">\({\boldsymbol l} = {\boldsymbol r}\)</span> の場合のみ
+(<code class="docutils literal notranslate"><span class="pre">nl</span></code> は1, <code class="docutils literal notranslate"><span class="pre">nmom</span></code> は偶数でなければならない).
+チェビシェフベクトルの内積から, 1回の呼び出しでモーメントを2つ得る
+(呼び出しと行列ベクトル積は <code class="docutils literal notranslate"><span class="pre">nmom/2</span></code> 回). <code class="docutils literal notranslate"><span class="pre">v_l</span></code> は使われない.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>入力: 右辺ベクトル <span class="math notranslate nohighlight">\({\boldsymbol r}\)</span>.
+出力: <span class="math notranslate nohighlight">\({\boldsymbol r} / 2^k\)</span>. ここで <span class="math notranslate nohighlight">\(k\)</span> は
+<span class="math notranslate nohighlight">\({\boldsymbol r}\)</span> の最大の要素
+(全プロセスにわたる, 実部および虚部の絶対値の最大値)の2進指数であり,
+最大の要素は <span class="math notranslate nohighlight">\([1/2, 1)\)</span> に入る.
+呼び出し側が最初の積 <span class="math notranslate nohighlight">\({\hat H}\)</span> <code class="docutils literal notranslate"><span class="pre">v2</span></code> を計算する前に, ここでベクトルを規格化する.
+指数は保持され, <code class="docutils literal notranslate"><span class="pre">mu</span></code> に格納されるモーメントは <span class="math notranslate nohighlight">\({\boldsymbol r}\)</span> そのものに対するものである.</p>
+<p>保証されること: ライブラリが計算するベクトルのノルムの2乗と内積は,
+<span class="math notranslate nohighlight">\({\boldsymbol r}\)</span> の全体のスケールのためにオーバーフローもアンダーフローもしない.
+また, このスケーリング自体は厳密であり, <span class="math notranslate nohighlight">\({\boldsymbol r}\)</span> の要素が丸められたり失われたりすることはない.
+後者のために, 割り算によって0でない最小の要素が最小の正規化数
+(<span class="math notranslate nohighlight">\(2.2 \times 10^{-308}\)</span>)の <span class="math notranslate nohighlight">\(2^{53}\)</span> 倍を下回る場合は, より小さい <span class="math notranslate nohighlight">\(k \ge 0\)</span> を用いる.
+これが起こるのは, 最大の要素が1を超え, かつ要素の大きさがおよそ290桁以上にわたる場合だけである.
+このとき最大の要素は1より大きくなる.
+要素の大きさの幅が広すぎてノルムの2乗がオーバーフローする場合は,
+<code class="docutils literal notranslate"><span class="pre">komega_kpm_update</span></code> が最初の呼び出しで <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">3</span></code> を返し, モーメントは格納されない.</p>
+<p>保証されないこと: 呼び出し側が計算する積 <span class="math notranslate nohighlight">\({\hat H}\)</span> <code class="docutils literal notranslate"><span class="pre">v2</span></code> および射影 <code class="docutils literal notranslate"><span class="pre">v_l</span></code> については, 何も保証されない.
+行列の要素, ベクトル <span class="math notranslate nohighlight">\({\boldsymbol l}_a\)</span> の要素, もしくは返された <code class="docutils literal notranslate"><span class="pre">v2</span></code> の要素の大きさが
+数百桁にわたって異なる場合, これらはオーバーフローしたり, アンダーフローによって小さな項を失ったりすることがある.
+後者をライブラリが検出することはできない.
+返されたベクトルをそのまま <code class="docutils literal notranslate"><span class="pre">komega_kpm_update</span></code> の最初の呼び出しに渡すこと.
+このルーチンが失敗した場合は変更されない.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">status(1)</span></code>: 成功した場合は <code class="docutils literal notranslate"><span class="pre">0</span></code>, 失敗した場合は <code class="docutils literal notranslate"><span class="pre">-1</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">status(2)</span></code>: 成功した場合は <code class="docutils literal notranslate"><span class="pre">0</span></code>, 引数が不正な場合,
+もしくは <code class="docutils literal notranslate"><span class="pre">nl</span></code>, <code class="docutils literal notranslate"><span class="pre">nmom</span></code>, <code class="docutils literal notranslate"><span class="pre">emin</span></code>, <code class="docutils literal notranslate"><span class="pre">emax</span></code>, <code class="docutils literal notranslate"><span class="pre">margin</span></code>, <code class="docutils literal notranslate"><span class="pre">idouble</span></code> のいずれかが全プロセスで同じでない場合は <code class="docutils literal notranslate"><span class="pre">1</span></code>,
+<code class="docutils literal notranslate"><span class="pre">v2</span></code> にNaNもしくはInfがある場合は <code class="docutils literal notranslate"><span class="pre">3</span></code>,
+<code class="docutils literal notranslate"><span class="pre">komega_kpm_finalize</span></code> を呼ばずに <code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code> を再度呼んだ場合は <code class="docutils literal notranslate"><span class="pre">4</span></code>
+(このとき進行中の計算は影響を受けない).
+これらはいずれも全プロセスをまとめて判定される.
+いずれかのプロセスで該当すれば, すべてのプロセスが同じ値を返し, どのプロセスも初期化されない.</p>
+<p><code class="docutils literal notranslate"><span class="pre">status(3)</span></code>: <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">),</span><span class="k">OPTIONAL</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">comm</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>オプショナル引数. 内積の和をとるMPIコミュニケーター.
+ソルバーと同様である(C/C++ではFortranのハンドルへのポインター. MPIを使わない場合は <code class="docutils literal notranslate"><span class="pre">NULL</span></code>).
+プロセスごとに異なってよいのは <code class="docutils literal notranslate"><span class="pre">ndim</span></code> とベクトルのローカルな部分だけである.
+<code class="docutils literal notranslate"><span class="pre">nl</span></code>, <code class="docutils literal notranslate"><span class="pre">nmom</span></code>, <code class="docutils literal notranslate"><span class="pre">emin</span></code>, <code class="docutils literal notranslate"><span class="pre">emax</span></code>, <code class="docutils literal notranslate"><span class="pre">margin</span></code>, <code class="docutils literal notranslate"><span class="pre">idouble</span></code> は全プロセスで同じでなければならない
+(そうでなければ全プロセスで <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">1</span></code>).
+コミュニケーターも同じでなければならないが, これは検査できない.</p>
+</div></blockquote>
+</div></blockquote>
+</section>
+<section id="komega-kpm-update">
+<h2>komega_kpm_update<a class="headerlink" href="#komega-kpm-update" title="Link to this heading">¶</a></h2>
+<p>構文</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_kpm_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v_l</span><span class="p">,</span><span class="w"> </span><span class="n">mu</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_kpm_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v_l</span><span class="p">,</span><span class="w"> </span><span class="n">mu</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>パラメーター</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v12</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><span class="math notranslate nohighlight">\({\hat H}\)</span> と <code class="docutils literal notranslate"><span class="pre">v2</span></code> の積.
+<code class="docutils literal notranslate"><span class="pre">idouble</span> <span class="pre">=</span> <span class="pre">0</span></code> の最後の呼び出し(最後のモーメントを格納する呼び出し)では参照されないので,
+この積は省略できる.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>入力: 最初の呼び出しでは <code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code> が返したベクトル.
+2回目以降は前回の呼び出しで返されたベクトル.
+出力: 次に <span class="math notranslate nohighlight">\({\hat H}\)</span> を掛けるベクトル.
+これらのベクトルは <span class="math notranslate nohighlight">\({\boldsymbol r} / 2^k\)</span> のチェビシェフベクトルである
+(<code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code> を参照).</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v_l</span><span class="p">(</span><span class="n">nl</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>入力時の <code class="docutils literal notranslate"><span class="pre">v2</span></code> そのものに対する <code class="docutils literal notranslate"><span class="pre">v_l(a)</span></code> <span class="math notranslate nohighlight">\(= {\boldsymbol l}_a^\dagger\)</span> <code class="docutils literal notranslate"><span class="pre">v2</span></code>
+(MPIプログラムでは全プロセスで和をとったもの).
+<span class="math notranslate nohighlight">\(2^k\)</span> はライブラリが掛ける.
+<code class="docutils literal notranslate"><span class="pre">idouble</span> <span class="pre">=</span> <span class="pre">1</span></code> では参照されない.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">mu</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">nmom</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>モーメント. <code class="docutils literal notranslate"><span class="pre">mu(a,n+1)</span></code> <span class="math notranslate nohighlight">\(= \mu_n^{(a)}\)</span>
+(C/C++では <code class="docutils literal notranslate"><span class="pre">mu[a</span> <span class="pre">+</span> <span class="pre">nl*n]</span></code>).
+すべての呼び出しに同じ配列を渡すこと.
+1回の呼び出しで1列(<code class="docutils literal notranslate"><span class="pre">idouble</span> <span class="pre">=</span> <span class="pre">1</span></code> では2列)が格納される.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">status(1)</span></code>: これまでの呼び出しの回数.
+ループを抜けるべきとき(すべてのモーメントが格納されたとき, もしくは失敗したとき)は負の値になる.</p>
+<p><code class="docutils literal notranslate"><span class="pre">status(2)</span></code>: 成功した場合は <code class="docutils literal notranslate"><span class="pre">0</span></code>.
+<code class="docutils literal notranslate"><span class="pre">2</span></code>: チェビシェフベクトルのノルムが <span class="math notranslate nohighlight">\({\boldsymbol r}\)</span> のノルムを超えた.
+すなわち <span class="math notranslate nohighlight">\({\hat H}\)</span> が <code class="docutils literal notranslate"><span class="pre">[emin,</span> <span class="pre">emax]</span></code> の外に固有値を持つ
+(もしくはエルミートでない).
+<code class="docutils literal notranslate"><span class="pre">3</span></code>: ベクトル, <code class="docutils literal notranslate"><span class="pre">v_l</span></code>, もしくはモーメントにNaNもしくはInfが現れた
+(モーメントがオーバーフローした場合を含む).
+<code class="docutils literal notranslate"><span class="pre">4</span></code>: <code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code> の前, もしくは終了後に呼ばれた
+(各プロセスが個別に判定する. 上記の集団的な呼び出しについての注意を参照).</p>
+<p><code class="docutils literal notranslate"><span class="pre">status(3)</span></code>: これまでに <code class="docutils literal notranslate"><span class="pre">mu</span></code> に格納されたモーメントの数.
+失敗した場合でも, <code class="docutils literal notranslate"><span class="pre">mu</span></code> の最初の <code class="docutils literal notranslate"><span class="pre">status(3)</span></code> 列は書き込まれており, 有限の値である
+(それ以外の列は不定である).
+ただし <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">2</span></code> の後は, これらを信頼してはならない.
+区間の外の固有値は, ノルムが <span class="math notranslate nohighlight">\({\boldsymbol r}\)</span> のノルムを超えるより前に
+モーメントを損なっていることがある(この節の最後の注意を参照).</p>
+<p>MPIプログラムでは, すべてのプロセスが同じ順序でルーチンを呼んでいれば,
+<code class="docutils literal notranslate"><span class="pre">status</span></code> はすべてのプロセスで同じ値になる.</p>
+</div></blockquote>
+</div></blockquote>
+</section>
+<section id="komega-kpm-finalize">
+<h2>komega_kpm_finalize<a class="headerlink" href="#komega-kpm-finalize" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code> が確保した作業用ベクトル(<code class="docutils literal notranslate"><span class="pre">ndim</span></code> 要素のベクトル1本)を解放する.
+失敗の後を含め, いつでも呼ぶことができる.</p>
+<p>構文</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_kpm_finalize</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_kpm_finalize</span><span class="p">();</span>
+</pre></div>
+</div>
+</div></blockquote>
+</section>
+<section id="komega-kpm-dos">
+<h2>komega_kpm_dos<a class="headerlink" href="#komega-kpm-dos" title="Link to this heading">¶</a></h2>
+<p>構文</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_kpm_dos</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nmom</span><span class="p">,</span><span class="w"> </span><span class="n">mu</span><span class="p">,</span><span class="w"> </span><span class="n">emin</span><span class="p">,</span><span class="w"> </span><span class="n">emax</span><span class="p">,</span><span class="w"> </span><span class="n">margin</span><span class="p">,</span><span class="w"> </span><span class="n">kernel</span><span class="p">,</span><span class="w"> </span><span class="n">kparam</span><span class="p">,</span><span class="w"> </span><span class="n">ne</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">,</span><span class="w"> </span><span class="n">dos</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_kpm_dos</span><span class="p">(</span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nmom</span><span class="p">,</span><span class="w"> </span><span class="n">mu</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">emin</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">emax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">margin</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">kernel</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">kparam</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">ne</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">,</span><span class="w"> </span><span class="n">dos</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">status</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>パラメーター</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nmom</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">mu</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">nmom</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">komega_kpm_update</span></code> で計算したモーメント.
+計算時より小さい <code class="docutils literal notranslate"><span class="pre">nmom</span></code> を与えてもよい(最初の <code class="docutils literal notranslate"><span class="pre">nmom</span></code> 列が使われる).
+その場合, 分解能は低くなる.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">emin</span><span class="p">,</span><span class="w"> </span><span class="n">emax</span><span class="p">,</span><span class="w"> </span><span class="n">margin</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code> に与えた値.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">kernel</span>
+<span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">kparam</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>カーネル, すなわちモーメントを減衰させる因子 <span class="math notranslate nohighlight">\(g_n\)</span> の種類
+(<span class="math notranslate nohighlight">\(N =\)</span> <code class="docutils literal notranslate"><span class="pre">nmom</span></code>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">0</span></code>: なし(<span class="math notranslate nohighlight">\(g_n = 1\)</span>). 打ち切られた級数はピークの周りで振動し, 正とは限らない.</p>
+<p><code class="docutils literal notranslate"><span class="pre">1</span></code>: Jacksonカーネル. <span class="math notranslate nohighlight">\({\boldsymbol l} = {\boldsymbol r}\)</span> の場合に結果は非負であり,
+各固有値は幅 <span class="math notranslate nohighlight">\(\sigma \approx (\pi a / N) \sqrt{1 - x^2}\)</span>
+(区間の中央では <span class="math notranslate nohighlight">\(\pi a / N\)</span>. <span class="math notranslate nohighlight">\(x = (E - b) / a\)</span>)
+のガウス関数に近いピークとして現れる. <code class="docutils literal notranslate"><span class="pre">kparam</span></code> は使われない.</p>
+<p><code class="docutils literal notranslate"><span class="pre">2</span></code>: Lorentzカーネル. <span class="math notranslate nohighlight">\(\lambda =\)</span> <code class="docutils literal notranslate"><span class="pre">kparam</span></code> <span class="math notranslate nohighlight">\(&gt; 0\)</span> (例: <code class="docutils literal notranslate"><span class="pre">4</span></code>).
+各固有値は半値半幅 <span class="math notranslate nohighlight">\(\lambda a \sqrt{1 - x^2} / N\)</span> のローレンツ関数に近いピークとして現れる.
+正の有限の <span class="math notranslate nohighlight">\(\lambda\)</span> はすべて受け付ける.
+<span class="math notranslate nohighlight">\(\lambda \to 0\)</span> で因子は <span class="math notranslate nohighlight">\(g_n = 1 - n / N\)</span> (Fejérカーネル)に近づく.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">ne</span>
+<span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">e</span><span class="p">(</span><span class="n">ne</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>エネルギー. <code class="docutils literal notranslate"><span class="pre">ne</span> <span class="pre">&gt;=</span> <span class="pre">0</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">dos</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">ne</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">dos(a,i)</span></code> <span class="math notranslate nohighlight">\(\approx \langle {\boldsymbol l}_a | \delta(\)</span> <code class="docutils literal notranslate"><span class="pre">e(i)</span></code> <span class="math notranslate nohighlight">\(- {\hat H}) | {\boldsymbol r} \rangle\)</span>
+(C/C++では <code class="docutils literal notranslate"><span class="pre">dos[a</span> <span class="pre">+</span> <span class="pre">nl*i]</span></code>).
+<span class="math notranslate nohighlight">\({\boldsymbol l}_a = {\boldsymbol r}\)</span> の場合は, 丸め誤差を除いて実数である.
+スケール後の区間 <span class="math notranslate nohighlight">\((b - a, b + a)\)</span> の内側にないエネルギーでは <code class="docutils literal notranslate"><span class="pre">0</span></code> になる.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">status</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>成功した場合は <code class="docutils literal notranslate"><span class="pre">0</span></code>, 引数が不正な場合は <code class="docutils literal notranslate"><span class="pre">1</span></code> (<code class="docutils literal notranslate"><span class="pre">dos</span></code> は参照されない),
+<code class="docutils literal notranslate"><span class="pre">mu</span></code>, <code class="docutils literal notranslate"><span class="pre">e</span></code>, もしくは結果にNaNもしくはInfがある場合(オーバーフロー)は <code class="docutils literal notranslate"><span class="pre">3</span></code>.</p>
+</div></blockquote>
+</div></blockquote>
+</section>
+<section id="komega-kpm-green">
+<h2>komega_kpm_green<a class="headerlink" href="#komega-kpm-green" title="Link to this heading">¶</a></h2>
+<p>構文</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_kpm_green</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nmom</span><span class="p">,</span><span class="w"> </span><span class="n">mu</span><span class="p">,</span><span class="w"> </span><span class="n">emin</span><span class="p">,</span><span class="w"> </span><span class="n">emax</span><span class="p">,</span><span class="w"> </span><span class="n">margin</span><span class="p">,</span><span class="w"> </span><span class="n">kernel</span><span class="p">,</span><span class="w"> </span><span class="n">kparam</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_kpm_green</span><span class="p">(</span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nmom</span><span class="p">,</span><span class="w"> </span><span class="n">mu</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">emin</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">emax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">margin</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">kernel</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">kparam</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">status</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>パラメーター</p>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">nl</span></code>, <code class="docutils literal notranslate"><span class="pre">nmom</span></code>, <code class="docutils literal notranslate"><span class="pre">mu</span></code>, <code class="docutils literal notranslate"><span class="pre">emin</span></code>, <code class="docutils literal notranslate"><span class="pre">emax</span></code>, <code class="docutils literal notranslate"><span class="pre">margin</span></code>, <code class="docutils literal notranslate"><span class="pre">kernel</span></code>, <code class="docutils literal notranslate"><span class="pre">kparam</span></code>
+は <code class="docutils literal notranslate"><span class="pre">komega_kpm_dos</span></code> と同じである.</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nz</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">z</span><span class="p">(</span><span class="n">nz</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>複素エネルギー. <code class="docutils literal notranslate"><span class="pre">nz</span> <span class="pre">&gt;=</span> <span class="pre">0</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">g</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">nz</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">g(a,i)</span></code> <span class="math notranslate nohighlight">\(\approx \langle {\boldsymbol l}_a | (\)</span> <code class="docutils literal notranslate"><span class="pre">z(i)</span></code> <span class="math notranslate nohighlight">\(- {\hat H})^{-1} | {\boldsymbol r} \rangle\)</span>
+(C/C++では <code class="docutils literal notranslate"><span class="pre">g[a</span> <span class="pre">+</span> <span class="pre">nl*i]</span></code>).
+区間 <code class="docutils literal notranslate"><span class="pre">[emin,</span> <span class="pre">emax]</span></code> から離れたところでは級数は等比級数的に収束するので,
+カーネルは不要である(<code class="docutils literal notranslate"><span class="pre">kernel</span> <span class="pre">=</span> <span class="pre">0</span></code>).
+スケール後の区間 <span class="math notranslate nohighlight">\((b - a, b + a)\)</span> の内側の実数の <code class="docutils literal notranslate"><span class="pre">z(i)</span></code> に対しては,
+遅延グリーン関数(<span class="math notranslate nohighlight">\(z + i0\)</span>)の値が返される.
+複素数の <code class="docutils literal notranslate"><span class="pre">z(i)</span></code> に対しては, 虚部がどれほど小さくても, その符号に対応する分枝が選ばれる
+(区間のすぐ下 <span class="math notranslate nohighlight">\({\rm Im}\, z &lt; 0\)</span> では先進グリーン関数の値).
+そこでは <code class="docutils literal notranslate"><span class="pre">komega_kpm_dos</span></code> と同様にカーネルが必要であり,
+モーメントが実数の場合 <span class="math notranslate nohighlight">\(-{\rm Im}\, g / \pi\)</span> は <code class="docutils literal notranslate"><span class="pre">komega_kpm_dos</span></code> の結果に等しい.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">status</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>成功した場合は <code class="docutils literal notranslate"><span class="pre">0</span></code>, 引数が不正な場合は <code class="docutils literal notranslate"><span class="pre">1</span></code> (<code class="docutils literal notranslate"><span class="pre">g</span></code> は参照されない),
+スケール後の区間の端 <span class="math notranslate nohighlight">\(b \pm a\)</span> にちょうど一致する点がある場合は <code class="docutils literal notranslate"><span class="pre">2</span></code>
+(そこでは式が特異になる. その点には <code class="docutils literal notranslate"><span class="pre">0</span></code> が格納され, 他の点は計算される.
+この判定は計算された <span class="math notranslate nohighlight">\(\zeta = z / a - b / a\)</span> について行う.
+すなわち実部が <span class="math notranslate nohighlight">\(\pm 1\)</span> で, 虚部が0であるか失われた場合である.
+虚部は, 実部より <span class="math notranslate nohighlight">\(2^{1074}\)</span> 倍以上小さいと失われる),
+<code class="docutils literal notranslate"><span class="pre">mu</span></code>, <code class="docutils literal notranslate"><span class="pre">z</span></code>, もしくは結果にNaNもしくはInfがある場合(オーバーフロー)は <code class="docutils literal notranslate"><span class="pre">3</span></code>.</p>
+</div></blockquote>
+</div></blockquote>
+<p>注意</p>
+<ul class="simple">
+<li><p><strong>区間</strong> <code class="docutils literal notranslate"><span class="pre">emin</span></code>, <code class="docutils literal notranslate"><span class="pre">emax</span></code> <strong>の正しさは呼び出し側の責任である.</strong>
+<code class="docutils literal notranslate"><span class="pre">komega_kpm_update</span></code> の <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">2</span></code> は, 発散を捉えるための経験的な検査にすぎない.
+これは, その呼び出しに渡されたチェビシェフベクトルのノルムの2乗が
+<span class="math notranslate nohighlight">\({\boldsymbol r}\)</span> のそれを相対的に <span class="math notranslate nohighlight">\(\sqrt{\varepsilon} \approx 1.5 \times 10^{-8}\)</span>
+(<span class="math notranslate nohighlight">\(\varepsilon\)</span>: 計算機イプシロン)以上超えた場合に返される.
+すべての固有値が区間の内側にあれば, これは起こりえない.
+しかし, この検査を通過しても, すべての固有値が区間の内側にあることは保証されない.
+区間の外側の固有値は, その固有ベクトルの <span class="math notranslate nohighlight">\({\boldsymbol r}\)</span> における重みが小さくても,
+全体のノルムが <span class="math notranslate nohighlight">\({\boldsymbol r}\)</span> のノルムを超える前に,
+高次のモーメントをその重みよりはるかに大きく狂わせることがある.
+<code class="docutils literal notranslate"><span class="pre">nmom</span></code> が十分小さければ, そのまま <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">0</span></code> で終了する.
+たとえば, スケール後の行列が <span class="math notranslate nohighlight">\({\tilde H} = {\rm diag}(0, 2)\)</span>,
+<span class="math notranslate nohighlight">\({\boldsymbol r} = (\sqrt{0.99}, 0.1)\)</span> で <code class="docutils literal notranslate"><span class="pre">idouble</span> <span class="pre">=</span> <span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">nmom</span> <span class="pre">=</span> <span class="pre">4</span></code> の場合,
+検査される2本のベクトルのノルムの2乗は1と0.04であり, 失敗は報告されない.
+しかし <span class="math notranslate nohighlight">\(\mu_3 = 0.01\, T_3(2) = 0.26\)</span> となる.
+区間の内側の固有値であれば, この重みでの寄与は0.01を超えない.
+(<code class="docutils literal notranslate"><span class="pre">nmom</span> <span class="pre">=</span> <span class="pre">6</span></code> では3本目のベクトルのノルムの2乗が1.48となり, <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">2</span></code> が返される.)
+この場合を誤検出なしに安価に検出する方法は知られていない.
+すべての固有値が区間の内側にあっても, チェビシェフベクトルのノルムはステップごとに増減するからである.</p></li>
+<li><p>この検査のために呼び出しごとに内積を1回計算する(<code class="docutils literal notranslate"><span class="pre">idouble</span> <span class="pre">=</span> <span class="pre">1</span></code> では追加の内積はない).</p></li>
+<li><p>再構成のルーチンの演算量は, エネルギー1点あたり <code class="docutils literal notranslate"><span class="pre">nl*nmom</span></code> である.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">komega_kpm_dos</span></code> と <code class="docutils literal notranslate"><span class="pre">komega_kpm_green</span></code> は, すべての演算を, 2進指数を別に持つ数で行う.
+個々のモーメント, カーネルの因子, 区間の半幅, <span class="math notranslate nohighlight">\(\zeta\)</span>, <span class="math notranslate nohighlight">\(s\)</span>, <span class="math notranslate nohighlight">\(w\)</span> は
+それぞれ自身の指数を持ち, 積や和のたびに規格化され,
+<code class="docutils literal notranslate"><span class="pre">COMPLEX(8)</span></code> への変換は最終結果に対して一度だけ行われる.
+<code class="docutils literal notranslate"><span class="pre">komega_kpm_green</span></code> は, すべての <code class="docutils literal notranslate"><span class="pre">z</span></code> に対して同じ計算手順
+(<span class="math notranslate nohighlight">\(w\)</span> についてのHorner法. 最後のモーメントから計算する)を用いる.
+したがって, 個々のモーメント, <code class="docutils literal notranslate"><span class="pre">emin</span></code>, <code class="docutils literal notranslate"><span class="pre">emax</span></code>, <code class="docutils literal notranslate"><span class="pre">kparam</span></code>, <code class="docutils literal notranslate"><span class="pre">z</span></code> の大きさによらず,
+途中の値がオーバーフローもアンダーフローもしない.
+結果が <code class="docutils literal notranslate"><span class="pre">REAL(8)</span></code> の範囲にあればその値が返され,
+範囲を超える場合は <code class="docutils literal notranslate"><span class="pre">status</span> <span class="pre">=</span> <span class="pre">3</span></code> となり,
+範囲を下回る場合は非正規化数もしくは0が <code class="docutils literal notranslate"><span class="pre">status</span> <span class="pre">=</span> <span class="pre">0</span></code> で返される.
+精度は, 複素数の結果の絶対値に対する倍精度演算の精度である.
+和の誤差は, 最大の項の丸め誤差の <code class="docutils literal notranslate"><span class="pre">nmom</span></code> 倍程度であり,
+実部と虚部の一方が他方よりおよそ290桁以上小さい場合, 小さい方は桁を失うことがある.
+区間上では, <code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">Im</span> <span class="pre">g</span> <span class="pre">/</span> <span class="pre">pi</span></code> と <code class="docutils literal notranslate"><span class="pre">komega_kpm_dos</span></code> の結果は異なる方法
+(<span class="math notranslate nohighlight">\(w\)</span> の冪と <span class="math notranslate nohighlight">\(\cos n \theta\)</span>)で計算されるので,
+両者はこの精度で一致するが, 最後のビットまでは一致しない.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">idouble</span> <span class="pre">=</span> <span class="pre">1</span></code> は <span class="math notranslate nohighlight">\({\hat H}\)</span> がエルミートであることを利用している.
+このときモーメントは丸め誤差を除いて実数である.</p></li>
+<li><p><a class="reference internal" href="../tutorial/kpm.html#tutorialkpm"><span class="std std-ref">カーネル多項式法による状態密度 (C)</span></a> にプログラムの全体がある.</p></li>
+</ul>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="expm.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">クリロフ部分空間法による時間発展 (libkomega_expm)</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="ss.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">櫻井・杉浦法 (libkomega_ss)</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2016- The University of Tokyo
+            </div>
+            Made with 
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">カーネル多項式法 (libkomega)</a><ul>
+<li><a class="reference internal" href="#komega-kpm-init">komega_kpm_init</a></li>
+<li><a class="reference internal" href="#komega-kpm-update">komega_kpm_update</a></li>
+<li><a class="reference internal" href="#komega-kpm-finalize">komega_kpm_finalize</a></li>
+<li><a class="reference internal" href="#komega-kpm-dos">komega_kpm_dos</a></li>
+<li><a class="reference internal" href="#komega-kpm-green">komega_kpm_green</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=57a8c6fb"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=b8bcef97"></script>
+    <script src="../_static/translations.js?v=4755f45a"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    </body>
+</html>

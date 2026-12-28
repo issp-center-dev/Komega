@@ -1,0 +1,11 @@
+{
+  "stable": null,
+  "versions": [
+    {
+      "name": "latest",
+      "path": "latest",
+      "kind": "development",
+      "pdf": true
+    }
+  ]
+}

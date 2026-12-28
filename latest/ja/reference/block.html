@@ -1,0 +1,714 @@
+<!doctype html>
+<html class="no-js" lang="ja" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="索引" href="../genindex.html"><link rel="search" title="検索" href="../search.html"><link rel="next" title="アルゴリズム" href="../algorithm.html"><link rel="prev" title="クリロフ部分空間法による時間発展 (libkomega_expm)" href="expm.html">
+        <link rel="prefetch" href="../_static/komega.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/komega.svg"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
+        <title>Shifted block BiCG法 (libkomega_block) - Kω 3.0.0 (開発版) マニュアル</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/komega.css?v=4b33e36c" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f8f8f8;
+  --color-code-foreground: black;
+  --color-brand-primary: #1b6b1f;
+  --color-brand-content: #17641b;
+  --color-brand-visited: #5b4a8a;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">Kω 3.0.0 (開発版) マニュアル</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo" src="../_static/komega.svg" alt="Logo"/>
+  </div>
+  
+  <span class="sidebar-brand-text">Kω 3.0.0 (開発版) マニュアル</span>
+  
+</a><nav class="sidebar-language" aria-label="言語">
+  <a href="../../en/reference/block.html"
+     hreflang="en" lang="en">English</a>
+</nav>
+<nav class="sidebar-language sidebar-version" aria-label="バージョン"
+     data-komega-versions data-lang="ja" data-page="reference/block">
+  <a href="../../../index.html">すべてのバージョン</a>
+</nav>
+<script defer src="../../../versions.js"></script><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="検索" name="q" aria-label="検索">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">はじめに</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../overview.html">概要</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">インストール方法</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tutorial/index.html">チュートリアル</a><input aria-label="Toggle navigation of チュートリアル" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_c.html">鎖模型のグリーン関数 (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_fortran.html">同じグリーン関数をFortranから計算する</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/ss.html">円の内側の固有値 (C, 櫻井・杉浦法)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">カーネル多項式法による状態密度 (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/expm.html">時間発展 (C, クリロフ部分空間法)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/block.html">ブロックソルバーによる縮退した固有値 (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/python.html">Pythonからライブラリを試す</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_python.html">PythonからShiftKを使う (shiftk.py)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_restart.html">ShiftK: リスタートと再計算の例</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_c.html">ShiftK: Cからライブラリを呼び出す</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">リファレンス</span></p>
+<ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">ライブラリリファレンス</a><input aria-label="Toggle navigation of ライブラリリファレンス" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="solvers.html">シフト型ソルバー (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="workflow.html">プログラム内でのライブラリの動作イメージ</a></li>
+<li class="toctree-l2"><a class="reference internal" href="cwrapper.html">C/C++向けの補助ヘッダ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ss.html">櫻井・杉浦法 (libkomega_ss)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="kpm.html">カーネル多項式法 (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="expm.html">クリロフ部分空間法による時間発展 (libkomega_expm)</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Shifted block BiCG法 (libkomega_block)</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../algorithm.html">アルゴリズム</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../app/index.html">ミニアプリ ShiftK</a><input aria-label="Toggle navigation of ミニアプリ ShiftK" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../app/prerequisite.html">要件</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/flow.html">計算の流れ</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/library.html">ライブラリとPythonフロントエンド</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/format.html">ファイルフォーマット</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">このソフトウェアについて</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">リリースノート</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../license.html">プログラムの再配布</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../contact.html">問い合わせ先</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">参考文献</a></li>
+</ul>
+
+</div></div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          
+
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="shifted-block-bicg-libkomega-block">
+<span id="block"></span><h1>Shifted block BiCG法 (libkomega_block)<a class="headerlink" href="#shifted-block-bicg-libkomega-block" title="Link to this heading">¶</a></h1>
+<p><code class="docutils literal notranslate"><span class="pre">komega_bbicg_*</span></code> は, <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> 本の右辺ベクトルからなるブロック <span class="math notranslate nohighlight">\(B\)</span> に対する</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[(z_k {\hat I} - {\hat H}) X_k = B\]</div>
+</div>
+<p>を, 1つのブロッククリロフ部分空間を使ってすべてのシフト <span class="math notranslate nohighlight">\(z_k\)</span> について同時に解く( <a class="reference internal" href="../algorithm.html#blockalgorithm"><span class="std std-ref">Shifted block BiCG法</span></a> 参照).
+<span class="math notranslate nohighlight">\({\hat H}\)</span> は一般の複素行列, <span class="math notranslate nohighlight">\(z_k\)</span> は複素数である.
+各反復で必要なのは, <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> 本のベクトルからなるブロックと <span class="math notranslate nohighlight">\({\hat H}\)</span> の積, および
+<span class="math notranslate nohighlight">\({\hat H}^\dagger\)</span> の積がそれぞれ1回である.
+反復回数については何も保証されない.
+テストでは, 右辺ベクトル1本に対するShifted BiCG法と同程度かそれより少なかった.
+どの程度少なくなるか, すなわち <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> 回別々に実行する場合と比べた行列ベクトル積の削減は行列に依存し,
+小さいこともある.
+得られるのは射影された解 <code class="docutils literal notranslate"><span class="pre">x(a,b,k)</span></code> <span class="math notranslate nohighlight">\(= {\boldsymbol u}_a^\dagger X_k(:,b)\)</span> である.
+<code class="docutils literal notranslate"><span class="pre">nl</span> <span class="pre">=</span> <span class="pre">nrhs</span></code> とし, シフトを <code class="docutils literal notranslate"><span class="pre">komega_ss_points</span></code> の点にとれば,
+この配列がそのまま <code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code> ( <a class="reference internal" href="ss.html#ss"><span class="std std-ref">櫻井・杉浦法 (libkomega_ss)</span></a> )の入力 <code class="docutils literal notranslate"><span class="pre">g</span></code> になり,
+<code class="docutils literal notranslate"><span class="pre">nrhs</span></code> 重までの縮退した固有値を分離できる( <a class="reference internal" href="../tutorial/block.html#tutorialblock"><span class="std std-ref">ブロックソルバーによる縮退した固有値 (C)</span></a> 参照).</p>
+<p>これらは別のライブラリ <code class="docutils literal notranslate"><span class="pre">libkomega_block</span></code> に入っており,
+<code class="docutils literal notranslate"><span class="pre">libkomega</span></code> に加えてリンクする(<code class="docutils literal notranslate"><span class="pre">-lkomega_block</span> <span class="pre">-lkomega</span></code>). LAPACKが必要である.
+Fortranのモジュールは <code class="docutils literal notranslate"><span class="pre">komega_bbicg</span></code>, C/C++用のプロトタイプは <code class="docutils literal notranslate"><span class="pre">komega.h</span></code> にある.</p>
+<p>手順は他のソルバーと同じ(リバースコミュニケーション)である.</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="n">v2</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nrhs</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">B</span><span class="w">          </span><span class="c">! 右辺ベクトル</span>
+<span class="n">v4</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nrhs</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">B</span><span class="w">          </span><span class="c">! 影のブロック (任意; 通常は B)</span>
+<span class="k">CALL </span><span class="n">komega_bbicg_init</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nrhs</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+<span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">STOP</span>
+<span class="k">DO</span>
+<span class="k">   </span><span class="n">r_l</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">nl</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nrhs</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">MATMUL</span><span class="p">(</span><span class="nb">CONJG</span><span class="p">(</span><span class="nb">TRANSPOSE</span><span class="p">(</span><span class="n">u</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nl</span><span class="p">))),</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nrhs</span><span class="p">))</span>
+<span class="w">   </span><span class="n">v12</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nrhs</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">MATMUL</span><span class="p">(</span><span class="n">H</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">)</span>
+<span class="w">   </span><span class="n">v14</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nrhs</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">MATMUL</span><span class="p">(</span><span class="nb">CONJG</span><span class="p">(</span><span class="nb">TRANSPOSE</span><span class="p">(</span><span class="n">H</span><span class="p">)),</span><span class="w"> </span><span class="n">v4</span><span class="p">)</span>
+<span class="w">   </span><span class="k">CALL </span><span class="n">komega_bbicg_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+<span class="w">   </span><span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">EXIT</span>
+<span class="k">END DO</span>
+<span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="k">CALL </span><span class="n">komega_bbicg_getresidual</span><span class="p">(</span><span class="n">res</span><span class="p">)</span><span class="w">   </span><span class="c">! 0: 収束, 1: itermax</span>
+<span class="k">CALL </span><span class="n">komega_bbicg_finalize</span><span class="p">()</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">komega_bicg_*</span></code> との違いは次の通りである.</p>
+<ul class="simple">
+<li><p>右辺ベクトルは <code class="docutils literal notranslate"><span class="pre">v2</span></code> に入れて <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> に渡す.
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> は <code class="docutils literal notranslate"><span class="pre">v2</span></code> と <code class="docutils literal notranslate"><span class="pre">v4</span></code> を, それぞれが張る空間の正規直交基底で置き換える.
+それ以降 <code class="docutils literal notranslate"><span class="pre">v2</span></code> は残差ベクトルではない.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">threshold</span></code> は相対値である. 残差ブロック
+<span class="math notranslate nohighlight">\(B - (z_k - {\hat H}) X_k\)</span> のフロベニウスノルムを <span class="math notranslate nohighlight">\(B\)</span> のそれで割ったものが,
+すべてのシフトで <code class="docutils literal notranslate"><span class="pre">threshold</span></code> 以下になったときに反復を終了する.</p></li>
+<li><p>シードシフトはない. リスタート用のルーチン
+(<code class="docutils literal notranslate"><span class="pre">*_restart</span></code>, <code class="docutils literal notranslate"><span class="pre">*_getcoef</span></code>, <code class="docutils literal notranslate"><span class="pre">*_getvec</span></code>)はない.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> の失敗は <code class="docutils literal notranslate"><span class="pre">status</span></code> で報告される.</p></li>
+</ul>
+<section id="komega-bbicg-init">
+<h2>komega_bbicg_init<a class="headerlink" href="#komega-bbicg-init" title="Link to this heading">¶</a></h2>
+<p>構文</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_bbicg_init</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nrhs</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_bbicg_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nrhs</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">comm</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>パラメーター</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">ndim</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>ベクトルの次元(MPIプログラムでは, このプロセスが持つ部分の次元).
+0でもよい. その場合, このプロセスでは <code class="docutils literal notranslate"><span class="pre">v2</span></code>, <code class="docutils literal notranslate"><span class="pre">v4</span></code>, <code class="docutils literal notranslate"><span class="pre">v12</span></code>, <code class="docutils literal notranslate"><span class="pre">v14</span></code> は参照されない.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nrhs</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>右辺ベクトルの数(ブロックの大きさ). <code class="docutils literal notranslate"><span class="pre">1</span></code> のときはShifted BiCG法になる.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nl</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>射影ベクトル <span class="math notranslate nohighlight">\({\boldsymbol u}_a\)</span> の数.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nz</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>シフトの数.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">nrhs</span><span class="p">,</span><span class="n">nz</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>射影された解. 0に初期化される.
+C/C++(添字は0から)では, 要素 <code class="docutils literal notranslate"><span class="pre">x(a,b,k)</span></code> は <code class="docutils literal notranslate"><span class="pre">x[a</span> <span class="pre">+</span> <span class="pre">nl*(b</span> <span class="pre">+</span> <span class="pre">nrhs*k)]</span></code> である.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">z</span><span class="p">(</span><span class="n">nz</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>シフト.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">itermax</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>最大反復回数. <code class="docutils literal notranslate"><span class="pre">0</span></code> は無制限を表す.
+残差が減少しなくなることがある(注意参照)ので, 上限を指定するべきである.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">threshold</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>右辺ベクトルのノルムに対する残差ノルムの収束判定のしきい値(上記参照).</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>入力: 右辺ベクトル <span class="math notranslate nohighlight">\(B\)</span>.
+出力: それらが張る空間の正規直交基底 <span class="math notranslate nohighlight">\(V_1\)</span>.
+C/C++では, ベクトル <code class="docutils literal notranslate"><span class="pre">b</span></code> の成分 <code class="docutils literal notranslate"><span class="pre">i</span></code> は <code class="docutils literal notranslate"><span class="pre">v2[i</span> <span class="pre">+</span> <span class="pre">ndim*b]</span></code> である.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v4</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>入力: 影のブロック. フルランクの任意のブロックで, 通常は <span class="math notranslate nohighlight">\(B\)</span> のコピーとする.
+出力: それが張る空間の正規直交基底 <span class="math notranslate nohighlight">\(W_1\)</span>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">status(1)</span></code>: <code class="docutils literal notranslate"><span class="pre">0</span></code>. ソルバーが初期化されなかった場合は <code class="docutils literal notranslate"><span class="pre">-1</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">status(2)</span></code>: 成功の場合は <code class="docutils literal notranslate"><span class="pre">0</span></code>.
+<code class="docutils literal notranslate"><span class="pre">5</span></code>: <code class="docutils literal notranslate"><span class="pre">v2</span></code> または <code class="docutils literal notranslate"><span class="pre">v4</span></code> にNaNまたはInfがある.
+<code class="docutils literal notranslate"><span class="pre">6</span></code>: <code class="docutils literal notranslate"><span class="pre">v2</span></code> の列, または <code class="docutils literal notranslate"><span class="pre">v4</span></code> の列が線形従属であるか, 0である.
+<code class="docutils literal notranslate"><span class="pre">7</span></code>: 引数が不正である
+(<code class="docutils literal notranslate"><span class="pre">ndim</span> <span class="pre">&lt;</span> <span class="pre">0</span></code>; <code class="docutils literal notranslate"><span class="pre">nrhs</span></code>, <code class="docutils literal notranslate"><span class="pre">nl</span></code>, <code class="docutils literal notranslate"><span class="pre">nz</span></code> のいずれかが <code class="docutils literal notranslate"><span class="pre">1</span></code> 未満; <code class="docutils literal notranslate"><span class="pre">nl*nrhs*nz</span></code> または <code class="docutils literal notranslate"><span class="pre">nrhs*nrhs*nz</span></code> が整数の範囲を超える;
+<code class="docutils literal notranslate"><span class="pre">itermax</span> <span class="pre">&lt;</span> <span class="pre">0</span></code>; <code class="docutils literal notranslate"><span class="pre">threshold</span></code> が負または有限でない; 有限でないシフトがある),
+このライブラリの他の計算が実行中である, または作業領域を確保できなかった.
+MPIプログラムでは, これらが1つのプロセスで起きた場合にもすべてのプロセスで <code class="docutils literal notranslate"><span class="pre">7</span></code> が返される.
+<code class="docutils literal notranslate"><span class="pre">nrhs</span></code>, <code class="docutils literal notranslate"><span class="pre">nl</span></code>, <code class="docutils literal notranslate"><span class="pre">nz</span></code>, <code class="docutils literal notranslate"><span class="pre">itermax</span></code>, <code class="docutils literal notranslate"><span class="pre">threshold</span></code>, <code class="docutils literal notranslate"><span class="pre">z</span></code>
+がすべてのプロセスで同じでない場合も同様である(<code class="docutils literal notranslate"><span class="pre">ndim</span></code> は異なっていてよい).
+<code class="docutils literal notranslate"><span class="pre">status(2)</span></code> が <code class="docutils literal notranslate"><span class="pre">0</span></code> でないときは何も確保されたままにならず,
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_finalize</span></code> を呼ぶ必要はない.
+<code class="docutils literal notranslate"><span class="pre">7</span></code> の場合は <code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">v2</span></code>, <code class="docutils literal notranslate"><span class="pre">v4</span></code> のいずれにも触れない.</p>
+<p><code class="docutils literal notranslate"><span class="pre">status(3)</span></code>: <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">),</span><span class="k">OPTIONAL</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">comm</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>オプショナル引数. MPIのコミュニケーター. MPI/Hybrid並列のときのみ指定する.
+C/C++では, コミュニケーターのFortranハンドル(<code class="docutils literal notranslate"><span class="pre">MPI_Comm_c2f</span></code> の値)を入れた
+<code class="docutils literal notranslate"><span class="pre">int</span></code> へのポインターを渡す(<code class="docutils literal notranslate"><span class="pre">MPI_Comm</span></code> へのポインターではない).
+この引数を省略するには <code class="docutils literal notranslate"><span class="pre">NULL</span></code> を渡す.</p>
+</div></blockquote>
+</div></blockquote>
+</section>
+<section id="komega-bbicg-update">
+<h2>komega_bbicg_update<a class="headerlink" href="#komega-bbicg-update" title="Link to this heading">¶</a></h2>
+<p>ループ内で行列とブロックの積と交互に呼び出す.</p>
+<p>構文</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_bbicg_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_bbicg_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>パラメーター</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v12</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>入力: <span class="math notranslate nohighlight">\({\hat H}\)</span> と <code class="docutils literal notranslate"><span class="pre">v2</span></code> の積. 作業領域として使われる.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>入力: <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> または前回の呼び出しが返したブロック <span class="math notranslate nohighlight">\(V_k\)</span>
+(変更してはならない). 出力: 次のブロック <span class="math notranslate nohighlight">\(V_{k+1}\)</span>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v14</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>入力: <span class="math notranslate nohighlight">\({\hat H}^\dagger\)</span> と <code class="docutils literal notranslate"><span class="pre">v4</span></code> の積. 作業領域として使われる.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v4</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>入力: ブロック <span class="math notranslate nohighlight">\(W_k\)</span>. 出力: <span class="math notranslate nohighlight">\(W_{k+1}\)</span>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">nrhs</span><span class="p">,</span><span class="n">nz</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>射影された解. この呼び出しで更新される.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">r_l</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>この呼び出しに渡す <code class="docutils literal notranslate"><span class="pre">v2</span></code> の射影:
+<code class="docutils literal notranslate"><span class="pre">r_l(a,b)</span></code> <span class="math notranslate nohighlight">\(= {\boldsymbol u}_a^\dagger\)</span> <code class="docutils literal notranslate"><span class="pre">v2(:,b)</span></code>.
+C/C++ではこの要素は <code class="docutils literal notranslate"><span class="pre">r_l[a</span> <span class="pre">+</span> <span class="pre">nl*b]</span></code> である.
+MPIプログラムでは, 各プロセスが自分の持つ部分からの寄与だけを与えてもよい.
+その場合は <code class="docutils literal notranslate"><span class="pre">x</span></code> の全プロセスにわたる和が射影された解である.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">status(1)</span></code>: これまでの反復回数.
+反復を終了するべきときは負の値になる.</p>
+<p><code class="docutils literal notranslate"><span class="pre">status(2)</span></code>: その理由.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">0</span></code>: 収束した(<code class="docutils literal notranslate"><span class="pre">status(1)</span></code> が負のとき), または反復が継続中である.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">1</span></code>: 収束せずに <code class="docutils literal notranslate"><span class="pre">itermax</span></code> に達した.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">2</span></code>: シフト <code class="docutils literal notranslate"><span class="pre">status(3)</span></code> について, 現在の部分空間内の解が存在しない
+(分解の対角ブロック <span class="math notranslate nohighlight">\(u_k\)</span> が厳密に特異である).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">4</span></code>: <span class="math notranslate nohighlight">\(W_k^\dagger V_k\)</span> が厳密に特異である(ブロックLanczos過程の破綻).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">5</span></code>: 引数または計算の途中にNaNまたはInfが現れた.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">6</span></code>: 新しいブロックが丸め誤差の水準で線形従属になり,
+かつ収束していないシフトがある. 反復を続けることはできない(注意参照).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">7</span></code>: ソルバーが初期化されていない.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">2</span></code>, <code class="docutils literal notranslate"><span class="pre">4</span></code>, <code class="docutils literal notranslate"><span class="pre">7</span></code> の場合, および解の更新より前に見つかった <code class="docutils literal notranslate"><span class="pre">5</span></code> の場合
+(<code class="docutils literal notranslate"><span class="pre">r_l</span></code>, <code class="docutils literal notranslate"><span class="pre">v12</span></code>, <code class="docutils literal notranslate"><span class="pre">v14</span></code> が原因のときは必ずそうなる)は,
+<code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">v2</span></code>, <code class="docutils literal notranslate"><span class="pre">v4</span></code> は変更されない.
+<code class="docutils literal notranslate"><span class="pre">2</span></code> 以上のコードが返された後は, 以降の呼び出しはすべて同じコードを返す.
+<code class="docutils literal notranslate"><span class="pre">3</span></code> は使われない.
+MPIプログラムでは, この判定はすべてのプロセスで同じになる.</p>
+<p><code class="docutils literal notranslate"><span class="pre">status(3)</span></code>: <code class="docutils literal notranslate"><span class="pre">status(2)</span></code> が <code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">6</span></code> のときは残差ノルムが最大のシフトの番号.
+<code class="docutils literal notranslate"><span class="pre">status(2)</span></code> が <code class="docutils literal notranslate"><span class="pre">2</span></code> のときは <span class="math notranslate nohighlight">\(u_k\)</span> が特異であるシフト,
+あるシフトの <span class="math notranslate nohighlight">\(u_k\)</span> が有限でないために <code class="docutils literal notranslate"><span class="pre">5</span></code> となったときはそのシフト.
+それ以外(<code class="docutils literal notranslate"><span class="pre">4</span></code>, <code class="docutils literal notranslate"><span class="pre">7</span></code>, その他の <code class="docutils literal notranslate"><span class="pre">5</span></code>, および失敗の後の呼び出し)では <code class="docutils literal notranslate"><span class="pre">0</span></code>.
+番号はC/C++でも1から数える(シフト <code class="docutils literal notranslate"><span class="pre">z[status[2]</span> <span class="pre">-</span> <span class="pre">1]</span></code>).</p>
+</div></blockquote>
+</div></blockquote>
+</section>
+<section id="komega-bbicg-getresidual">
+<h2>komega_bbicg_getresidual<a class="headerlink" href="#komega-bbicg-getresidual" title="Link to this heading">¶</a></h2>
+<p>構文</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_bbicg_getresidual</span><span class="p">(</span><span class="n">res</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_bbicg_getresidual</span><span class="p">(</span><span class="n">res</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>パラメーター</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">res</span><span class="p">(</span><span class="n">nz</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>最後の反復の後の, 各シフトでの残差ブロックのフロベニウスノルムを <span class="math notranslate nohighlight">\(B\)</span> のそれで割ったもの
+(<code class="docutils literal notranslate"><span class="pre">threshold</span></code> と比較される量).
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> と <code class="docutils literal notranslate"><span class="pre">komega_bbicg_finalize</span></code> の間であればいつ呼び出してもよい.
+ソルバーが初期化されていないときは何もしない.
+<code class="docutils literal notranslate"><span class="pre">status(2)</span></code> が <code class="docutils literal notranslate"><span class="pre">2</span></code> 以上になった後は使うべきではない.</p>
+</div></blockquote>
+</div></blockquote>
+</section>
+<section id="komega-bbicg-finalize">
+<h2>komega_bbicg_finalize<a class="headerlink" href="#komega-bbicg-finalize" title="Link to this heading">¶</a></h2>
+<p>構文</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_bbicg_finalize</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_bbicg_finalize</span><span class="p">();</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>ソルバーのメモリを解放する. どの状態で呼び出してもよい.</p>
+<p>注意</p>
+<ul class="simple">
+<li><p>デフレーションは行わない. すべてのシフトが収束するまで,
+ブロッククリロフ部分空間は反復ごとに <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> 次元ずつ大きくならなければならない.
+右辺ベクトルのある線形結合が, 他より早く尽きてしまう <span class="math notranslate nohighlight">\({\hat H}\)</span> の不変部分空間に入っている場合
+(例えば固有ベクトルである場合)や, 一部だけが新しいブロックで全空間が尽きる場合
+(<code class="docutils literal notranslate"><span class="pre">ndim</span></code> が <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> と反復回数の積に比べて十分大きくない場合)にはそうならない.
+このときソルバーは <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">6</span></code> で終了する(その反復ですべてのシフトが収束していれば <code class="docutils literal notranslate"><span class="pre">0</span></code>).
+新しいブロックの列は, それ以前の列に対して直交化した後のノルムが,
+<code class="docutils literal notranslate"><span class="pre">v12</span></code> (<code class="docutils literal notranslate"><span class="pre">v14</span></code>) の対応する列のノルムと直交化前の自身のノルムの大きい方の
+<span class="math notranslate nohighlight">\(100\, n_{\rm rhs}\, \varepsilon\)</span> 倍以下のとき, 線形従属とみなされる
+(<span class="math notranslate nohighlight">\(\varepsilon\)</span> は計算機イプシロン).
+その場合は, 右辺ベクトルごとに <code class="docutils literal notranslate"><span class="pre">komega_bicg_*</span></code> で解けばよい.</p></li>
+<li><p>右辺ベクトルのある線形結合が, 厳密には従属にならないまま他よりずっと早く収束すると,
+漸化式の精度が落ち, 残差が <code class="docutils literal notranslate"><span class="pre">threshold</span></code> より上で減少しなくなることがある.
+このときソルバーは <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">1</span></code> で終了する.
+全空間を使い切ってしまう小さな行列でも同じことが起こる.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">0</span></code> は, 漸化式で計算された残差ノルムから判定される.
+このライブラリの他のソルバーと同様に, 丸め誤差のために真の残差のノルムはこれより大きいことがある.
+この誤差は, 解および反復途中の解の <span class="math notranslate nohighlight">\(B\)</span> に対する大きさとともに大きくなる.
+テストでこの差が問題になったのは, 解が <span class="math notranslate nohighlight">\(B\)</span> より何桁も大きくなる強く非正規な行列の場合と,
+しきい値が計算機精度に近い場合だけであった.</p></li>
+<li><p>破綻 <code class="docutils literal notranslate"><span class="pre">2</span></code> と <code class="docutils literal notranslate"><span class="pre">4</span></code> が報告されるのは, 行列が厳密に特異な場合だけである.
+破綻に近い状態は検出されず, 収束が遅くなる, あるいは停滞するという形で現れる.</p></li>
+<li><p><span class="math notranslate nohighlight">\(B\)</span> をスケールしても, <span class="math notranslate nohighlight">\({\hat H}\)</span> とシフトを同時にスケールしても, 結果がスケールされるだけである.
+ノルムは, 2乗がオーバーフローもアンダーフローもしないように計算している
+(テストでは <span class="math notranslate nohighlight">\(10^{\pm 250}\)</span> 倍しても反復回数は変わらず, 解は丸め誤差の範囲で一致した).
+量そのものが表現できない場合は <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">5</span></code> が返される.</p></li>
+<li><p>Shiftedソルバーで同時に実行できる計算は1つだけである.
+<code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code> または自身の
+<code class="docutils literal notranslate"><span class="pre">*_init</span></code> と <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code> の間では
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> は <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">7</span></code> を返し,
+ブロック計算の実行中にこれら4つのソルバーの <code class="docutils literal notranslate"><span class="pre">*_init</span></code> を呼ぶとプログラムは停止する.
+スレッドセーフ版ではこれはスレッドごとに成り立つ.
+<code class="docutils literal notranslate"><span class="pre">komega_kpm_*</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_expm_*</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_ss_*</span></code> はこれとは独立であり,
+ブロック計算の実行中にも使うことができる.</p></li>
+<li><p>ブロックCG, ブロックCOCGのルーチンは別には用意していない. どの行列にもこのルーチンを使い,
+<code class="docutils literal notranslate"><span class="pre">v12</span></code> と <code class="docutils literal notranslate"><span class="pre">v14</span></code> の両方を毎回与える必要がある.
+共通にできるのはそれらを計算するルーチンだけである.
+<span class="math notranslate nohighlight">\({\hat H}\)</span> がエルミート(<span class="math notranslate nohighlight">\({\hat H}^\dagger = {\hat H}\)</span>)であれば, シフトが実数でも複素数でも,
+<code class="docutils literal notranslate"><span class="pre">v14</span></code> は <span class="math notranslate nohighlight">\({\hat H}\)</span> そのものと <code class="docutils literal notranslate"><span class="pre">v4</span></code> の積である.
+<span class="math notranslate nohighlight">\({\hat H}\)</span> が複素対称(<span class="math notranslate nohighlight">\({\hat H}^T = {\hat H}\)</span>)の場合, <span class="math notranslate nohighlight">\({\hat H}^\dagger\)</span> は <span class="math notranslate nohighlight">\({\hat H}\)</span> の複素共役であって
+<span class="math notranslate nohighlight">\({\hat H}\)</span> そのものではない.
+<code class="docutils literal notranslate"><span class="pre">v14</span></code> は, <code class="docutils literal notranslate"><span class="pre">v4</span></code> の複素共役と <span class="math notranslate nohighlight">\({\hat H}\)</span> の積の複素共役である.</p></li>
+</ul>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="../algorithm.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">アルゴリズム</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="expm.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">クリロフ部分空間法による時間発展 (libkomega_expm)</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2016- The University of Tokyo
+            </div>
+            Made with 
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Shifted block BiCG法 (libkomega_block)</a><ul>
+<li><a class="reference internal" href="#komega-bbicg-init">komega_bbicg_init</a></li>
+<li><a class="reference internal" href="#komega-bbicg-update">komega_bbicg_update</a></li>
+<li><a class="reference internal" href="#komega-bbicg-getresidual">komega_bbicg_getresidual</a></li>
+<li><a class="reference internal" href="#komega-bbicg-finalize">komega_bbicg_finalize</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=57a8c6fb"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=b8bcef97"></script>
+    <script src="../_static/translations.js?v=4755f45a"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    </body>
+</html>
