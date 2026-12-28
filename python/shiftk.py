@@ -562,6 +562,10 @@ def main(argv=None):
         # ShiftKError and what komega.py raises (ValueError, RuntimeError)
         sys.stdout.flush()
         print("shiftk.py: %s" % e, file=sys.stderr)
+        if _lib is None and isinstance(e, OSError):
+            print("shiftk.py: a library could not be loaded. If BLAS or LAPACK "
+                  "is not in a standard place, set KOMEGA_BLAS (KOMEGA_LAPACK) "
+                  "to its file; SHIFTK_LIB selects libshiftk.", file=sys.stderr)
         return 1
 
 

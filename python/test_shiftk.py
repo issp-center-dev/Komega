@@ -979,6 +979,8 @@ class Bounds(unittest.TestCase):
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             self.assertEqual(r.returncode, 1, r.stdout[-2000:])
             self.assertIn("no_such_lapack.so", r.stdout)
+            self.assertIn("a library could not be loaded", r.stdout)   # the hint
+            self.assertNotIn("Traceback", r.stdout)
             lapack = os.environ.get("KOMEGA_LAPACK") or os.environ.get("KOMEGA_BLAS")
             if lapack:
                 env = dict(os.environ, KOMEGA_LAPACK=lapack)
