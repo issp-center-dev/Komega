@@ -1,0 +1,664 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Kernel polynomial method (libkomega)" href="kpm.html"><link rel="prev" title="Convenience layer for C/C++ (komega_wrap.h)" href="cwrapper.html">
+        <link rel="prefetch" href="../_static/komega.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/komega.svg"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
+        <title>Sakurai-Sugiura method (libkomega_ss) - Kω 3.0.0 manual</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/komega.css?v=4b33e36c" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f8f8f8;
+  --color-code-foreground: black;
+  --color-brand-primary: #1b6b1f;
+  --color-brand-content: #17641b;
+  --color-brand-visited: #5b4a8a;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">Kω 3.0.0 manual</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo" src="../_static/komega.svg" alt="Logo"/>
+  </div>
+  
+  <span class="sidebar-brand-text">Kω 3.0.0 manual</span>
+  
+</a><nav class="sidebar-language" aria-label="Language">
+  <a href="../../ja/reference/ss.html"
+     hreflang="ja" lang="ja">日本語</a>
+</nav>
+<nav class="sidebar-language sidebar-version" aria-label="Version"
+     data-komega-versions data-lang="en" data-page="reference/ss">
+  <a href="../../../index.html">All versions</a>
+</nav>
+<script defer src="../../../versions.js"></script><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tutorial/index.html">Tutorial</a><input aria-label="Toggle navigation of Tutorial" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_c.html">Green’s function of a chain (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_fortran.html">The same Green’s function from Fortran</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">Density of states by the kernel polynomial method (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/expm.html">Time evolution (C, Krylov-subspace method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/block.html">Degenerate eigenvalues with the block solver (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/python.html">Trying the library from Python</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_python.html">ShiftK from Python (shiftk.py)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_restart.html">ShiftK: example of restart and recalculation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_c.html">ShiftK: calling the library from C</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">Library reference</a><input aria-label="Toggle navigation of Library reference" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="solvers.html">Shifted solvers (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="workflow.html">Schematic workflow of this library</a></li>
+<li class="toctree-l2"><a class="reference internal" href="cwrapper.html">Convenience layer for C/C++ (komega_wrap.h)</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Sakurai-Sugiura method (libkomega_ss)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="kpm.html">Kernel polynomial method (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="expm.html">Krylov-subspace time evolution (libkomega_expm)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="block.html">Shifted block BiCG method (libkomega_block)</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../app/index.html">Sample program ShiftK</a><input aria-label="Toggle navigation of Sample program ShiftK" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../app/prerequisite.html">Prerequisite</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/flow.html">Overall procedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/library.html">Library and Python front end</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/format.html">Format of files</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">Release notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../license.html">Re-distribution of this library</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../contact.html">Contact</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">References</a></li>
+</ul>
+
+</div></div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          
+
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="sakurai-sugiura-method-libkomega-ss">
+<span id="ss"></span><h1>Sakurai-Sugiura method (libkomega_ss)<a class="headerlink" href="#sakurai-sugiura-method-libkomega-ss" title="Link to this heading">¶</a></h1>
+<p>The following two routines compute the eigenvalues of <span class="math notranslate nohighlight">\({\hat H}\)</span> inside a circle
+on the complex plane and their weights
+from the projected solutions of the shifted solvers (see <a class="reference internal" href="../algorithm.html#ssalgorithm"><span class="std std-ref">Sakurai-Sugiura method</span></a>).
+They are in a separate library, <code class="docutils literal notranslate"><span class="pre">libkomega_ss</span></code>, which has to be linked
+in addition to <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> (<code class="docutils literal notranslate"><span class="pre">-lkomega_ss</span> <span class="pre">-lkomega</span></code>) and which needs LAPACK.
+The Fortran module is <code class="docutils literal notranslate"><span class="pre">komega_ss</span></code>; the prototypes for C/C++ are in <code class="docutils literal notranslate"><span class="pre">komega.h</span></code>.
+These routines keep no internal state and do not communicate:
+they can be called at any time and, in an MPI program, on any process
+(the input <code class="docutils literal notranslate"><span class="pre">g</span></code> must be the globally reduced projection).</p>
+<p>The procedure is as follows.</p>
+<ol class="arabic simple">
+<li><p>Get the quadrature points <code class="docutils literal notranslate"><span class="pre">z(1:nq)</span></code> on the circle with <code class="docutils literal notranslate"><span class="pre">komega_ss_points</span></code>.</p></li>
+<li><p>Solve <span class="math notranslate nohighlight">\((z_j - {\hat H}) {\boldsymbol x}_j = {\boldsymbol v}_b\)</span> for all the points at once
+with <code class="docutils literal notranslate"><span class="pre">komega_bicg_*</span></code> or <code class="docutils literal notranslate"><span class="pre">komega_cocg_*</span></code> (<code class="docutils literal notranslate"><span class="pre">nz</span> <span class="pre">=</span> <span class="pre">nq</span></code>, the shifts are <code class="docutils literal notranslate"><span class="pre">z</span></code>),
+with the projection <code class="docutils literal notranslate"><span class="pre">r_l(a)</span></code> <span class="math notranslate nohighlight">\(= {\boldsymbol u}_a^\dagger {\boldsymbol r}\)</span> (<code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">=</span> <span class="pre">1,</span> <span class="pre">...,</span> <span class="pre">nl</span></code>).
+For the block version (<code class="docutils literal notranslate"><span class="pre">nl</span> <span class="pre">&gt;</span> <span class="pre">1</span></code>) repeat this for the right-hand sides
+<span class="math notranslate nohighlight">\({\boldsymbol v}_1, \ldots, {\boldsymbol v}_{nl}\)</span>.
+The projected solutions <code class="docutils literal notranslate"><span class="pre">x(1:nl,1:nq)</span></code> are <code class="docutils literal notranslate"><span class="pre">g(1:nl,b,1:nq)</span></code>.</p></li>
+<li><p>Call <code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code>.</p></li>
+</ol>
+<section id="komega-ss-points">
+<h2>komega_ss_points<a class="headerlink" href="#komega-ss-points" title="Link to this heading">¶</a></h2>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_ss_points</span><span class="p">(</span><span class="n">nq</span><span class="p">,</span><span class="w"> </span><span class="n">center</span><span class="p">,</span><span class="w"> </span><span class="n">radius</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_ss_points</span><span class="p">(</span><span class="o">&amp;</span><span class="n">nq</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">center</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">radius</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>Parameters</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nq</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The number of the quadrature points; 16 - 32 when the eigenvalues are well separated
+from the circle, more (e.g. 64 - 128) when many eigenvalues lie close to it.
+More points do not increase the number of the matrix-vector products per iteration of the solver
+(see <a class="reference internal" href="../tutorial/ss.html#tutorialss"><span class="std std-ref">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</span></a>).</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">center</span>
+<span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">radius</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The center <span class="math notranslate nohighlight">\(\gamma\)</span> and the radius <span class="math notranslate nohighlight">\(\rho\)</span> of the circle.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">z</span><span class="p">(</span><span class="n">nq</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The quadrature points
+<span class="math notranslate nohighlight">\(z_j = \gamma + \rho \exp[2 \pi i (j - 1/2) / n_q]\)</span>.</p>
+</div></blockquote>
+</div></blockquote>
+</section>
+<section id="komega-ss-eig">
+<h2>komega_ss_eig<a class="headerlink" href="#komega-ss-eig" title="Link to this heading">¶</a></h2>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_ss_eig</span><span class="p">(</span><span class="n">nq</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">center</span><span class="p">,</span><span class="w"> </span><span class="n">radius</span><span class="p">,</span><span class="w"> </span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="n">nmom</span><span class="p">,</span><span class="w"> </span><span class="n">tol</span><span class="p">,</span><span class="w"> </span><span class="n">neig</span><span class="p">,</span><span class="w"> </span><span class="n">eig</span><span class="p">,</span><span class="w"> </span><span class="n">weight</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_ss_eig</span><span class="p">(</span><span class="o">&amp;</span><span class="n">nq</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">center</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">radius</span><span class="p">,</span><span class="w"> </span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nmom</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">tol</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">neig</span><span class="p">,</span><span class="w"> </span><span class="n">eig</span><span class="p">,</span><span class="w"> </span><span class="n">weight</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>Parameters</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nq</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">center</span>
+<span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">radius</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The same values as those given to <code class="docutils literal notranslate"><span class="pre">komega_ss_points</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nl</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The number of the projection vectors and of the right-hand sides.
+<code class="docutils literal notranslate"><span class="pre">1</span></code> is the ordinary method. With <code class="docutils literal notranslate"><span class="pre">nl</span> <span class="pre">&gt;</span> <span class="pre">1</span></code> (block version),
+eigenvalues up to <code class="docutils literal notranslate"><span class="pre">nl</span></code>-fold degeneracy are resolved.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">g</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">nl</span><span class="p">,</span><span class="n">nq</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">g(a,b,j)</span></code> <span class="math notranslate nohighlight">\(= {\boldsymbol u}_a^\dagger (z_j - {\hat H})^{-1} {\boldsymbol v}_b\)</span>.
+In C/C++ (indices from 0) this element is <code class="docutils literal notranslate"><span class="pre">g[a</span> <span class="pre">+</span> <span class="pre">nl*(b</span> <span class="pre">+</span> <span class="pre">nl*j)]</span></code>,
+and <code class="docutils literal notranslate"><span class="pre">weight(a,b,i)</span></code> below is <code class="docutils literal notranslate"><span class="pre">weight[a</span> <span class="pre">+</span> <span class="pre">nl*(b</span> <span class="pre">+</span> <span class="pre">nl*i)]</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nmom</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The number of the (block) moments. The size of the Hankel matrices is <code class="docutils literal notranslate"><span class="pre">nl*nmom</span></code>,
+which must be larger than the number of the eigenvalues inside and near the circle.
+<code class="docutils literal notranslate"><span class="pre">2*nmom</span></code> must not exceed <code class="docutils literal notranslate"><span class="pre">nq</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">tol</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The singular values of the Hankel matrix which are not larger than
+<code class="docutils literal notranslate"><span class="pre">tol</span></code> times the largest one are dropped (<span class="math notranslate nohighlight">\(0 \le\)</span> <code class="docutils literal notranslate"><span class="pre">tol</span></code> <span class="math notranslate nohighlight">\(&lt; 1\)</span>; e.g. <code class="docutils literal notranslate"><span class="pre">1d-12</span></code>).
+The Hankel matrix is that of <code class="docutils literal notranslate"><span class="pre">g(a,b,:)</span></code> multiplied by <span class="math notranslate nohighlight">\(2^{p_a + q_b}\)</span>.
+The integers <span class="math notranslate nohighlight">\(p_a\)</span>, <span class="math notranslate nohighlight">\(q_b\)</span> are chosen so that the non-zero elements are of the order one
+(they minimize the sum of <span class="math notranslate nohighlight">\((\log_2 |g_{ab}| + p_a + q_b)^2\)</span>,
+<span class="math notranslate nohighlight">\(|g_{ab}|\)</span> being the largest element of <code class="docutils literal notranslate"><span class="pre">g(a,b,:)</span></code>, and are rounded to integers).
+Therefore the result does not depend on the lengths of
+<span class="math notranslate nohighlight">\({\boldsymbol u}_a\)</span> and <span class="math notranslate nohighlight">\({\boldsymbol v}_b\)</span>.
+Whatever <code class="docutils literal notranslate"><span class="pre">tol</span></code> is, the singular values which are not larger than
+<code class="docutils literal notranslate"><span class="pre">nl*nmom</span></code> <span class="math notranslate nohighlight">\(\times\)</span> <code class="docutils literal notranslate"><span class="pre">(2*nmom+2)</span></code> <span class="math notranslate nohighlight">\(\times \varepsilon \times g_{\rm max}\)</span>
+are dropped as well (<span class="math notranslate nohighlight">\(\varepsilon\)</span>: the machine epsilon,
+<span class="math notranslate nohighlight">\(g_{\rm max}\)</span>: the largest element of the scaled <code class="docutils literal notranslate"><span class="pre">g</span></code>).
+This is the level of the rounding error of the moments: <code class="docutils literal notranslate"><span class="pre">tol</span> <span class="pre">=</span> <span class="pre">0</span></code> means this level.
+If all the moments are below it (for example when <code class="docutils literal notranslate"><span class="pre">g</span></code> is a constant),
+the rank and <code class="docutils literal notranslate"><span class="pre">neig</span></code> are 0;
+an eigenvalue outside the circle which is not negligible (see Remarks) still counts in the rank.
+A pole whose residue is below this level relative to the other elements
+of the scaled <code class="docutils literal notranslate"><span class="pre">g</span></code> cannot be found.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">neig</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The number of the eigenvalues found inside the circle.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">eig</span><span class="p">(</span><span class="n">nl</span><span class="o">*</span><span class="n">nmom</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The eigenvalues (the first <code class="docutils literal notranslate"><span class="pre">neig</span></code> elements) in the ascending order of the real part.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">weight</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">nl</span><span class="p">,</span><span class="n">nl</span><span class="o">*</span><span class="n">nmom</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">weight(a,b,i)</span></code> is the residue of <code class="docutils literal notranslate"><span class="pre">g(a,b)</span></code> at <code class="docutils literal notranslate"><span class="pre">eig(i)</span></code>;
+for a Hermitian <span class="math notranslate nohighlight">\({\hat H}\)</span> it is
+<span class="math notranslate nohighlight">\(\langle {\boldsymbol u}_a | \phi_i \rangle \langle \phi_i | {\boldsymbol v}_b \rangle\)</span>
+with the eigenvector <span class="math notranslate nohighlight">\(\phi_i\)</span>.
+A degenerate eigenvalue appears as many times as it is resolved
+(once with <code class="docutils literal notranslate"><span class="pre">nl</span> <span class="pre">=</span> <span class="pre">1</span></code>), and only the sum of the weights of its copies is meaningful.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">status(1)</span></code>: <code class="docutils literal notranslate"><span class="pre">0</span></code> for success, <code class="docutils literal notranslate"><span class="pre">1</span></code> if an argument is invalid,
+<code class="docutils literal notranslate"><span class="pre">2</span></code> if LAPACK failed or a result overflowed, and <code class="docutils literal notranslate"><span class="pre">3</span></code> if NaN or Inf is in the input.
+<code class="docutils literal notranslate"><span class="pre">neig</span></code> is 0 unless <code class="docutils literal notranslate"><span class="pre">status(1)</span></code> is 0.</p>
+<p><code class="docutils literal notranslate"><span class="pre">status(2)</span></code>: the numerical rank of the Hankel matrix.
+If it equals <code class="docutils literal notranslate"><span class="pre">nl*nmom</span></code>, the Hankel matrix may be too small
+and <code class="docutils literal notranslate"><span class="pre">nmom</span></code> (or <code class="docutils literal notranslate"><span class="pre">nl</span></code>) should be increased.</p>
+</div></blockquote>
+</div></blockquote>
+<p>Remarks</p>
+<ul>
+<li><p>An eigenvalue outside the circle at the scaled distance
+<span class="math notranslate nohighlight">\(|\xi| = |\lambda - \gamma| / \rho &gt; 1\)</span> still enters the moments
+with the factor <span class="math notranslate nohighlight">\(1 / (1 + \xi^{n_q})\)</span>.
+Those close to the circle therefore use up a part of the <code class="docutils literal notranslate"><span class="pre">nl*nmom</span></code> dimensions;
+they are computed as well and then discarded.
+Choose the circle so that its boundary does not pass close to an eigenvalue.</p></li>
+<li><p>The eigenvectors are not computed.</p></li>
+<li><p>The accuracy is limited by that of <code class="docutils literal notranslate"><span class="pre">g</span></code>: use a tight convergence threshold in the solver.</p></li>
+<li><p>No error code tells that <code class="docutils literal notranslate"><span class="pre">nmom</span></code> or <code class="docutils literal notranslate"><span class="pre">nq</span></code> is too small.
+The result must not be trusted when <code class="docutils literal notranslate"><span class="pre">status(2)</span></code> equals <code class="docutils literal notranslate"><span class="pre">nl*nmom</span></code>;
+compare the eigenvalues obtained with other <code class="docutils literal notranslate"><span class="pre">nmom</span></code> and <code class="docutils literal notranslate"><span class="pre">nq</span></code>.
+<a class="reference internal" href="../tutorial/ss.html#tutorialss"><span class="std std-ref">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</span></a> shows this with an example.</p></li>
+<li><p><strong>The accuracy can fall with the number of eigenvalues inside the circle, and nothing signals it.</strong>
+The following numbers were measured for a model given exactly,</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[g_{ab}(z) = \sum_i \frac{a^{(i)}_a a^{(i)*}_b}{z - \lambda_i},\]</div>
+</div>
+<p>on the circle of center 0 and radius 1 with <code class="docutils literal notranslate"><span class="pre">nq</span></code> = 128, <code class="docutils literal notranslate"><span class="pre">nmom</span></code> = 32 and <code class="docutils literal notranslate"><span class="pre">tol</span></code> = <span class="math notranslate nohighlight">\(10^{-12}\)</span>,
+for real <span class="math notranslate nohighlight">\(\lambda_i\)</span> at equal distances from -0.8 to 0.8.
+For <code class="docutils literal notranslate"><span class="pre">nl</span></code> = 1 all the weights are 1; for <code class="docutils literal notranslate"><span class="pre">nl</span></code> &gt; 1 the components of <span class="math notranslate nohighlight">\({\boldsymbol a}^{(i)}\)</span>
+are independent complex normal random numbers of unit variance, and the median of five sets is given.
+The table shows the largest error of the eigenvalues in units of the radius,
+against the number of eigenvalues per channel (their number divided by <code class="docutils literal notranslate"><span class="pre">nl</span></code>).
+These are measurements for this model, not bounds for other problems.</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>eigenvalues per channel</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">nl</span></code> = 1</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">nl</span></code> = 2</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">nl</span></code> = 3</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">nl</span></code> = 4</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>2</p></td>
+<td><p>4e-16</p></td>
+<td><p>1e-15</p></td>
+<td><p>1e-15</p></td>
+<td><p>4e-15</p></td>
+</tr>
+<tr class="row-odd"><td><p>4</p></td>
+<td><p>8e-15</p></td>
+<td><p>2e-13</p></td>
+<td><p>1e-12</p></td>
+<td><p>2e-13</p></td>
+</tr>
+<tr class="row-even"><td><p>6</p></td>
+<td><p>1e-12</p></td>
+<td><p>2e-11</p></td>
+<td><p>5e-11</p></td>
+<td><p>8e-11</p></td>
+</tr>
+<tr class="row-odd"><td><p>8</p></td>
+<td><p>1e-10</p></td>
+<td><p>5e-09</p></td>
+<td><p>5e-09</p></td>
+<td><p>2e-08</p></td>
+</tr>
+<tr class="row-even"><td><p>10</p></td>
+<td><p>2e-08</p></td>
+<td><p>6e-07</p></td>
+<td><p>2e-06</p></td>
+<td><p>4e-06</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>In these runs:</p>
+<ul class="simple">
+<li><p>the error grew by about one digit for each further eigenvalue per channel;</p></li>
+<li><p>the relative errors of the weights were 1 to 40 times the errors of the eigenvalues;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">status(1)</span></code> was 0, and the rank <code class="docutils literal notranslate"><span class="pre">status(2)</span></code> was the number of eigenvalues, below <code class="docutils literal notranslate"><span class="pre">nl*nmom</span></code>;</p></li>
+<li><p>the pairs (<code class="docutils literal notranslate"><span class="pre">nq</span></code>, <code class="docutils literal notranslate"><span class="pre">nmom</span></code>) = (32, 8), (64, 16), (64, 32), (128, 64) and (256, 64)
+(those with <code class="docutils literal notranslate"><span class="pre">nl*nmom</span></code> larger than the number of eigenvalues) gave the same medians within a factor of 4.
+With <code class="docutils literal notranslate"><span class="pre">nmom</span></code> = 64, one of the 40 eigenvalues of the last row for <code class="docutils literal notranslate"><span class="pre">nl</span></code> = 4 was not returned
+in two of the five sets (rank 39, error of 4e-02).</p></li>
+</ul>
+<p>With <code class="docutils literal notranslate"><span class="pre">nl</span></code> = 1, 12 eigenvalues gave 3e-06; with 14 and 16 eigenvalues only 13 and 14 were returned
+(errors of 6e-02 and 7e-02).
+Variations of the case of 8 eigenvalues with <code class="docutils literal notranslate"><span class="pre">nl</span></code> = 1 (1e-10 in the table):</p>
+<ul class="simple">
+<li><p>eigenvalues from <span class="math notranslate nohighlight">\(-s\)</span> to <span class="math notranslate nohighlight">\(s\)</span>: 4e-09 for <span class="math notranslate nohighlight">\(s\)</span> = 0.6, 1e-06 for 0.4, 3e-02 for 0.2;</p></li>
+<li><p>weights <span class="math notranslate nohighlight">\(10^{-d u_i}\)</span> with random <span class="math notranslate nohighlight">\(u_i\)</span> uniform in [0, 1],
+the first weight 1 and the last <span class="math notranslate nohighlight">\(10^{-d}\)</span> (median of five sets):
+4e-10, 3e-08, 2e-06 and 2e-01 for <span class="math notranslate nohighlight">\(d\)</span> = 2, 4, 6 and 8;</p></li>
+<li><p>random positions, uniform in [-0.85, 0.85] with distances of at least 0.3 / (number of eigenvalues):
+median of 20 sets 2e-08 and worst 1e-06 (9e-07 and 2e-02 with 10 eigenvalues);</p></li>
+<li><p>other parameters: for <code class="docutils literal notranslate"><span class="pre">nq</span></code> = 32 to 512, <code class="docutils literal notranslate"><span class="pre">nmom</span></code> = 9 to 128 and <code class="docutils literal notranslate"><span class="pre">tol</span></code> = 0 to <span class="math notranslate nohighlight">\(10^{-8}\)</span>
+the error stayed between 3e-11 and 5e-10.
+Increasing <code class="docutils literal notranslate"><span class="pre">nq</span></code> or <code class="docutils literal notranslate"><span class="pre">nmom</span></code> or changing <code class="docutils literal notranslate"><span class="pre">tol</span></code> did not recover the accuracy;
+these parameters still decide the quadrature error and the rank as described in the preceding remarks;</p></li>
+<li><p>one to four additional eigenvalues outside the circle at 1.05 to 3 (weight 1): 1e-10 to 4e-10
+(well separated from those inside, and with <code class="docutils literal notranslate"><span class="pre">nq</span></code> = 128 and <code class="docutils literal notranslate"><span class="pre">nmom</span></code> = 32, which leave room for them).</p></li>
+</ul>
+<p>A status of 0, a rank below <code class="docutils literal notranslate"><span class="pre">nl*nmom</span></code> and the agreement of the results of different <code class="docutils literal notranslate"><span class="pre">nmom</span></code> and <code class="docutils literal notranslate"><span class="pre">nq</span></code>
+(preceding remark) can therefore all fail to reveal this loss.
+What helped in these experiments:</p>
+<ul class="simple">
+<li><p>fewer eigenvalues in the circle, which fill it (several small circles in place of a large one);</p></li>
+<li><p>more channels, provided that their vectors are independent.
+For 24 eigenvalues in one circle the error was 5e-02 for <code class="docutils literal notranslate"><span class="pre">nl</span></code> = 1 (16 eigenvalues returned),
+4e-02 for <code class="docutils literal notranslate"><span class="pre">nl</span></code> = 2, 5e-09 for <code class="docutils literal notranslate"><span class="pre">nl</span></code> = 3 and 8e-11 for <code class="docutils literal notranslate"><span class="pre">nl</span></code> = 4 (medians as in the table).
+A second channel with the same or a proportional vector changed nothing
+(1e-10 for 8 eigenvalues, against 2e-13 with an independent random vector).
+The right-hand sides can be solved together with <a class="reference internal" href="block.html#block"><span class="std std-ref">Shifted block BiCG method (libkomega_block)</span></a>;</p></li>
+<li><p>as a test, the same eigenvalues from a second circle with another center and radius.
+This was tried with the center 0.07 and the radius 1.05 (same <code class="docutils literal notranslate"><span class="pre">nq</span></code> and <code class="docutils literal notranslate"><span class="pre">nmom</span></code>) for the models above
+(4 to 12 eigenvalues for <code class="docutils literal notranslate"><span class="pre">nl</span></code> = 1, 8 to 40 for <code class="docutils literal notranslate"><span class="pre">nl</span></code> = 2 to 4),
+matching each computed eigenvalue with the nearest one of the second circle.
+For 91 % of the 1289 eigenvalues with a true error above <span class="math notranslate nohighlight">\(10^{-13}\)</span>,
+the difference between the two estimates of the same eigenvalue was between 1/10 and 10 times the true error;
+for 4 % of them the true error was more than 10 times the difference, 9e+03 times at most.
+It is an indication, not a bound.
+The difference of the weights is a weaker test (between 1/10 and 10 times the true error for 90 %,
+but the true error was up to 2e+07 times larger).</p></li>
+</ul>
+<p>A reason is given in <a class="reference internal" href="../algorithm.html#ssalgorithm"><span class="std std-ref">Sakurai-Sugiura method</span></a>.</p>
+</li>
+</ul>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="kpm.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Kernel polynomial method (libkomega)</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="cwrapper.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Convenience layer for C/C++ (komega_wrap.h)</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2016- The University of Tokyo
+            </div>
+            Made with 
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Sakurai-Sugiura method (libkomega_ss)</a><ul>
+<li><a class="reference internal" href="#komega-ss-points">komega_ss_points</a></li>
+<li><a class="reference internal" href="#komega-ss-eig">komega_ss_eig</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=ceb27d55"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=b8bcef97"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    </body>
+</html>

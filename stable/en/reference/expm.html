@@ -1,0 +1,705 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Shifted block BiCG method (libkomega_block)" href="block.html"><link rel="prev" title="Kernel polynomial method (libkomega)" href="kpm.html">
+        <link rel="prefetch" href="../_static/komega.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/komega.svg"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
+        <title>Krylov-subspace time evolution (libkomega_expm) - Kω 3.0.0 manual</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/komega.css?v=4b33e36c" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f8f8f8;
+  --color-code-foreground: black;
+  --color-brand-primary: #1b6b1f;
+  --color-brand-content: #17641b;
+  --color-brand-visited: #5b4a8a;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">Kω 3.0.0 manual</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo" src="../_static/komega.svg" alt="Logo"/>
+  </div>
+  
+  <span class="sidebar-brand-text">Kω 3.0.0 manual</span>
+  
+</a><nav class="sidebar-language" aria-label="Language">
+  <a href="../../ja/reference/expm.html"
+     hreflang="ja" lang="ja">日本語</a>
+</nav>
+<nav class="sidebar-language sidebar-version" aria-label="Version"
+     data-komega-versions data-lang="en" data-page="reference/expm">
+  <a href="../../../index.html">All versions</a>
+</nav>
+<script defer src="../../../versions.js"></script><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tutorial/index.html">Tutorial</a><input aria-label="Toggle navigation of Tutorial" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_c.html">Green’s function of a chain (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_fortran.html">The same Green’s function from Fortran</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">Density of states by the kernel polynomial method (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/expm.html">Time evolution (C, Krylov-subspace method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/block.html">Degenerate eigenvalues with the block solver (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/python.html">Trying the library from Python</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_python.html">ShiftK from Python (shiftk.py)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_restart.html">ShiftK: example of restart and recalculation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_c.html">ShiftK: calling the library from C</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">Library reference</a><input aria-label="Toggle navigation of Library reference" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="solvers.html">Shifted solvers (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="workflow.html">Schematic workflow of this library</a></li>
+<li class="toctree-l2"><a class="reference internal" href="cwrapper.html">Convenience layer for C/C++ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ss.html">Sakurai-Sugiura method (libkomega_ss)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="kpm.html">Kernel polynomial method (libkomega)</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Krylov-subspace time evolution (libkomega_expm)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="block.html">Shifted block BiCG method (libkomega_block)</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../app/index.html">Sample program ShiftK</a><input aria-label="Toggle navigation of Sample program ShiftK" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../app/prerequisite.html">Prerequisite</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/flow.html">Overall procedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/library.html">Library and Python front end</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/format.html">Format of files</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">Release notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../license.html">Re-distribution of this library</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../contact.html">Contact</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">References</a></li>
+</ul>
+
+</div></div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          
+
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="krylov-subspace-time-evolution-libkomega-expm">
+<span id="expm"></span><h1>Krylov-subspace time evolution (libkomega_expm)<a class="headerlink" href="#krylov-subspace-time-evolution-libkomega-expm" title="Link to this heading">¶</a></h1>
+<p>The following two routines compute</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[{\boldsymbol \psi} \leftarrow \exp(c {\hat H}) {\boldsymbol \psi}\]</div>
+</div>
+<p>for a Hermitian <span class="math notranslate nohighlight">\({\hat H}\)</span> and a complex number <span class="math notranslate nohighlight">\(c\)</span>
+(<span class="math notranslate nohighlight">\(c = -i \Delta t\)</span> for the real-time evolution, <span class="math notranslate nohighlight">\(c = -\tau\)</span> for the imaginary time)
+by the projection onto Krylov subspaces (see <a class="reference internal" href="../algorithm.html#expmalgorithm"><span class="std std-ref">Krylov-subspace time evolution</span></a>).
+They are in a separate library, <code class="docutils literal notranslate"><span class="pre">libkomega_expm</span></code>, which has to be linked
+in addition to <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> (<code class="docutils literal notranslate"><span class="pre">-lkomega_expm</span> <span class="pre">-lkomega</span></code>) and which needs LAPACK (<code class="docutils literal notranslate"><span class="pre">dstev</span></code>).
+The Fortran module is <code class="docutils literal notranslate"><span class="pre">komega_expm</span></code>; the prototypes for C/C++ are in <code class="docutils literal notranslate"><span class="pre">komega.h</span></code>.</p>
+<p>As for the solvers, the library does not know the matrix:
+the caller computes the products <span class="math notranslate nohighlight">\({\hat H} {\boldsymbol v}\)</span> (reverse communication).</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_expm_init</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">mmax</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">coef</span><span class="p">,</span><span class="w"> </span><span class="n">tol</span><span class="p">,</span><span class="w"> </span><span class="n">psi</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">basis</span><span class="p">,</span><span class="w"> </span><span class="n">rwork</span><span class="p">,</span><span class="w"> </span><span class="n">iwork</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">est</span><span class="p">)</span>
+<span class="k">DO WHILE</span><span class="w"> </span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">   </span><span class="c">! put the product of H and v(1:ndim) into hv(1:ndim) here</span>
+<span class="w">   </span><span class="k">CALL </span><span class="n">komega_expm_update</span><span class="p">(</span><span class="n">hv</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">psi</span><span class="p">,</span><span class="w"> </span><span class="n">basis</span><span class="p">,</span><span class="w"> </span><span class="n">rwork</span><span class="p">,</span><span class="w"> </span><span class="n">iwork</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">est</span><span class="p">)</span>
+<span class="k">END DO</span>
+<span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">STOP</span><span class="w">   </span><span class="c">! psi is not the result: see status</span>
+</pre></div>
+</div>
+<p>Unlike the solvers, these routines keep <strong>no internal state</strong>:
+everything is in the arrays <code class="docutils literal notranslate"><span class="pre">basis</span></code>, <code class="docutils literal notranslate"><span class="pre">rwork</span></code> and <code class="docutils literal notranslate"><span class="pre">iwork</span></code> of the caller.
+There is no routine to finalize, an evolution can be abandoned at any time,
+several evolutions (with their own arrays) can be interleaved, also in different threads,
+and they can be used while one of the solvers is between <code class="docutils literal notranslate"><span class="pre">*_init</span></code> and <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code>.
+The caller must not modify <code class="docutils literal notranslate"><span class="pre">basis</span></code>, <code class="docutils literal notranslate"><span class="pre">rwork</span></code> and <code class="docutils literal notranslate"><span class="pre">iwork</span></code> between the calls,
+and must compute the product from <code class="docutils literal notranslate"><span class="pre">v</span></code> exactly as it was returned
+(the library keeps its own copy of this vector and does not read <code class="docutils literal notranslate"><span class="pre">v</span></code> again:
+a modified <code class="docutils literal notranslate"><span class="pre">v</span></code> gives a wrong result without any error code).</p>
+<section id="komega-expm-init">
+<h2>komega_expm_init<a class="headerlink" href="#komega-expm-init" title="Link to this heading">¶</a></h2>
+<p>Start an evolution.</p>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_expm_init</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">mmax</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">coef</span><span class="p">,</span><span class="w"> </span><span class="n">tol</span><span class="p">,</span><span class="w"> </span><span class="n">psi</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">basis</span><span class="p">,</span><span class="w"> </span><span class="n">rwork</span><span class="p">,</span><span class="w"> </span><span class="n">iwork</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">est</span><span class="p">)</span>
+<span class="k">CALL </span><span class="n">komega_expm_init</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">mmax</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">coef</span><span class="p">,</span><span class="w"> </span><span class="n">tol</span><span class="p">,</span><span class="w"> </span><span class="n">psi</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">basis</span><span class="p">,</span><span class="w"> </span><span class="n">rwork</span><span class="p">,</span><span class="w"> </span><span class="n">iwork</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">est</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_expm_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">mmax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">coef</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">tol</span><span class="p">,</span><span class="w"> </span><span class="n">psi</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">basis</span><span class="p">,</span><span class="w"> </span><span class="n">rwork</span><span class="p">,</span><span class="w"> </span><span class="n">iwork</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">est</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">);</span>
+<span class="n">komega_expm_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">mmax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">coef</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">tol</span><span class="p">,</span><span class="w"> </span><span class="n">psi</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">basis</span><span class="p">,</span><span class="w"> </span><span class="n">rwork</span><span class="p">,</span><span class="w"> </span><span class="n">iwork</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">est</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">comm</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>Parameters</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">ndim</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The dimension of the vectors (on this process, in an MPI program). It can be 0.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">mmax</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The largest dimension of the Krylov subspace, 2 or larger.
+It determines the memory (<code class="docutils literal notranslate"><span class="pre">mmax</span></code> vectors in <code class="docutils literal notranslate"><span class="pre">basis</span></code>).
+Typical values are 10 - 40. A larger value allows longer sub-steps and
+therefore fewer products in total, as long as one sub-step does not cover the whole interval;
+the operations other than the products grow as <code class="docutils literal notranslate"><span class="pre">ndim*mmax**2</span></code> per sub-step
+(full orthogonalization).</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">itermax</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The largest number of the products <span class="math notranslate nohighlight">\({\hat H} {\boldsymbol v}\)</span>, 1 or larger.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">coef</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The coefficient <span class="math notranslate nohighlight">\(c\)</span> in the exponent. Any finite complex number.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">tol</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The tolerance (positive and finite) for the estimated error of the whole interval,
+relative to the norm of the result. See <code class="docutils literal notranslate"><span class="pre">est</span></code> and <a class="reference internal" href="../algorithm.html#expmalgorithm"><span class="std std-ref">Krylov-subspace time evolution</span></a>
+for what is estimated and what is not.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">psi</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The initial vector. It does not have to be normalized.
+This routine does not modify it.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The vector to be multiplied by <span class="math notranslate nohighlight">\({\hat H}\)</span>, if <code class="docutils literal notranslate"><span class="pre">status(1)</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">basis</span><span class="p">(</span><span class="n">ndim</span><span class="o">*</span><span class="n">mmax</span><span class="p">)</span>
+<span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">rwork</span><span class="p">(</span><span class="mi">2</span><span class="o">*</span><span class="n">mmax</span><span class="o">+</span><span class="mi">16</span><span class="p">)</span>
+<span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">iwork</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The work arrays, which hold the state of the evolution.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">est</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>As those of <code class="docutils literal notranslate"><span class="pre">komega_expm_update</span></code>. After this routine</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">status(1)</span> <span class="pre">=</span> <span class="pre">1</span></code>: compute the product and call <code class="docutils literal notranslate"><span class="pre">komega_expm_update</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">status(1)</span> <span class="pre">=</span> <span class="pre">0</span></code>: there is nothing to do. <code class="docutils literal notranslate"><span class="pre">status(2)</span></code> is 0 if
+the initial vector is zero or <code class="docutils literal notranslate"><span class="pre">coef</span></code> is zero (<code class="docutils literal notranslate"><span class="pre">psi</span></code> is the result as it is),
+2 for an invalid argument (<code class="docutils literal notranslate"><span class="pre">ndim</span> <span class="pre">&lt;</span> <span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">mmax</span> <span class="pre">&lt;</span> <span class="pre">2</span></code>, <code class="docutils literal notranslate"><span class="pre">mmax</span> <span class="pre">&gt;</span> <span class="pre">(HUGE(1)-16)/2</span></code>, <code class="docutils literal notranslate"><span class="pre">itermax</span> <span class="pre">&lt;</span> <span class="pre">1</span></code>,
+<code class="docutils literal notranslate"><span class="pre">tol</span></code> not positive or not finite, <code class="docutils literal notranslate"><span class="pre">coef</span></code> not finite;
+with a communicator also <code class="docutils literal notranslate"><span class="pre">mmax</span></code>, <code class="docutils literal notranslate"><span class="pre">itermax</span></code>, <code class="docutils literal notranslate"><span class="pre">tol</span></code> or <code class="docutils literal notranslate"><span class="pre">coef</span></code> not the same on all the processes)
+and 5 if <code class="docutils literal notranslate"><span class="pre">psi</span></code> contains NaN or Inf.</p></li>
+</ul>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">),</span><span class="k">OPTIONAL</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">comm</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The MPI communicator over which the vectors are distributed (only in an MPI build).
+Omit it (C: <code class="docutils literal notranslate"><span class="pre">NULL</span></code>) when the whole vectors are on this process.
+With a communicator all the processes must call the two routines together,
+with the same communicator and the same <code class="docutils literal notranslate"><span class="pre">mmax</span></code>, <code class="docutils literal notranslate"><span class="pre">itermax</span></code>, <code class="docutils literal notranslate"><span class="pre">coef</span></code> and <code class="docutils literal notranslate"><span class="pre">tol</span></code>
+(only <code class="docutils literal notranslate"><span class="pre">ndim</span></code> is local);
+<code class="docutils literal notranslate"><span class="pre">status</span></code> and <code class="docutils literal notranslate"><span class="pre">est</span></code> are then the same on all of them,
+also when the invalid argument, the NaN, etc. is found on one of them only,
+and when the arguments which must be the same are not (<code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">2</span></code> on all the processes).
+What the library cannot check is the communicator itself:
+passing it on some processes only, or different ones, is an error of the caller
+and can leave processes waiting for each other.</p>
+</div></blockquote>
+</div></blockquote>
+</section>
+<section id="komega-expm-update">
+<h2>komega_expm_update<a class="headerlink" href="#komega-expm-update" title="Link to this heading">¶</a></h2>
+<p>Take in one product and return the next vector to be multiplied, or stop.</p>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_expm_update</span><span class="p">(</span><span class="n">hv</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">psi</span><span class="p">,</span><span class="w"> </span><span class="n">basis</span><span class="p">,</span><span class="w"> </span><span class="n">rwork</span><span class="p">,</span><span class="w"> </span><span class="n">iwork</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">est</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_expm_update</span><span class="p">(</span><span class="n">hv</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">psi</span><span class="p">,</span><span class="w"> </span><span class="n">basis</span><span class="p">,</span><span class="w"> </span><span class="n">rwork</span><span class="p">,</span><span class="w"> </span><span class="n">iwork</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">est</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>Parameters</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">hv</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The product of <span class="math notranslate nohighlight">\({\hat H}\)</span> and <code class="docutils literal notranslate"><span class="pre">v</span></code>. It is overwritten (used as a work array).</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>If <code class="docutils literal notranslate"><span class="pre">status(1)</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>, the next vector to be multiplied by <span class="math notranslate nohighlight">\({\hat H}\)</span>;
+otherwise its contents are not meaningful.
+It is not referenced on input: the routine does not preserve it,
+and after the product has been computed the caller may use it freely.
+Between receiving it and computing the product <code class="docutils literal notranslate"><span class="pre">hv</span></code>, however, it must not be modified.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">psi</span><span class="p">(</span><span class="n">ndim</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>It is not referenced on input (the state of the evolution is in <code class="docutils literal notranslate"><span class="pre">basis</span></code> and <code class="docutils literal notranslate"><span class="pre">rwork</span></code>).
+It is written when a sub-step is completed and when the evolution stops;
+while <code class="docutils literal notranslate"><span class="pre">status(1)</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> its contents are not meaningful.
+After the stop see <code class="docutils literal notranslate"><span class="pre">status(2)</span></code>.
+It is not changed with <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">2</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">basis</span><span class="p">(</span><span class="n">ndim</span><span class="o">*</span><span class="n">mmax</span><span class="p">)</span>
+<span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">rwork</span><span class="p">(</span><span class="mi">2</span><span class="o">*</span><span class="n">mmax</span><span class="o">+</span><span class="mi">16</span><span class="p">)</span>
+<span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">iwork</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The work arrays given to <code class="docutils literal notranslate"><span class="pre">komega_expm_init</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">status(1)</span></code>: if positive, compute the product of <span class="math notranslate nohighlight">\({\hat H}\)</span> and <code class="docutils literal notranslate"><span class="pre">v</span></code> and call this routine again
+(the value is the number of the products done so far plus one).
+If zero or negative, the evolution has stopped and
+<code class="docutils literal notranslate"><span class="pre">-status(1)</span></code> is the number of the products used.</p>
+<p><code class="docutils literal notranslate"><span class="pre">status(2)</span></code>: the reason of the stop (0 while running).</p>
+<ul>
+<li><p>0: Finished. <code class="docutils literal notranslate"><span class="pre">psi</span></code> is <span class="math notranslate nohighlight">\(\exp(c {\hat H}) {\boldsymbol \psi}_0\)</span> within the estimated error <code class="docutils literal notranslate"><span class="pre">est(2)</span></code>.</p></li>
+<li><p>1: <code class="docutils literal notranslate"><span class="pre">itermax</span></code> products were used. <code class="docutils literal notranslate"><span class="pre">psi</span></code> is
+<span class="math notranslate nohighlight">\(\exp(s c {\hat H}) {\boldsymbol \psi}_0\)</span> with <span class="math notranslate nohighlight">\(s =\)</span> <code class="docutils literal notranslate"><span class="pre">est(1)</span></code> <span class="math notranslate nohighlight">\(&lt; 1\)</span>.
+To continue, start a new evolution of <code class="docutils literal notranslate"><span class="pre">psi</span></code> with the coefficient <code class="docutils literal notranslate"><span class="pre">(1</span> <span class="pre">-</span> <span class="pre">est(1))</span> <span class="pre">*</span> <span class="pre">coef</span></code>.
+The estimates of the two parts add up:
+with the tolerance <code class="docutils literal notranslate"><span class="pre">tol</span> <span class="pre">-</span> <span class="pre">est(2)</span></code> for the remainder their sum stays within the original <code class="docutils literal notranslate"><span class="pre">tol</span></code>
+(a sub-step covering the part <span class="math notranslate nohighlight">\(f\)</span> of the interval is accepted with an estimate up to <span class="math notranslate nohighlight">\(f\)</span> <code class="docutils literal notranslate"><span class="pre">tol</span></code>,
+so that <code class="docutils literal notranslate"><span class="pre">est(2)</span></code> <span class="math notranslate nohighlight">\(\le\)</span> <code class="docutils literal notranslate"><span class="pre">est(1)</span> <span class="pre">*</span> <span class="pre">tol</span></code> here and the tolerance of the remainder
+is at least <code class="docutils literal notranslate"><span class="pre">(1</span> <span class="pre">-</span> <span class="pre">est(1))</span> <span class="pre">*</span> <span class="pre">tol</span></code>).
+<code class="docutils literal notranslate"><span class="pre">est(1)</span></code> can be 0: <code class="docutils literal notranslate"><span class="pre">itermax</span></code> is then too small for the first sub-step,
+<code class="docutils literal notranslate"><span class="pre">psi</span></code> is the initial vector, and a new call with the same <code class="docutils literal notranslate"><span class="pre">itermax</span></code> stops in the same way.
+Increase <code class="docutils literal notranslate"><span class="pre">itermax</span></code> (a sub-step needs at most <code class="docutils literal notranslate"><span class="pre">mmax</span></code> products).</p></li>
+<li><p>2: Invalid argument, or the work arrays are not those of a running evolution
+(not initialized, already stopped, or damaged). Nothing is done.
+The purpose of this check is to catch wrong or stale arrays given by mistake.
+Before they are used, the values stored in <code class="docutils literal notranslate"><span class="pre">rwork</span></code> and <code class="docutils literal notranslate"><span class="pre">iwork</span></code> are checked
+for values <em>which cannot belong to a running evolution</em>
+(sizes, counters and flags out of range, NaN or Inf, and the like);
+the contents of <code class="docutils literal notranslate"><span class="pre">basis</span></code> are not checked.
+With a communicator, such a value found on one process stops all the processes with this code,
+and so does a difference between the processes in the stored <code class="docutils literal notranslate"><span class="pre">mmax</span></code>, <code class="docutils literal notranslate"><span class="pre">itermax</span></code>, <code class="docutils literal notranslate"><span class="pre">coef</span></code>, <code class="docutils literal notranslate"><span class="pre">tol</span></code>,
+current dimension or numbers of products and sub-steps
+(they are compared in the same reduction),
+<em>provided that</em> the entries which the common decision itself needs
+(the mark of an initialized workspace, the flag of a running evolution and the communicator)
+are intact on every process.
+If these are destroyed on some process, or if the processes do not call this routine together
+for the same running evolution, that process returns alone with this code
+and the others wait for it.</p>
+<p>This is not a protection against arbitrary changes of the arrays.
+A change which leaves every value admissible
+(e.g. another dimension within <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">...</span> <span class="pre">mmax</span></code> or another positive <code class="docutils literal notranslate"><span class="pre">tol</span></code> on all the processes,
+or other elements of <code class="docutils literal notranslate"><span class="pre">rwork</span></code> on one of them) is <strong>not detected</strong>:
+the result is then wrong without notice, and in an MPI run the processes can end up
+waiting for each other.
+The arrays must not be modified between <code class="docutils literal notranslate"><span class="pre">komega_expm_init</span></code> and the end of the evolution.</p>
+</li>
+<li><p>3: Not even a part of the interval can be covered within the tolerance with <code class="docutils literal notranslate"><span class="pre">mmax</span></code> dimensions
+(the tolerance is below what the rounding errors allow, or the required sub-step is not representable).</p></li>
+<li><p>4: The matrix is not Hermitian: its matrix elements in the Krylov basis deviate
+from a real symmetric tridiagonal matrix by more than <span class="math notranslate nohighlight">\(10^{-8}\)</span> times the largest of them.
+A deviation below this is not detected; the anti-Hermitian part of such a matrix is ignored.</p></li>
+<li><p>5: NaN or Inf appeared in <code class="docutils literal notranslate"><span class="pre">psi</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_expm_init</span></code>) or in <code class="docutils literal notranslate"><span class="pre">hv</span></code>,
+or the norm of the result exceeds the largest real number.</p></li>
+<li><p>6: The LAPACK routine failed.</p></li>
+</ul>
+<p>With 3 - 6, <code class="docutils literal notranslate"><span class="pre">psi</span></code> is the vector at the last completed sub-step,
+<span class="math notranslate nohighlight">\(\exp(s c {\hat H}) {\boldsymbol \psi}_0\)</span> with <span class="math notranslate nohighlight">\(s =\)</span> <code class="docutils literal notranslate"><span class="pre">est(1)</span></code> (the initial vector if <code class="docutils literal notranslate"><span class="pre">est(1)</span> <span class="pre">=</span> <span class="pre">0</span></code>),
+unless its norm overflows (then it contains Inf).</p>
+<p><code class="docutils literal notranslate"><span class="pre">status(3)</span></code>: the number of the completed sub-steps.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">est</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">est(1)</span></code>: the part of the interval covered so far (from 0 to 1; exactly 1 when finished).</p>
+<p><code class="docutils literal notranslate"><span class="pre">est(2)</span></code>: the sum of the error estimates of the completed sub-steps,
+relative to the norm of the vector at each of them.
+With <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">0</span></code> it is not larger than <code class="docutils literal notranslate"><span class="pre">tol</span></code>.
+It is an estimate of the error of the Krylov projection, not a rigorous bound
+(in exact arithmetic it is a bound only for a purely imaginary <code class="docutils literal notranslate"><span class="pre">coef</span></code>, and there apart from
+the error of the numerical integration in the estimate, which is resolved and allowed for
+but not bounded rigorously; see <a class="reference internal" href="../algorithm.html#expmalgorithm"><span class="std std-ref">Krylov-subspace time evolution</span></a>),
+and it does not contain rounding errors
+(which grow with the number of sub-steps, roughly as the machine epsilon times that number).</p>
+</div></blockquote>
+</div></blockquote>
+<p>Notes</p>
+<ul class="simple">
+<li><p>For a purely imaginary <code class="docutils literal notranslate"><span class="pre">coef</span></code> (real-time evolution) the norm of <code class="docutils literal notranslate"><span class="pre">psi</span></code> is conserved
+to rounding accuracy <em>by construction</em>: each sub-step is a unitary transformation within the Krylov subspace,
+and the norm is carried separately from the normalized vector.
+A conserved norm therefore says nothing about the accuracy.
+The energy <span class="math notranslate nohighlight">\(\langle \psi | {\hat H} | \psi \rangle\)</span> is conserved as well.</p></li>
+<li><p>The results do not depend on the scale of the vector,
+and multiplying <span class="math notranslate nohighlight">\({\hat H}\)</span> by a factor and dividing <code class="docutils literal notranslate"><span class="pre">coef</span></code> by it changes nothing
+(as long as the numbers are representable): there is no absolute threshold in these routines.</p></li>
+<li><p>If the initial vector lies in an invariant subspace of a dimension below <code class="docutils literal notranslate"><span class="pre">mmax</span></code>
+(e.g. it is an eigenvector), the Krylov subspace closes, the result is exact
+and the evolution finishes with <code class="docutils literal notranslate"><span class="pre">est(2)</span> <span class="pre">=</span> <span class="pre">0</span></code>.</p></li>
+<li><p>For <code class="docutils literal notranslate"><span class="pre">coef</span></code> with a positive or negative real part, the norm of the result can overflow (<code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">5</span></code>)
+or underflow to zero (<code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">0</span></code> and <code class="docutils literal notranslate"><span class="pre">psi</span></code> zero).
+Only the <em>direction</em> of the vector is then meaningful; normalize in shorter intervals.</p></li>
+<li><p>Only complex vectors are supported, and only Hermitian matrices
+(there is no Arnoldi variant for general matrices).</p></li>
+<li><p>The time dependence of <span class="math notranslate nohighlight">\({\hat H}\)</span> is not handled: it must be the same matrix in all the products of one evolution.</p></li>
+</ul>
+</section>
+<section id="convenience-layer-for-c-komega-expm-wrap-h">
+<h2>Convenience layer for C: komega_expm_wrap.h<a class="headerlink" href="#convenience-layer-for-c-komega-expm-wrap-h" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">komega_expm_wrap.h</span></code> (header only, installed with <code class="docutils literal notranslate"><span class="pre">komega.h</span></code>) allocates the work arrays and runs the loop.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cp">#include</span><span class="w"> </span><span class="cpf">"komega_expm_wrap.h"</span>
+
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">matvec</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span><span class="w"> </span><span class="o">*</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">ctx</span><span class="p">);</span><span class="w">  </span><span class="cm">/* out = H v */</span>
+
+<span class="n">komega_expm_problem</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mi">0</span><span class="p">};</span>
+<span class="n">komega_expm_result</span><span class="w"> </span><span class="n">res</span><span class="p">;</span>
+<span class="n">p</span><span class="p">.</span><span class="n">ndim</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ndim</span><span class="p">;</span><span class="w">  </span><span class="n">p</span><span class="p">.</span><span class="n">mmax</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">30</span><span class="p">;</span><span class="w">  </span><span class="n">p</span><span class="p">.</span><span class="n">itermax</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">10000</span><span class="p">;</span><span class="w">  </span><span class="n">p</span><span class="p">.</span><span class="n">tol</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1e-10</span><span class="p">;</span>
+<span class="n">p</span><span class="p">.</span><span class="n">matvec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">matvec</span><span class="p">;</span><span class="w">  </span><span class="n">p</span><span class="p">.</span><span class="n">ctx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">my_data</span><span class="p">;</span>
+<span class="cm">/* komega_expm_set_comm(&amp;p, MPI_COMM_WORLD);   in an MPI program (include mpi.h first) */</span>
+
+<span class="n">code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">komega_expm_apply</span><span class="p">(</span><span class="o">&amp;</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="n">I</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">dt</span><span class="p">,</span><span class="w"> </span><span class="n">psi</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">res</span><span class="p">);</span><span class="w">      </span><span class="cm">/* psi &lt;- exp(-i dt H) psi */</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">code</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">KOMEGA_EXPM_FINISHED</span><span class="p">)</span><span class="w"> </span><span class="n">printf</span><span class="p">(</span><span class="s">"%s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">komega_expm_status_message</span><span class="p">(</span><span class="n">code</span><span class="p">));</span>
+</pre></div>
+</div>
+<p>The return value is <code class="docutils literal notranslate"><span class="pre">status(2)</span></code> above
+(<code class="docutils literal notranslate"><span class="pre">KOMEGA_EXPM_FINISHED</span></code> = 0, <code class="docutils literal notranslate"><span class="pre">KOMEGA_EXPM_ITERMAX</span></code>, <code class="docutils literal notranslate"><span class="pre">KOMEGA_EXPM_ERR_ARG</span></code>, <code class="docutils literal notranslate"><span class="pre">KOMEGA_EXPM_NO_STEP</span></code>,
+<code class="docutils literal notranslate"><span class="pre">KOMEGA_EXPM_NOT_HERMITIAN</span></code>, <code class="docutils literal notranslate"><span class="pre">KOMEGA_EXPM_NONFINITE</span></code>, <code class="docutils literal notranslate"><span class="pre">KOMEGA_EXPM_LAPACK</span></code>),
+or <code class="docutils literal notranslate"><span class="pre">KOMEGA_EXPM_ERR_NOMEM</span></code> (-2) if the work arrays cannot be allocated
+(in an MPI program on any of the processes).
+A process without elements (<code class="docutils literal notranslate"><span class="pre">p.ndim</span> <span class="pre">=</span> <span class="pre">0</span></code>) may pass <code class="docutils literal notranslate"><span class="pre">psi</span> <span class="pre">=</span> <span class="pre">NULL</span></code>;
+a NULL <code class="docutils literal notranslate"><span class="pre">psi</span></code> with <code class="docutils literal notranslate"><span class="pre">p.ndim</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>, as any other invalid argument on one process,
+gives <code class="docutils literal notranslate"><span class="pre">KOMEGA_EXPM_ERR_ARG</span></code> on all the processes.
+<code class="docutils literal notranslate"><span class="pre">p</span></code> itself must not be NULL, and <code class="docutils literal notranslate"><span class="pre">has_comm</span></code> / <code class="docutils literal notranslate"><span class="pre">comm</span></code> must be the same on all the processes.
+In an MPI program <code class="docutils literal notranslate"><span class="pre">&lt;mpi.h&gt;</span></code> must be included before <code class="docutils literal notranslate"><span class="pre">komega_expm_wrap.h</span></code>
+(<code class="docutils literal notranslate"><span class="pre">komega_expm_set_comm</span></code> needs it as well): only then all the processes receive the same code
+for the checks which the wrapper makes before it calls the library
+(<code class="docutils literal notranslate"><span class="pre">matvec</span></code>, <code class="docutils literal notranslate"><span class="pre">psi</span></code>, <code class="docutils literal notranslate"><span class="pre">ndim</span></code>, <code class="docutils literal notranslate"><span class="pre">mmax</span></code>, <code class="docutils literal notranslate"><span class="pre">itermax</span></code>, <code class="docutils literal notranslate"><span class="pre">tol</span></code>, the sizes of the work arrays and their allocation).
+Without it a process which fails one of them returns alone,
+and the others wait for it in <code class="docutils literal notranslate"><span class="pre">komega_expm_init</span></code>.
+With <code class="docutils literal notranslate"><span class="pre">KOMEGA_EXPM_ITERMAX</span></code> and <code class="docutils literal notranslate"><span class="pre">KOMEGA_EXPM_NO_STEP</span></code>, …, <code class="docutils literal notranslate"><span class="pre">KOMEGA_EXPM_LAPACK</span></code>,
+<code class="docutils literal notranslate"><span class="pre">psi</span></code> is the vector at the part <code class="docutils literal notranslate"><span class="pre">res.done</span></code> of the interval
+(for the latter group unless its norm overflows; see <code class="docutils literal notranslate"><span class="pre">status(2)</span></code> above);
+after <code class="docutils literal notranslate"><span class="pre">KOMEGA_EXPM_ITERMAX</span></code> call the function again with <code class="docutils literal notranslate"><span class="pre">(1</span> <span class="pre">-</span> <span class="pre">res.done)</span> <span class="pre">*</span> <span class="pre">coef</span></code> to continue.
+<code class="docutils literal notranslate"><span class="pre">res.done</span></code> can be 0 (<code class="docutils literal notranslate"><span class="pre">p.itermax</span></code> is too small for one sub-step): increase <code class="docutils literal notranslate"><span class="pre">p.itermax</span></code> then.
+<code class="docutils literal notranslate"><span class="pre">res.done</span></code> and <code class="docutils literal notranslate"><span class="pre">res.error</span></code> are <code class="docutils literal notranslate"><span class="pre">est(1)</span></code> and <code class="docutils literal notranslate"><span class="pre">est(2)</span></code>;
+<code class="docutils literal notranslate"><span class="pre">res.nprod</span></code> and <code class="docutils literal notranslate"><span class="pre">res.nstep</span></code> are the numbers of the products and of the sub-steps.
+See <a class="reference internal" href="../tutorial/expm.html#tutorialexpm"><span class="std std-ref">Time evolution (C, Krylov-subspace method)</span></a> for a complete program.</p>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="block.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Shifted block BiCG method (libkomega_block)</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="kpm.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Kernel polynomial method (libkomega)</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2016- The University of Tokyo
+            </div>
+            Made with 
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Krylov-subspace time evolution (libkomega_expm)</a><ul>
+<li><a class="reference internal" href="#komega-expm-init">komega_expm_init</a></li>
+<li><a class="reference internal" href="#komega-expm-update">komega_expm_update</a></li>
+<li><a class="reference internal" href="#convenience-layer-for-c-komega-expm-wrap-h">Convenience layer for C: komega_expm_wrap.h</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=ceb27d55"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=b8bcef97"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    </body>
+</html>

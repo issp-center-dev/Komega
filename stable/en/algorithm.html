@@ -1,0 +1,855 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Sample program ShiftK" href="app/index.html"><link rel="prev" title="Shifted block BiCG method (libkomega_block)" href="reference/block.html">
+        <link rel="prefetch" href="_static/komega.svg" as="image">
+
+    <link rel="shortcut icon" href="_static/komega.svg"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
+        <title>Algorithm - Kω 3.0.0 manual</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="_static/komega.css?v=4b33e36c" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f8f8f8;
+  --color-code-foreground: black;
+  --color-brand-primary: #1b6b1f;
+  --color-brand-content: #17641b;
+  --color-brand-visited: #5b4a8a;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">Kω 3.0.0 manual</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo" src="_static/komega.svg" alt="Logo"/>
+  </div>
+  
+  <span class="sidebar-brand-text">Kω 3.0.0 manual</span>
+  
+</a><nav class="sidebar-language" aria-label="Language">
+  <a href="../ja/algorithm.html"
+     hreflang="ja" lang="ja">日本語</a>
+</nav>
+<nav class="sidebar-language sidebar-version" aria-label="Version"
+     data-komega-versions data-lang="en" data-page="algorithm">
+  <a href="../../index.html">All versions</a>
+</nav>
+<script defer src="../../versions.js"></script><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="install.html">Install</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="tutorial/index.html">Tutorial</a><input aria-label="Toggle navigation of Tutorial" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/green_c.html">Green’s function of a chain (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/green_fortran.html">The same Green’s function from Fortran</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/kpm.html">Density of states by the kernel polynomial method (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/expm.html">Time evolution (C, Krylov-subspace method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/block.html">Degenerate eigenvalues with the block solver (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/python.html">Trying the library from Python</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/shiftk_python.html">ShiftK from Python (shiftk.py)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/shiftk_restart.html">ShiftK: example of restart and recalculation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/shiftk_c.html">ShiftK: calling the library from C</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1 has-children"><a class="reference internal" href="reference/index.html">Library reference</a><input aria-label="Toggle navigation of Library reference" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="reference/solvers.html">Shifted solvers (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/workflow.html">Schematic workflow of this library</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/cwrapper.html">Convenience layer for C/C++ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/ss.html">Sakurai-Sugiura method (libkomega_ss)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/kpm.html">Kernel polynomial method (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/expm.html">Krylov-subspace time evolution (libkomega_expm)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/block.html">Shifted block BiCG method (libkomega_block)</a></li>
+</ul>
+</li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Algorithm</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="app/index.html">Sample program ShiftK</a><input aria-label="Toggle navigation of Sample program ShiftK" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="app/prerequisite.html">Prerequisite</a></li>
+<li class="toctree-l2"><a class="reference internal" href="app/flow.html">Overall procedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="app/library.html">Library and Python front end</a></li>
+<li class="toctree-l2"><a class="reference internal" href="app/format.html">Format of files</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="release_notes.html">Release notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="license.html">Re-distribution of this library</a></li>
+<li class="toctree-l1"><a class="reference internal" href="contact.html">Contact</a></li>
+<li class="toctree-l1"><a class="reference internal" href="references.html">References</a></li>
+</ul>
+
+</div></div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          
+
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="algorithm">
+<span id="id1"></span><h1>Algorithm<a class="headerlink" href="#algorithm" title="Link to this heading">¶</a></h1>
+<p>Four shifted solvers are available. Select a solver according to matrix
+symmetry and shift type:</p>
+<ul class="simple">
+<li><p>General complex <span class="math notranslate nohighlight">\(H\)</span> and complex shifts: Shifted BiCG <a class="reference internal" href="references.html#ref"><span class="std std-ref">[1]</span></a>.</p></li>
+<li><p>Complex symmetric <span class="math notranslate nohighlight">\(H^T=H\)</span> (including real symmetric matrices)
+and complex shifts: Shifted COCG.</p></li>
+<li><p>Hermitian matrix and real shifts: Shifted CG (complex vectors).</p></li>
+<li><p>Real symmetric matrix and real shifts: Shifted CG (real vectors).</p></li>
+</ul>
+<p>For BiCG the caller supplies both <span class="math notranslate nohighlight">\(Hv\)</span> and <span class="math notranslate nohighlight">\(H^\dagger v\)</span>
+through reverse communication. The same matrix-vector product can be used
+only if <span class="math notranslate nohighlight">\(H=H^\dagger\)</span>. Convergence is not guaranteed for arbitrary
+non-Hermitian matrices, and breakdown is possible. Standard CG convergence
+requires definiteness of the shifted system (up to an overall sign).
+The ShiftK.out sample application remains restricted to Hermitian matrices.</p>
+<p>For above methods, seed switching <a class="reference internal" href="references.html#ref"><span class="std std-ref">[2]</span></a> is adopted.
+Hereafter, the number of the left (right) side vector is
+written as <span class="math notranslate nohighlight">\(N_L\)</span> (<span class="math notranslate nohighlight">\(N_R\)</span>).
+The details of each algorithm are written as follows.</p>
+<section id="shifted-bicg-method-with-seed-switching-technique">
+<h2>Shifted BiCG method with seed switching technique<a class="headerlink" href="#shifted-bicg-method-with-seed-switching-technique" title="Link to this heading">¶</a></h2>
+<p><span class="math notranslate nohighlight">\(G_{i j}(z_k) = 0 (i=1 \cdots N_L,\; j = 1 \cdots N_R,\; k=1 \cdots N_z)\)</span></p>
+<p>do <span class="math notranslate nohighlight">\(j = 1 \cdots N_R\)</span></p>
+<blockquote>
+<div><p><span class="math notranslate nohighlight">\({\boldsymbol r} = {\boldsymbol \varphi_j}\)</span>,</p>
+<p><span class="math notranslate nohighlight">\({\tilde {\boldsymbol r}} =\)</span> an arbitrary vector,
+<span class="math notranslate nohighlight">\({\boldsymbol r}^{\rm old} = {\tilde {\boldsymbol r}}^{\rm old} = {\bf 0}\)</span></p>
+<p><span class="math notranslate nohighlight">\(p_{i k} = 0(i=1 \cdots N_L,\; k=1 \cdots N_z),\; \pi_k=\pi_k^{\rm old} = 1(k=1 \cdots N_z)\)</span></p>
+<p><span class="math notranslate nohighlight">\(\rho = \infty,\; \alpha = 1,\; z_{\rm seed}=0\)</span></p>
+<p>do iteration</p>
+<blockquote>
+<div><p><span class="math notranslate nohighlight">\(\circ\)</span> Seed equation</p>
+<p><span class="math notranslate nohighlight">\(\rho^{\rm old} = \rho,\; \rho = {\tilde {\boldsymbol r}}^* \cdot {\boldsymbol r}\)</span></p>
+<p><span class="math notranslate nohighlight">\(\beta = \rho / \rho^{\rm old}\)</span></p>
+<p><span class="math notranslate nohighlight">\({\boldsymbol q} = (z_{\rm seed} {\hat I} - {\hat H}){\boldsymbol r}\)</span></p>
+<p><span class="math notranslate nohighlight">\(\alpha^{\rm old} = \alpha,\; \alpha = \frac{\rho}{{\tilde {\boldsymbol r}}^*\cdot{\boldsymbol q} - \beta \rho / \alpha }\)</span></p>
+<p><span class="math notranslate nohighlight">\(\circ\)</span> Shifted equation</p>
+<p>do <span class="math notranslate nohighlight">\(k = 1 \cdots N_z\)</span></p>
+<blockquote>
+<div><p><span class="math notranslate nohighlight">\(\pi_k^{\rm new} = [1+\alpha(z_k-z_{\rm seed})]\pi_k - \frac{\alpha \beta}{\alpha^{\rm old}}(\pi_k^{\rm old} - \pi_k)\)</span></p>
+<p>do <span class="math notranslate nohighlight">\(i = 1 \cdots N_L\)</span></p>
+<blockquote>
+<div><p><span class="math notranslate nohighlight">\(p_{i k} = \frac{1}{\pi_k} {\boldsymbol \varphi}_i^* \cdot {\boldsymbol r} + \frac{\pi^{\rm old}_k \pi^{\rm old}_k}{\pi_k \pi_k} \beta p_{i k}\)</span></p>
+<p><span class="math notranslate nohighlight">\(G_{i j}(z_k) = G_{i j}(z_k) + \frac{\pi_k}{\pi_k^{\rm new}} \alpha p_{i k}\)</span></p>
+<p><span class="math notranslate nohighlight">\(\pi_k^{\rm old} = \pi_k\)</span>, <span class="math notranslate nohighlight">\(\pi_k = \pi_k^{\rm new}\)</span></p>
+</div></blockquote>
+<p>end do <span class="math notranslate nohighlight">\(i\)</span></p>
+</div></blockquote>
+<p>end do <span class="math notranslate nohighlight">\(k\)</span></p>
+<p><span class="math notranslate nohighlight">\({\boldsymbol q} = \left( 1 + \frac{\alpha \beta}{\alpha^{\rm old}} \right) {\boldsymbol r} - \alpha {\boldsymbol q} - \frac{\alpha \beta}{\alpha^{\rm old}} {\boldsymbol r}^{\rm old},\; {\boldsymbol r}^{\rm old} = {\boldsymbol r},\; {\boldsymbol r} = {\boldsymbol q}\)</span></p>
+<p><span class="math notranslate nohighlight">\({\boldsymbol q} = (z_{\rm seed}^* {\hat I} - {\hat H}^\dagger) {\tilde {\boldsymbol r}},\; {\boldsymbol q} = \left( 1 + \frac{\alpha^* \beta^*}{\alpha^{{\rm old}*}} \right) {\tilde {\boldsymbol r}} - \alpha^* {\boldsymbol q} - \frac{\alpha^* \beta^*}{\alpha^{{\rm old} *}} {\tilde {\boldsymbol r}}^{\rm old},\; {\tilde {\boldsymbol r}}^{\rm old} = {\tilde {\boldsymbol r}},\; {\tilde {\boldsymbol r}} = {\boldsymbol q}\)</span></p>
+<p><span class="math notranslate nohighlight">\(\circ\)</span> Seed switch</p>
+<p>Search <span class="math notranslate nohighlight">\(k\)</span> which gives the smallest <span class="math notranslate nohighlight">\(|\pi_k|\)</span> . <span class="math notranslate nohighlight">\(\rightarrow z_{\rm seed},\; \pi_{\rm seed},\; \pi_{\rm seed}^{\rm old}\)</span></p>
+<p><span class="math notranslate nohighlight">\({\boldsymbol r} = {\boldsymbol r} / \pi_{\rm seed},\; {\boldsymbol r}^{\rm old} = {\boldsymbol r}^{\rm old} / \pi_{\rm seed}^{\rm old},\; {\tilde {\boldsymbol r}} = {\tilde {\boldsymbol r}} / \pi_{\rm seed}^*,\; {\tilde {\boldsymbol r}}^{\rm old} = {\tilde {\boldsymbol r}}^{\rm old} / \pi_{\rm seed}^{{\rm old}*}\)</span></p>
+<p><span class="math notranslate nohighlight">\(\alpha = (\pi_{\rm seed}^{\rm old} / \pi_{\rm seed}) \alpha\)</span>, <span class="math notranslate nohighlight">\(\rho = \rho / (\pi_{\rm seed}^{\rm old} \pi_{\rm seed}^{\rm old})\)</span></p>
+<p><span class="math notranslate nohighlight">\(\{\pi_k = \pi_k / \pi_{\rm seed},\; \pi_k^{\rm old} = \pi_k^{\rm old} / \pi_{\rm seed}^{\rm old}\}\)</span> (only for <span class="math notranslate nohighlight">\(k\)</span> which has not converged)</p>
+<p>if( <span class="math notranslate nohighlight">\(|{\boldsymbol r}| &lt;\)</span> Threshold) exit</p>
+</div></blockquote>
+<p>end do iteration</p>
+</div></blockquote>
+<p>end do <span class="math notranslate nohighlight">\(j\)</span></p>
+</section>
+<section id="shifted-cocg-method-with-seed-switching-technique">
+<h2>Shifted COCG method with seed switching technique<a class="headerlink" href="#shifted-cocg-method-with-seed-switching-technique" title="Link to this heading">¶</a></h2>
+<p>This method is obtained by
+<span class="math notranslate nohighlight">\({\tilde {\boldsymbol r}} = {\boldsymbol r}^*,\; {\tilde {\boldsymbol r}}^{\rm old} = {\boldsymbol r}^{{\rm old}*}\)</span>
+in the BiCG method.</p>
+<p><span class="math notranslate nohighlight">\(G_{i j}(z_k) = 0 (i=1 \cdots N_L,\; j = 1 \cdots N_R,\; k=1 \cdots N_z)\)</span></p>
+<p>do <span class="math notranslate nohighlight">\(j = 1 \cdots N_R\)</span></p>
+<blockquote>
+<div><p><span class="math notranslate nohighlight">\({\boldsymbol r} = {\boldsymbol \varphi_j}\)</span>, <span class="math notranslate nohighlight">\({\boldsymbol r}^{\rm old} = {\bf 0}\)</span></p>
+<p><span class="math notranslate nohighlight">\(p_{i k} = 0(i=1 \cdots N_L,\; k=1 \cdots N_z),\; \pi_k=\pi_k^{\rm old} = 1(k=1 \cdots N_z)\)</span></p>
+<p><span class="math notranslate nohighlight">\(\rho = \infty,\; \alpha = 1,\; z_{\rm seed}=0\)</span></p>
+<p>do iteration</p>
+<blockquote>
+<div><p><span class="math notranslate nohighlight">\(\circ\)</span> Seed equation</p>
+<p><span class="math notranslate nohighlight">\(\rho^{\rm old} = \rho,\; \rho = {\boldsymbol r} \cdot {\boldsymbol r}\)</span></p>
+<p><span class="math notranslate nohighlight">\(\beta = \rho / \rho^{\rm old}\)</span></p>
+<p><span class="math notranslate nohighlight">\({\boldsymbol q} = (z_{\rm seed} {\hat I} - {\hat H}){\boldsymbol r}\)</span></p>
+<p><span class="math notranslate nohighlight">\(\alpha^{\rm old} = \alpha,\; \alpha = \frac{\rho}{{\boldsymbol r}\cdot{\boldsymbol q} - \beta \rho / \alpha }\)</span></p>
+<p><span class="math notranslate nohighlight">\(\circ\)</span> Shifted equation</p>
+<p>do <span class="math notranslate nohighlight">\(k = 1 \cdots N_z\)</span></p>
+<blockquote>
+<div><p><span class="math notranslate nohighlight">\(\pi_k^{\rm new} = [1+\alpha(z_k-z_{\rm seed})]\pi_k - \frac{\alpha \beta}{\alpha^{\rm old}}(\pi_k^{\rm old} - \pi_k)\)</span></p>
+<p>do <span class="math notranslate nohighlight">\(i = 1 \cdots N_L\)</span></p>
+<blockquote>
+<div><p><span class="math notranslate nohighlight">\(p_{i k} = \frac{1}{\pi_k} {\boldsymbol \varphi}_i^* \cdot {\boldsymbol r} + \frac{\pi^{\rm old}_k \pi^{\rm old}_k}{\pi_k \pi_k} \beta p_{i k}\)</span></p>
+<p><span class="math notranslate nohighlight">\(G_{i j}(z_k) = G_{i j}(z_k) + \frac{\pi_k}{\pi_k^{\rm new}} \alpha p_{i k}\)</span></p>
+<p><span class="math notranslate nohighlight">\(\pi_k^{\rm old} = \pi_k\)</span>, <span class="math notranslate nohighlight">\(\pi_k = \pi_k^{\rm new}\)</span></p>
+</div></blockquote>
+<p>end do <span class="math notranslate nohighlight">\(i\)</span></p>
+</div></blockquote>
+<p>end do <span class="math notranslate nohighlight">\(k\)</span></p>
+<p><span class="math notranslate nohighlight">\({\boldsymbol q} = \left( 1 + \frac{\alpha \beta}{\alpha^{\rm old}} \right) {\boldsymbol r} - \alpha {\boldsymbol q} - \frac{\alpha \beta}{\alpha^{\rm old}} {\boldsymbol r}^{\rm old},\; {\boldsymbol r}^{\rm old} = {\boldsymbol r},\; {\boldsymbol r} = {\boldsymbol q}\)</span></p>
+<p><span class="math notranslate nohighlight">\(\circ\)</span> Seed switch</p>
+<p>Search <span class="math notranslate nohighlight">\(k\)</span> which gives the smallest <span class="math notranslate nohighlight">\(|\pi_k|\)</span> . <span class="math notranslate nohighlight">\(\rightarrow z_{\rm seed},\; \pi_{\rm seed},\; \pi_{\rm seed}^{\rm old}\)</span></p>
+<p><span class="math notranslate nohighlight">\({\boldsymbol r} = {\boldsymbol r} / \pi_{\rm seed},\; {\boldsymbol r}^{\rm old} = {\boldsymbol r}^{\rm old} / \pi_{\rm seed}^{\rm old}\)</span></p>
+<p><span class="math notranslate nohighlight">\(\alpha = (\pi_{\rm seed}^{\rm old} / \pi_{\rm seed}) \alpha\)</span>, <span class="math notranslate nohighlight">\(\rho = \rho / (\pi_{\rm seed}^{\rm old} \pi_{\rm seed}^{\rm old})\)</span></p>
+<p><span class="math notranslate nohighlight">\(\{\pi_k = \pi_k/\pi_{\rm seed},\; \pi_k^{\rm old} = \pi_k^{\rm old} / \pi_{\rm seed}^{\rm old}\}\)</span> (only for <span class="math notranslate nohighlight">\(k\)</span> which has not converged)</p>
+<p>if( <span class="math notranslate nohighlight">\(|{\boldsymbol r}| &lt;\)</span> Threshold) exit</p>
+</div></blockquote>
+<p>end do iteration</p>
+</div></blockquote>
+<p>end do <span class="math notranslate nohighlight">\(j\)</span></p>
+</section>
+<section id="shifted-cg-method-with-seed-switching-technique">
+<h2>Shifted CG method with seed switching technique<a class="headerlink" href="#shifted-cg-method-with-seed-switching-technique" title="Link to this heading">¶</a></h2>
+<p>This method is obtained by
+<span class="math notranslate nohighlight">\({\tilde {\boldsymbol r}} = {\boldsymbol r},\; {\tilde {\boldsymbol r}}^{\rm old} = {\boldsymbol r}^{\rm old}\)</span>
+in the BiCG method.</p>
+<p><span class="math notranslate nohighlight">\(G_{i j}(z_k) = 0 (i=1 \cdots N_L,\; j = 1 \cdots N_R,\; k=1 \cdots N_z)\)</span></p>
+<p>do <span class="math notranslate nohighlight">\(j = 1 \cdots N_R\)</span></p>
+<blockquote>
+<div><p><span class="math notranslate nohighlight">\({\boldsymbol r} = {\boldsymbol \varphi_j}\)</span>, <span class="math notranslate nohighlight">\({\boldsymbol r}^{\rm old} = {\bf 0}\)</span></p>
+<p><span class="math notranslate nohighlight">\(p_{i k} = 0(i=1 \cdots N_L,\; k=1 \cdots N_z),\; \pi_k=\pi_k^{\rm old} = 1(k=1 \cdots N_z)\)</span></p>
+<p><span class="math notranslate nohighlight">\(\rho = \infty,\; \alpha = 1,\; z_{\rm seed}=0\)</span></p>
+<p>do iteration</p>
+<blockquote>
+<div><p><span class="math notranslate nohighlight">\(\circ\)</span> Seed equation</p>
+<p><span class="math notranslate nohighlight">\(\rho^{\rm old} = \rho,\; \rho = {\boldsymbol r}^* \cdot {\boldsymbol r}\)</span></p>
+<p><span class="math notranslate nohighlight">\(\beta = \rho / \rho^{\rm old}\)</span></p>
+<p><span class="math notranslate nohighlight">\({\boldsymbol q} = (z_{\rm seed} {\hat I} - {\hat H}){\boldsymbol r}\)</span></p>
+<p><span class="math notranslate nohighlight">\(\alpha^{\rm old} = \alpha,\; \alpha = \frac{\rho}{{\boldsymbol r}^* \cdot {\boldsymbol q} - \beta \rho / \alpha }\)</span></p>
+<p><span class="math notranslate nohighlight">\(\circ\)</span> Shifted equation</p>
+<p>do <span class="math notranslate nohighlight">\(k = 1 \cdots N_z\)</span></p>
+<blockquote>
+<div><p><span class="math notranslate nohighlight">\(\pi_k^{\rm new} = [1+\alpha(z_k-z_{\rm seed})]\pi_k - \frac{\alpha \beta}{\alpha^{\rm old}}(\pi_k^{\rm old} - \pi_k)\)</span></p>
+<p>do <span class="math notranslate nohighlight">\(i = 1 \cdots N_L\)</span></p>
+<blockquote>
+<div><p><span class="math notranslate nohighlight">\(p_{i k} = \frac{1}{\pi_k} {\boldsymbol \varphi}_i^* \cdot {\boldsymbol r} + \left(\frac{\pi^{\rm old}_k}{\pi_k } \right)^2 \beta p_{i k}\)</span></p>
+<p><span class="math notranslate nohighlight">\(G_{i j}(z_k) = G_{i j}(z_k) + \frac{\pi_k}{\pi_k^{\rm new}} \alpha p_{i k}\)</span></p>
+<p><span class="math notranslate nohighlight">\(\pi_k^{\rm old} = \pi_k\)</span>, <span class="math notranslate nohighlight">\(\pi_k = \pi_k^{\rm new}\)</span></p>
+</div></blockquote>
+<p>end do <span class="math notranslate nohighlight">\(i\)</span></p>
+</div></blockquote>
+<p>end do <span class="math notranslate nohighlight">\(k\)</span></p>
+<p><span class="math notranslate nohighlight">\({\boldsymbol q} = \left( 1 + \frac{\alpha \beta}{\alpha^{\rm old}} \right) {\boldsymbol r} - \alpha {\boldsymbol q} - \frac{\alpha \beta}{\alpha^{\rm old}} {\boldsymbol r}^{\rm old},\; {\boldsymbol r}^{\rm old} = {\boldsymbol r},\; {\boldsymbol r} = {\boldsymbol q}\)</span></p>
+<p><span class="math notranslate nohighlight">\(\circ\)</span> Seed switch</p>
+<p>Search <span class="math notranslate nohighlight">\(k\)</span> which gives the minimum value of <span class="math notranslate nohighlight">\(|\pi_k|\)</span> . <span class="math notranslate nohighlight">\(\rightarrow z_{\rm seed},\; \pi_{\rm seed},\; \pi_{\rm seed}^{\rm old}\)</span></p>
+<p><span class="math notranslate nohighlight">\({\boldsymbol r} = {\boldsymbol r} / \pi_{\rm seed},\; {\boldsymbol r}^{\rm old} = {\boldsymbol r}^{\rm old} / \pi_{\rm seed}^{\rm old}\)</span></p>
+<p><span class="math notranslate nohighlight">\(\alpha = (\pi_{\rm seed}^{\rm old} / \pi_{\rm seed}) \alpha\)</span>, <span class="math notranslate nohighlight">\(\rho = \rho / {\pi_{\rm seed}^{\rm old}}^2\)</span></p>
+<p><span class="math notranslate nohighlight">\(\{\pi_k = \pi_k/\pi_{\rm seed},\; \pi_k^{\rm old} = \pi_k^{\rm old}/\pi_{\rm seed}^{\rm old}\}\)</span> (only for <span class="math notranslate nohighlight">\(k\)</span> which has not converged)</p>
+<p>if( <span class="math notranslate nohighlight">\(|{\boldsymbol r}| &lt;\)</span> Threshold) exit</p>
+</div></blockquote>
+<p>end do iteration</p>
+</div></blockquote>
+<p>end do <span class="math notranslate nohighlight">\(j\)</span></p>
+</section>
+<section id="sakurai-sugiura-method">
+<span id="ssalgorithm"></span><h2>Sakurai-Sugiura method<a class="headerlink" href="#sakurai-sugiura-method" title="Link to this heading">¶</a></h2>
+<p>The projected resolvent obtained by the shifted solvers,</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[G_{ab}(z) = {\boldsymbol u}_a^\dagger (z - {\hat H})^{-1} {\boldsymbol v}_b
+= \sum_i \frac{R^{(i)}_{ab}}{z - \lambda_i},\]</div>
+</div>
+<p>has its poles at the eigenvalues <span class="math notranslate nohighlight">\(\lambda_i\)</span> of <span class="math notranslate nohighlight">\({\hat H}\)</span>
+(<span class="math notranslate nohighlight">\(R^{(i)}_{ab} = \langle {\boldsymbol u}_a | \phi_i \rangle \langle \phi_i | {\boldsymbol v}_b \rangle\)</span>
+for a Hermitian <span class="math notranslate nohighlight">\({\hat H}\)</span>).
+The Sakurai-Sugiura method extracts the poles inside a circle
+(center <span class="math notranslate nohighlight">\(\gamma\)</span>, radius <span class="math notranslate nohighlight">\(\rho\)</span>) from the moments of <span class="math notranslate nohighlight">\(G\)</span> on the circle.
+With the <span class="math notranslate nohighlight">\(n_q\)</span> quadrature points <span class="math notranslate nohighlight">\(z_j = \gamma + \rho \zeta_j\)</span>,
+<span class="math notranslate nohighlight">\(\zeta_j = \exp[2 \pi i (j - 1/2) / n_q]\)</span>, the moments are</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[M_k = \frac{1}{n_q} \sum_{j=1}^{n_q} \zeta_j^{k+1} G(z_j)
+= \sum_i \frac{R^{(i)}}{\rho (1 + \xi_i^{n_q})} \xi_i^k
+\qquad (k = 0, \ldots, 2 m - 1),\]</div>
+</div>
+<p>where <span class="math notranslate nohighlight">\(\xi_i = (\lambda_i - \gamma) / \rho\)</span>.
+The factor <span class="math notranslate nohighlight">\(1/(1 + \xi_i^{n_q})\)</span> comes from the quadrature;
+it is almost 1 inside the circle and decays outside.
+<span class="math notranslate nohighlight">\(\xi_i\)</span> are the eigenvalues of the pencil of the (block) Hankel matrices</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[T_0 = (M_{i+j-2})_{i,j=1}^m, \qquad T_1 = (M_{i+j-1})_{i,j=1}^m,
+\qquad T_1 {\boldsymbol y} = \xi T_0 {\boldsymbol y} .\]</div>
+</div>
+<p>In the program the rows and the columns of <span class="math notranslate nohighlight">\(g\)</span> are first multiplied by powers of two
+so that its non-zero elements are of the order one
+(the least-squares scaling of A. R. Curtis and J. K. Reid, J. Inst. Math. Appl. <strong>10</strong>, 118 (1972); this corresponds to other lengths of
+<span class="math notranslate nohighlight">\({\boldsymbol u}_a\)</span> and <span class="math notranslate nohighlight">\({\boldsymbol v}_b\)</span> and is undone in the weights),
+so that the following truncation does not depend on these lengths.
+<span class="math notranslate nohighlight">\(T_0\)</span> is truncated with its singular value decomposition
+<span class="math notranslate nohighlight">\(T_0 \approx U \Sigma W^\dagger\)</span>, and the eigenvalues <span class="math notranslate nohighlight">\(\xi_i\)</span> and the
+right eigenvectors <span class="math notranslate nohighlight">\(Q\)</span> of <span class="math notranslate nohighlight">\(\Sigma^{-1/2} U^\dagger T_1 W \Sigma^{-1/2}\)</span> are computed.
+Those with <span class="math notranslate nohighlight">\(|\xi_i| &lt; 1\)</span> give <span class="math notranslate nohighlight">\(\lambda_i = \gamma + \rho \xi_i\)</span>, and</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[R^{(i)} = \rho (1 + \xi_i^{n_q})
+\left[ U \Sigma^{1/2} Q \right]_{1:n_l, i} \left[ Q^{-1} \Sigma^{1/2} W^\dagger \right]_{i, 1:n_l} .\]</div>
+</div>
+<p>The accuracy of the eigenvalues depends on the conditioning of these matrices.
+For <span class="math notranslate nohighlight">\(n_l = 1\)</span> and <span class="math notranslate nohighlight">\(n\)</span> eigenvalues with a weight, the expression of <span class="math notranslate nohighlight">\(M_k\)</span> above gives</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[ \begin{align}\begin{aligned}T_0 = V D V^T, \qquad T_1 = V D \Xi V^T, \qquad
+V_{ki} = \xi_i^{k-1} \quad (k = 1, \ldots, m; \; i = 1, \ldots, n),\\D = {\rm diag} \left[ \frac{R^{(i)}}{\rho (1 + \xi_i^{n_q})} \right], \qquad
+\Xi = {\rm diag} (\xi_i)\end{aligned}\end{align} \]</div>
+</div>
+<p>with the <span class="math notranslate nohighlight">\(m \times n\)</span> Vandermonde matrix <span class="math notranslate nohighlight">\(V\)</span> of the <span class="math notranslate nohighlight">\(\xi_i\)</span>
+(<span class="math notranslate nohighlight">\(V^T\)</span> is the transpose, without complex conjugation).
+For <span class="math notranslate nohighlight">\(n_l &gt; 1\)</span> and a simple eigenvalue,
+<span class="math notranslate nohighlight">\(R^{(i)} = {\boldsymbol a}^{(i)} {\boldsymbol b}^{(i)\dagger}\)</span>
+(<span class="math notranslate nohighlight">\(a^{(i)}_a = \langle {\boldsymbol u}_a | \phi_i \rangle\)</span> and
+<span class="math notranslate nohighlight">\(b^{(i)}_b = \langle {\boldsymbol v}_b | \phi_i \rangle\)</span> for a Hermitian <span class="math notranslate nohighlight">\({\hat H}\)</span>),
+and the columns of <span class="math notranslate nohighlight">\(V\)</span> are replaced by their Kronecker products with these vectors,</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[T_0 = \sum_{i=1}^{n} \frac{1}{\rho (1 + \xi_i^{n_q})}
+\left( {\boldsymbol w}_i \otimes {\boldsymbol a}^{(i)} \right)
+\left( {\boldsymbol w}_i \otimes {\boldsymbol b}^{(i)*} \right)^T ,
+\qquad {\boldsymbol w}_i = (1, \xi_i, \ldots, \xi_i^{m-1})^T\]</div>
+</div>
+<p>(with <span class="math notranslate nohighlight">\(T_1\)</span> having the additional factor <span class="math notranslate nohighlight">\(\xi_i\)</span> in the sum).
+For a Hermitian matrix and a circle with a real center the nodes <span class="math notranslate nohighlight">\(\xi_i\)</span> are real.
+The condition number of a square Vandermonde matrix with real nodes
+which are all positive or placed symmetrically about the origin
+grows at least exponentially with the number of nodes
+[W. Gautschi and G. Inglese, Numer. Math. <strong>52</strong>, 241 (1988)].
+This result does not cover every case met here
+(<span class="math notranslate nohighlight">\(V\)</span> is rectangular, and the nodes can have both signs without being symmetric);
+we take it as the reason to expect, not as a proof,
+that the errors of the <span class="math notranslate nohighlight">\(\xi_i\)</span> computed from the rounded moments grow
+quickly with the number of eigenvalues in the circle, and more so for small weights in <span class="math notranslate nohighlight">\(D\)</span>
+and for nodes close to each other.
+With <span class="math notranslate nohighlight">\(n_l\)</span> channels the same number of eigenvalues can be represented with
+<span class="math notranslate nohighlight">\(1/n_l\)</span> of the powers, provided that the vectors <span class="math notranslate nohighlight">\({\boldsymbol a}^{(i)}\)</span>, <span class="math notranslate nohighlight">\({\boldsymbol b}^{(i)}\)</span>
+of different eigenvalues are independent enough:
+channels with the same or proportional vectors <span class="math notranslate nohighlight">\({\boldsymbol u}_a\)</span> add nothing.
+The errors measured for a model are listed in the remarks of <a class="reference internal" href="reference/ss.html#ss"><span class="std std-ref">Sakurai-Sugiura method (libkomega_ss)</span></a>; they agree with this picture,
+but they are measurements and not bounds.
+There, increasing <span class="math notranslate nohighlight">\(n_q\)</span> or <span class="math notranslate nohighlight">\(m\)</span> or changing the cut-off of the singular values
+did not recover the accuracy, as expected if the loss comes from the moments <span class="math notranslate nohighlight">\(M_k\)</span> themselves
+and not from the quadrature.</p>
+<p>The linear equations at all the quadrature points are solved at once
+by the shifted Krylov method: the matrix-vector products are those of a single linear solve
+(of the slowest shift), and each point adds only operations on scalars and on the projected vectors.</p>
+</section>
+<section id="kernel-polynomial-method">
+<span id="kpmalgorithm"></span><h2>Kernel polynomial method<a class="headerlink" href="#kernel-polynomial-method" title="Link to this heading">¶</a></h2>
+<p>The kernel polynomial method expands a function of a Hermitian matrix <span class="math notranslate nohighlight">\({\hat H}\)</span>
+in the Chebyshev polynomials <span class="math notranslate nohighlight">\(T_n(x) = \cos(n \arccos x)\)</span>.
+The matrix is scaled so that its eigenvalues are in <span class="math notranslate nohighlight">\([-1, 1]\)</span>,</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[{\tilde H} = \frac{{\hat H} - b}{a}, \qquad
+a = \frac{(E_{\rm max} - E_{\rm min}) (1 + \epsilon)}{2}, \qquad
+b = \frac{E_{\rm max} + E_{\rm min}}{2},\]</div>
+</div>
+<p>and the moments</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\mu_n = \langle {\boldsymbol l} | T_n({\tilde H}) | {\boldsymbol r} \rangle
+= \langle {\boldsymbol l} | {\boldsymbol v}_n \rangle\]</div>
+</div>
+<p>are obtained from the three-term recurrence</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[{\boldsymbol v}_0 = {\boldsymbol r}, \qquad
+{\boldsymbol v}_1 = {\tilde H} {\boldsymbol v}_0, \qquad
+{\boldsymbol v}_{n+1} = 2 {\tilde H} {\boldsymbol v}_n - {\boldsymbol v}_{n-1},\]</div>
+</div>
+<p>with one matrix-vector product for each moment.
+For <span class="math notranslate nohighlight">\({\boldsymbol l} = {\boldsymbol r}\)</span>, the relation
+<span class="math notranslate nohighlight">\(2 T_m T_n = T_{m+n} + T_{|m-n|}\)</span> gives two moments for each product:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\mu_{2n} = 2 \langle {\boldsymbol v}_n | {\boldsymbol v}_n \rangle - \mu_0, \qquad
+\mu_{2n+1} = 2 \langle {\boldsymbol v}_n | {\boldsymbol v}_{n+1} \rangle - \mu_1 .\]</div>
+</div>
+<p>Since <span class="math notranslate nohighlight">\(|T_n(x)| \le 1\)</span> for <span class="math notranslate nohighlight">\(|x| \le 1\)</span>,
+the norm of <span class="math notranslate nohighlight">\({\boldsymbol v}_n\)</span> never exceeds that of <span class="math notranslate nohighlight">\({\boldsymbol r}\)</span>.
+Outside this interval <span class="math notranslate nohighlight">\(T_n\)</span> grows exponentially with <span class="math notranslate nohighlight">\(n\)</span>;
+the library stops when the norm of <span class="math notranslate nohighlight">\({\boldsymbol v}_n\)</span> exceeds that of <span class="math notranslate nohighlight">\({\boldsymbol r}\)</span>.
+This catches a divergence, but an eigenvalue outside <span class="math notranslate nohighlight">\([E_{\rm min}, E_{\rm max}]\)</span>
+with a small weight in <span class="math notranslate nohighlight">\({\boldsymbol r}\)</span> can spoil the higher moments before that happens (see <a class="reference internal" href="reference/kpm.html#kpm"><span class="std std-ref">Kernel polynomial method (libkomega)</span></a>).</p>
+<p>With <span class="math notranslate nohighlight">\(x = (E - b) / a = \cos \theta\)</span>, the spectral function is</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\langle {\boldsymbol l} | \delta(E - {\hat H}) | {\boldsymbol r} \rangle
+\approx \frac{1}{\pi a \sin \theta}
+\left[ g_0 \mu_0 + 2 \sum_{n=1}^{N-1} g_n \mu_n \cos(n \theta) \right] ,\]</div>
+</div>
+<p>and the Green’s function at a complex energy <span class="math notranslate nohighlight">\(z\)</span> is</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\langle {\boldsymbol l} | (z - {\hat H})^{-1} | {\boldsymbol r} \rangle
+\approx \frac{1}{a s}
+\left[ g_0 \mu_0 + 2 \sum_{n=1}^{N-1} g_n \mu_n w^n \right] ,
+\qquad \zeta = \frac{z - b}{a}, \quad s = \sqrt{\zeta^2 - 1}, \quad w = \zeta - s ,\]</div>
+</div>
+<p>where the branch of the square root is that with <span class="math notranslate nohighlight">\(|w| \le 1\)</span>.
+Without the factors <span class="math notranslate nohighlight">\(g_n\)</span> the second formula is exact for <span class="math notranslate nohighlight">\(N \to \infty\)</span>,
+and it converges as <span class="math notranslate nohighlight">\(|w|^N\)</span> when <span class="math notranslate nohighlight">\(z\)</span> is away from the interval.
+On the interval (<span class="math notranslate nohighlight">\(\zeta = x\)</span> real, <span class="math notranslate nohighlight">\(|x| &lt; 1\)</span>) the retarded branch
+<span class="math notranslate nohighlight">\(s = i \sin \theta\)</span>, <span class="math notranslate nohighlight">\(w = e^{-i \theta}\)</span> is taken; <span class="math notranslate nohighlight">\(|w| = 1\)</span> there
+and the truncated series oscillates (Gibbs oscillation).
+The factors <span class="math notranslate nohighlight">\(g_n\)</span> of a kernel damp the high moments and remove it,
+at the price of a finite resolution:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[g_n^{\rm Jackson} = \frac{(N - n + 1) \cos(q n) + \sin(q n) \cot q}{N + 1},
+\quad q = \frac{\pi}{N + 1}; \qquad
+g_n^{\rm Lorentz} = \frac{\sinh[\lambda (1 - n / N)]}{\sinh \lambda} .\]</div>
+</div>
+<p>The Jackson kernel replaces <span class="math notranslate nohighlight">\(\delta(E - E_k)\)</span> by a non-negative peak
+which is nearly a Gaussian of the width <span class="math notranslate nohighlight">\(\sigma \approx (\pi a / N) \sin \theta\)</span>,
+and the Lorentz kernel by nearly a Lorentzian of the half width <span class="math notranslate nohighlight">\(\lambda a \sin \theta / N\)</span>,
+i.e. the Green’s function at <span class="math notranslate nohighlight">\(z \approx E + i \lambda a \sin \theta / N\)</span>.
+See A. Weiße, G. Wellein, A. Alvermann and H. Fehske, Rev. Mod. Phys. <strong>78</strong>, 275 (2006).</p>
+</section>
+<section id="krylov-subspace-time-evolution">
+<span id="expmalgorithm"></span><h2>Krylov-subspace time evolution<a class="headerlink" href="#krylov-subspace-time-evolution" title="Link to this heading">¶</a></h2>
+<p>For a Hermitian <span class="math notranslate nohighlight">\({\hat H}\)</span>, a vector <span class="math notranslate nohighlight">\({\boldsymbol \psi}\)</span> and a complex number <span class="math notranslate nohighlight">\(c\)</span>,
+<span class="math notranslate nohighlight">\(\exp(c {\hat H}) {\boldsymbol \psi}\)</span> is computed without any other operation with <span class="math notranslate nohighlight">\({\hat H}\)</span>
+than the products <span class="math notranslate nohighlight">\({\hat H} {\boldsymbol v}\)</span> (<a class="reference internal" href="reference/expm.html#expm"><span class="std std-ref">Krylov-subspace time evolution (libkomega_expm)</span></a>).
+The interval is divided into sub-steps,
+<span class="math notranslate nohighlight">\(c = \sum_n c_n\)</span> with <span class="math notranslate nohighlight">\(c_n = s_n c\)</span> and <span class="math notranslate nohighlight">\(0 &lt; s_n \le 1\)</span>,
+whose lengths are chosen by the program.</p>
+<p>In one sub-step, starting from <span class="math notranslate nohighlight">\({\boldsymbol v}_1 = {\boldsymbol \psi} / |{\boldsymbol \psi}|\)</span>,
+the Lanczos process builds an orthonormal basis
+<span class="math notranslate nohighlight">\(V_j = ({\boldsymbol v}_1, \ldots, {\boldsymbol v}_j)\)</span> of the Krylov subspace
+<span class="math notranslate nohighlight">\({\rm span}\{{\boldsymbol \psi}, {\hat H}{\boldsymbol \psi}, \ldots, {\hat H}^{j-1}{\boldsymbol \psi}\}\)</span>,
+with one product per dimension:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\begin{split}{\hat H} V_j = V_j T_j + \beta_j {\boldsymbol v}_{j+1} {\boldsymbol e}_j^T ,
+\qquad T_j = V_j^\dagger {\hat H} V_j =
+\begin{pmatrix} \alpha_1 &amp; \beta_1 &amp; &amp; \\ \beta_1 &amp; \alpha_2 &amp; \ddots &amp; \\ &amp; \ddots &amp; \ddots &amp; \beta_{j-1} \\ &amp; &amp; \beta_{j-1} &amp; \alpha_j \end{pmatrix} .\end{split}\]</div>
+</div>
+<p>The approximation is the exponential of the small real symmetric tridiagonal matrix <span class="math notranslate nohighlight">\(T_j\)</span>,
+which is computed from its eigenvalues and eigenvectors (LAPACK <code class="docutils literal notranslate"><span class="pre">dstev</span></code>):</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\exp(c_n {\hat H}) {\boldsymbol \psi} \approx |{\boldsymbol \psi}| V_j {\boldsymbol y}(1),
+\qquad {\boldsymbol y}(\sigma) = \exp(\sigma c_n T_j) {\boldsymbol e}_1 .\]</div>
+</div>
+<p>In the program each new vector <span class="math notranslate nohighlight">\({\hat H} {\boldsymbol v}_j\)</span> is orthogonalized against <em>all</em> the previous
+basis vectors (modified Gram-Schmidt method; repeated when most of the vector is removed),
+so that the basis stays orthonormal to rounding accuracy; this is the reason for the <code class="docutils literal notranslate"><span class="pre">mmax</span></code> stored vectors.
+The elements of <span class="math notranslate nohighlight">\(V_j^\dagger {\hat H} {\boldsymbol v}_j\)</span> which vanish for a Hermitian matrix
+(those above the tridiagonal and the imaginary part of the diagonal one),
+and the difference between the element next to the diagonal and <span class="math notranslate nohighlight">\(\beta_{j-1}\)</span>, with which it coincides
+for a Hermitian matrix, are used as the test of Hermiticity.</p>
+<p><strong>Error estimate.</strong> The error of the approximation above is exactly</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\exp(c_n {\hat H}) {\boldsymbol \psi} - |{\boldsymbol \psi}| V_j {\boldsymbol y}(1)
+= |{\boldsymbol \psi}| \, c_n \beta_j \int_0^1 d\sigma \,
+y_j(\sigma) \exp[(1-\sigma) c_n {\hat H}] {\boldsymbol v}_{j+1} ,\]</div>
+</div>
+<p>where <span class="math notranslate nohighlight">\(y_j\)</span> is the last element of <span class="math notranslate nohighlight">\({\boldsymbol y}\)</span>. The program uses</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\varepsilon_j(c_n) = \frac{|c_n| \beta_j}{|{\boldsymbol y}(1)|}
+\int_0^1 d\sigma \, |y_j(\sigma)| \, e^{(1-\sigma) \mu} ,
+\qquad \mu = \max_k {\rm Re} (c_n \theta_k) ,\]</div>
+</div>
+<p>as the estimate of the error relative to the norm of the result,
+where <span class="math notranslate nohighlight">\(\theta_k\)</span> are the eigenvalues of <span class="math notranslate nohighlight">\(T_j\)</span> and the columns of <span class="math notranslate nohighlight">\(Q\)</span> its eigenvectors.</p>
+<p>The integrand, <span class="math notranslate nohighlight">\(|y_j(\sigma)| e^{-\sigma \mu} = |\sum_k Q_{jk} Q_{1k} e^{\sigma (c_n \theta_k - \mu)}|\)</span>,
+is the modulus of a sum of <span class="math notranslate nohighlight">\(j\)</span> exponentials whose exponents differ by at most
+<span class="math notranslate nohighlight">\(w = |c_n| (\theta_{\rm max} - \theta_{\rm min})\)</span>: it oscillates or decays on the scale <span class="math notranslate nohighlight">\(1/w\)</span>.
+The integral is computed by the Simpson rule with <span class="math notranslate nohighlight">\(4 (8 + j + \lceil w / 2 \rceil)\)</span> intervals,
+so that the exponents advance by at most 1/2 per interval,
+and the difference from the same rule with every second point is added to the result
+as the allowance for the error of the quadrature.
+(A fixed number of points could sample an oscillating integrand only near its zeros
+and report a vanishing error for a wrong result.)
+For <span class="math notranslate nohighlight">\(w &gt; w_{\rm max} = \min(2000, 40 + j^2)\)</span> the quadrature is replaced by the bound
+<span class="math notranslate nohighlight">\(|y_j(\sigma)| e^{-\sigma \mu} \le \sum_k |Q_{jk} Q_{1k}| e^{\sigma {\rm Re} (c_n \theta_k - \mu)}\)</span>,
+which is integrated analytically. It is pessimistic, and its effect is that the program adds dimensions
+or shortens the sub-step until <span class="math notranslate nohighlight">\(w \le w_{\rm max}\)</span> (unless <span class="math notranslate nohighlight">\(\beta_j\)</span> is so small that the bound suffices).
+Nothing is lost by this: a Krylov subspace of dimension <span class="math notranslate nohighlight">\(j\)</span> is accurate only for
+<span class="math notranslate nohighlight">\(w\)</span> of the order of <span class="math notranslate nohighlight">\(j\)</span> in real time and of <span class="math notranslate nohighlight">\(j^2\)</span> in imaginary time.</p>
+<p>For a purely imaginary <span class="math notranslate nohighlight">\(c\)</span> (real-time evolution) the exponential in the integrand of the error is unitary,
+<span class="math notranslate nohighlight">\(\mu = 0\)</span>, and <span class="math notranslate nohighlight">\(\varepsilon_j\)</span> is an upper bound of the error in exact arithmetic,
+apart from the error of the quadrature: that error is not bounded rigorously,
+but the integrand is resolved as described above (for <span class="math notranslate nohighlight">\(w &gt; w_{\rm max}\)</span> there is no quadrature and the bound is rigorous).
+For other <span class="math notranslate nohighlight">\(c\)</span> the norm of that exponential is replaced by its value in the Krylov subspace,
+which can be smaller than the true one: <span class="math notranslate nohighlight">\(\varepsilon_j\)</span> is then an estimate and not a bound
+(in tests the actual error was up to 1.4 times the estimate).
+Rounding errors are not included in either case.</p>
+<p><strong>Choice of the sub-steps.</strong> Let <span class="math notranslate nohighlight">\(\rho\)</span> be the part of the interval which remains
+(<span class="math notranslate nohighlight">\(\rho = 1\)</span> at the beginning) and <span class="math notranslate nohighlight">\(\epsilon\)</span> the tolerance <code class="docutils literal notranslate"><span class="pre">tol</span></code>.
+After each product the estimate for the whole remainder, <span class="math notranslate nohighlight">\(\varepsilon_j(\rho c)\)</span>, is computed.</p>
+<ul class="simple">
+<li><p>If <span class="math notranslate nohighlight">\(\varepsilon_j(\rho c) \le \epsilon \rho\)</span>, the evolution finishes with this dimension.</p></li>
+<li><p>Otherwise the dimension is increased, up to <code class="docutils literal notranslate"><span class="pre">mmax</span></code>.</p></li>
+<li><p>At <span class="math notranslate nohighlight">\(j =\)</span> <code class="docutils literal notranslate"><span class="pre">mmax</span></code> the largest part <span class="math notranslate nohighlight">\(s\)</span> with
+<span class="math notranslate nohighlight">\(\varepsilon_j(s \rho c) \le \epsilon \rho s\)</span> is searched by reducing <span class="math notranslate nohighlight">\(s\)</span> from 1
+(by the factor <span class="math notranslate nohighlight">\(0.9 [\epsilon \rho s / \varepsilon_j]^{1/(j-1)}\)</span>, limited to the range from 0.1 to 0.9),
+the vector is advanced by <span class="math notranslate nohighlight">\(s \rho c\)</span>, and a new Krylov subspace is started from it.
+The same is done with the available dimension when <code class="docutils literal notranslate"><span class="pre">itermax</span></code> products have been used,
+if that dimension is at least two: with <span class="math notranslate nohighlight">\(j = 1\)</span> the estimate and the allowance are both
+proportional to <span class="math notranslate nohighlight">\(s\)</span>, so that a shorter sub-step does not help,
+and the routine stops at the end of the previous sub-step (<code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">1</span></code>; <code class="docutils literal notranslate"><span class="pre">est(1)</span></code> is 0 if there is none).</p></li>
+</ul>
+<p>The allowance of a sub-step is proportional to its length, so that the sum of the estimates
+(<code class="docutils literal notranslate"><span class="pre">est(2)</span></code>) does not exceed <span class="math notranslate nohighlight">\(\epsilon\)</span>.
+When <span class="math notranslate nohighlight">\(\beta_j = 0\)</span> (the Krylov subspace is invariant; “lucky breakdown”)
+the approximation is exact for any length and the evolution finishes.
+<span class="math notranslate nohighlight">\(\beta_j\)</span> is compared with zero only after the repeated orthogonalization has shown that the
+remainder is rounding noise; no threshold is used otherwise, and a small <span class="math notranslate nohighlight">\(\beta_j\)</span>
+simply gives a small estimate.</p>
+<p>The norm of the vector is carried as its logarithm, separately from the normalized vector:
+it is changed by <span class="math notranslate nohighlight">\(\log |{\boldsymbol y}(1)|\)</span> in each sub-step, and not at all for a purely imaginary <span class="math notranslate nohighlight">\(c\)</span>,
+for which <span class="math notranslate nohighlight">\(|{\boldsymbol y}(1)| = 1\)</span> exactly.</p>
+<p><strong>Cost.</strong> One product per dimension; in a sub-step of dimension <span class="math notranslate nohighlight">\(m\)</span>,
+about <span class="math notranslate nohighlight">\(m^2/2\)</span> inner products and vector updates of the length of the vectors
+for the orthogonalization, and <span class="math notranslate nohighlight">\(O(m^3)\)</span> operations for each of the <span class="math notranslate nohighlight">\(m\)</span>
+eigenvalue problems of <span class="math notranslate nohighlight">\(T_j\)</span> (<span class="math notranslate nohighlight">\(O(m^4)\)</span> in total, independent of the length of the vectors),
+and at most <span class="math notranslate nohighlight">\(O(j^3)\)</span> operations for each error estimate.
+The memory is <code class="docutils literal notranslate"><span class="pre">mmax</span></code> + 2 vectors besides <span class="math notranslate nohighlight">\({\boldsymbol \psi}\)</span>.
+For a given tolerance the number of products of a long real-time evolution is roughly proportional to
+<span class="math notranslate nohighlight">\(|c| \times\)</span> (width of the spectrum of <span class="math notranslate nohighlight">\({\hat H}\)</span>), with a factor which decreases with <code class="docutils literal notranslate"><span class="pre">mmax</span></code>
+(see <a class="reference internal" href="tutorial/expm.html#tutorialexpm"><span class="std std-ref">Time evolution (C, Krylov-subspace method)</span></a>).</p>
+</section>
+<section id="shifted-block-bicg-method">
+<span id="blockalgorithm"></span><h2>Shifted block BiCG method<a class="headerlink" href="#shifted-block-bicg-method" title="Link to this heading">¶</a></h2>
+<p>For a block <span class="math notranslate nohighlight">\(B\)</span> of <span class="math notranslate nohighlight">\(s\)</span> right-hand sides the routines <code class="docutils literal notranslate"><span class="pre">komega_bbicg_*</span></code>
+(<a class="reference internal" href="reference/block.html#block"><span class="std std-ref">Shifted block BiCG method (libkomega_block)</span></a>) use the block Lanczos form of the block BiCG method.
+The blocks <span class="math notranslate nohighlight">\(V_k\)</span> and <span class="math notranslate nohighlight">\(W_k\)</span> (<span class="math notranslate nohighlight">\(s\)</span> orthonormal columns each) are generated by</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[ \begin{align}\begin{aligned}{\hat H} V_k &amp;= V_{k-1} B_k + V_k A_k + V_{k+1} C_{k+1},\\{\hat H}^\dagger W_k &amp;= W_{k-1} {\tilde B}_k + W_k {\tilde A}_k + W_{k+1} {\tilde C}_{k+1},\end{aligned}\end{align} \]</div>
+</div>
+<p>starting from <span class="math notranslate nohighlight">\(B = V_1 C_1\)</span> and the shadow block <span class="math notranslate nohighlight">\({\tilde B} = W_1 {\tilde C}_1\)</span>.
+With <span class="math notranslate nohighlight">\(\delta_k = W_k^\dagger V_k\)</span>, the <span class="math notranslate nohighlight">\(s \times s\)</span> coefficients</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[A_k = \delta_k^{-1} W_k^\dagger {\hat H} V_k, \quad
+{\tilde A}_k = \delta_k^{-\dagger} (W_k^\dagger {\hat H} V_k)^\dagger, \quad
+B_k = \delta_{k-1}^{-1} {\tilde C}_k^\dagger \delta_k, \quad
+{\tilde B}_k = \delta_{k-1}^{-\dagger} C_k^\dagger \delta_k^\dagger\]</div>
+</div>
+<p>make the blocks biorthogonal, <span class="math notranslate nohighlight">\(W_i^\dagger V_j = 0\)</span> for <span class="math notranslate nohighlight">\(i \ne j\)</span>, and
+<span class="math notranslate nohighlight">\(V_{k+1} C_{k+1}\)</span> is the QR factorization of
+<span class="math notranslate nohighlight">\({\hat H} V_k - V_k A_k - V_{k-1} B_k\)</span>
+(by the Gram-Schmidt process with reorthogonalization; likewise for <span class="math notranslate nohighlight">\(W_{k+1} {\tilde C}_{k+1}\)</span>).
+In the program this block is made orthogonal to <span class="math notranslate nohighlight">\(W_k\)</span> and <span class="math notranslate nohighlight">\(W_{k-1}\)</span> a second time,
+the corrections being added to <span class="math notranslate nohighlight">\(A_k\)</span> and <span class="math notranslate nohighlight">\(B_k\)</span>
+(without this the residual can stop decreasing when <span class="math notranslate nohighlight">\(\delta_k\)</span> is not well conditioned).
+The blocks before <span class="math notranslate nohighlight">\(k-1\)</span> are not stored.</p>
+<p>These blocks do not depend on the shift. For each shift <span class="math notranslate nohighlight">\(z\)</span> the approximate solution
+in the block Krylov subspace of <span class="math notranslate nohighlight">\(k\)</span> blocks is</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[X_k(z) = (V_1, \ldots, V_k) (z - T_k)^{-1} E_1 C_1 ,\]</div>
+</div>
+<p>where <span class="math notranslate nohighlight">\(T_k\)</span> is the block tridiagonal matrix of <span class="math notranslate nohighlight">\(A_j\)</span>, <span class="math notranslate nohighlight">\(B_j\)</span> and <span class="math notranslate nohighlight">\(C_j\)</span>
+and <span class="math notranslate nohighlight">\(E_1\)</span> consists of the first <span class="math notranslate nohighlight">\(s\)</span> columns of the unit matrix
+(the residual is orthogonal to <span class="math notranslate nohighlight">\(W_1, \ldots, W_k\)</span>).
+Only its projection onto the vectors <span class="math notranslate nohighlight">\({\boldsymbol u}_a\)</span>, <span class="math notranslate nohighlight">\(x(z) = U^\dagger X(z)\)</span>, is computed,
+through the block LU factorization of <span class="math notranslate nohighlight">\(z - T_k\)</span>:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[ \begin{align}\begin{aligned}u_k &amp;= z - A_k - C_k u_{k-1}^{-1} B_k \qquad (u_1 = z - A_1),\\d_k &amp;= (U^\dagger V_k + d_{k-1} B_k) u_k^{-1} \qquad (d_0 = 0),\\x_k &amp;= x_{k-1} + d_k g_k \qquad (g_1 = C_1),\\g_{k+1} &amp;= C_{k+1} u_k^{-1} g_k .\end{aligned}\end{align} \]</div>
+</div>
+<p>The residual is <span class="math notranslate nohighlight">\(B - (z - {\hat H}) X_k(z) = V_{k+1} g_{k+1}\)</span>,
+so that its Frobenius norm is that of the <span class="math notranslate nohighlight">\(s \times s\)</span> matrix <span class="math notranslate nohighlight">\(g_{k+1}\)</span>.
+This relation follows from the recurrence of <span class="math notranslate nohighlight">\(V_k\)</span> alone
+and does not rely on the biorthogonality.
+Each shift needs only operations on <span class="math notranslate nohighlight">\(s \times s\)</span> and <span class="math notranslate nohighlight">\(n_l \times s\)</span> matrices;
+there is no seed system and no seed switching.
+For <span class="math notranslate nohighlight">\(s = 1\)</span> the iterates are those of the shifted BiCG method.</p>
+<p>The Hermitian positive definite case of this formulation is the block Lanczos-based method of
+S. Birk and A. Frommer, arXiv:1205.0359;
+the block Lanczos process for a non-Hermitian matrix is that used in the block QMR method of
+R. W. Freund and M. Malhotra, Linear Algebra Appl. <strong>254</strong>, 119 (1997),
+which in addition removes the linearly dependent columns (deflation) and uses look-ahead.
+Neither is done here: the iteration ends with a status code when a block becomes linearly dependent
+before convergence, and when <span class="math notranslate nohighlight">\(\delta_k\)</span> or <span class="math notranslate nohighlight">\(u_k\)</span> is exactly singular (see <a class="reference internal" href="reference/block.html#block"><span class="std std-ref">Shifted block BiCG method (libkomega_block)</span></a>).</p>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="app/index.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Sample program ShiftK</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="reference/block.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Shifted block BiCG method (libkomega_block)</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2016- The University of Tokyo
+            </div>
+            Made with 
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Algorithm</a><ul>
+<li><a class="reference internal" href="#shifted-bicg-method-with-seed-switching-technique">Shifted BiCG method with seed switching technique</a></li>
+<li><a class="reference internal" href="#shifted-cocg-method-with-seed-switching-technique">Shifted COCG method with seed switching technique</a></li>
+<li><a class="reference internal" href="#shifted-cg-method-with-seed-switching-technique">Shifted CG method with seed switching technique</a></li>
+<li><a class="reference internal" href="#sakurai-sugiura-method">Sakurai-Sugiura method</a></li>
+<li><a class="reference internal" href="#kernel-polynomial-method">Kernel polynomial method</a></li>
+<li><a class="reference internal" href="#krylov-subspace-time-evolution">Krylov-subspace time evolution</a></li>
+<li><a class="reference internal" href="#shifted-block-bicg-method">Shifted block BiCG method</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="_static/documentation_options.js?v=ceb27d55"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=b8bcef97"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    </body>
+</html>

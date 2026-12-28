@@ -1,0 +1,611 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Time evolution (C, Krylov-subspace method)" href="expm.html"><link rel="prev" title="Eigenvalues inside a circle (C, Sakurai-Sugiura method)" href="ss.html">
+        <link rel="prefetch" href="../_static/komega.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/komega.svg"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
+        <title>Density of states by the kernel polynomial method (C) - Kω 3.0.0 manual</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/komega.css?v=4b33e36c" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f8f8f8;
+  --color-code-foreground: black;
+  --color-brand-primary: #1b6b1f;
+  --color-brand-content: #17641b;
+  --color-brand-visited: #5b4a8a;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">Kω 3.0.0 manual</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo" src="../_static/komega.svg" alt="Logo"/>
+  </div>
+  
+  <span class="sidebar-brand-text">Kω 3.0.0 manual</span>
+  
+</a><nav class="sidebar-language" aria-label="Language">
+  <a href="../../ja/tutorial/kpm.html"
+     hreflang="ja" lang="ja">日本語</a>
+</nav>
+<nav class="sidebar-language sidebar-version" aria-label="Version"
+     data-komega-versions data-lang="en" data-page="tutorial/kpm">
+  <a href="../../../index.html">All versions</a>
+</nav>
+<script defer src="../../../versions.js"></script><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">Tutorial</a><input aria-label="Toggle navigation of Tutorial" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="green_c.html">Green’s function of a chain (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="green_fortran.html">The same Green’s function from Fortran</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Density of states by the kernel polynomial method (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="expm.html">Time evolution (C, Krylov-subspace method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="block.html">Degenerate eigenvalues with the block solver (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="python.html">Trying the library from Python</a></li>
+<li class="toctree-l2"><a class="reference internal" href="shiftk_python.html">ShiftK from Python (shiftk.py)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="shiftk_restart.html">ShiftK: example of restart and recalculation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="shiftk_c.html">ShiftK: calling the library from C</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../reference/index.html">Library reference</a><input aria-label="Toggle navigation of Library reference" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../reference/solvers.html">Shifted solvers (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/workflow.html">Schematic workflow of this library</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/cwrapper.html">Convenience layer for C/C++ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/ss.html">Sakurai-Sugiura method (libkomega_ss)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/kpm.html">Kernel polynomial method (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/expm.html">Krylov-subspace time evolution (libkomega_expm)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/block.html">Shifted block BiCG method (libkomega_block)</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../app/index.html">Sample program ShiftK</a><input aria-label="Toggle navigation of Sample program ShiftK" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../app/prerequisite.html">Prerequisite</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/flow.html">Overall procedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/library.html">Library and Python front end</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/format.html">Format of files</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">Release notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../license.html">Re-distribution of this library</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../contact.html">Contact</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">References</a></li>
+</ul>
+
+</div></div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          
+
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="density-of-states-by-the-kernel-polynomial-method-c">
+<span id="tutorialkpm"></span><h1>Density of states by the kernel polynomial method (C)<a class="headerlink" href="#density-of-states-by-the-kernel-polynomial-method-c" title="Link to this heading">¶</a></h1>
+<p>The example <code class="docutils literal notranslate"><span class="pre">example/c/dos_kpm.c</span></code> (installed to <code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/example/c/</span></code>)
+uses the routines <code class="docutils literal notranslate"><span class="pre">komega_kpm_*</span></code> (reference: <a class="reference internal" href="../reference/kpm.html#kpm"><span class="std std-ref">Kernel polynomial method (libkomega)</span></a>; algorithm: <a class="reference internal" href="../algorithm.html#kpmalgorithm"><span class="std std-ref">Kernel polynomial method</span></a>).
+For a tight-binding chain of 2000 sites it computes the local density of states at the end site,</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\rho(E) = \langle 0 | \delta(E - {\hat H}) | 0 \rangle ,\]</div>
+</div>
+<p>and the Green’s function <span class="math notranslate nohighlight">\(\langle 0 | (z - {\hat H})^{-1} | 0 \rangle\)</span> at a complex energy.
+No linear equation is solved: the Chebyshev moments
+<span class="math notranslate nohighlight">\(\mu_n = \langle 0 | T_n({\tilde H}) | 0 \rangle\)</span> are computed once
+with matrix-vector products, and everything else is obtained from these numbers.
+Unlike the shifted solvers, the cost is fixed in advance by the number of the moments,
+which sets the energy resolution over the whole spectrum.</p>
+<section id="building-and-running">
+<h2>Building and running<a class="headerlink" href="#building-and-running" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">install_dir</span></code> stands for the absolute path of the installation prefix.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>cp<span class="w"> </span>-r<span class="w"> </span>install_dir/share/komega/example/c<span class="w"> </span>work
+$<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>work
+$<span class="w"> </span>make<span class="w"> </span><span class="nv">KOMEGA</span><span class="o">=</span>install_dir<span class="w"> </span><span class="nv">BLAS_LIBS</span><span class="o">=</span>-lopenblas<span class="w"> </span>run_kpm
+</pre></div>
+</div>
+<p>Only <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> and BLAS are linked (<code class="docutils literal notranslate"><span class="pre">BLAS_LIBS</span></code> is the BLAS library of your system;
+the default of this <code class="docutils literal notranslate"><span class="pre">Makefile</span></code> is <code class="docutils literal notranslate"><span class="pre">-lblas</span></code>).
+<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> in the build directory of the library also builds and runs this example.</p>
+<p>The output is</p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>1. 200 moments from 100 products H v: status 0
+   max |mu - mu_exact| = 1.56e-15
+2. komega_kpm_dos (Jackson kernel): status 0
+
+#     E        rho(E)      semi-infinite chain
+   -1.50     0.210554     0.210542
+   -1.25     0.248457     0.248481
+   -1.00     0.275619     0.275664
+   -0.75     0.295020     0.295081
+   -0.50     0.308131     0.308202
+   -0.25     0.315737     0.315813
+    0.00     0.318232     0.318310
+    0.25     0.315737     0.315813
+    0.50     0.308131     0.308202
+    0.75     0.295020     0.295081
+    1.00     0.275619     0.275664
+    1.25     0.248457     0.248481
+    1.50     0.210554     0.210542
+max |rho - rho_exact| = 7.81e-05
+
+3. komega_kpm_green: status 0
+   G(0.5+0.3i) = 0.2117558453 -0.8305420008i, |G - G_exact| = 1.57e-16
+OK
+</pre></div>
+</div>
+<p>The exact values are those of the semi-infinite chain,
+<span class="math notranslate nohighlight">\(\rho(E) = \sqrt{4 t^2 - E^2} / (2 \pi t^2)\)</span> and
+<span class="math notranslate nohighlight">\(G(z) = (z - \sqrt{z^2 - 4 t^2}) / (2 t^2)\)</span>
+(the branch which decays for large <span class="math notranslate nohighlight">\(|z|\)</span>):
+the first 4000 moments of the end site of a chain of 2000 sites are those of the semi-infinite one.
+The last digits depend on the compiler and the libraries.</p>
+</section>
+<section id="step-1-the-model-and-the-number-of-the-moments">
+<h2>Step 1: the model and the number of the moments<a class="headerlink" href="#step-1-the-model-and-the-number-of-the-moments" title="Link to this heading">¶</a></h2>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cp">#define NSITE 2000         </span><span class="cm">/* number of sites = dimension of the vectors */</span>
+<span class="cp">#define HOPPING 1.0        </span><span class="cm">/* H_{i,i+1} = H_{i+1,i} = -HOPPING */</span>
+
+<span class="cm">/* out = H v */</span>
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">chain_matvec</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span><span class="w"> </span><span class="o">*</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="p">;</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">NSITE</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">out</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">out</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="n">HOPPING</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">v</span><span class="p">[</span><span class="n">i</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">];</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">NSITE</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="n">out</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="n">HOPPING</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">v</span><span class="p">[</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">];</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>The matrix must be Hermitian. The library sees it only through this product.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cm">/* The number of moments sets the resolution, about pi (emax - emin) / (2 NMOM)</span>
+<span class="cm"> * with the Jackson kernel. It can be changed on the command line of the</span>
+<span class="cm"> * compiler (-DNMOM=50). */</span>
+<span class="cp">#ifndef NMOM</span>
+<span class="cp">#define NMOM 200</span>
+<span class="cp">#endif</span>
+<span class="cp">#define NE 13              </span><span class="cm">/* energies at which rho is printed */</span>
+</pre></div>
+</div>
+</section>
+<section id="step-2-the-interval-of-the-eigenvalues">
+<h2>Step 2: the interval of the eigenvalues<a class="headerlink" href="#step-2-the-interval-of-the-eigenvalues" title="Link to this heading">¶</a></h2>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="w">  </span><span class="cm">/* All the eigenvalues of H must be in [emin, emax]: here |E| &lt; 2 HOPPING. */</span>
+<span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">ndim</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">NSITE</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">nmom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">NMOM</span><span class="p">,</span><span class="w"> </span><span class="n">idouble</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">[</span><span class="mi">3</span><span class="p">];</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">emin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">-2.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">HOPPING</span><span class="p">,</span><span class="w"> </span><span class="n">emax</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">2.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">HOPPING</span><span class="p">,</span><span class="w"> </span><span class="n">margin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.01</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span><span class="w"> </span><span class="o">*</span><span class="n">v2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">calloc</span><span class="p">(</span><span class="n">NSITE</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span><span class="p">));</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span><span class="w"> </span><span class="o">*</span><span class="n">v12</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">calloc</span><span class="p">(</span><span class="n">NSITE</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span><span class="p">));</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span><span class="w"> </span><span class="n">mu</span><span class="p">[</span><span class="n">NMOM</span><span class="p">],</span><span class="w"> </span><span class="n">v_l</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mf">0.0</span><span class="p">};</span>
+<span class="w">  </span><span class="kt">long</span><span class="w"> </span><span class="n">nprod</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/* v2 is the right-hand side |0&gt;. komega_kpm_init divides it by a power of</span>
+<span class="cm">   * two (the moments are still those of |0&gt;); use it as it is returned.</span>
+<span class="cm">   * The last argument is the MPI communicator (NULL: no MPI). */</span>
+<span class="w">  </span><span class="n">v2</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">;</span>
+<span class="w">  </span><span class="n">komega_kpm_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nmom</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">emin</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">emax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">margin</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">idouble</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">);</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">status</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"komega_kpm_init failed: status %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">[</span><span class="mi">1</span><span class="p">]);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">emin</span></code> and <code class="docutils literal notranslate"><span class="pre">emax</span></code> must enclose all the eigenvalues of the matrix.
+Here they are known (<span class="math notranslate nohighlight">\(|E| &lt; 2 t\)</span>); in general use a safe bound
+(for example the Gershgorin circles, or a Lanczos estimate widened generously).
+This is the responsibility of the caller:
+when the Chebyshev vectors diverge, <code class="docutils literal notranslate"><span class="pre">komega_kpm_update</span></code> stops with <code class="docutils literal notranslate"><span class="pre">status[1]</span> <span class="pre">=</span> <span class="pre">2</span></code>,
+but an eigenvalue slightly outside, or with a small weight in the right-hand side,
+can spoil the higher moments without being detected (see the remarks in <a class="reference internal" href="../reference/kpm.html#kpm"><span class="std std-ref">Kernel polynomial method (libkomega)</span></a>).
+The right-hand side is given to <code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code> in <code class="docutils literal notranslate"><span class="pre">v2</span></code>.
+The routine divides it by a power of two, so that its largest element is between 1/2 and 1
+(here <code class="docutils literal notranslate"><span class="pre">v2[0]</span></code> becomes 0.5), and remembers the factor: the moments are those of the original vector,
+and its overall scale cannot make the inner products of the library overflow or underflow
+(the products with the matrix remain the caller’s; see <code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code> in <a class="reference internal" href="../reference/kpm.html#kpm"><span class="std std-ref">Kernel polynomial method (libkomega)</span></a> for what is guaranteed).
+Use <code class="docutils literal notranslate"><span class="pre">v2</span></code> as it is returned.
+<code class="docutils literal notranslate"><span class="pre">idouble</span> <span class="pre">=</span> <span class="pre">1</span></code> asks for two moments from each product,
+which is possible because the bra and the ket are the same vector.
+<code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code> returns a negative <code class="docutils literal notranslate"><span class="pre">status[0]</span></code> when it fails
+(invalid arguments, NaN or Inf in <code class="docutils literal notranslate"><span class="pre">v2</span></code>, or a computation of moments which is already in progress;
+<code class="docutils literal notranslate"><span class="pre">status[1]</span></code> tells which).</p>
+</section>
+<section id="step-3-the-moments">
+<h2>Step 3: the moments<a class="headerlink" href="#step-3-the-moments" title="Link to this heading">¶</a></h2>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(;;)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">chain_matvec</span><span class="p">(</span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v12</span><span class="p">);</span><span class="w">             </span><span class="cm">/* v12 = H v2 */</span>
+<span class="w">    </span><span class="n">nprod</span><span class="o">++</span><span class="p">;</span>
+<span class="w">    </span><span class="cm">/* v_l = &lt;l|v2&gt; (of v2 as it is) would be computed here; with</span>
+<span class="cm">     * idouble = 1 the bra is the right-hand side itself and v_l is not used. */</span>
+<span class="w">    </span><span class="n">komega_kpm_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v_l</span><span class="p">,</span><span class="w"> </span><span class="n">mu</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">status</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="p">;</span><span class="w">          </span><span class="cm">/* the end, or a failure */</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="n">komega_kpm_finalize</span><span class="p">();</span>
+<span class="w">  </span><span class="n">printf</span><span class="p">(</span><span class="s">"1. %d moments from %ld products H v: status %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span><span class="w"> </span><span class="n">nprod</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">[</span><span class="mi">1</span><span class="p">]);</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">status</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"komega_kpm_update failed: status %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">[</span><span class="mi">1</span><span class="p">]);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+</pre></div>
+</div>
+<p>The loop is the same reverse communication as that of the solvers:
+the caller multiplies the vector returned in <code class="docutils literal notranslate"><span class="pre">v2</span></code> by the matrix and calls <code class="docutils literal notranslate"><span class="pre">komega_kpm_update</span></code>,
+until <code class="docutils literal notranslate"><span class="pre">status[0]</span></code> becomes negative. Then <code class="docutils literal notranslate"><span class="pre">status[1]</span></code> tells whether it succeeded,
+and <code class="docutils literal notranslate"><span class="pre">status[2]</span></code> how many moments are in <code class="docutils literal notranslate"><span class="pre">mu</span></code>.
+With a bra different from the ket (<code class="docutils literal notranslate"><span class="pre">idouble</span> <span class="pre">=</span> <span class="pre">0</span></code>), compute <code class="docutils literal notranslate"><span class="pre">v_l[a]</span></code>
+<span class="math notranslate nohighlight">\(= \langle {\boldsymbol l}_a |\)</span> <code class="docutils literal notranslate"><span class="pre">v2</span></code> <span class="math notranslate nohighlight">\(\rangle\)</span> before each call, with <code class="docutils literal notranslate"><span class="pre">v2</span></code> as it is;
+<code class="docutils literal notranslate"><span class="pre">nmom</span></code> calls are then needed, and the product can be skipped before the last one.
+The array <code class="docutils literal notranslate"><span class="pre">mu</span></code> is all that the following steps need; it can be written to a file and used later.</p>
+</section>
+<section id="step-4-the-density-of-states">
+<h2>Step 4: the density of states<a class="headerlink" href="#step-4-the-density-of-states" title="Link to this heading">¶</a></h2>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="w">    </span><span class="cm">/* rho(E) at any energies, from the moments alone. kernel: 0 none,</span>
+<span class="cm">     * 1 Jackson, 2 Lorentz (with the parameter kparam). */</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">NE</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">e</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">-1.5</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">0.25</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">i</span><span class="p">;</span>
+<span class="w">    </span><span class="n">kernel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="n">komega_kpm_dos</span><span class="p">(</span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nmom</span><span class="p">,</span><span class="w"> </span><span class="n">mu</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">emin</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">emax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">margin</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">kernel</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">kparam</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">ne</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">,</span><span class="w"> </span><span class="n">dos</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">st</span><span class="p">);</span>
+</pre></div>
+</div>
+<p>The energies are arbitrary; the same moments serve for any grid and any kernel.
+The Jackson kernel gives a non-negative density of states in which each eigenvalue is broadened
+to nearly a Gaussian of the width <span class="math notranslate nohighlight">\(\pi a / N\)</span> at the center of the spectrum
+(<span class="math notranslate nohighlight">\(a\)</span>: half width of the interval, <span class="math notranslate nohighlight">\(N\)</span>: number of the moments; here 0.03).
+A structure finer than this, such as the individual levels of this chain (0.003 apart), is smeared out.
+The resolution is improved only by more moments, i.e. more products:</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 25.0%" />
+<col style="width: 25.0%" />
+<col style="width: 50.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>NMOM</p></th>
+<th class="head"><p>products</p></th>
+<th class="head"><p>max error of rho</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>50</p></td>
+<td><p>25</p></td>
+<td><p>1.2e-03</p></td>
+</tr>
+<tr class="row-odd"><td><p>200</p></td>
+<td><p>100</p></td>
+<td><p>7.8e-05</p></td>
+</tr>
+<tr class="row-even"><td><p>800</p></td>
+<td><p>400</p></td>
+<td><p>4.9e-06</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>(<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">clean</span></code> and <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">CFLAGS=&quot;-O2</span> <span class="pre">-DNMOM=50&quot;</span> <span class="pre">...</span> <span class="pre">run_kpm</span></code>; the final test <code class="docutils literal notranslate"><span class="pre">OK</span></code> is printed only
+for the default value.)
+<code class="docutils literal notranslate"><span class="pre">kernel</span> <span class="pre">=</span> <span class="pre">2</span></code> (Lorentz) gives the Lorentzian broadening of a Green’s function with a small imaginary part instead;
+<code class="docutils literal notranslate"><span class="pre">kernel</span> <span class="pre">=</span> <span class="pre">0</span></code> (no kernel) should not be used on the real axis.</p>
+</section>
+<section id="step-5-the-green-s-function">
+<h2>Step 5: the Green’s function<a class="headerlink" href="#step-5-the-green-s-function" title="Link to this heading">¶</a></h2>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="w">    </span><span class="cm">/* G(z) at a complex z; no kernel is needed away from the real axis */</span>
+<span class="w">    </span><span class="n">z</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.5</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">0.3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">I</span><span class="p">;</span>
+<span class="w">    </span><span class="n">kernel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="n">komega_kpm_green</span><span class="p">(</span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nmom</span><span class="p">,</span><span class="w"> </span><span class="n">mu</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">emin</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">emax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">margin</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">kernel</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">kparam</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">st</span><span class="p">);</span>
+</pre></div>
+</div>
+<p>Away from the real axis the Chebyshev series of the Green’s function converges geometrically,
+so that no kernel is needed and the result is accurate to the rounding error here.
+For a real energy inside the interval <code class="docutils literal notranslate"><span class="pre">komega_kpm_green</span></code> returns the retarded value,
+whose imaginary part is <span class="math notranslate nohighlight">\(-\pi\)</span> times the result of <code class="docutils literal notranslate"><span class="pre">komega_kpm_dos</span></code> with the same kernel
+when the moments are real, as they are here (the bra and the ket are the same vector).</p>
+</section>
+<section id="from-python">
+<h2>From Python<a class="headerlink" href="#from-python" title="Link to this heading">¶</a></h2>
+<p>The same steps with the test tool in <code class="docutils literal notranslate"><span class="pre">python/</span></code> (see <a class="reference internal" href="python.html#tutorialpython"><span class="std std-ref">Trying the library from Python</span></a>):</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">komega</span>
+
+<span class="n">n</span> <span class="o">=</span> <span class="mi">2000</span>
+<span class="n">H</span> <span class="o">=</span> <span class="o">-</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">k</span><span class="o">=-</span><span class="mi">1</span><span class="p">))</span>
+<span class="n">b</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n</span><span class="p">);</span> <span class="n">b</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
+
+<span class="n">mu</span> <span class="o">=</span> <span class="n">komega</span><span class="o">.</span><span class="n">kpm_moments</span><span class="p">(</span><span class="n">H</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="mi">200</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">)</span>          <span class="c1"># &lt;b|T_n|b&gt;, 100 products</span>
+<span class="n">e</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="o">-</span><span class="mf">1.5</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="mi">13</span><span class="p">)</span>
+<span class="n">rho</span> <span class="o">=</span> <span class="n">komega</span><span class="o">.</span><span class="n">kpm_dos</span><span class="p">(</span><span class="n">mu</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="n">e</span><span class="p">,</span> <span class="n">kernel</span><span class="o">=</span><span class="s2">"jackson"</span><span class="p">)</span><span class="o">.</span><span class="n">real</span>
+<span class="n">g</span> <span class="o">=</span> <span class="n">komega</span><span class="o">.</span><span class="n">kpm_green</span><span class="p">(</span><span class="n">mu</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="p">[</span><span class="mf">0.5</span> <span class="o">+</span> <span class="mf">0.3</span><span class="n">j</span><span class="p">])</span>
+</pre></div>
+</div>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="expm.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Time evolution (C, Krylov-subspace method)</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="ss.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2016- The University of Tokyo
+            </div>
+            Made with 
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Density of states by the kernel polynomial method (C)</a><ul>
+<li><a class="reference internal" href="#building-and-running">Building and running</a></li>
+<li><a class="reference internal" href="#step-1-the-model-and-the-number-of-the-moments">Step 1: the model and the number of the moments</a></li>
+<li><a class="reference internal" href="#step-2-the-interval-of-the-eigenvalues">Step 2: the interval of the eigenvalues</a></li>
+<li><a class="reference internal" href="#step-3-the-moments">Step 3: the moments</a></li>
+<li><a class="reference internal" href="#step-4-the-density-of-states">Step 4: the density of states</a></li>
+<li><a class="reference internal" href="#step-5-the-green-s-function">Step 5: the Green’s function</a></li>
+<li><a class="reference internal" href="#from-python">From Python</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=ceb27d55"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=b8bcef97"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    </body>
+</html>

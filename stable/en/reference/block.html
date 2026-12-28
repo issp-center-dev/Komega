@@ -1,0 +1,719 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Algorithm" href="../algorithm.html"><link rel="prev" title="Krylov-subspace time evolution (libkomega_expm)" href="expm.html">
+        <link rel="prefetch" href="../_static/komega.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/komega.svg"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
+        <title>Shifted block BiCG method (libkomega_block) - Kω 3.0.0 manual</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/komega.css?v=4b33e36c" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f8f8f8;
+  --color-code-foreground: black;
+  --color-brand-primary: #1b6b1f;
+  --color-brand-content: #17641b;
+  --color-brand-visited: #5b4a8a;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">Kω 3.0.0 manual</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo" src="../_static/komega.svg" alt="Logo"/>
+  </div>
+  
+  <span class="sidebar-brand-text">Kω 3.0.0 manual</span>
+  
+</a><nav class="sidebar-language" aria-label="Language">
+  <a href="../../ja/reference/block.html"
+     hreflang="ja" lang="ja">日本語</a>
+</nav>
+<nav class="sidebar-language sidebar-version" aria-label="Version"
+     data-komega-versions data-lang="en" data-page="reference/block">
+  <a href="../../../index.html">All versions</a>
+</nav>
+<script defer src="../../../versions.js"></script><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tutorial/index.html">Tutorial</a><input aria-label="Toggle navigation of Tutorial" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_c.html">Green’s function of a chain (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_fortran.html">The same Green’s function from Fortran</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">Density of states by the kernel polynomial method (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/expm.html">Time evolution (C, Krylov-subspace method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/block.html">Degenerate eigenvalues with the block solver (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/python.html">Trying the library from Python</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_python.html">ShiftK from Python (shiftk.py)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_restart.html">ShiftK: example of restart and recalculation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_c.html">ShiftK: calling the library from C</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">Library reference</a><input aria-label="Toggle navigation of Library reference" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="solvers.html">Shifted solvers (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="workflow.html">Schematic workflow of this library</a></li>
+<li class="toctree-l2"><a class="reference internal" href="cwrapper.html">Convenience layer for C/C++ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ss.html">Sakurai-Sugiura method (libkomega_ss)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="kpm.html">Kernel polynomial method (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="expm.html">Krylov-subspace time evolution (libkomega_expm)</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Shifted block BiCG method (libkomega_block)</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../app/index.html">Sample program ShiftK</a><input aria-label="Toggle navigation of Sample program ShiftK" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../app/prerequisite.html">Prerequisite</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/flow.html">Overall procedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/library.html">Library and Python front end</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/format.html">Format of files</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">Release notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../license.html">Re-distribution of this library</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../contact.html">Contact</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">References</a></li>
+</ul>
+
+</div></div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          
+
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="shifted-block-bicg-method-libkomega-block">
+<span id="block"></span><h1>Shifted block BiCG method (libkomega_block)<a class="headerlink" href="#shifted-block-bicg-method-libkomega-block" title="Link to this heading">¶</a></h1>
+<p>The routines <code class="docutils literal notranslate"><span class="pre">komega_bbicg_*</span></code> solve</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[(z_k {\hat I} - {\hat H}) X_k = B\]</div>
+</div>
+<p>for a block <span class="math notranslate nohighlight">\(B\)</span> of <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> right-hand sides at all the shifts <span class="math notranslate nohighlight">\(z_k\)</span> at once,
+with one block Krylov subspace (see <a class="reference internal" href="../algorithm.html#blockalgorithm"><span class="std std-ref">Shifted block BiCG method</span></a>).
+<span class="math notranslate nohighlight">\({\hat H}\)</span> is a general complex matrix and <span class="math notranslate nohighlight">\(z_k\)</span> are complex.
+Each iteration needs one product of <span class="math notranslate nohighlight">\({\hat H}\)</span> and one of <span class="math notranslate nohighlight">\({\hat H}^\dagger\)</span>
+with a block of <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> vectors.
+Nothing is guaranteed about the number of the iterations.
+In the tests it was about that of the shifted BiCG method for a single right-hand side or smaller;
+how much smaller, i.e. the gain in the matrix-vector products over <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> separate runs,
+depends on the matrix and can be small.
+The projected solutions <code class="docutils literal notranslate"><span class="pre">x(a,b,k)</span></code> <span class="math notranslate nohighlight">\(= {\boldsymbol u}_a^\dagger X_k(:,b)\)</span> are obtained;
+with <code class="docutils literal notranslate"><span class="pre">nl</span> <span class="pre">=</span> <span class="pre">nrhs</span></code> and the shifts of <code class="docutils literal notranslate"><span class="pre">komega_ss_points</span></code> this array is the input <code class="docutils literal notranslate"><span class="pre">g</span></code> of <code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code>
+(<a class="reference internal" href="ss.html#ss"><span class="std std-ref">Sakurai-Sugiura method (libkomega_ss)</span></a>), which then resolves eigenvalues up to <code class="docutils literal notranslate"><span class="pre">nrhs</span></code>-fold degeneracy
+(see <a class="reference internal" href="../tutorial/block.html#tutorialblock"><span class="std std-ref">Degenerate eigenvalues with the block solver (C)</span></a>).</p>
+<p>They are in a separate library, <code class="docutils literal notranslate"><span class="pre">libkomega_block</span></code>, which has to be linked
+in addition to <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> (<code class="docutils literal notranslate"><span class="pre">-lkomega_block</span> <span class="pre">-lkomega</span></code>) and which needs LAPACK.
+The Fortran module is <code class="docutils literal notranslate"><span class="pre">komega_bbicg</span></code>; the prototypes for C/C++ are in <code class="docutils literal notranslate"><span class="pre">komega.h</span></code>.</p>
+<p>The procedure is that of the other solvers (reverse communication):</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="n">v2</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nrhs</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">B</span><span class="w">          </span><span class="c">! right-hand sides</span>
+<span class="n">v4</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nrhs</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">B</span><span class="w">          </span><span class="c">! shadow block (arbitrary; usually B)</span>
+<span class="k">CALL </span><span class="n">komega_bbicg_init</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nrhs</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+<span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">STOP</span>
+<span class="k">DO</span>
+<span class="k">   </span><span class="n">r_l</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">nl</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nrhs</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">MATMUL</span><span class="p">(</span><span class="nb">CONJG</span><span class="p">(</span><span class="nb">TRANSPOSE</span><span class="p">(</span><span class="n">u</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nl</span><span class="p">))),</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nrhs</span><span class="p">))</span>
+<span class="w">   </span><span class="n">v12</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nrhs</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">MATMUL</span><span class="p">(</span><span class="n">H</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">)</span>
+<span class="w">   </span><span class="n">v14</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nrhs</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">MATMUL</span><span class="p">(</span><span class="nb">CONJG</span><span class="p">(</span><span class="nb">TRANSPOSE</span><span class="p">(</span><span class="n">H</span><span class="p">)),</span><span class="w"> </span><span class="n">v4</span><span class="p">)</span>
+<span class="w">   </span><span class="k">CALL </span><span class="n">komega_bbicg_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+<span class="w">   </span><span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">EXIT</span>
+<span class="k">END DO</span>
+<span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="k">CALL </span><span class="n">komega_bbicg_getresidual</span><span class="p">(</span><span class="n">res</span><span class="p">)</span><span class="w">   </span><span class="c">! 0: converged, 1: itermax</span>
+<span class="k">CALL </span><span class="n">komega_bbicg_finalize</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>The differences from <code class="docutils literal notranslate"><span class="pre">komega_bicg_*</span></code> are the following.</p>
+<ul class="simple">
+<li><p>The right-hand sides are given to <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> in <code class="docutils literal notranslate"><span class="pre">v2</span></code>.
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> replaces <code class="docutils literal notranslate"><span class="pre">v2</span></code> and <code class="docutils literal notranslate"><span class="pre">v4</span></code> with orthonormal bases of the spaces they span;
+<code class="docutils literal notranslate"><span class="pre">v2</span></code> is not a residual vector afterwards.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">threshold</span></code> is relative: the iteration ends when the Frobenius norm of the residual block
+<span class="math notranslate nohighlight">\(B - (z_k - {\hat H}) X_k\)</span> divided by that of <span class="math notranslate nohighlight">\(B\)</span> is not larger than <code class="docutils literal notranslate"><span class="pre">threshold</span></code> at all the shifts.</p></li>
+<li><p>There is no seed shift, and the routines for the restart
+(<code class="docutils literal notranslate"><span class="pre">*_restart</span></code>, <code class="docutils literal notranslate"><span class="pre">*_getcoef</span></code>, <code class="docutils literal notranslate"><span class="pre">*_getvec</span></code>) are not provided.</p></li>
+<li><p>A failure of <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> is reported through <code class="docutils literal notranslate"><span class="pre">status</span></code>.</p></li>
+</ul>
+<section id="komega-bbicg-init">
+<h2>komega_bbicg_init<a class="headerlink" href="#komega-bbicg-init" title="Link to this heading">¶</a></h2>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_bbicg_init</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nrhs</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_bbicg_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nrhs</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">comm</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>Parameters</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">ndim</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The dimension of the vectors (in an MPI program, that of the part held by this process).
+It can be 0; <code class="docutils literal notranslate"><span class="pre">v2</span></code>, <code class="docutils literal notranslate"><span class="pre">v4</span></code>, <code class="docutils literal notranslate"><span class="pre">v12</span></code> and <code class="docutils literal notranslate"><span class="pre">v14</span></code> are then not referenced on this process.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nrhs</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The number of the right-hand sides (the size of the blocks). <code class="docutils literal notranslate"><span class="pre">1</span></code> gives the shifted BiCG method.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nl</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The number of the projection vectors <span class="math notranslate nohighlight">\({\boldsymbol u}_a\)</span>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nz</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The number of the shifts.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">nrhs</span><span class="p">,</span><span class="n">nz</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The projected solutions. They are set to zero.
+In C/C++ (indices from 0) the element <code class="docutils literal notranslate"><span class="pre">x(a,b,k)</span></code> is <code class="docutils literal notranslate"><span class="pre">x[a</span> <span class="pre">+</span> <span class="pre">nl*(b</span> <span class="pre">+</span> <span class="pre">nrhs*k)]</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">z</span><span class="p">(</span><span class="n">nz</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The shifts.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">itermax</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The maximum number of the iterations. <code class="docutils literal notranslate"><span class="pre">0</span></code> means no limit.
+A limit should be given, because the residual can stop decreasing (see Remarks).</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">threshold</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The convergence threshold for the residual norm relative to that of the right-hand sides
+(see above).</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>On input the right-hand sides <span class="math notranslate nohighlight">\(B\)</span>.
+On output an orthonormal basis <span class="math notranslate nohighlight">\(V_1\)</span> of the space spanned by them.
+In C/C++ the component <code class="docutils literal notranslate"><span class="pre">i</span></code> of the vector <code class="docutils literal notranslate"><span class="pre">b</span></code> is <code class="docutils literal notranslate"><span class="pre">v2[i</span> <span class="pre">+</span> <span class="pre">ndim*b]</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v4</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>On input the shadow block: an arbitrary block of full rank, usually a copy of <span class="math notranslate nohighlight">\(B\)</span>.
+On output an orthonormal basis <span class="math notranslate nohighlight">\(W_1\)</span> of the space spanned by it.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">status(1)</span></code>: <code class="docutils literal notranslate"><span class="pre">0</span></code>, or <code class="docutils literal notranslate"><span class="pre">-1</span></code> if the solver was not initialized.</p>
+<p><code class="docutils literal notranslate"><span class="pre">status(2)</span></code>: <code class="docutils literal notranslate"><span class="pre">0</span></code> for success.
+<code class="docutils literal notranslate"><span class="pre">5</span></code>: NaN or Inf in <code class="docutils literal notranslate"><span class="pre">v2</span></code> or <code class="docutils literal notranslate"><span class="pre">v4</span></code>.
+<code class="docutils literal notranslate"><span class="pre">6</span></code>: the columns of <code class="docutils literal notranslate"><span class="pre">v2</span></code>, or of <code class="docutils literal notranslate"><span class="pre">v4</span></code>, are linearly dependent or zero.
+<code class="docutils literal notranslate"><span class="pre">7</span></code>: an argument is invalid
+(<code class="docutils literal notranslate"><span class="pre">ndim</span> <span class="pre">&lt;</span> <span class="pre">0</span></code>; <code class="docutils literal notranslate"><span class="pre">nrhs</span></code>, <code class="docutils literal notranslate"><span class="pre">nl</span></code> or <code class="docutils literal notranslate"><span class="pre">nz</span></code> <code class="docutils literal notranslate"><span class="pre">&lt;</span> <span class="pre">1</span></code>; <code class="docutils literal notranslate"><span class="pre">nl*nrhs*nz</span></code> or <code class="docutils literal notranslate"><span class="pre">nrhs*nrhs*nz</span></code> beyond the range of the integer;
+<code class="docutils literal notranslate"><span class="pre">itermax</span> <span class="pre">&lt;</span> <span class="pre">0</span></code>; <code class="docutils literal notranslate"><span class="pre">threshold</span></code> negative or not finite; a shift which is not finite),
+another calculation of this library is active, or the work space could not be allocated.
+In an MPI program <code class="docutils literal notranslate"><span class="pre">7</span></code> is returned on all the processes if this happens on one of them,
+and also if <code class="docutils literal notranslate"><span class="pre">nrhs</span></code>, <code class="docutils literal notranslate"><span class="pre">nl</span></code>, <code class="docutils literal notranslate"><span class="pre">nz</span></code>, <code class="docutils literal notranslate"><span class="pre">itermax</span></code>, <code class="docutils literal notranslate"><span class="pre">threshold</span></code> or <code class="docutils literal notranslate"><span class="pre">z</span></code>
+are not the same on all the processes (<code class="docutils literal notranslate"><span class="pre">ndim</span></code> can differ).
+When <code class="docutils literal notranslate"><span class="pre">status(2)</span></code> is not <code class="docutils literal notranslate"><span class="pre">0</span></code> nothing is left allocated
+and <code class="docutils literal notranslate"><span class="pre">komega_bbicg_finalize</span></code> need not be called;
+with <code class="docutils literal notranslate"><span class="pre">7</span></code> none of <code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">v2</span></code> and <code class="docutils literal notranslate"><span class="pre">v4</span></code> is touched.</p>
+<p><code class="docutils literal notranslate"><span class="pre">status(3)</span></code>: <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">),</span><span class="k">OPTIONAL</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">comm</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>Optional argument. Communicator for MPI. Only for MPI / Hybrid parallelization.
+In C/C++ it is a pointer to an <code class="docutils literal notranslate"><span class="pre">int</span></code> which holds the Fortran handle of the communicator,
+i.e. the value of <code class="docutils literal notranslate"><span class="pre">MPI_Comm_c2f</span></code> (not a pointer to an <code class="docutils literal notranslate"><span class="pre">MPI_Comm</span></code>);
+pass <code class="docutils literal notranslate"><span class="pre">NULL</span></code> to omit this argument.</p>
+</div></blockquote>
+</div></blockquote>
+</section>
+<section id="komega-bbicg-update">
+<h2>komega_bbicg_update<a class="headerlink" href="#komega-bbicg-update" title="Link to this heading">¶</a></h2>
+<p>It is called alternately with the matrix-block products in the loop.</p>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_bbicg_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_bbicg_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>Parameters</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v12</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>On input the product of <span class="math notranslate nohighlight">\({\hat H}\)</span> and <code class="docutils literal notranslate"><span class="pre">v2</span></code>. It is used as a work space.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>On input the block <span class="math notranslate nohighlight">\(V_k\)</span> left by <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> or by the previous call
+(it must not be modified). On output the next block <span class="math notranslate nohighlight">\(V_{k+1}\)</span>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v14</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>On input the product of <span class="math notranslate nohighlight">\({\hat H}^\dagger\)</span> and <code class="docutils literal notranslate"><span class="pre">v4</span></code>. It is used as a work space.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v4</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The block <span class="math notranslate nohighlight">\(W_k\)</span> on input and <span class="math notranslate nohighlight">\(W_{k+1}\)</span> on output.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">nrhs</span><span class="p">,</span><span class="n">nz</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The projected solutions, updated by this call.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">r_l</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The projection of <code class="docutils literal notranslate"><span class="pre">v2</span></code> as given to this call:
+<code class="docutils literal notranslate"><span class="pre">r_l(a,b)</span></code> <span class="math notranslate nohighlight">\(= {\boldsymbol u}_a^\dagger\)</span> <code class="docutils literal notranslate"><span class="pre">v2(:,b)</span></code>.
+In C/C++ this element is <code class="docutils literal notranslate"><span class="pre">r_l[a</span> <span class="pre">+</span> <span class="pre">nl*b]</span></code>.
+In an MPI program each process may give the contribution of its part of the vectors;
+then the sum of <code class="docutils literal notranslate"><span class="pre">x</span></code> over the processes is the projected solution.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">status(1)</span></code>: the number of the iterations done.
+It is negative when the iteration should stop.</p>
+<p><code class="docutils literal notranslate"><span class="pre">status(2)</span></code>: the reason.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">0</span></code>: converged (when <code class="docutils literal notranslate"><span class="pre">status(1)</span></code> is negative), or the iteration goes on.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">1</span></code>: <code class="docutils literal notranslate"><span class="pre">itermax</span></code> was reached without convergence.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">2</span></code>: at the shift <code class="docutils literal notranslate"><span class="pre">status(3)</span></code> the solution in the present subspace does not exist
+(the diagonal block <span class="math notranslate nohighlight">\(u_k\)</span> of the factorization is exactly singular).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">4</span></code>: <span class="math notranslate nohighlight">\(W_k^\dagger V_k\)</span> is exactly singular (breakdown of the block Lanczos process).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">5</span></code>: NaN or Inf appeared, in the arguments or in the computation.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">6</span></code>: the new block is linearly dependent at the level of the rounding errors
+and the shifts are not all converged. The iteration cannot be continued (see Remarks).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">7</span></code>: the solver is not initialized.</p></li>
+</ul>
+<p>With <code class="docutils literal notranslate"><span class="pre">2</span></code>, <code class="docutils literal notranslate"><span class="pre">4</span></code> and <code class="docutils literal notranslate"><span class="pre">7</span></code>, and with <code class="docutils literal notranslate"><span class="pre">5</span></code> when it is found before the solutions are updated
+(this is always the case when it comes from <code class="docutils literal notranslate"><span class="pre">r_l</span></code>, <code class="docutils literal notranslate"><span class="pre">v12</span></code> or <code class="docutils literal notranslate"><span class="pre">v14</span></code>),
+<code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">v2</span></code> and <code class="docutils literal notranslate"><span class="pre">v4</span></code> are not changed.
+After a code <code class="docutils literal notranslate"><span class="pre">2</span></code> or larger every further call returns the same code.
+<code class="docutils literal notranslate"><span class="pre">3</span></code> is not used.
+The decision is the same on all the processes of an MPI program.</p>
+<p><code class="docutils literal notranslate"><span class="pre">status(3)</span></code>: the index of the shift with the largest residual norm
+when <code class="docutils literal notranslate"><span class="pre">status(2)</span></code> is <code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">1</span></code> or <code class="docutils literal notranslate"><span class="pre">6</span></code>.
+When <code class="docutils literal notranslate"><span class="pre">status(2)</span></code> is <code class="docutils literal notranslate"><span class="pre">2</span></code>, the shift whose <span class="math notranslate nohighlight">\(u_k\)</span> is singular;
+when it is <code class="docutils literal notranslate"><span class="pre">5</span></code> because <span class="math notranslate nohighlight">\(u_k\)</span> of a shift is not finite, that shift.
+<code class="docutils literal notranslate"><span class="pre">0</span></code> in the other cases (<code class="docutils literal notranslate"><span class="pre">4</span></code>, <code class="docutils literal notranslate"><span class="pre">7</span></code>, the other cases of <code class="docutils literal notranslate"><span class="pre">5</span></code>,
+and the further calls after a failure).
+The index counts from 1, also in C/C++ (the shift <code class="docutils literal notranslate"><span class="pre">z[status[2]</span> <span class="pre">-</span> <span class="pre">1]</span></code>).</p>
+</div></blockquote>
+</div></blockquote>
+</section>
+<section id="komega-bbicg-getresidual">
+<h2>komega_bbicg_getresidual<a class="headerlink" href="#komega-bbicg-getresidual" title="Link to this heading">¶</a></h2>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_bbicg_getresidual</span><span class="p">(</span><span class="n">res</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_bbicg_getresidual</span><span class="p">(</span><span class="n">res</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>Parameters</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">res</span><span class="p">(</span><span class="n">nz</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The Frobenius norm of the residual block at each shift divided by that of <span class="math notranslate nohighlight">\(B\)</span>,
+i.e. the quantity compared with <code class="docutils literal notranslate"><span class="pre">threshold</span></code>, after the last iteration.
+It can be called at any time between <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> and <code class="docutils literal notranslate"><span class="pre">komega_bbicg_finalize</span></code>;
+it does nothing if the solver is not initialized.
+It should not be used after <code class="docutils literal notranslate"><span class="pre">status(2)</span></code> of <code class="docutils literal notranslate"><span class="pre">2</span></code> or larger.</p>
+</div></blockquote>
+</div></blockquote>
+</section>
+<section id="komega-bbicg-finalize">
+<h2>komega_bbicg_finalize<a class="headerlink" href="#komega-bbicg-finalize" title="Link to this heading">¶</a></h2>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_bbicg_finalize</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_bbicg_finalize</span><span class="p">();</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>It releases the memory of the solver. It can be called in any state.</p>
+<p>Remarks</p>
+<ul class="simple">
+<li><p>There is no deflation. The block Krylov subspace must grow by <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> dimensions in each iteration
+until all the shifts are converged. It does not when a combination of the right-hand sides
+lies in an invariant subspace of <span class="math notranslate nohighlight">\({\hat H}\)</span> which is exhausted earlier than the others
+(for example when it is an eigenvector), or when the whole space is exhausted by a block which is only partly new
+(<code class="docutils literal notranslate"><span class="pre">ndim</span></code> not much larger than <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> times the number of the iterations).
+The solver then ends with <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">6</span></code>, or with <code class="docutils literal notranslate"><span class="pre">0</span></code> if the shifts are converged at that step.
+A column of the new block is taken as dependent when, after it has been orthogonalized
+against the previous columns, its norm is not larger than
+<span class="math notranslate nohighlight">\(100\, n_{\rm rhs}\, \varepsilon\)</span> times the norm of the corresponding column of <code class="docutils literal notranslate"><span class="pre">v12</span></code> (<code class="docutils literal notranslate"><span class="pre">v14</span></code>)
+or its own norm before the orthogonalization, whichever is larger
+(<span class="math notranslate nohighlight">\(\varepsilon\)</span>: the machine epsilon).
+The solutions of the right-hand sides can then be computed separately with <code class="docutils literal notranslate"><span class="pre">komega_bicg_*</span></code>.</p></li>
+<li><p>When some combinations of the right-hand sides converge much earlier than the others
+without being exactly dependent, the accuracy of the recurrences degrades
+and the residual can stop decreasing above <code class="docutils literal notranslate"><span class="pre">threshold</span></code>; the solver then ends with <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">1</span></code>.
+The same happens for a small matrix whose whole space is used up.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">0</span></code> is decided from the residual norm computed by the recurrences.
+As in the other solvers of this library, the norm of the true residual can be larger because of rounding errors,
+which grow with the size of the solutions and of the intermediate iterates relative to <span class="math notranslate nohighlight">\(B\)</span>.
+In the tests the difference was significant only for strongly non-normal matrices
+whose solutions are many orders of magnitude larger than <span class="math notranslate nohighlight">\(B\)</span>,
+and for thresholds close to the machine precision.</p></li>
+<li><p>The breakdowns <code class="docutils literal notranslate"><span class="pre">2</span></code> and <code class="docutils literal notranslate"><span class="pre">4</span></code> are reported only for exactly singular matrices;
+near-breakdowns are not detected and show up as a slow or stagnating convergence.</p></li>
+<li><p>Scaling <span class="math notranslate nohighlight">\(B\)</span>, or <span class="math notranslate nohighlight">\({\hat H}\)</span> together with the shifts, only scales the result:
+the norms are computed without overflow or underflow of the squares.
+(In the tests the factors <span class="math notranslate nohighlight">\(10^{\pm 250}\)</span> gave the same number of the iterations
+and the same solutions up to rounding.)
+<code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">5</span></code> is returned when a quantity itself is not representable.</p></li>
+<li><p>Only one calculation of the shifted solvers can be active at a time:
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> returns <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">7</span></code> between <code class="docutils literal notranslate"><span class="pre">*_init</span></code> and <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code>
+of <code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code> or itself,
+and the <code class="docutils literal notranslate"><span class="pre">*_init</span></code> of these four solvers stops the program
+while a block calculation is active.
+With the thread-safe build this holds for each thread.
+The routines <code class="docutils literal notranslate"><span class="pre">komega_kpm_*</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_expm_*</span></code> and <code class="docutils literal notranslate"><span class="pre">komega_ss_*</span></code> are independent of this
+and can be used during a block calculation.</p></li>
+<li><p>There are no separate block CG and block COCG routines; these routines are used for all matrices,
+and both <code class="docutils literal notranslate"><span class="pre">v12</span></code> and <code class="docutils literal notranslate"><span class="pre">v14</span></code> must be given in every iteration.
+Only the routine which computes them can be shared.
+For a Hermitian <span class="math notranslate nohighlight">\({\hat H}\)</span> (<span class="math notranslate nohighlight">\({\hat H}^\dagger = {\hat H}\)</span>), whatever the shifts are, real or complex,
+<code class="docutils literal notranslate"><span class="pre">v14</span></code> is the product of <span class="math notranslate nohighlight">\({\hat H}\)</span> itself with <code class="docutils literal notranslate"><span class="pre">v4</span></code>.
+For a complex symmetric <span class="math notranslate nohighlight">\({\hat H}\)</span> (<span class="math notranslate nohighlight">\({\hat H}^T = {\hat H}\)</span>), <span class="math notranslate nohighlight">\({\hat H}^\dagger\)</span> is the complex conjugate
+of <span class="math notranslate nohighlight">\({\hat H}\)</span>, not <span class="math notranslate nohighlight">\({\hat H}\)</span> itself:
+<code class="docutils literal notranslate"><span class="pre">v14</span></code> is the complex conjugate of the product of <span class="math notranslate nohighlight">\({\hat H}\)</span> with the complex conjugate of <code class="docutils literal notranslate"><span class="pre">v4</span></code>.</p></li>
+</ul>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="../algorithm.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Algorithm</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="expm.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Krylov-subspace time evolution (libkomega_expm)</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2016- The University of Tokyo
+            </div>
+            Made with 
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Shifted block BiCG method (libkomega_block)</a><ul>
+<li><a class="reference internal" href="#komega-bbicg-init">komega_bbicg_init</a></li>
+<li><a class="reference internal" href="#komega-bbicg-update">komega_bbicg_update</a></li>
+<li><a class="reference internal" href="#komega-bbicg-getresidual">komega_bbicg_getresidual</a></li>
+<li><a class="reference internal" href="#komega-bbicg-finalize">komega_bbicg_finalize</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=ceb27d55"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=b8bcef97"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    </body>
+</html>

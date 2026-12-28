@@ -1,10 +1,16 @@
 {
-  "stable": null,
+  "stable": "3.0.0",
   "versions": [
     {
       "name": "latest",
       "path": "latest",
       "kind": "development",
+      "pdf": true
+    },
+    {
+      "name": "3.0.0",
+      "path": "3.0.0",
+      "kind": "release",
       "pdf": true
     }
   ]
