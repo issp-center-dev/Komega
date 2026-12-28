@@ -25,6 +25,15 @@ Commands:
       this script does not manage is removed (the site of 2020 in the first
       run), except .git and CNAME.
 
+      The list of the versions is taken from the directories which are on
+      the site (latest and X.Y.Z with en/index.html and ja/index.html), not
+      from the versions.json found there: two updates applied in either
+      order give the same site.  A version is "latest" or X.Y.Z, nothing
+      else; a pre-release name such as 3.1.0rc1 is refused.  SITE and what
+      this script manages in it must be real directories and files: a
+      symbolic link at the root of SITE, in a version which is kept, in HTML
+      or in place of a PDF is refused before anything is changed.
+
   publish_site.py check SITE
       Check the assembled site: the list of the versions against the
       directories, every local link of every page (including the stubs and
@@ -49,19 +58,50 @@ LANGS = ('en', 'ja')
 KEEP = ('.git', 'CNAME')                       # never touched at the root of the site
 ROOT_FILES = ('index.html', 'versions.json', 'versions.js', '.nojekyll')
 OLD_PDFS = ('library/%s/_build/latex/komega.pdf', 'software/%s/_build/latex/shiftk.pdf')
-RELEASE = re.compile(r'^\d+\.\d+\.\d+$')
+RELEASE = re.compile(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)')   # used with fullmatch
 
 
 def release_key(name):
     return tuple(int(x) for x in name.split('.'))
 
 
-def load_versions(site):
-    path = os.path.join(site, 'versions.json')
-    if not os.path.isfile(path):
-        return []
-    with open(path, encoding='utf-8') as f:
-        return json.load(f).get('versions', [])
+def kind_of(name):
+    """'development', 'release', or None for a name which is not a version"""
+    if not isinstance(name, str):
+        return None
+    if name == 'latest':
+        return 'development'
+    return 'release' if RELEASE.fullmatch(name) else None
+
+
+def refuse(what):
+    sys.exit('publish_site: refused: ' + what)
+
+
+def no_links(path, what):
+    """path is not a symbolic link and contains none"""
+    if os.path.islink(path):
+        refuse('%s (%s) is a symbolic link' % (what, path))
+    for d, dirs, files in os.walk(path):
+        for name in dirs + files:
+            if os.path.islink(os.path.join(d, name)):
+                refuse('%s contains a symbolic link: %s' % (what, os.path.join(d, name)))
+
+
+def site_versions(site):
+    """The versions which are on the site: from its directories."""
+    out = []
+    for name in os.listdir(site):
+        path = os.path.join(site, name)
+        if kind_of(name) and all(os.path.isfile(os.path.join(path, lang, 'index.html')) for lang in LANGS):
+            out.append({'name': name, 'path': name, 'kind': kind_of(name),
+                        'pdf': all(os.path.isfile(os.path.join(path, lang, 'komega.pdf')) for lang in LANGS)})
+    return sort_versions(out)
+
+
+def sort_versions(versions):
+    return sorted(versions, key=lambda v: (0,) if v['kind'] == 'development'
+                  else (1,) + tuple(-x for x in release_key(v['name'])))
 
 
 def remove(path):
@@ -142,13 +182,12 @@ def index_page(versions, stable):
 
 
 def update(site, built, version, pdfs):
-    if version == 'latest':
-        kind = 'development'
-    elif RELEASE.match(version):
-        kind = 'release'
-    else:
-        sys.exit('publish_site: the version must be "latest" or X.Y.Z, not %r' % version)
+    kind = kind_of(version)
+    if not kind:
+        refuse('the version must be "latest" or X.Y.Z, not %r' % version)
+    site = os.path.abspath(site)
     for lang in LANGS:
+        no_links(os.path.join(built, lang), 'the HTML')
         page = os.path.join(built, lang, 'index.html')
         if not os.path.isfile(page):
             sys.exit('publish_site: %s does not exist' % page)
@@ -157,15 +196,26 @@ def update(site, built, version, pdfs):
                 sys.exit('publish_site: %s was built without KOMEGA_DOC_VERSION' % page)
     has_pdf = all(pdfs.get(lang) for lang in LANGS)
     for lang in LANGS:
-        if pdfs.get(lang) and not os.path.isfile(pdfs[lang]):
-            sys.exit('publish_site: %s does not exist' % pdfs[lang])
+        if pdfs.get(lang) and (os.path.islink(pdfs[lang]) or not os.path.isfile(pdfs[lang])):
+            refuse('%s does not exist or is not a regular file' % pdfs[lang])
     if kind == 'release' and not has_pdf:
         sys.exit('publish_site: a release needs --pdf-en and --pdf-ja')
+    # the site is a real directory, nothing at its root is a symbolic link,
+    # and the versions which are kept contain none: then nothing below is
+    # removed, written or read outside the site
+    if os.path.islink(site) or (os.path.exists(site) and not os.path.isdir(site)):
+        refuse('the site (%s) is a symbolic link or not a directory' % site)
     os.makedirs(site, exist_ok=True)
+    real = os.path.realpath(site)
+    for name in sorted(os.listdir(site)):
+        path = os.path.join(site, name)
+        if os.path.islink(path) or os.path.dirname(os.path.realpath(path)) != real:
+            refuse('%s at the root of the site is a symbolic link' % name)
 
-    # 1. the versions already on the site (only those whose directory exists)
-    versions = [v for v in load_versions(site)
-                if v['name'] != version and os.path.isdir(os.path.join(site, v['path']))]
+    # 1. the versions already on the site
+    versions = [v for v in site_versions(site) if v['name'] != version]
+    for v in versions:
+        no_links(os.path.join(site, v['path']), 'the version %s of the site' % v['name'])
     kept = set(v['path'] for v in versions) | set(KEEP)
 
     # 2. remove what this script does not manage (the site of 2020 in the
@@ -182,7 +232,7 @@ def update(site, built, version, pdfs):
         if has_pdf:
             shutil.copyfile(pdfs[lang], os.path.join(site, version, lang, 'komega.pdf'))
     versions.append({'name': version, 'path': version, 'kind': kind, 'pdf': has_pdf})
-    versions.sort(key=lambda v: (0,) if v['kind'] == 'development' else (1,) + tuple(-x for x in release_key(v['name'])))
+    versions = sort_versions(versions)
 
     # 4. stable: a copy of the newest release
     stable = stable_of(versions)
@@ -243,8 +293,21 @@ def check(site):
     with open(os.path.join(site, 'versions.json'), encoding='utf-8') as f:
         data = json.load(f)
     versions, stable = data['versions'], data['stable']
+    for v in versions:
+        if not kind_of(v.get('name')) or v.get('path') != v['name'] or v.get('kind') != kind_of(v['name']):
+            print('publish_site check: versions.json: %r is not a version' % (v,), file=sys.stderr)
+            return 1
     names = [v['name'] for v in versions]
     paths = [v['path'] for v in versions] + (['stable'] if stable else [])
+    if versions != site_versions(site):
+        errors.append('versions.json does not list the versions which are on the site (%s)'
+                      % ', '.join(v['name'] for v in site_versions(site)))
+    for d, dirs, files in os.walk(site):
+        if d == site and '.git' in dirs:
+            dirs.remove('.git')
+        for name in dirs + files:
+            if os.path.islink(os.path.join(d, name)):
+                errors.append('%s is a symbolic link' % os.path.relpath(os.path.join(d, name), site))
 
     # the list of the versions against the directories
     if stable != stable_of(versions):

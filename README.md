@@ -52,13 +52,13 @@ The changes since version 2.0.0, and what a program written for 2.0.0 has to kno
 
 The manual covers the library and the sample program (tutorials, reference, algorithms).
 
- * Released version (`stable`)
+ * [Manual](https://issp-center-dev.github.io/Komega/) (all versions; the first links there lead to the newest release, or to the development version before the first release with this manual)
+ * Released version (`stable`, from 3.0.0 on)
    * Japanese ([HTML](https://issp-center-dev.github.io/Komega/stable/ja/index.html)/[PDF](https://issp-center-dev.github.io/Komega/stable/ja/komega.pdf))
    * English ([HTML](https://issp-center-dev.github.io/Komega/stable/en/index.html)/[PDF](https://issp-center-dev.github.io/Komega/stable/en/komega.pdf))
  * Development version (`latest`, the `master` branch)
    * Japanese ([HTML](https://issp-center-dev.github.io/Komega/latest/ja/index.html)/[PDF](https://issp-center-dev.github.io/Komega/latest/ja/komega.pdf))
    * English ([HTML](https://issp-center-dev.github.io/Komega/latest/en/index.html)/[PDF](https://issp-center-dev.github.io/Komega/latest/en/komega.pdf))
- * [All versions](https://issp-center-dev.github.io/Komega/)
 
 How the manual is built and published: [doc/README.md](doc/README.md).
 

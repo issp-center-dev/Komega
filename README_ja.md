@@ -17,11 +17,11 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
 
 | 計算するもの | 手法 | ライブラリ | 必要なもの | MPI |
 |---|---|---|---|---|
-| 多数の `z` でのGreen関数 `<i\|(z-H)^{-1}\|j>` を同時に | シフト型 CG / COCG / BiCG | `libkomega` | BLAS | 対応 |
+| 多数の `z` でのGreen関数 `<i\|(z-H)^{-1}\|j>` を同時に | Shifted CG, COCG, BiCG法 | `libkomega` | BLAS | 対応 |
 | 複素平面上の円の内側の固有値とその重み | 櫻井・杉浦法(シフト型ソルバーの解の後処理) | `libkomega_ss` | LAPACK | 不要(射影された解だけを扱う) |
 | スペクトル全体の状態密度とGreen関数(積の回数は固定) | カーネル多項式法(KPM) | `libkomega` | BLAS | 対応 |
 | `exp(cH)v`(実時間・虚時間発展), 誤差の見積もり付き | クリロフ部分空間法 | `libkomega_expm` | LAPACK | 対応 |
-| 複数の右辺のGreen関数を1つのKrylov過程で | Shifted block BiCG法 | `libkomega_block` | LAPACK | 対応 |
+| 複数の右辺のGreen関数を1つのクリロフ過程で | Shifted block BiCG法 | `libkomega_block` | LAPACK | 対応 |
 
 それぞれについて, リファレンスの節, サンプルプログラム付きのチュートリアル
 (`example/c/`. シフト型ソルバーは `example/fortran/` にもある)があり, Pythonから試すこともできる(`python/README.md`).
@@ -54,13 +54,13 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
 
 マニュアルはライブラリとミニアプリの両方を扱う(チュートリアル, リファレンス, アルゴリズム).
 
- * リリース版(`stable`)
+ * [マニュアル](https://issp-center-dev.github.io/Komega/) (全バージョンの一覧. 先頭のリンクは最新のリリース版, 最初のリリースまでは開発版を開く)
+ * リリース版(`stable`, 3.0.0以降)
    * 日本語 ([HTML](https://issp-center-dev.github.io/Komega/stable/ja/index.html)/[PDF](https://issp-center-dev.github.io/Komega/stable/ja/komega.pdf))
    * 英語 ([HTML](https://issp-center-dev.github.io/Komega/stable/en/index.html)/[PDF](https://issp-center-dev.github.io/Komega/stable/en/komega.pdf))
  * 開発版(`latest`, `master`ブランチ)
    * 日本語 ([HTML](https://issp-center-dev.github.io/Komega/latest/ja/index.html)/[PDF](https://issp-center-dev.github.io/Komega/latest/ja/komega.pdf))
    * 英語 ([HTML](https://issp-center-dev.github.io/Komega/latest/en/index.html)/[PDF](https://issp-center-dev.github.io/Komega/latest/en/komega.pdf))
- * [すべてのバージョン](https://issp-center-dev.github.io/Komega/)
 
 マニュアルのビルドと公開の方法: [doc/README.md](doc/README.md)(英語).
 

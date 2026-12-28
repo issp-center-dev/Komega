@@ -279,9 +279,17 @@ jobs:
       # The assembly of the published site (doc/publish_site.py) on a scratch
       # directory: first run on a tree like the gh-pages of 2020, a release,
       # master again, a second release; every local link of the assembled
-      # site is checked. Nothing is published from here.
+      # site is checked; versions.js is run with node on the assembled site
+      # (KOMEGA_REQUIRE_NODE: fail, do not skip, when node is missing); names
+      # which are not versions and symbolic links are refused; the retry of
+      # the push (doc/publish_push.sh) is run against a scratch repository.
+      # Nothing is published from here.
       - name: Assembly of the versioned site
-        run: make -C doc site-test
+        env:
+          KOMEGA_REQUIRE_NODE: "1"
+        run: |
+          node --version
+          make -C doc site-test
 
       - uses: actions/upload-artifact@v4
         with:

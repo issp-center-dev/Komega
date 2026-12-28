@@ -12,17 +12,26 @@ For maintainers. The manual itself is in `en/` and `ja/` (reStructuredText, Sphi
 | `_static/komega.css`, `_templates/sidebar/` | Additions to the furo theme: link to the other language, version switch. |
 | `Makefile` | `html`, `pdf`, `latex`, `check`, `redirects`, `site-test`, `clean`. |
 | `requirements.txt` | Python packages for the build. |
-| `publish_site.py`, `site/versions.js`, `make_redirects.py`, `test_publish_site.py` | Assembly of the published site and its test. |
+| `publish_site.py`, `site/versions.js`, `make_redirects.py`, `publish_push.sh` | Assembly of the published site, and the push to `gh-pages` with its retry. |
+| `test_publish_site.py`, `test_versions_js.js` | Their tests (`make -C doc site-test`). |
 
 ## Building
 
 ```sh
 python3 -m pip install -r doc/requirements.txt
-make docs                 # at the top level: HTML and PDF of both languages in doc/_build
-make -C doc html          # HTML only, warnings are errors: doc/_build/html/{en,ja}
+make -C doc html          # HTML, warnings are errors: doc/_build/html/{en,ja}
+make -C doc pdf           # PDF: doc/_build/latex/{en,ja}/komega.pdf
 make -C doc check         # en and ja have the same structure
 make -C doc site-test     # test of the assembly of the published site
+make docs                 # at the top level, after ./configure: the same as "make -C doc html pdf"
 ```
+
+`doc/Makefile` is a plain Makefile: the `make -C doc ...` commands work in a fresh checkout,
+without `./configure`. `make docs` is a target of the top-level Makefile, which exists only
+after `./configure`.
+`site-test` runs `versions.js` with node if there is one (otherwise that part is skipped; with
+`KOMEGA_REQUIRE_NODE=1`, as in CI, its absence is an error) and needs git for the test of
+`publish_push.sh`.
 
 The PDF needs LaTeX with `latexmk`: `pdflatex` for English, `uplatex` and `dvipdfmx` for Japanese
 (Debian/Ubuntu: `latexmk texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended lmodern texlive-lang-japanese`).
@@ -38,9 +47,41 @@ https://issp-center-dev.github.io/Komega/ :
 
 | Event | Result on the site |
 |---|---|
-| push to `master` (which touches `doc/`, `example/`, `NEWS.md`, `configure.ac`) | `latest/` is replaced |
+| every push to `master` | `latest/` is replaced (no commit on `gh-pages` if nothing changed) |
 | push of a tag `vX.Y.Z` | `X.Y.Z/` is written; `stable/` becomes a copy of the newest release |
 | "Run workflow" by hand, with a ref and a version | that version is built from that ref (to rebuild one, or to add one) |
+
+There is no `paths` filter on the push to `master`: the manual is made from `doc/`, `example/`
+(the code shown in the tutorials), `NEWS.md` and `configure.ac`, and such a list would have to
+follow the pages by hand; a run which changes nothing costs a few minutes and adds no commit.
+
+### First run
+
+The first push to `master` which contains the workflow **replaces the whole public site**:
+one commit on `gh-pages` removes everything which is there now (the site of 2020: its HTML and
+PDF, the Sphinx sources and build products committed there, `index.html`, `http2https.sh`) and
+writes `latest/`, the root files and the stubs at the old addresses. The history of `gh-pages`
+is kept, and `git revert` of that commit on `gh-pages` brings the old site back.
+
+`stable/` appears with the first release tag `vX.Y.Z`. Until then the first page of the site
+and the old addresses lead to `latest/`, and addresses below `stable/` do not exist. So tag the
+release soon after merging: between the two, the site shows only the development version.
+
+### Rebuilding or adding a version by hand
+
+GitHub → Actions → "Publish the manuals" → "Run workflow", with
+
+| ref | version | effect |
+|---|---|---|
+| `v3.0.0` | `3.0.0` | `3.0.0/` is built again from the tag (needed only when its pages themselves must change: `versions.js` and the root files reach every version without it) |
+| `master` | `latest` | the same as a push to `master` |
+
+`stable/` stays a copy of the newest release whatever is rebuilt: rebuilding `3.0.0` when
+`3.0.1` exists does not move it. A tag older than 3.0.0 cannot be built (the run stops at once
+with a message: the manual has had this layout since 3.0.0). A version is `latest` or `X.Y.Z`;
+pre-release names such as `3.1.0rc1` are refused, by the workflow and by `publish_site.py`.
+
+### Layout of the site and rules
 
 The directory of a release has no `v` (`3.0.0/`): it is the version of `configure.ac`, which the
 manual shows in its title, and the workflow refuses a tag whose number differs from `configure.ac`.
@@ -53,6 +94,13 @@ library/..., software/...     stubs and PDF copies at the addresses used before 
 ```
 
 - A run replaces only the directory of its version; the other versions are not rebuilt.
+  The list of the versions (`versions.json`) is made from the directories which are on the
+  branch, so two runs give the same site in either order.
+- Runs for the same target (`latest`, or one tag) wait for each other; runs for different
+  targets do not. The branch is never force-pushed: `publish_push.sh` adds one commit, and when
+  another run has pushed first it fetches the branch and assembles again (5 attempts).
+- `publish_site.py` refuses symbolic links (the site itself, anything at its root, in a kept
+  version, in the HTML) before it changes anything.
 - `stable/` is a copy, not a redirect: GitHub Pages has neither server redirects nor symbolic
   links, and with a copy every address below `stable/` is a real page.
 - `versions.js` is at the root and is loaded from there by every page of every version. It reads
@@ -70,7 +118,6 @@ library/..., software/...     stubs and PDF copies at the addresses used before 
   next run, except `CNAME`.
 - After a release, raise the version in `configure.ac` on `master`: until then `latest` shows the
   number of the release with "(development)".
-- Refs older than 3.0.0 cannot be built by this workflow (they have no `doc/Makefile` of this kind).
 
 To try the assembly locally:
 

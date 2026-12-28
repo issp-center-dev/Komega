@@ -27,17 +27,24 @@ name: Publish the manuals
 # For latest a failure of LaTeX does not stop the HTML from being published;
 # the run then ends with a warning and latest/ has no PDF link.
 #
+# Every push to master runs this (there is no "paths" filter: a list of the
+# files the manual is made from would have to be kept in step with the
+# pages by hand). A run which does not change the site adds no commit.
+#
+# Several runs: runs for the same target (latest, or one tag) wait for each
+# other, and of several waiting ones only the newest is kept, which is what
+# is wanted for one target. Runs for different targets do not wait for each
+# other, so a release is never dropped from a queue by a push to master.
+# The branch is updated without force: doc/publish_push.sh pushes one commit
+# on top of the branch and, when another run has pushed first, fetches the
+# branch and assembles again (a run owns only its version directory; the
+# rest is derived from the directories it finds).
+#
 # Never runs for pull requests or in forks.
 on:
   push:
     branches: [master]
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
-    paths:
-      - "doc/**"
-      - "example/**"
-      - "NEWS.md"
-      - "configure.ac"
-      - ".github/workflows/docs-publish.yml"
   workflow_dispatch:
     inputs:
       ref:
@@ -49,9 +56,9 @@ on:
         required: true
         default: latest
 
-# One run at a time on gh-pages; a waiting run is not cancelled.
+# One group per target, see above. A running run is never cancelled.
 concurrency:
-  group: gh-pages
+  group: pages-${{ github.event_name == 'workflow_dispatch' && inputs.version || (github.ref_type == 'tag' && github.ref_name || 'latest') }}
   cancel-in-progress: false
 
 permissions: {}
@@ -81,13 +88,18 @@ jobs:
           else
             ref="${REF_NAME}"; version=latest
           fi
+          # one line, and "latest" or X.Y.Z; a pre-release name (3.1.0rc1)
+          # is not published (publish_site.py refuses it as well)
+          [ "$(printf '%s' "${version}" | wc -l)" -eq 0 ] \
+            || { echo "::error::version must be one line"; exit 1; }
           case "${version}" in
             latest) kind=development ;;
-            *) printf '%s\n' "${version}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' \
+            *) printf '%s' "${version}" | grep -Eqx '(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)' \
                  || { echo "::error::version must be latest or X.Y.Z"; exit 1; }
                kind=release ;;
           esac
-          printf '%s\n' "${ref}" | grep -Eq '^[A-Za-z0-9._/-]+$' \
+          [ "$(printf '%s' "${ref}" | wc -l)" -eq 0 ] \
+            && printf '%s' "${ref}" | grep -Eqx '[A-Za-z0-9._/-]+' \
             || { echo "::error::unexpected characters in the ref"; exit 1; }
           {
             echo "ref=${ref}"
@@ -111,6 +123,18 @@ jobs:
         with:
           ref: master
           path: site-tools
+
+      # The manual has been built this way since 3.0.0.
+      - name: The ref has the manual in the layout of 3.0.0
+        env:
+          REF: ${{ steps.v.outputs.ref }}
+        run: |
+          for f in doc/Makefile doc/requirements.txt doc/conf_common.py doc/en/conf.py doc/ja/conf.py; do
+            [ -f "$f" ] || {
+              echo "::error::${REF} has no $f: this ref predates the 3.0.0 manual layout and cannot be built by this workflow"
+              exit 1
+            }
+          done
 
       - uses: actions/setup-python@v5
         with:
@@ -146,32 +170,17 @@ jobs:
           KOMEGA_DOC_VERSION: ${{ steps.v.outputs.version }}
         run: make -C doc pdf
 
-      - name: Assemble the site
+      # Assemble and push; assembled again when another run pushed first.
+      - name: Assemble the site and commit to gh-pages
         env:
           VERSION: ${{ steps.v.outputs.version }}
           PDF_OUTCOME: ${{ steps.pdf.outcome }}
         run: |
-          set -- update --site gh-pages-site --html doc/_build/html --version "${VERSION}"
+          sha="$(git rev-parse --short HEAD)"
+          set -- --html doc/_build/html --version "${VERSION}"
           if [ "${PDF_OUTCOME}" = success ]; then
             set -- "$@" --pdf-en doc/_build/latex/en/komega.pdf --pdf-ja doc/_build/latex/ja/komega.pdf
           else
             echo "::warning::the PDF was not built: ${VERSION} is published without it"
           fi
-          python3 site-tools/doc/publish_site.py "$@"
-          python3 site-tools/doc/publish_site.py check gh-pages-site
-
-      - name: Commit to gh-pages
-        env:
-          VERSION: ${{ steps.v.outputs.version }}
-        run: |
-          sha="$(git rev-parse --short HEAD)"
-          cd gh-pages-site
-          git add -A
-          if git diff --cached --quiet; then
-            echo "Nothing changed on the site."
-            exit 0
-          fi
-          git -c user.name="github-actions[bot]" \
-              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -q -m "Manual ${VERSION} (${sha})"
-          git push origin HEAD:gh-pages
+          sh site-tools/doc/publish_push.sh gh-pages-site "Manual ${VERSION} (${sha})" "$@"

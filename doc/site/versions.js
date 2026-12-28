@@ -27,15 +27,17 @@
   var TEXT = {
     en: {
       label: 'Version', stable: 'stable', development: 'development', pdf: 'PDF of this version',
-      dev: 'This is the manual of the development version.',
-      old: ['This is the manual of the old version ', '.'],
-      link: 'Manual of the released version '
+      dev: ['This is the manual of the development version.'],
+      old: ['This is the manual of version ', ', which is not the latest release.'],
+      see: [' See the ', '.'],
+      link: ['manual of the latest release (', ')']
     },
     ja: {
-      label: 'バージョン', stable: '安定版', development: '開発版', pdf: 'このバージョンのPDF',
-      dev: 'これは開発版のマニュアルである.',
-      old: ['これは古いバージョン ', ' のマニュアルである.'],
-      link: 'リリース版のマニュアル '
+      label: 'バージョン', stable: '最新リリース版', development: '開発版', pdf: 'このバージョンのPDF',
+      dev: ['これは開発版のマニュアルである.'],
+      old: ['これはバージョン ', ' のマニュアルであり, 最新のリリース版ではない.'],
+      see: [' 最新のリリース版については', 'を参照のこと.'],
+      link: ['バージョン ', ' のマニュアル']
     }
   }[lang];
 
@@ -112,20 +114,26 @@
 
     /* the note on the development version and on old releases */
     if (!entry || current === 'stable') { return; }
+    /* the texts are templates in two parts, so that the number of the
+       version and the link can stand inside the sentence; everything is
+       inserted as text, never as HTML */
     var text;
-    if (entry.kind === 'development') { text = TEXT.dev; }
+    if (entry.kind === 'development') { text = TEXT.dev[0]; }
     else if (stable && entry.name !== stable) { text = TEXT.old[0] + entry.name + TEXT.old[1]; }
     else { return; }
     var note = document.createElement('aside');
     note.className = 'komega-version-note';
     note.setAttribute('role', 'note');
-    note.appendChild(document.createTextNode(text + ' '));
     if (stable) {
       var a = document.createElement('a');
       a.href = url('stable', 'index');
-      a.textContent = TEXT.link + stable;
+      a.textContent = TEXT.link[0] + stable + TEXT.link[1];
+      note.appendChild(document.createTextNode(text + TEXT.see[0]));
       note.appendChild(a);
+      note.appendChild(document.createTextNode(TEXT.see[1]));
       samePage('stable', function (target) { a.href = target; });
+    } else {
+      note.appendChild(document.createTextNode(text));
     }
     var place = document.querySelector('.article-container') || document.querySelector('[role="main"]') || document.body;
     place.insertBefore(note, place.firstChild);
