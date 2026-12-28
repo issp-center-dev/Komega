@@ -835,8 +835,9 @@ print("RESULT", out)
                                text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             if r.returncode != 0:
                 self.skipTest("the malloc shim can not be built: " + r.stdout[-300:])
+            preload = " ".join(x for x in (so, os.environ.get("LD_PRELOAD")) if x)
             env = dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1",
-                       LD_PRELOAD=so, SHIM=so)
+                       LD_PRELOAD=preload, SHIM=so)
             r = subprocess.run([sys.executable, "-c", code], cwd=tmp, text=True, env=env,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             self.assertEqual(r.returncode, 0, r.stdout[-1500:])
