@@ -478,7 +478,7 @@ END FUNCTION shiftk_set_ham_chain
 !
 FUNCTION shiftk_set_cg(maxloops0, convfactor) RESULT(ierr) BIND(C, NAME='shiftk_set_cg')
   !
-  USE shiftk_vals, ONLY : lactive, lham, lcg, maxloops, ndim
+  USE shiftk_vals, ONLY : lactive, lham, lcg, maxloops, ndim, lerange
   USE shiftk_io, ONLY : setup_parameter_cg
   !
   INTEGER(C_INT),INTENT(IN) :: maxloops0
@@ -500,6 +500,11 @@ FUNCTION shiftk_set_cg(maxloops0, convfactor) RESULT(ierr) BIND(C, NAME='shiftk_
   IF(maxloops0 <= 0) maxloops = ndim
   CALL setup_parameter_cg(INT(convfactor))
   lcg = .TRUE.
+  !
+  ! The energy range was computed with the old parameters
+  ! (shiftk_energy_range computes it again)
+  !
+  lerange = .FALSE.
   ierr = 0
   CALL flush_out()
   !
@@ -785,6 +790,12 @@ FUNCTION shiftk_energy_range(e_min0, e_max0, res0, converged) RESULT(ierr) &
      RETURN
   END IF
   !
+  ! A range which is not converged is not kept: it is computed again,
+  ! e.g. after shiftk_set_cg has raised maxloops.
+  !
+  IF(lerange) THEN
+     IF(.NOT. (MAXVAL(e_res(1:2)) < threshold)) lerange = .FALSE.
+  END IF
   IF(.NOT. lerange) THEN
      CALL default_cg()
      ierr_shiftk = 0

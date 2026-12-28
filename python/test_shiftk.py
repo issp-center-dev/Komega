@@ -770,6 +770,79 @@ print("RESULT", out)
             self.assertEqual(r.returncode, 0, r.stdout[-1500:])
             self.assertIn("RESULT [9, 9, 9, 9, 9, True, 9]", r.stdout, r.stdout[-1500:])
 
+    def test_failed_allocation_of_the_restart_variables(self):
+        """An ALLOCATE of several arrays which fails in the middle leaves
+        nothing allocated: the next calculation of the same session works.
+
+        The arrays are small, so that a limit of the address space can not
+        hit them: malloc() is replaced (LD_PRELOAD, glibc) by one which
+        fails the n-th request of a given size once.
+        """
+        cc = os.environ.get("CC") or shutil.which("cc") or shutil.which("gcc")
+        if not sys.platform.startswith("linux") or not cc:
+            self.skipTest("needs Linux (glibc) and a C compiler")
+        shim = r"""
+#include <stddef.h>
+extern void *__libc_malloc(size_t);
+static volatile size_t fail_size = 0;
+static volatile int fail_nth = 0, fired = 0;
+void shim_arm(size_t size, int nth) { fail_size = size; fail_nth = nth; fired = 0; }
+int shim_fired(void) { return fired; }
+void *malloc(size_t n) {
+  if (fail_size != 0 && n == fail_size && --fail_nth == 0) {
+    fail_size = 0; fired = 1; return NULL;
+  }
+  return __libc_malloc(n);
+}
+"""
+        code = r"""
+import ctypes, os, sys
+sys.path.insert(0, %r)
+import numpy as np
+import shiftk
+shim = ctypes.CDLL(os.environ["SHIM"])
+shim.shim_arm.argtypes = [ctypes.c_size_t, ctypes.c_int]
+niter = 37                                  # 16 * 37 bytes: alpha, beta, r_l_save
+z = np.array([0.3 + 0.2j, -0.4 + 0.2j])
+out = []
+shiftk.init("log")
+shiftk.set_ham_chain(nsite=10, Jx=1.0, Jy=1.0, Jz=0.7, Dz=0.2)
+shiftk.set_rhs(np.cos(np.arange(1024.0)) + 0.5j)
+shiftk.set_cg(niter, 14)                    # not converged in 37 iterations
+ref = shiftk.green(z, outrestart=True)
+assert not ref.converged and ref.iterations == niter, ref
+# requests of this size in the call: three of Komega (alpha_save, beta_save,
+# r_l_save), then alpha, beta, r_l_save of the library
+for nth in (5, 6, 4):
+    shim.shim_arm(16 * niter, nth)
+    try:
+        shiftk.green(z, outrestart=True)
+        out.append(0)
+    except shiftk.ShiftKError as e:
+        out.append(e.code)
+    out.append(shim.shim_fired())
+    shim.shim_arm(0, 0)
+    res = shiftk.green(z, outrestart=True)  # the same session, no failure now
+    out.append(bool(np.array_equal(res.g, ref.g)))
+shiftk.finalize()
+print("RESULT", out)
+""" % HERE
+        with workdir() as tmp:
+            with open("shim.c", "w") as f:
+                f.write(shim)
+            so = os.path.join(tmp, "shim.so")
+            r = subprocess.run(cc.split() + ["-shared", "-fPIC", "-O1", "-o", so, "shim.c"],
+                               text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if r.returncode != 0:
+                self.skipTest("the malloc shim can not be built: " + r.stdout[-300:])
+            env = dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1",
+                       LD_PRELOAD=so, SHIM=so)
+            r = subprocess.run([sys.executable, "-c", code], cwd=tmp, text=True, env=env,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            self.assertEqual(r.returncode, 0, r.stdout[-1500:])
+            self.assertIn("RESULT [9, 1, True, 9, 1, True, 9, 1, True]", r.stdout,
+                          r.stdout[-1500:])
+
     def test_failed_replacement(self):
         """A setting that fails after a successful one leaves the old one."""
         with workdir("chain_real") as tmp:
@@ -789,9 +862,11 @@ print("RESULT", out)
             shiftk.set_rhs(2.0 * b)
             self.code(3, shiftk.set_rhs_file, "short.dat")
             self.assertTrue(np.array_equal(shiftk.get_rhs(), 2.0 * b))
+            shiftk.set_cg(300, 8)           # a converged range is kept
             shiftk.set_rhs_ground()
             g = shiftk.get_rhs()
             er = shiftk.energy_range()
+            self.assertTrue(er.converged)
             self.code(3, shiftk.set_rhs_file, "short.dat")
             self.assertTrue(np.array_equal(shiftk.get_rhs(), g))
             self.assertEqual(shiftk.energy_range(), er)
@@ -908,6 +983,20 @@ class Bounds(unittest.TestCase):
                 warnings.simplefilter("always")
                 shiftk.kpm(shiftk.get_z(), emin=ev[0] - 0.1, emax=ev[-1] + 0.1)
             self.assertTrue(any(issubclass(x.category, RuntimeWarning) for x in w))
+            # what the message recommends works in the same session: the
+            # range which was not converged is not kept
+            self.assertFalse(shiftk.energy_range().converged)
+            shiftk.set_cg(120, 8)
+            er = shiftk.energy_range()
+            self.assertTrue(er.converged)
+            self.assertLess(abs(er.emin - ev[0]), 1e-6)
+            self.assertLess(abs(er.emax - ev[-1]), 1e-6)
+            z = shiftk.get_z()
+            res = shiftk.kpm(z, nmom=600)
+            self.assertLess(np.abs(res.g - dense_g(H, b, z)).max(), 1e-4 * np.abs(res.g).max())
+            # ... and a converged range is not kept for other parameters
+            shiftk.set_cg(1, 8)
+            self.assertFalse(shiftk.energy_range().converged)
             shiftk.finalize()
 
     def test_too_narrow_bounds_are_an_error(self):

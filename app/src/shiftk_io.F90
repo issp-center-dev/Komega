@@ -495,6 +495,7 @@ SUBROUTINE input_hamiltonian()
   ALLOCATE(ham(nham), ham_indx(2,nham), STAT = ierr)
   IF(ierr /= 0) THEN
      IF(ALLOCATED(ham)) DEALLOCATE(ham)
+     IF(ALLOCATED(ham_indx)) DEALLOCATE(ham_indx)
      CLOSE(fi, IOSTAT = ios_msg)
      CALL shiftk_alloc_fail("the Hamiltonian")
      RETURN
@@ -862,6 +863,7 @@ SUBROUTINE input_restart_parameter()
      IF(ierr /= 0) THEN
         IF(ALLOCATED(alpha)) DEALLOCATE(alpha)
         IF(ALLOCATED(beta)) DEALLOCATE(beta)
+        IF(ALLOCATED(r_l_save)) DEALLOCATE(r_l_save)
         CLOSE(fi, IOSTAT = ios_msg)
         CALL shiftk_alloc_fail("the restart variables")
         RETURN
@@ -903,8 +905,14 @@ SUBROUTINE input_restart_parameter()
   IF(lmpi) THEN
      call MPI_BCAST(iter_old, 1, MPI_INTEGER,          0, MPI_COMM_WORLD, ierr)
      IF(myrank /= 0) THEN
+        IF(ALLOCATED(alpha)) DEALLOCATE(alpha)
+        IF(ALLOCATED(beta)) DEALLOCATE(beta)
+        IF(ALLOCATED(r_l_save)) DEALLOCATE(r_l_save)
         ALLOCATE(alpha(iter_old), beta(iter_old), r_l_save(nl, iter_old), STAT = ierr)
         IF(ierr /= 0) THEN
+           IF(ALLOCATED(alpha)) DEALLOCATE(alpha)
+           IF(ALLOCATED(beta)) DEALLOCATE(beta)
+           IF(ALLOCATED(r_l_save)) DEALLOCATE(r_l_save)
            CALL shiftk_alloc_fail("the restart variables")
            RETURN
         END IF

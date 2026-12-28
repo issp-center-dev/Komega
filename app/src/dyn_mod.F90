@@ -357,8 +357,17 @@ SUBROUTINE dyn_solve(status)
   !
   IF((outrestart .EQV. .TRUE.) .AND. TRIM(calctype) /= "recalc") THEN
      !
+     ! An ALLOCATE of several arrays which fails leaves those allocated
+     ! which came first: release each of them.
+     !
+     IF(ALLOCATED(alpha)) DEALLOCATE(alpha)
+     IF(ALLOCATED(beta)) DEALLOCATE(beta)
+     IF(ALLOCATED(r_l_save)) DEALLOCATE(r_l_save)
      ALLOCATE(alpha(iter_old), beta(iter_old), r_l_save(nl, iter_old), STAT = ierr)
      IF(ierr /= 0) THEN
+        IF(ALLOCATED(alpha)) DEALLOCATE(alpha)
+        IF(ALLOCATED(beta)) DEALLOCATE(beta)
+        IF(ALLOCATED(r_l_save)) DEALLOCATE(r_l_save)
         CALL shiftk_alloc_fail("the restart variables")
         GOTO 20
      END IF
@@ -394,17 +403,30 @@ SUBROUTINE dyn_solve(status)
 CONTAINS
   !
   !> The library Komega allocates its vectors and, with itermax_k > 0, the
-  !! restart variables of itermax_k iterations without a status: try the
-  !! same amount here, so that a size which can not be allocated (e.g. a
-  !! huge maxloops with outrestart) is an error and not a stop of the program.
+  !! restart variables of itermax_k iterations WITHOUT a status: if one of
+  !! these fails, the program ends there, and this can not be caught here.
+  !! As a best effort the same amount is tried first in one piece, which
+  !! turns a size that is plainly impossible (e.g. a huge maxloops with
+  !! outrestart) into the error code 9. It only reduces the chance: the
+  !! memory can run out between this test and the allocations of Komega.
+  !!
+  !! Sizes in units of COMPLEX(8), from komega_bicg_init / komega_cocg_init:
+  !! v3 (and v5 for BiCG) (ndim), p(nl,nz), z, pi, pi_old (nz), lz_conv and
+  !! res_conv (together not more than nz); with itermax: alpha_save,
+  !! beta_save (itermax), r_l_save(nl,itermax), pi_save(nz,-1:itermax).
+  !! All the factors are default integers, so that the sum is far below
+  !! the range of INTEGER(8).
   !
   SUBROUTINE probe_komega()
     !
     INTEGER :: ierr0
-    INTEGER(8) :: nprobe
+    INTEGER(8) :: nprobe, nvec
     !
-    nprobe = INT(ndim, 8) * 5_8 + INT(nl, 8) * INT(nomega, 8) + INT(nomega, 8) * 4_8 &
-    &      + INT(itermax_k, 8) * (2_8 + INT(nl, 8) + INT(nomega, 8))
+    nvec = 1_8
+    IF(lBiCG) nvec = 2_8
+    nprobe = INT(ndim, 8) * nvec + INT(nl, 8) * INT(nomega, 8) + INT(nomega, 8) * 4_8
+    IF(itermax_k > 0) nprobe = nprobe + INT(itermax_k, 8) * (2_8 + INT(nl, 8)) &
+    &                        + INT(nomega, 8) * (INT(itermax_k, 8) + 2_8)
     ALLOCATE(probe(nprobe), STAT = ierr0)
     IF(ierr0 /= 0) THEN
        CALL shiftk_alloc_fail("the shifted Krylov solver")
@@ -440,7 +462,7 @@ END SUBROUTINE dyn_output
 !
 SUBROUTINE dyn_free()
   !
-  USE shiftk_vals, ONLY : v12, v2, v14, v4, r_l, x_l, z
+  USE shiftk_vals, ONLY : v12, v2, v14, v4, r_l, x_l, z, alpha, beta, r_l_save
   !
   IMPLICIT NONE
   !
@@ -451,6 +473,9 @@ SUBROUTINE dyn_free()
   IF(ALLOCATED(z)) DEALLOCATE(z)
   IF(ALLOCATED(v14)) DEALLOCATE(v14)
   IF(ALLOCATED(v4)) DEALLOCATE(v4)
+  IF(ALLOCATED(alpha)) DEALLOCATE(alpha)
+  IF(ALLOCATED(beta)) DEALLOCATE(beta)
+  IF(ALLOCATED(r_l_save)) DEALLOCATE(r_l_save)
   !
 END SUBROUTINE dyn_free
 !
