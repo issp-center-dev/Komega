@@ -37,7 +37,7 @@ In the computation of the Green's function,
 we use either the following two method according to the type
 of :math:`{\hat H}` (a real- or a complex- number).
 
--  :math:`{\hat H}` of real numbers : Shifted Bi-Conjugate Gradient(BiCG) method
+-  :math:`{\hat H}` of complex numbers (and complex :math:`z`) : Shifted Bi-Conjugate Gradient(BiCG) method
 
--  :math:`{\hat H}` of complex numbers : Shifted Conjugate Orthogonal Conjugate Gradient(COCG) method
+-  :math:`{\hat H}` of real numbers (and complex :math:`z`) : Shifted Conjugate Orthogonal Conjugate Gradient(COCG) method
 
