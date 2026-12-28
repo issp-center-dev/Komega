@@ -220,7 +220,7 @@ formats and the functions are described in the manual of the sample program
 
 `SHIFTK_LIB` selects `libshiftk.so`; `libkomega` is then taken from the
 matching place unless `KOMEGA_LIB` is set. Both are found without any
-variable in the build tree, and in `PREFIX/lib` from the place of an
+variable in the build tree, and in `PREFIX/lib` or `PREFIX/lib64` from the place of an
 installed `shiftk.py` (`PREFIX/share/komega/python`). BLAS and LAPACK are
 not searched there: they come from the loader path (system directories,
 `LD_LIBRARY_PATH`) or from `KOMEGA_BLAS` / `KOMEGA_LAPACK`. Serial

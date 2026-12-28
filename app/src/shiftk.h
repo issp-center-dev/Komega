@@ -124,10 +124,11 @@ int shiftk_ham_prod(const double _Complex *in, double _Complex *out);
 /* Estimates of the smallest and the largest eigenvalue (LOBPCG). Converged
  * values are kept; they are computed again after shiftk_set_cg, and at
  * every call as long as they are not converged. They are Rayleigh
- * quotients: e_min is not below and e_max is not above the true values. res: the larger residual norm |H x - e x| of the
- * two normalized vectors; converged: 1 if it is below the threshold of
- * shiftk_set_cg, 0 if the iteration ended at maxloops. Values which are not
- * converged must not be used as the bounds of the spectrum. */
+ * quotients: e_min is not below and e_max is not above the true values.
+ * res: the larger residual norm |H x - e x| of the two normalized vectors;
+ * converged: 1 if it is below the threshold of shiftk_set_cg, 0 if the
+ * iteration ended at maxloops. Values which are not converged must not be
+ * used as the bounds of the spectrum. */
 int shiftk_energy_range(double *e_min, double *e_max, double *res, int *converged);
 
 /* ndim: dimension; lbicg: 1 BiCG, 0 COCG; nomega: number of frequencies of
