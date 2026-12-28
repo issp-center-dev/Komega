@@ -4,7 +4,7 @@
 -----------------------------------
 
 ``example/c/eigen_ss.c`` (``install_dir/share/komega/example/c/`` にインストールされる)は,
-``libkomega_ss`` のルーチン (:ref:`ss`, :ref:`ssalgorithm`)を使う例である.
+``libkomega_ss`` のルーチン (リファレンス: :ref:`ss`, アルゴリズム: :ref:`ssalgorithm`)を使う例である.
 100サイトのエルミートな強束縛鎖について,
 円 :math:`|z - 0.5| < 0.2` の内側にある固有値 :math:`E_k` と,
 その固有ベクトルのサイト :math:`i_0` での重み, すなわち

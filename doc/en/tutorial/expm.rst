@@ -4,7 +4,7 @@ Time evolution (C, Krylov-subspace method)
 ------------------------------------------
 
 ``example/c/evolve_chain.c`` (installed to ``install_dir/share/komega/example/c/``) is an example of
-the routines of ``libkomega_expm`` (:ref:`expm`, :ref:`expmalgorithm`).
+the routines of ``libkomega_expm`` (reference: :ref:`expm`; algorithm: :ref:`expmalgorithm`).
 A particle is put on one site of a Hermitian tight-binding chain of 200 sites, and
 
 #. the wave function at later times,

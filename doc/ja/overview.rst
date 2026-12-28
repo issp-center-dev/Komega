@@ -69,7 +69,7 @@ Libraryの内の, クリロフ部分空間法に基づくシフト線形方程�
 
        | 必要なもの: LAPACK
        | MPI: 対応
-   * - 複数の右辺のGreen関数を1つのKrylov過程で
+   * - 複数の右辺のGreen関数を1つのクリロフ過程で
      - Shifted block BiCG法
 
        | リファレンス: :ref:`block`

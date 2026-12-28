@@ -27,7 +27,7 @@
 Autoconfを使わずにKomegaをビルドする
 ------------------------------------
 
-このパッケージではAutotools (Autoconf, Aitomake, Libtool)を使って :math:`K\omega` をビルドしている.
+このパッケージではAutotools (Autoconf, Automake, Libtool)を使って :math:`K\omega` をビルドしている.
 もし再配布するソースコードに :math:`K\omega` を含めるときに,
 Autoconfの使用に支障がある場合には, 以下の簡易版のMakefileを使うと良い (タブに注意).
 

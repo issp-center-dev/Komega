@@ -4,7 +4,7 @@
 ----------------------------------
 
 ``example/c/dos_kpm.c`` (``install_dir/share/komega/example/c/`` にインストールされる)は,
-``komega_kpm_*`` のルーチン (:ref:`kpm`, :ref:`kpmalgorithm`)を使う例である.
+``komega_kpm_*`` のルーチン (リファレンス: :ref:`kpm`, アルゴリズム: :ref:`kpmalgorithm`)を使う例である.
 2000サイトの強束縛鎖について, 端のサイトでの局所状態密度
 
 .. math::

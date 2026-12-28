@@ -4,7 +4,7 @@
 --------------------------------
 
 ``example/c/evolve_chain.c`` (``install_dir/share/komega/example/c/`` にインストールされる)は,
-``libkomega_expm`` のルーチン (:ref:`expm`, :ref:`expmalgorithm`)を使う例である.
+``libkomega_expm`` のルーチン (リファレンス: :ref:`expm`, アルゴリズム: :ref:`expmalgorithm`)を使う例である.
 200サイトのエルミートな強束縛鎖の1つのサイトに粒子を置き,
 
 #. その後の時刻の波動関数

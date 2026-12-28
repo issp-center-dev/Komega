@@ -4,7 +4,7 @@ Eigenvalues inside a circle (C, Sakurai-Sugiura method)
 --------------------------------------------------------
 
 The example ``example/c/eigen_ss.c`` (installed to ``install_dir/share/komega/example/c/``)
-uses the routines of ``libkomega_ss`` (:ref:`ss`, :ref:`ssalgorithm`).
+uses the routines of ``libkomega_ss`` (reference: :ref:`ss`; algorithm: :ref:`ssalgorithm`).
 For a Hermitian tight-binding chain of 100 sites it finds the eigenvalues :math:`E_k`
 inside the circle :math:`|z - 0.5| < 0.2` and the weights of their eigenvectors at the site :math:`i_0`,
 that is, the poles and the residues of

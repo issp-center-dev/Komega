@@ -4,7 +4,7 @@ Density of states by the kernel polynomial method (C)
 -----------------------------------------------------
 
 The example ``example/c/dos_kpm.c`` (installed to ``install_dir/share/komega/example/c/``)
-uses the routines ``komega_kpm_*`` (:ref:`kpm`, :ref:`kpmalgorithm`).
+uses the routines ``komega_kpm_*`` (reference: :ref:`kpm`; algorithm: :ref:`kpmalgorithm`).
 For a tight-binding chain of 2000 sites it computes the local density of states at the end site,
 
 .. math::
