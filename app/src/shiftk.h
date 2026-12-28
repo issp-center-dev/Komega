@@ -64,7 +64,7 @@ extern "C" {
 #define SHIFTK_ERR_STATE     6 /* wrong order of the calls */
 #define SHIFTK_ERR_NPROC     7 /* not available with this number of processes */
 #define SHIFTK_ERR_OUTPUT    8 /* output file can not be opened or written */
-#define SHIFTK_ERR_MEMORY    9 /* memory can not be allocated (see below) */
+#define SHIFTK_ERR_MEMORY    9 /* memory can not be allocated (see above) */
 
 /* mode of shiftk_green (calctype of the namelist DYN) */
 #define SHIFTK_NORMAL  0 /* from scratch */
@@ -123,8 +123,8 @@ int shiftk_green(const int *nz, const double _Complex *z, const int *mode,
 int shiftk_ham_prod(const double _Complex *in, double _Complex *out);
 /* Estimates of the smallest and the largest eigenvalue (LOBPCG). Converged
  * values are kept; they are computed again after shiftk_set_cg, and at
- * every call as long as they are not converged. They are Rayleigh quotients: e_min is not below and e_max is not
- * above the true values. res: the larger residual norm |H x - e x| of the
+ * every call as long as they are not converged. They are Rayleigh
+ * quotients: e_min is not below and e_max is not above the true values. res: the larger residual norm |H x - e x| of the
  * two normalized vectors; converged: 1 if it is below the threshold of
  * shiftk_set_cg, 0 if the iteration ended at maxloops. Values which are not
  * converged must not be used as the bounds of the spectrum. */

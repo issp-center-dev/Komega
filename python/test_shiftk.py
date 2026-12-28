@@ -10,6 +10,7 @@ the two front ends (default: ``<repo>/app/src/ShiftK.out``; these tests are
 skipped when it does not exist and ``SHIFTK_EXE`` is not set);
 ``SHIFTK_SAMPLE`` : the sample directory (default ``<repo>/app/sample``).
 """
+import ctypes
 import contextlib
 import io
 import os
@@ -781,6 +782,10 @@ print("RESULT", out)
         cc = os.environ.get("CC") or shutil.which("cc") or shutil.which("gcc")
         if not sys.platform.startswith("linux") or not cc:
             self.skipTest("needs Linux (glibc) and a C compiler")
+        try:
+            getattr(ctypes.CDLL(None), "__libc_malloc")   # getattr: no name mangling
+        except (AttributeError, OSError):
+            self.skipTest("needs glibc (__libc_malloc)")
         shim = r"""
 #include <stddef.h>
 extern void *__libc_malloc(size_t);
@@ -831,8 +836,11 @@ print("RESULT", out)
             with open("shim.c", "w") as f:
                 f.write(shim)
             so = os.path.join(tmp, "shim.so")
-            r = subprocess.run(cc.split() + ["-shared", "-fPIC", "-O1", "-o", so, "shim.c"],
-                               text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            try:
+                r = subprocess.run(cc.split() + ["-shared", "-fPIC", "-O1", "-o", so, "shim.c"],
+                                   text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            except OSError as e:
+                self.skipTest("the C compiler can not be run: %s" % e)
             if r.returncode != 0:
                 self.skipTest("the malloc shim can not be built: " + r.stdout[-300:])
             preload = " ".join(x for x in (so, os.environ.get("LD_PRELOAD")) if x)

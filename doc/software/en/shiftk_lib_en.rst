@@ -414,7 +414,7 @@ The ``Makefile`` in ``PREFIX/share/komega/example/c`` does both steps:
 copy that directory to a writable place and type
 ``make KOMEGA=PREFIX BLAS_LIBS=... LAPACK_LIBS=... run_shiftk``
 (``shiftk_green`` instead of ``run_shiftk`` only builds);
-``make check`` builds and runs this example.
+``make check`` in the build directory of the library also builds and runs this example.
 The header can be included from C++ as well.
 
 .. _shiftkapi:

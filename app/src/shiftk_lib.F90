@@ -761,7 +761,7 @@ FUNCTION shiftk_ham_prod(veci, veco) RESULT(ierr) BIND(C, NAME='shiftk_ham_prod'
 END FUNCTION shiftk_ham_prod
 !
 !> Estimates of the smallest and the largest eigenvalue of the Hamiltonian
-!! (computed with the LOBPCG method if they are not known yet).
+!! (LOBPCG method; computed again after shiftk_set_cg and while not converged).
 !! They are Rayleigh quotients, i.e. they are inside the spectrum, and the
 !! iteration is limited by maxloops: the residual norm and the flag tell
 !! whether they can be used as the bounds of the spectrum.

@@ -89,7 +89,7 @@ but it works on the solutions of the solvers in `libkomega`.
   kernel polynomial method (`output/dynamicalG_kpm.dat`, `output/kpm_moments.dat`) and the
   eigenvalues in a circle by the Sakurai-Sugiura method (`output/ss_eig.dat`). The same functions
   are available as a module (`import shiftk`). `make install` puts it in `share/komega/python`.
-  The interval of the kernel polynomial method is checked: without `--emin` / `--emax` the
+  The interval of the kernel polynomial method is checked: unless both `--emin` and `--emax` are given, the
   bounds by LOBPCG must be converged (`shiftk_energy_range` returns their residual and whether
   they are, and computes them again after `shiftk_set_cg` or while they are not), and a given interval which does not contain them is an error.
   For parallel calculations with MPI use `ShiftK.out`, or call the library from a program which

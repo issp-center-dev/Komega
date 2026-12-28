@@ -403,7 +403,7 @@ Cからライブラリを呼び出す
 このディレクトリを書き込み可能な場所にコピーして
 ``make KOMEGA=PREFIX BLAS_LIBS=... LAPACK_LIBS=... run_shiftk`` としてください
 (``run_shiftk`` の代わりに ``shiftk_green`` とするとビルドのみ).
-``make check`` はこのサンプルをビルドして実行します.
+ライブラリのビルドディレクトリでの ``make check`` も, このサンプルをビルドして実行します.
 ヘッダーはC++からもインクルードできます.
 
 .. _shiftkapi:

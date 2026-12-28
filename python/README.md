@@ -157,7 +157,8 @@ deflation; see `BLOCK_STATUS_MESSAGE` and the manual).
 ### Finding the shared libraries
 
 * `KOMEGA_LIB`: path of `libkomega.so` (default: `../src/.libs/` of the build
-  tree, then the system loader).
+  tree, `PREFIX/lib` or `PREFIX/lib64` for an installed `komega.py`, then the
+  system loader).
 * `KOMEGA_BLAS`: path of the BLAS shared library. `libkomega` does not record
   its BLAS dependency, so BLAS is loaded first (default: `openblas` or `blas`
   as found by the system; add its directory to `LD_LIBRARY_PATH` if needed).
