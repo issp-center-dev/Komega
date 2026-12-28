@@ -90,6 +90,23 @@ MODULE shiftk_vals
   !
 CONTAINS
 !
+!> Unit for an error message about a file of this process.
+!! The standard output of the processes other than the first one is
+!! /dev/null (shiftk_io), so that they write to the standard error.
+!
+FUNCTION shiftk_errunit() RESULT(iunit)
+  !
+  USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY : ERROR_UNIT, OUTPUT_UNIT
+  !
+  IMPLICIT NONE
+  !
+  INTEGER :: iunit
+  !
+  iunit = OUTPUT_UNIT
+  IF(myrank /= 0) iunit = ERROR_UNIT
+  !
+END FUNCTION shiftk_errunit
+!
 !> Record an error of the library.
 !! In a run on several processes (MPI is initialized) the job is aborted here,
 !! as the program always did; otherwise the status is kept and the caller returns.
@@ -111,7 +128,14 @@ SUBROUTINE shiftk_fail(code)
   ierr_shiftk = code
   !
 #if defined(__MPI)
-  IF(lmpi) CALL MPI_ABORT(MPI_COMM_WORLD, 1, ierr)
+  IF(lmpi) THEN
+     !
+     ! The message of the error is in the buffer of the standard output,
+     ! which MPI_ABORT does not write.
+     !
+     FLUSH(6)
+     CALL MPI_ABORT(MPI_COMM_WORLD, 1, ierr)
+  END IF
 #endif
   !
 END SUBROUTINE shiftk_fail

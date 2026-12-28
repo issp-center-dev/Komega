@@ -583,7 +583,7 @@ END SUBROUTINE input_rhs_vector
 !
 SUBROUTINE output_restart_rhs()
   !
-  USE shiftk_vals, ONLY : ndim, rhs, myrank, stdout, shiftk_fail
+  USE shiftk_vals, ONLY : ndim, rhs, myrank, stdout, shiftk_fail, shiftk_errunit
   !
   IMPLICIT NONE
   !
@@ -598,7 +598,7 @@ SUBROUTINE output_restart_rhs()
   WRITE(fname,'(a,a)') 'output/RHSVec.dat', TRIM(ADJUSTL(cmyrank))
   OPEN(fo, file = TRIM(fname), iostat = ierr)
   IF(ierr /= 0) THEN
-     WRITE(*,*) "ERROR ! Cannot open ", TRIM(fname)
+     WRITE(shiftk_errunit(),*) "ERROR ! Cannot open ", TRIM(fname)
      CALL shiftk_fail(8)
      RETURN
   END IF
@@ -619,7 +619,7 @@ END SUBROUTINE output_restart_rhs
 !
 SUBROUTINE input_restart_rhs()
   !
-  USE shiftk_vals, ONLY : ndim, rhs, myrank, stdout, shiftk_fail
+  USE shiftk_vals, ONLY : ndim, rhs, myrank, stdout, shiftk_fail, shiftk_errunit
   !
   IMPLICIT NONE
   !
@@ -653,10 +653,10 @@ SUBROUTINE input_restart_rhs()
   CLOSE(fi)
   !
   IF(ierr /= 0) THEN
-     WRITE(*,*) "ERROR ! Cannot read ", TRIM(fname)
-     WRITE(*,*) "  The right hand side vector was generated in this program (InVec is empty):"
-     WRITE(*,*) "  the restart needs the vector of the saved run, which is written to this file"
-     WRITE(*,*) "  together with the other restart files."
+     WRITE(shiftk_errunit(),*) "ERROR ! Cannot read ", TRIM(fname)
+     WRITE(shiftk_errunit(),*) "  The right hand side vector was generated in this program (InVec is empty):"
+     WRITE(shiftk_errunit(),*) "  the restart needs the vector of the saved run, which is written to this file"
+     WRITE(shiftk_errunit(),*) "  together with the other restart files."
      CALL shiftk_fail(4)
   END IF
   !
@@ -760,7 +760,7 @@ SUBROUTINE input_restart_vector()
 #if defined(__MPI)
   USE mpi, only : MPI_COMM_WORLD
 #endif
-  USE shiftk_vals, ONLY : ndim, v2, v12, v4, v14, lBiCG, myrank, stdout, shiftk_fail
+  USE shiftk_vals, ONLY : ndim, v2, v12, v4, v14, lBiCG, myrank, stdout, shiftk_fail, shiftk_errunit
   !
   IMPLICIT NONE
   !
@@ -810,7 +810,7 @@ SUBROUTINE input_restart_vector()
   !
   RETURN
   !
-100 WRITE(*,*) "ERROR ! Cannot read ", TRIM(fname)
+100 WRITE(shiftk_errunit(),*) "ERROR ! Cannot read ", TRIM(fname)
   CLOSE(fi)
   CALL shiftk_fail(4)
   !
@@ -869,7 +869,7 @@ END SUBROUTINE output_restart_parameter
 !
 SUBROUTINE output_restart_vector()
   !
-  USE shiftk_vals, ONLY : ndim, v2, v12, v4, v14, lBiCG, myrank, stdout, shiftk_fail
+  USE shiftk_vals, ONLY : ndim, v2, v12, v4, v14, lBiCG, myrank, stdout, shiftk_fail, shiftk_errunit
   !
   IMPLICIT NONE
   !
@@ -884,7 +884,7 @@ SUBROUTINE output_restart_vector()
   WRITE(fname,'(a,a)') 'output/ResVec.dat', TRIM(ADJUSTL(cmyrank))
   OPEN(fo, file = TRIM(fname), iostat = ierr)
   IF(ierr /= 0) THEN
-     WRITE(*,*) "ERROR ! Cannot open ", TRIM(fname)
+     WRITE(shiftk_errunit(),*) "ERROR ! Cannot open ", TRIM(fname)
      CALL shiftk_fail(8)
      RETURN
   END IF
