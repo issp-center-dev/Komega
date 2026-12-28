@@ -25,7 +25,9 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
 
 それぞれについて, リファレンスの節, サンプルプログラム付きのチュートリアル
 (`example/c/`. シフト型ソルバーは `example/fortran/` にもある)があり, Pythonから試すこともできる(`python/README.md`).
-ミニアプリ `ShiftK.out` が使うのはシフト型ソルバー(COCGとBiCG)だけである.
+ミニアプリ `ShiftK.out` が使うのはシフト型ソルバー(COCGとBiCG)である. その計算部分はライブラリ `libshiftk`
+になっており, Pythonフロントエンド `python/shiftk.py` では同じ入力に対してカーネル多項式法と櫻井・杉浦法も使える
+(下の「ミニアプリのテスト」を参照).
 バージョン2.0.0からの変更点と, 2.0.0向けに書かれたプログラムが知っておくべきことは [NEWS.md](NEWS.md) にまとめてある(英語).
 
 # Download
@@ -66,8 +68,9 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
      * `denovo/`: ハミルトニアンや右辺ベクトルの入力ファイルを用いない場合の例
      * `from_file/`: ハミルトニアンや右辺ベクトルの入力ファイルを用いる場合の例
      * `chain_real/`, `chain_complex/`: `make check`で使われる小規模な(12サイト)`from_file`型の例. `python/README.md`を参照
+     * `restart/`: 中断した計算, そのリスタート, 別の周波数での再計算の3段階の例
  * `example/c/`, `example/fortran/`: ライブラリを使うプログラムの例(ライブラリのマニュアルのチュートリアルを参照)
- * `python/`: ライブラリを試す, テストするためのPythonの補助スクリプト(`python/README.md`を参照)
+ * `python/`: ライブラリを試す, テストするためのPythonの補助スクリプトと, ミニアプリのPythonフロントエンド`shiftk.py`(`python/README.md`を参照)
  * `NEWS.md`: 各リリースの変更点(英語)
  * `doc/`: ドキュメント用ディレクトリ
    * `index.html` : ドキュメントのトップページ
@@ -85,10 +88,11 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
    ただし`install_dir`はインストール先のディレクトリの絶対パスとする
    (以後各自のディレクトリ名で読み替えること).
  * `install_dir`で指定したディレクトリに以下のものが作られる.
-   * `install_dir/lib/`内: 共有および静的ライブラリ
-   * `install_dir/include/`内: C/C++用ヘッダーファイル(`komega.h`, `komega_wrap.h`, `komega_expm_wrap.h`)とFortranのモジュールファイル
+   * `install_dir/lib/`内: 共有および静的ライブラリ(ミニアプリのライブラリ`libshiftk`を含む)
+   * `install_dir/include/`内: C/C++用ヘッダーファイル(`komega.h`, `komega_wrap.h`, `komega_expm_wrap.h`, および`libshiftk`の`shiftk.h`)とFortranのモジュールファイル
    * `install_dir/bin/ShiftK.out`: ミニアプリ
-   * `install_dir/share/komega/sample/`: ミニアプリのサンプル入力(`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`)
+   * `install_dir/share/komega/python/`: ミニアプリのPythonフロントエンド`shiftk.py`と, それが使う`komega.py`
+   * `install_dir/share/komega/sample/`: ミニアプリのサンプル入力(`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`, `restart/`)
    * `install_dir/share/komega/example/`: ライブラリを使うプログラムの例(`c/`, `fortran/`)
 
 詳しくはマニュアルを参照のこと.

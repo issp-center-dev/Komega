@@ -944,7 +944,9 @@ Trying the library from Python
 
 The directory ``python/`` of the source tree contains small tools for tests.
 They need Python 3 with NumPy and the shared library (``libkomega.so``).
-They are test tools, not a supported Python interface.
+They are test tools, not a supported Python interface of the library
+(``shiftk.py`` in the same directory is the Python front end of the sample program;
+it is installed with ``komega.py`` and described in the manual of the sample program).
 
 .. code-block:: python
 

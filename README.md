@@ -24,7 +24,9 @@ Since version 3.0.0 it contains, besides the shifted solvers, four more methods 
 
 Each of them has a section in the reference, a step-by-step tutorial with an example program
 (`example/c/`, and `example/fortran/` for the shifted solver), and can be tried from Python (`python/README.md`).
-The sample program `ShiftK.out` uses the shifted solvers (COCG and BiCG) only.
+The sample program `ShiftK.out` uses the shifted solvers (COCG and BiCG); its computational part is the
+library `libshiftk`, and its Python front end `python/shiftk.py` can also apply the kernel polynomial and
+the Sakurai-Sugiura methods to the same input (see "Test of the software" below).
 The changes since version 2.0.0, and what a program written for 2.0.0 has to know, are listed in [NEWS.md](NEWS.md).
 
 # Download
@@ -64,8 +66,9 @@ The changes since version 2.0.0, and what a program written for 2.0.0 has to kno
      * `denovo/`: Sample files not to input either Hamiltonian and the right-hand side initial vector
      * `from_file/`: Sample files to input both Hamiltonian and the right-hand side initial vector
      * `chain_real/`, `chain_complex/`: Small `from_file`-type samples (12 sites) used by `make check`; see `python/README.md`
+     * `restart/`: A three-step example of an interrupted run, its restart and a recalculation at other frequencies
  * `example/c/`, `example/fortran/`: Example programs using the library (see the tutorial in the library manual)
- * `python/`: Python helpers to try the library and to test it (see `python/README.md`)
+ * `python/`: Python helpers to try the library and to test it, and `shiftk.py`, the Python front end of the sample program (see `python/README.md`)
  * `NEWS.md`: Changes of each release
  * `doc/`: The documents directory (Japanese and English)
    * `index.html` : Top page for documents
@@ -83,10 +86,11 @@ The simplest procedure is as follows:
    where `install_dir` should be replaced with the full path of the directory where
    the library will be stored.
  * The following objects are generated in the directory specified by `install_dir`.
-   * In `install_dir/lib/`: Static and shared libraries.
-   * In `install_dir/include/`: Header files for C/C++ (`komega.h`, `komega_wrap.h`, `komega_expm_wrap.h`) and Fortran module files.
+   * In `install_dir/lib/`: Static and shared libraries (also `libshiftk`, the library of the sample program).
+   * In `install_dir/include/`: Header files for C/C++ (`komega.h`, `komega_wrap.h`, `komega_expm_wrap.h`, and `shiftk.h` of `libshiftk`) and Fortran module files.
    * `install_dir/bin/ShiftK.out`: Sample program
-   * In `install_dir/share/komega/sample/`: Sample inputs for the sample program (`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`)
+   * In `install_dir/share/komega/python/`: `shiftk.py`, the Python front end of the sample program, and `komega.py`, which it uses
+   * In `install_dir/share/komega/sample/`: Sample inputs for the sample program (`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`, `restart/`)
    * In `install_dir/share/komega/example/`: The example programs using the library (`c/`, `fortran/`)
 
 For more details, please see the manual.
