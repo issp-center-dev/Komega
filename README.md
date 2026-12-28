@@ -11,6 +11,22 @@
 
 This package provides the solver library based on Shifted-Krylov subspace method and the software to calculate dynamical Green function by inputting the Hamiltonian and the vector of the excited state.
 
+The library never sees the matrix: the caller supplies the matrix-vector products.
+Since version 3.0.0 it contains, besides the shifted solvers, four more methods built on the same products:
+
+| What it computes | Method | Library | Needs | MPI |
+|---|---|---|---|---|
+| Green's function `<i\|(z-H)^{-1}\|j>` at many `z` at once | shifted CG / COCG / BiCG | `libkomega` | BLAS | yes |
+| Eigenvalues inside a circle of the complex plane, and their weights | Sakurai-Sugiura method (post-processing of the solutions of the shifted solvers) | `libkomega_ss` | LAPACK | not needed (it works on the projected solutions only) |
+| Density of states and Green's function over the whole spectrum, with a fixed number of products | kernel polynomial method | `libkomega` | BLAS | yes |
+| `exp(cH)v` (real- and imaginary-time evolution) with an error estimate | Krylov-subspace method | `libkomega_expm` | LAPACK | yes |
+| Green's functions of several right-hand sides in one Krylov process | shifted block BiCG | `libkomega_block` | LAPACK | yes |
+
+Each of them has a section in the reference, a step-by-step tutorial with an example program
+(`example/c/`, and `example/fortran/` for the shifted solver), and can be tried from Python (`python/README.md`).
+The sample program `ShiftK.out` uses the shifted solvers (COCG and BiCG) only.
+The changes since version 2.0.0, and what a program written for 2.0.0 has to know, are listed in [NEWS.md](NEWS.md).
+
 # Download
 
  * Latest release
@@ -48,7 +64,9 @@ This package provides the solver library based on Shifted-Krylov subspace method
      * `denovo/`: Sample files not to input either Hamiltonian and the right-hand side initial vector
      * `from_file/`: Sample files to input both Hamiltonian and the right-hand side initial vector
      * `chain_real/`, `chain_complex/`: Small `from_file`-type samples (12 sites) used by `make check`; see `python/README.md`
- * `example/c/`: An example C program using the library (see the tutorial in the library manual)
+ * `example/c/`, `example/fortran/`: Example programs using the library (see the tutorial in the library manual)
+ * `python/`: Python helpers to try the library and to test it (see `python/README.md`)
+ * `NEWS.md`: Changes of each release
  * `doc/`: The documents directory (Japanese and English)
    * `index.html` : Top page for documents
    * `library/`: Directory for the document of the librariy
@@ -69,7 +87,7 @@ The simplest procedure is as follows:
    * In `install_dir/include/`: Header files for C/C++ (`komega.h`, `komega_wrap.h`, `komega_expm_wrap.h`) and Fortran module files.
    * `install_dir/bin/ShiftK.out`: Sample program
    * In `install_dir/share/komega/sample/`: Sample inputs for the sample program (`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`)
-   * In `install_dir/share/komega/example/`: The example program using the library
+   * In `install_dir/share/komega/example/`: The example programs using the library (`c/`, `fortran/`)
 
 For more details, please see the manual.
 

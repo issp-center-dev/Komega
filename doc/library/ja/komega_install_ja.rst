@@ -1,3 +1,5 @@
+.. _install:
+
 インストール方法
 ================
 
@@ -95,6 +97,10 @@ configureには多数のオプションと変数があり, それらを組み合
 
    デフォルト: ``--with-mpi=no`` (MPIを用いない).
    MPIを用いるか (``--with-mpi=yes``), 否かを指定する.
+   gfortran 10以降では ``FCFLAGS`` に ``-fallow-argument-mismatch`` を加える
+   (例: ``FCFLAGS="-O2 -fallow-argument-mismatch"``).
+   本ライブラリは ``MPI_Allreduce`` を実数と複素数の両方のバッファで呼び出しており,
+   MPIライブラリがその明示的なインターフェースを持たない場合, これらのコンパイラはそれをエラーとするためである.
 
 ``--with-openmp``
 
