@@ -176,6 +176,8 @@ Fortranには補助層はなく, その必要もない.
 ビルドと実行
 ~~~~~~~~~~~~
 
+``install_dir`` はインストール先の絶対パスを表す.
+
 .. code-block:: bash
 
    $ cp -r install_dir/share/komega/example/fortran work_fortran
@@ -278,7 +280,7 @@ MPIプログラムでは, 最後の省略可能な引数としてコミュニケ
 
 の極と留数を求める.
 新しいソルバーは使わない.
-前節とまったく同じようにShifted BiCG法で円周上の点での :math:`G` を計算し
+最初の節とまったく同じようにShifted BiCG法で円周上の点での :math:`G` を計算し
 (すべての点を1回の計算で求める), その数値を ``komega_ss_eig`` で後処理する.
 固有ベクトルそのものは得られない.
 

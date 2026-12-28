@@ -178,6 +178,8 @@ they need one product per iteration and no shadow vector.
 Building and running
 ~~~~~~~~~~~~~~~~~~~~
 
+``install_dir`` stands for the absolute path of the installation prefix.
+
 .. code-block:: bash
 
    $ cp -r install_dir/share/komega/example/fortran work_fortran
@@ -279,7 +281,7 @@ that is, the poles and the residues of
    = \sum_k \frac{|\langle i_0 | \phi_k \rangle|^2}{z - E_k} .
 
 No new solver is involved:
-:math:`G` is computed at points on the circle with the shifted BiCG method exactly as in the previous section
+:math:`G` is computed at points on the circle with the shifted BiCG method exactly as in the first section
 (one run for all the points), and ``komega_ss_eig`` post-processes these numbers.
 The eigenvectors themselves are not obtained.
 
