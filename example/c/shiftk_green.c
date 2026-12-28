@@ -14,7 +14,8 @@
  *
  * The result is compared with a direct solution: the matrix is obtained by
  * applying the Hamiltonian of the library to the unit vectors.
- * See the manual of the sample program (section "Calling the library").
+ * See the manual of the sample program (chapter "Library and Python front
+ * end", section "Calling the library from C").
  */
 #include <complex.h>
 #include <math.h>

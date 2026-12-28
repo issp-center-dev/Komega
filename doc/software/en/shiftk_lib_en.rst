@@ -19,8 +19,8 @@ There are three ways to use it.
    * - Front end
      - Use it for
    * - ``ShiftK.out``
-     - The calculation of the previous chapter.
-       **Parallel calculations with MPI** are possible only with this one.
+     - The calculation of the previous chapter, also
+       **in parallel with MPI**.
    * - ``python3 shiftk.py``
      - The same calculation with the same input file and the same output
        files (one process), and **methods ShiftK.out does not have**:
@@ -28,7 +28,8 @@ There are three ways to use it.
        eigenvalues by the Sakurai-Sugiura method.
        The functions are also available as a Python module (``import shiftk``).
    * - C interface ``shiftk.h``
-     - Calling the library from your own C, C++ or Fortran program.
+     - Calling the library from your own C, C++ or Fortran program
+       (also from an MPI program: see :ref:`shiftklimits`).
 
 ``ShiftK.out`` itself is a main program of a few lines which calls the
 library, so that the three front ends execute the same code.
@@ -67,17 +68,22 @@ and writes the same files
 (``output/dynamicalG.dat``, ``output/TriDiagComp.dat``, ``output/ResVec.dat0``,
 ``residual.dat``) as ``ShiftK.out namelist.def``; ``calctype = "restart"`` and
 ``"recalc"`` work in the same way.
-The exit status is 0, or 1 after an error.
+The exit status is 0, or 1 after an error (one line with the reason is printed).
 
-The libraries are found without any setting in the build tree and in the
-installed tree. Otherwise, or to choose another build, set
+``libshiftk`` and ``libkomega`` are found without any setting in the build
+tree and in the installed tree (``LD_LIBRARY_PATH`` is not needed for them).
+The BLAS and LAPACK libraries which they use must be loadable as for any
+program: from a standard place, or with ``KOMEGA_BLAS`` (and
+``KOMEGA_LAPACK`` if LAPACK is a separate library) or ``LD_LIBRARY_PATH``.
+Otherwise, or to choose another build, set
 
 * ``SHIFTK_LIB``: the path of ``libshiftk.so`` (``.dylib`` on macOS).
   ``libkomega`` is taken from the corresponding place
   (the same directory, or ``src/.libs`` of the same build tree).
 * ``KOMEGA_LIB``, ``KOMEGA_BLAS``, ``KOMEGA_LAPACK``: only if needed,
   as described in ``python/README.md``
-  (e.g. ``KOMEGA_BLAS`` when the BLAS library is not in a standard place).
+  (e.g. ``KOMEGA_BLAS=/opt/OpenBLAS/lib/libopenblas.so`` when the BLAS library
+  is not in a standard place; they are loaded before ``libshiftk``).
 
 Green's function by the kernel polynomial method
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -124,13 +130,29 @@ The Hamiltonian must be Hermitian.
      - Parameter of the Lorentz kernel (default 4).
    * - ``--emin E``, ``--emax E``
      - Interval which contains the spectrum. Default: the smallest and the
-       largest eigenvalue computed by the LOBPCG method.
+       largest eigenvalue computed by the LOBPCG method, moved outwards by
+       their residual norm. See the remarks below.
    * - ``--margin X``
      - The interval is widened by this fraction (default 0.01).
 
 For the sample ``chain_complex`` (imaginary part 0.1), 400 moments without
 kernel agree with ``dynamicalG.dat`` to its five digits;
 with the Jackson kernel the peaks are visibly broadened.
+
+An eigenvalue outside the interval spoils the result, so the interval is
+checked and a calculation which fails the check ends with a message and a
+non-zero exit status, without writing the files:
+
+* Without ``--emin`` and ``--emax`` the LOBPCG values must be converged
+  (``maxloops`` of the input file limits the LOBPCG iteration too). If they
+  are not, give ``--emin`` and ``--emax``, or raise ``maxloops``.
+* A given interval (widened by ``--margin``) which does not contain the
+  LOBPCG values is an error. These values lie inside the spectrum, so that
+  this test proves a too narrow interval but can not prove a sufficient one:
+  if the LOBPCG values are not converged, a warning says that the interval
+  could not be verified.
+* The routine of the :math:`K\omega` library stops when the Chebyshev
+  vectors grow, and a result which is not finite is an error.
 
 Eigenvalues by the Sakurai-Sugiura method
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -168,7 +190,8 @@ The frequencies of the input file are used only for the default circle.
    * - ``--nq N``
      - Number of quadrature points (default 32).
    * - ``--nmom N``
-     - Number of moments (default 8); it must exceed the number of
+     - Number of moments (the same option as for ``kpm``; default 8 here);
+       it must exceed the number of
        eigenvalues in and around the circle, and :math:`2 N \le` ``nq``.
    * - ``--tol X``
      - Cut-off of the singular values (default :math:`10^{-12}`).
@@ -201,8 +224,9 @@ files) has three input files which differ in the namelists ``cg`` and ``dyn``:
      - ``calctype = "normal"``, ``maxloops = 5``, ``outrestart = .TRUE.``:
        the iteration stops before the convergence and writes the restart files.
    * - ``step2.def``
-     - ``calctype = "restart"``, ``maxloops = 120``: continues from the
-       saved residual vectors until the convergence.
+     - ``calctype = "restart"``, ``maxloops = 120``, ``outrestart = .TRUE.``:
+       continues from the saved residual vectors until the convergence
+       and writes the restart files again.
    * - ``step3.def``
      - ``calctype = "recalc"`` with another frequency grid (61 points with
        the imaginary part 0.05): no Hamiltonian-vector product.
@@ -242,8 +266,9 @@ numbers and is not the same vector in every run.
 Therefore it is written to ``output/RHSVec.dat0`` together with the other
 restart files (``outrestart = .TRUE.``), and ``calctype = "restart"`` reads it
 back and continues with the vector of the saved run. The file has the format
-of the file of ``InVec`` (:ref:`vec`; one file per process with MPI,
-``RHSVec.dat1`` ...). If it is missing the restart stops with an error
+of the file of ``InVec`` (:ref:`vec`, with 17 digits so that the same bits
+are read back; one file per process with MPI,
+``output/RHSVec.dat1`` ...). If it is missing the restart stops with an error
 (code 4): restart files written by version 2.0.0 can not be used for a
 restart with a generated vector.
 
@@ -263,14 +288,14 @@ Python module
 .. code-block:: python
 
    import numpy as np
-   import shiftk                    # in python/, or add that directory to PYTHONPATH
+   import shiftk       # add python/ (installed: PREFIX/share/komega/python) to PYTHONPATH
 
    with shiftk.session(logfile="shiftk.log"):       # init ... finalize
        shiftk.set_ham_chain(nsite=8, Jx=1.0, Jy=1.0, Jz=1.0, Dz=0.0)
        shiftk.set_cg(maxloops=300, convfactor=10)
        shiftk.set_rhs_ground()                      # LOBPCG, as ShiftK.out
        print(shiftk.info())                         # ndim=256, bicg=False, ...
-       emin, emax = shiftk.energy_range()           # -3.651..., 2.0
+       er = shiftk.energy_range()                   # er.emin = -3.651..., er.emax = 2.0
 
        z = np.linspace(-2.0, 6.0, 5) + 0.1j
        res = shiftk.green(z)                        # shifted COCG
@@ -306,6 +331,7 @@ or to the standard output if it is empty.
        the namelist ``ham``.
    * - ``set_cg(maxloops=0, convfactor=8)``
      - The namelist ``cg`` (0: the dimension). May be called again.
+       ``maxloops`` :math:`\ge 0`, :math:`0 \le` ``convfactor`` :math:`\le 300`.
    * - ``set_rhs_file(filename)``, ``set_rhs_ground()``, ``set_rhs(vec)``
      - The right hand side vector from a file (:ref:`vec`), as
        ``ShiftK.out`` generates it without ``InVec``, or from an array.
@@ -314,15 +340,20 @@ or to the standard output if it is empty.
        ``calctype``; ``outrestart`` writes the restart files in ``output/``.
        Returns ``(g, status, iterations, converged)``;
        a run which did not converge is not an error.
+       ``converged`` is ``None`` for ``mode="recalc"``, which does not iterate.
    * - ``ham_prod(vec)``
      - The product :math:`{\hat H}{\boldsymbol v}`.
    * - ``energy_range()``
-     - The smallest and the largest eigenvalue (LOBPCG).
+     - ``(emin, emax, residual, converged)``: the smallest and the largest
+       eigenvalue (LOBPCG), the larger of their residual norms, and whether
+       it is below the threshold of ``set_cg``.
    * - ``info()``, ``get_rhs()``, ``get_z()``
      - Dimension, method and parameters; copies of the vector and of the
        frequencies of the input file.
    * - ``kpm(z, nmom=200, kernel="none", ...)``
-     - Green's function by the kernel polynomial method.
+     - Green's function by the kernel polynomial method. The interval is
+       checked as described above (``RuntimeError`` / ``ValueError``);
+       ``check=False`` with ``emin`` and ``emax`` skips the check.
    * - ``ss(center, radius, nq=32, nmom=8, tol=1e-12)``
      - Eigenvalues in a circle by the Sakurai-Sugiura method.
 
@@ -370,14 +401,17 @@ which built the library (it adds the Fortran run-time libraries):
    $ cc -O2 -IPREFIX/include -c shiftk_green.c
    $ gfortran -fopenmp -o shiftk_green shiftk_green.o \
        -LPREFIX/lib -lshiftk -lkomega -llapack -lblas -lm
-   $ ./shiftk_green
+   $ LD_LIBRARY_PATH=PREFIX/lib:$LD_LIBRARY_PATH ./shiftk_green
    # dimension 64, BiCG, 43 iterations
    ...
    max |G - G_direct| = 2.943e-11
 
-``make shiftk_green`` with the ``Makefile`` in
-``PREFIX/share/komega/example/c`` does the same
-(``make KOMEGA=PREFIX BLAS_LIBS=... LAPACK_LIBS=... shiftk_green``);
+``PREFIX/lib`` must be in ``LD_LIBRARY_PATH`` at run time as above
+(or link with ``-Wl,-rpath,PREFIX/lib``) unless it is a system directory.
+The ``Makefile`` in ``PREFIX/share/komega/example/c`` does both steps:
+copy that directory to a writable place and type
+``make KOMEGA=PREFIX BLAS_LIBS=... LAPACK_LIBS=... run_shiftk``
+(``shiftk_green`` instead of ``run_shiftk`` only builds);
 ``make check`` builds and runs this example.
 The header can be included from C++ as well.
 
@@ -428,7 +462,11 @@ and at most 255 characters long.
      - Not available with this number of processes.
    * - 8
      - ``SHIFTK_ERR_OUTPUT``
-     - An output file can not be opened.
+     - An output file can not be opened or written
+       (also a full disk; the output files must be regular files).
+   * - 9
+     - ``SHIFTK_ERR_MEMORY``
+     - The memory can not be allocated.
 
 Order of the calls: ``shiftk_init`` → Hamiltonian
 (``shiftk_set_ham_file`` or ``shiftk_set_ham_chain``, once) →
@@ -481,7 +519,8 @@ The Hamiltonian from a file (:ref:`ham`) or the spin chain of the namelist
 1 to 30 in a serial calculation).
 ``shiftk_set_cg`` sets the maximum number of iterations
 (``maxloops`` :math:`\le 0`: the dimension) and the threshold
-:math:`10^{-{\tt convfactor}}`; without it they are the dimension and
+:math:`10^{-{\tt convfactor}}` (:math:`0 \le` ``convfactor`` :math:`\le 300`);
+without it they are the dimension and
 :math:`10^{-8}`. They are also used by the LOBPCG method.
 
 .. code-block:: c
@@ -508,16 +547,23 @@ restart files are written in ``output/`` (modes 0 and 1; with the vector of
 ``status[1]`` is 0 when the iteration converged, and the absolute value of
 ``status[0]`` is the number of iterations.
 **A calculation which did not converge returns 0**: check ``status[1]``.
-No other file is written.
+With ``SHIFTK_RECALC`` there is no iteration and ``status`` tells nothing
+about the convergence: the result is as accurate as the saved iterations.
+No other file is written. The frequencies of ``shiftk_setup`` are kept.
 
 .. code-block:: c
 
    int shiftk_ham_prod(const double _Complex *in, double _Complex *out);
-   int shiftk_energy_range(double *e_min, double *e_max);
+   int shiftk_energy_range(double *e_min, double *e_max, double *res,
+                           int *converged);
 
 The product ``out`` :math:`= {\hat H}` ``in``, and the smallest and the
 largest eigenvalue by the LOBPCG method (computed once in a calculation;
 they are Ritz values, i.e. slightly inside the true interval).
+``res`` is the larger residual norm :math:`|{\hat H}{\boldsymbol x} - e {\boldsymbol x}|`
+of the two, and ``converged`` is 1 if it is below the threshold of
+``shiftk_set_cg`` and 0 otherwise (the iteration is limited by ``maxloops``):
+do not use values which are not converged as the bounds of the spectrum.
 
 .. code-block:: c
 
@@ -532,6 +578,8 @@ the parameters of the iteration (0 if not set yet);
 copies of the right hand side vector (``vec[ndim]``) and of the frequencies of
 the input file (``z[nomega]``).
 
+.. _shiftklimits:
+
 Limits
 ------
 
@@ -543,14 +591,19 @@ Limits
   In a parallel calculation an error aborts the job (``MPI_Abort``) instead of
   returning a code, the vectors are the local parts of each process, and the
   conditions of ``ShiftK.out`` hold (spin chain only, number of processes
-  :math:`2^n`).
+  :math:`2^n`). Every process must make the same calls;
+  the default of ``maxloops`` is the dimension of one process, so give it.
+  ``make check`` of an MPI build tests this use (``test/test_shiftk_mpi.c``).
 * One calculation at a time in a process, and no thread safety (see above).
 * The messages of the library are written by Fortran. When the standard output
   is redirected to a file, their order relative to the output of the calling
   C or Python program is kept only if that program flushes its own output
   before each call (``shiftk.py`` does), or use the log file of ``shiftk_init``.
 * The files are read and written in the current directory (``output/``,
-  ``residual.dat``), as by ``ShiftK.out``.
+  ``residual.dat``), as by ``ShiftK.out``. After writing, every file is
+  checked (size and last line), because a full disk is not reported
+  otherwise; an output file must therefore be a regular file
+  (not a link to ``/dev/null``).
 * The kernel polynomial and Sakurai-Sugiura options have the limits of the
   routines of the :math:`K\omega` library which they call; the products
   are done through Python, one call per product.

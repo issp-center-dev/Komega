@@ -107,11 +107,13 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
  * `dynamicalG.dat`などが作られると成功.
  * `namelist.def`の書式はマニュアル参照
  * ミニアプリの計算部分はライブラリ`libshiftk`(Cヘッダー`shiftk.h`)になっている.
-   `python3 python/shiftk.py namelist.def`(インストール後は`install_dir/share/komega/python/shiftk.py`)
-   でPythonから同じ計算ができ(逐次. Python 3とNumPyが必要), `--method kpm` / `--method ss`
+   サンプルのディレクトリで`python3 ../../../python/shiftk.py namelist.def`
+   (インストール後は`python3 install_dir/share/komega/python/shiftk.py namelist.def`)
+   とするとPythonから同じ計算ができ(逐次. Python 3とNumPyが必要), `--method kpm` / `--method ss`
    オプションで多項式展開法・櫻井-杉浦法による計算ができる.
    `example/c/shiftk_green.c`はCからライブラリを呼び出す例.
-   ミニアプリのマニュアルの「ライブラリとPythonフロントエンド」を参照. MPI並列には`ShiftK.out`を使う.
+   ミニアプリのマニュアルの「ライブラリとPythonフロントエンド」を参照.
+   MPI並列には`ShiftK.out`を使うか, `MPI_Init`を呼んだプログラムからライブラリを呼び出す.
 
 # ライブラリの使用方法
 

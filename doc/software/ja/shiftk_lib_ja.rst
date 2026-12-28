@@ -19,15 +19,15 @@ LOBPCG法による基底状態, :math:`K\omega` ライブラリを用いたShift
    * - フロントエンド
      - 用途
    * - ``ShiftK.out``
-     - 前章の計算.
-       **MPIによる並列計算** ができるのはこれだけです.
+     - 前章の計算. **MPIによる並列計算** もできます.
    * - ``python3 shiftk.py``
      - 同じ入力ファイルで同じ出力ファイルを書く同じ計算(1プロセス)と,
        **ShiftK.outにない手法** :
        多項式展開法(KPM)によるGreen関数, 櫻井-杉浦法による固有値.
        Pythonモジュール(``import shiftk``)としても使えます.
    * - Cインターフェース ``shiftk.h``
-     - 自作のC, C++, Fortranプログラムからライブラリを呼び出す場合.
+     - 自作のC, C++, Fortranプログラムからライブラリを呼び出す場合
+       (MPIプログラムからも可. :ref:`shiftklimits` を参照).
 
 ``ShiftK.out`` 自体はライブラリを呼び出す数行の主プログラムであり,
 3つのフロントエンドは同じコードを実行します.
@@ -66,9 +66,13 @@ Pythonコマンド
 (``output/dynamicalG.dat``, ``output/TriDiagComp.dat``, ``output/ResVec.dat0``,
 ``residual.dat``)を書き出します.
 ``calctype = "restart"``, ``"recalc"`` も同様に動作します.
-終了ステータスは0, エラーの場合は1です.
+終了ステータスは0, エラーの場合は1です(理由が1行で表示されます).
 
-ライブラリは, ビルドツリー内およびインストール先では何も設定しなくても見つかります.
+``libshiftk`` と ``libkomega`` は, ビルドツリー内およびインストール先では何も設定しなくても見つかります
+(これらのために ``LD_LIBRARY_PATH`` を設定する必要はありません).
+これらが使うBLAS・LAPACKライブラリは, 通常のプログラムと同様にロードできる必要があります
+(標準の場所にあるか, ``KOMEGA_BLAS`` (LAPACKが別のライブラリなら ``KOMEGA_LAPACK`` も),
+または ``LD_LIBRARY_PATH`` で指定します).
 それ以外の場合, または別のビルドを使う場合は次の環境変数を設定してください.
 
 * ``SHIFTK_LIB`` : ``libshiftk.so`` (macOSでは ``.dylib``)のパス.
@@ -76,7 +80,8 @@ Pythonコマンド
   (同じディレクトリ, または同じビルドツリーの ``src/.libs``)のものが使われます.
 * ``KOMEGA_LIB``, ``KOMEGA_BLAS``, ``KOMEGA_LAPACK`` : 必要な場合のみ.
   ``python/README.md`` を参照してください
-  (例えばBLASライブラリが標準の場所にない場合の ``KOMEGA_BLAS``).
+  (例えばBLASライブラリが標準の場所にない場合の
+  ``KOMEGA_BLAS=/opt/OpenBLAS/lib/libopenblas.so`` . これらは ``libshiftk`` より先にロードされます).
 
 多項式展開法(KPM)によるGreen関数
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -120,13 +125,27 @@ Chebyshevモーメント
    * - ``--kparam X``
      - Lorentzカーネルのパラメーター(デフォルト4).
    * - ``--emin E``, ``--emax E``
-     - スペクトルを含む区間. デフォルトはLOBPCG法で求めた最小・最大固有値.
+     - スペクトルを含む区間. デフォルトはLOBPCG法で求めた最小・最大固有値を,
+       その残差ノルムだけ外側に動かした値. 下記の注意を参照.
    * - ``--margin X``
      - 区間をこの割合だけ広げます(デフォルト0.01).
 
 サンプル ``chain_complex`` (虚部0.1)では, カーネルなしの400モーメントで
 ``dynamicalG.dat`` の5桁と一致します.
 Jacksonカーネルを使うとピークが目に見えて広がります.
+
+区間の外に固有値があると結果が壊れるため, 区間は検査されます.
+検査に通らない計算は, ファイルを書かずにメッセージを出して0でない終了ステータスで終わります.
+
+* ``--emin`` と ``--emax`` を与えない場合, LOBPCG法の値が収束している必要があります
+  (入力ファイルの ``maxloops`` はLOBPCG法の反復も制限します).
+  収束していないときは ``--emin`` と ``--emax`` を与えるか, ``maxloops`` を大きくしてください.
+* 与えた区間(``--margin`` で広げたもの)がLOBPCG法の値を含まない場合はエラーです.
+  これらの値はスペクトルの内側にあるので,
+  この検査は区間が狭すぎることは示せますが, 十分であることは示せません.
+  LOBPCG法の値が収束していないときは, 区間を確認できなかった旨の警告が出ます.
+* :math:`K\omega` ライブラリのルーチンはChebyshevベクトルが増大すると停止します.
+  また, 有限でない結果はエラーです.
 
 櫻井-杉浦法による固有値
 ~~~~~~~~~~~~~~~~~~~~~~~
@@ -163,7 +182,7 @@ Shifted COCG/BiCG法で計算し(全点を1つのKrylov部分空間で),
    * - ``--nq N``
      - 求積点の数(デフォルト32).
    * - ``--nmom N``
-     - モーメントの数(デフォルト8). 円の内部および周辺の固有値の数より大きく,
+     - モーメントの数(``kpm`` と同じオプション. ここでのデフォルトは8). 円の内部および周辺の固有値の数より大きく,
        かつ :math:`2 N \le` ``nq`` でなければなりません.
    * - ``--tol X``
      - 特異値の打ち切り(デフォルト :math:`10^{-12}`).
@@ -197,8 +216,8 @@ Shifted COCG/BiCG法で計算し(全点を1つのKrylov部分空間で),
      - ``calctype = "normal"``, ``maxloops = 5``, ``outrestart = .TRUE.`` :
        収束前に反復を打ち切り, リスタートファイルを書き出します.
    * - ``step2.def``
-     - ``calctype = "restart"``, ``maxloops = 120`` :
-       保存された残差ベクトルから収束するまで反復を続けます.
+     - ``calctype = "restart"``, ``maxloops = 120``, ``outrestart = .TRUE.`` :
+       保存された残差ベクトルから収束するまで反復を続け, リスタートファイルを再び書き出します.
    * - ``step3.def``
      - ``calctype = "recalc"``, 別の周波数グリッド(虚部0.05の61点):
        ハミルトニアン-ベクトル積を行いません.
@@ -239,7 +258,8 @@ Shifted COCG/BiCG法で計算し(全点を1つのKrylov部分空間で),
 に書き出され(``outrestart = .TRUE.``), ``calctype = "restart"``
 はこれを読み込んで, 保存された計算のベクトルで反復を続けます.
 ファイルの形式は ``InVec`` のファイルと同じです
-(:ref:`vec` . MPIではプロセスごとに ``RHSVec.dat1`` ...).
+(:ref:`vec` . 同じビット列が読み戻されるよう17桁で書かれます.
+MPIではプロセスごとに ``output/RHSVec.dat1`` ...).
 このファイルがない場合, リスタートはエラー(コード4)で停止します.
 バージョン2.0.0が書いたリスタートファイルは,
 生成されたベクトルでのリスタートには使えません.
@@ -261,14 +281,14 @@ Pythonモジュール
 .. code-block:: python
 
    import numpy as np
-   import shiftk                    # python/ の中で. または PYTHONPATH に追加
+   import shiftk       # python/ (インストール後は PREFIX/share/komega/python)を PYTHONPATH に追加
 
    with shiftk.session(logfile="shiftk.log"):       # init ... finalize
        shiftk.set_ham_chain(nsite=8, Jx=1.0, Jy=1.0, Jz=1.0, Dz=0.0)
        shiftk.set_cg(maxloops=300, convfactor=10)
        shiftk.set_rhs_ground()                      # LOBPCG (ShiftK.outと同じ)
        print(shiftk.info())                         # ndim=256, bicg=False, ...
-       emin, emax = shiftk.energy_range()           # -3.651..., 2.0
+       er = shiftk.energy_range()                   # er.emin = -3.651..., er.emax = 2.0
 
        z = np.linspace(-2.0, 6.0, 5) + 0.1j
        res = shiftk.green(z)                        # Shifted COCG
@@ -303,6 +323,7 @@ Pythonモジュール
        またはネームリスト ``ham`` のスピン鎖.
    * - ``set_cg(maxloops=0, convfactor=8)``
      - ネームリスト ``cg`` (0: 次元). 何度でも呼べます.
+       ``maxloops`` :math:`\ge 0`, :math:`0 \le` ``convfactor`` :math:`\le 300`.
    * - ``set_rhs_file(filename)``, ``set_rhs_ground()``, ``set_rhs(vec)``
      - 右辺ベクトル. ファイル(:ref:`vec`)から,
        ``InVec`` なしの ``ShiftK.out`` と同じ生成, または配列から.
@@ -311,14 +332,18 @@ Pythonモジュール
        ``outrestart`` を指定すると ``output/`` にリスタートファイルを書き出します.
        ``(g, status, iterations, converged)`` を返します.
        収束しなかった計算はエラーにはなりません.
+       反復を行わない ``mode="recalc"`` では ``converged`` は ``None`` です.
    * - ``ham_prod(vec)``
      - 積 :math:`{\hat H}{\boldsymbol v}`.
    * - ``energy_range()``
-     - 最小・最大固有値(LOBPCG).
+     - ``(emin, emax, residual, converged)`` : 最小・最大固有値(LOBPCG),
+       その残差ノルムの大きい方, それが ``set_cg`` の閾値より小さいかどうか.
    * - ``info()``, ``get_rhs()``, ``get_z()``
      - 次元, 手法, パラメーター. ベクトルおよび入力ファイルの周波数のコピー.
    * - ``kpm(z, nmom=200, kernel="none", ...)``
-     - 多項式展開法によるGreen関数.
+     - 多項式展開法によるGreen関数. 区間は上記のとおり検査されます
+       (``RuntimeError`` / ``ValueError``).
+       ``emin`` と ``emax`` を与えて ``check=False`` とすると検査を省きます.
    * - ``ss(center, radius, nq=32, nmom=8, tol=1e-12)``
      - 櫻井-杉浦法による円内の固有値.
 
@@ -366,13 +391,17 @@ Cからライブラリを呼び出す
    $ cc -O2 -IPREFIX/include -c shiftk_green.c
    $ gfortran -fopenmp -o shiftk_green shiftk_green.o \
        -LPREFIX/lib -lshiftk -lkomega -llapack -lblas -lm
-   $ ./shiftk_green
+   $ LD_LIBRARY_PATH=PREFIX/lib:$LD_LIBRARY_PATH ./shiftk_green
    # dimension 64, BiCG, 43 iterations
    ...
    max |G - G_direct| = 2.943e-11
 
-``PREFIX/share/komega/example/c`` の ``Makefile`` で ``make shiftk_green`` としても同じです
-(``make KOMEGA=PREFIX BLAS_LIBS=... LAPACK_LIBS=... shiftk_green``).
+``PREFIX/lib`` がシステムのディレクトリでない場合は, 上のように実行時に ``LD_LIBRARY_PATH``
+に含める(または ``-Wl,-rpath,PREFIX/lib`` をつけてリンクする)必要があります.
+``PREFIX/share/komega/example/c`` の ``Makefile`` は両方の手順を行います.
+このディレクトリを書き込み可能な場所にコピーして
+``make KOMEGA=PREFIX BLAS_LIBS=... LAPACK_LIBS=... run_shiftk`` としてください
+(``run_shiftk`` の代わりに ``shiftk_green`` とするとビルドのみ).
 ``make check`` はこのサンプルをビルドして実行します.
 ヘッダーはC++からもインクルードできます.
 
@@ -422,7 +451,11 @@ Cインターフェースのリファレンス
      - このプロセス数では利用できない.
    * - 8
      - ``SHIFTK_ERR_OUTPUT``
-     - 出力ファイルを開けない.
+     - 出力ファイルを開けない, または書き込めない
+       (ディスクが一杯の場合を含む. 出力ファイルは通常のファイルでなければならない).
+   * - 9
+     - ``SHIFTK_ERR_MEMORY``
+     - メモリーを確保できない.
 
 呼び出しの順序: ``shiftk_init`` → ハミルトニアン
 (``shiftk_set_ham_file`` または ``shiftk_set_ham_chain``, 1回) →
@@ -473,7 +506,7 @@ Cインターフェースのリファレンス
 (:ref:`spin` . 次元は :math:`2^{\tt nsite}`, 逐次計算では ``nsite`` は1から30).
 ``shiftk_set_cg`` は反復の最大数
 (``maxloops`` :math:`\le 0` : 次元)と閾値
-:math:`10^{-{\tt convfactor}}` を設定します.
+:math:`10^{-{\tt convfactor}}` (:math:`0 \le` ``convfactor`` :math:`\le 300`)を設定します.
 呼ばない場合は次元と :math:`10^{-8}` です. これらはLOBPCG法でも使われます.
 
 .. code-block:: c
@@ -499,15 +532,22 @@ Cインターフェースのリファレンス
 ``status[3]`` は :math:`K\omega` ライブラリのステータスです.
 反復が収束したとき ``status[1]`` は0で, ``status[0]`` の絶対値が反復回数です.
 **収束しなかった計算も0を返します** . ``status[1]`` を確認してください.
-その他のファイルは書き出されません.
+``SHIFTK_RECALC`` では反復を行わないので, ``status`` は収束について何も示しません.
+結果の精度は保存された反復の精度です.
+その他のファイルは書き出されません. ``shiftk_setup`` の周波数は保持されます.
 
 .. code-block:: c
 
    int shiftk_ham_prod(const double _Complex *in, double _Complex *out);
-   int shiftk_energy_range(double *e_min, double *e_max);
+   int shiftk_energy_range(double *e_min, double *e_max, double *res,
+                           int *converged);
 
 積 ``out`` :math:`= {\hat H}` ``in``, およびLOBPCG法による最小・最大固有値
 (1つの計算の中で1回だけ計算されます. Ritz値なので, 真の区間のわずかに内側になります).
+``res`` は2つの残差ノルム :math:`|{\hat H}{\boldsymbol x} - e {\boldsymbol x}|` の大きい方,
+``converged`` はそれが ``shiftk_set_cg`` の閾値より小さければ1, そうでなければ0です
+(反復は ``maxloops`` で制限されます).
+収束していない値をスペクトルの範囲として使わないでください.
 
 .. code-block:: c
 
@@ -521,6 +561,8 @@ Cインターフェースのリファレンス
 反復のパラメーター(未設定なら0).
 右辺ベクトル(``vec[ndim]``)および入力ファイルの周波数(``z[nomega]``)のコピー.
 
+.. _shiftklimits:
+
 制限事項
 --------
 
@@ -533,6 +575,9 @@ Cインターフェースのリファレンス
   並列計算では, エラー時にコードを返さずジョブを中断し(``MPI_Abort``),
   ベクトルは各プロセスのローカル部分であり,
   ``ShiftK.out`` の条件(スピン鎖のみ, プロセス数は :math:`2^n`)が適用されます.
+  すべてのプロセスが同じ呼び出しを行う必要があります.
+  ``maxloops`` のデフォルトは1プロセスの次元なので, 値を指定してください.
+  MPIビルドの ``make check`` はこの使い方をテストします(``test/test_shiftk_mpi.c``).
 * 1つのプロセスで同時に行える計算は1つで, スレッドセーフではありません(上記).
 * ライブラリのメッセージはFortranが出力します.
   標準出力をファイルにリダイレクトした場合, 呼び出し側のCやPythonプログラムの出力との順序は,
@@ -540,6 +585,9 @@ Cインターフェースのリファレンス
   (``shiftk.py`` はそうしています). または ``shiftk_init`` のログファイルを使ってください.
 * ファイルは ``ShiftK.out`` と同様にカレントディレクトリで読み書きされます
   (``output/``, ``residual.dat``).
+  ディスクが一杯でも他の方法では報告されないため,
+  書き出したファイルはすべて検査されます(サイズと最終行).
+  そのため出力ファイルは通常のファイルでなければなりません(``/dev/null`` へのリンクは不可).
 * 多項式展開法と櫻井-杉浦法のオプションには, 呼び出している
   :math:`K\omega` ライブラリのルーチンの制限があります.
   積はPythonを通して1回ずつ呼び出されます.

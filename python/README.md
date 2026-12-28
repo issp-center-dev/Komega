@@ -211,7 +211,8 @@ python3 ../../../python/shiftk.py namelist.def --method ss --center -0.1 --radiu
 
 As a module (`import shiftk`): `session`, `set_ham_file` / `set_ham_chain`,
 `set_rhs_file` / `set_rhs_ground` / `set_rhs`, `green`, `ham_prod`,
-`energy_range`, `kpm`, `ss`, ...; errors of the library raise
+`energy_range` (bounds, residual and whether LOBPCG converged), `kpm`, `ss`,
+...; errors of the library raise
 `shiftk.ShiftKError` with the code of `shiftk.h`. The options, the output
 formats and the functions are described in the manual of the sample program
 ("Library and Python front end").

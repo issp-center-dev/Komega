@@ -73,7 +73,9 @@ but it works on the solutions of the solvers in `libkomega`.
   whole input file; `shiftk_init`, `shiftk_set_ham_file` / `_chain`, `shiftk_set_rhs_file` /
   `_ground` / `shiftk_set_rhs`, `shiftk_green` (normal, restart, recalc), `shiftk_ham_prod`,
   `shiftk_energy_range`, the getters and `shiftk_finalize` do it step by step and in memory.
-  Every function returns 0 or an error code; the library contains no `STOP`.
+  Every function returns 0 or an error code; the library contains no `STOP`, and a file which
+  can not be read or written, a wrong size in a file and a failed allocation are error codes
+  too (not run-time errors which would end the calling program).
   One calculation at a time in a process.
 - **`ShiftK.out`** is a thin main program over this library. Input files, output files and
   messages are unchanged, apart from the points listed under "Compatibility" below.
@@ -84,8 +86,12 @@ but it works on the solutions of the solvers in `libkomega`.
   kernel polynomial method (`output/dynamicalG_kpm.dat`, `output/kpm_moments.dat`) and the
   eigenvalues in a circle by the Sakurai-Sugiura method (`output/ss_eig.dat`). The same functions
   are available as a module (`import shiftk`). `make install` puts it in `share/komega/python`.
-  For parallel calculations with MPI use `ShiftK.out`; the library uses MPI only when the calling
-  program has initialized it.
+  The interval of the kernel polynomial method is checked: without `--emin` / `--emax` the
+  bounds by LOBPCG must be converged (`shiftk_energy_range` returns their residual and whether
+  they are), and a given interval which does not contain them is an error.
+  For parallel calculations with MPI use `ShiftK.out`, or call the library from a program which
+  has called `MPI_Init` (the library then uses `MPI_COMM_WORLD`; tested in `make check` of an
+  MPI build); a program which has not, such as the Python front end, runs serially.
 - `example/c/shiftk_green.c`: the library called from C, checked against a direct solution.
 - `app/sample/restart`: a three-step example of an interrupted run, its restart and a
   recalculation at other frequencies.
@@ -154,14 +160,21 @@ but it works on the solutions of the solvers in `libkomega`.
   `x` itself overflowed) is returned after `x` was updated.
 - **One solve at a time**, as in 2.0.0: the solvers keep their state in module variables,
   shared by the four solvers and by the block solver.
-- **Build.** LAPACK is needed for `libkomega_ss`, `libkomega_expm`, `libkomega_block`, the tests
-  and `ShiftK.out`; `libkomega` needs BLAS only, as before. An MPI build with gfortran 10 or
+- **Build.** LAPACK is needed for `libkomega_ss`, `libkomega_expm`, `libkomega_block`, the tests,
+  `libshiftk` and `ShiftK.out`; `libkomega` needs BLAS only, as before. An MPI build with gfortran 10 or
   later needs `-fallow-argument-mismatch` in `FCFLAGS`.
   `--disable-zdot` is now chosen automatically where it is needed (it was off by default).
 - **`ShiftK.out`.**
   - The exit status is 1 after an error (unreadable input file, wrong dimension, invalid
     `calctype`, ...). In 2.0.0 a serial build ended with `STOP`, i.e. with the status 0;
     an MPI build called `MPI_ABORT`, as it still does.
+  - A file which can not be written ends the program with the status 1 and the message
+    `ERROR ! Cannot write <file>`. This includes a full disk: every output file is checked after
+    it was closed (size and last line), because the Fortran run-time library does not always
+    report it; 2.0.0 ended with the status 0 and truncated files. As a consequence the output
+    files (`residual.dat`, `output/*`) must be regular files: a link to `/dev/null` is an error.
+  - If LOBPCG has not converged within `maxloops`, a line
+    `WARNING ! LOBPCG did not converge within maxloops.` with the residual is printed.
   - `calctype = "recalc"` with `outrestart = .TRUE.` leaves the restart files as they are.
     2.0.0 rewrote them after the recalculation: `output/ResVec.dat*` with residual vectors which
     had never been set in that run (the file was no longer usable for a restart), and

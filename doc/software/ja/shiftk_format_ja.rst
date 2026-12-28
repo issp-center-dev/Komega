@@ -375,8 +375,10 @@ Sec. :ref:`revec` と同じ形式を取ります.
 ~~~~~~~~~~~~~~~~~~~~~~
 
 右辺ベクトルをプログラムで生成し(``InVec`` が空), ``OutRestart`` が ``.TRUE.`` のとき,
-ベクトルが ``RHSVec.dat`` にSec. :ref:`vec` と同じ形式で出力されます. 
-リスタート計算はこのファイルを読み込みます(:ref:`shiftkrestart` を参照). 
+ベクトルが ``output/RHSVec.dat<rank>`` (``<rank>`` はプロセス番号.
+逐次計算では ``output/RHSVec.dat0`` , MPIではプロセスごとに1ファイル)に
+Sec. :ref:`vec` と同じ形式(17桁)で出力されます. 
+リスタート計算(``CalcType = "restart"``)はこれらのファイルを読み込みます(:ref:`shiftkrestart` を参照). 
 
 .. _dynamicalg:
 
