@@ -54,7 +54,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
 
 マニュアルはライブラリとミニアプリの両方を扱う(チュートリアル, リファレンス, アルゴリズム).
 
- * [マニュアル](https://issp-center-dev.github.io/Komega/) (全バージョンの一覧. 先頭のリンクは最新のリリース版, 最初のリリースまでは開発版を開く)
+ * [マニュアル](https://issp-center-dev.github.io/Komega/) (全バージョンの一覧. 先頭のリンクは最新のリリース版, 3.0.0のリリースまでは開発版を開く)
  * リリース版(`stable`, 3.0.0以降)
    * 日本語 ([HTML](https://issp-center-dev.github.io/Komega/stable/ja/index.html)/[PDF](https://issp-center-dev.github.io/Komega/stable/ja/komega.pdf))
    * 英語 ([HTML](https://issp-center-dev.github.io/Komega/stable/en/index.html)/[PDF](https://issp-center-dev.github.io/Komega/stable/en/komega.pdf))

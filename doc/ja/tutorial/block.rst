@@ -11,7 +11,7 @@
    G_{ab}(z) = \langle i_a | (z - {\hat H})^{-1} | i_b \rangle
 
 を, 円周上の求積点で, Shifted block BiCG法
-(``libkomega_block``; :ref:`block`, :ref:`blockalgorithm`)の1回の実行で計算し,
+(``libkomega_block``; リファレンス: :ref:`block`, アルゴリズム: :ref:`blockalgorithm`)の1回の実行で計算し,
 ``nl = 2`` として ``komega_ss_eig`` に渡す例である.
 リングの固有値 :math:`E_k = -2 \cos(2 \pi k / N)` は2重に縮退している
 (:math:`k` と :math:`N - k`).

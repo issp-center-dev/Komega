@@ -20,7 +20,8 @@ name: Publish the manuals
 # Sphinx sources and the build products committed there in 2020, index.html,
 # http2https.sh) is removed by the commit this run adds, and latest/, the root
 # files and the stubs take its place. The history of gh-pages is kept, so the
-# old state can be restored with "git revert". stable/ appears with the first
+# old state can be restored with "git revert" (disable this workflow first:
+# the next push to master publishes again). stable/ appears with the first
 # release tag; until then the first page and the stubs lead to latest/.
 #
 # The PDF: a release is not published without its PDF (the run fails).
@@ -56,9 +57,11 @@ on:
         required: true
         default: latest
 
-# One group per target, see above. A running run is never cancelled.
+# One group per target, see above: "pages-latest", or "pages-vX.Y.Z" for a
+# release, whether it is started by the tag vX.Y.Z or by hand with the
+# version X.Y.Z. A running run is never cancelled.
 concurrency:
-  group: pages-${{ github.event_name == 'workflow_dispatch' && inputs.version || (github.ref_type == 'tag' && github.ref_name || 'latest') }}
+  group: pages-${{ github.event_name == 'workflow_dispatch' && (inputs.version == 'latest' && 'latest' || format('v{0}', inputs.version)) || (github.ref_type == 'tag' && github.ref_name || 'latest') }}
   cancel-in-progress: false
 
 permissions: {}

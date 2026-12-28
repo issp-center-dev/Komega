@@ -61,7 +61,9 @@ The first push to `master` which contains the workflow **replaces the whole publ
 one commit on `gh-pages` removes everything which is there now (the site of 2020: its HTML and
 PDF, the Sphinx sources and build products committed there, `index.html`, `http2https.sh`) and
 writes `latest/`, the root files and the stubs at the old addresses. The history of `gh-pages`
-is kept, and `git revert` of that commit on `gh-pages` brings the old site back.
+is kept, and `git revert` of that commit on `gh-pages` brings the old site back. The next
+push to `master` publishes again, so to keep the restored site, first disable the workflow
+"Publish the manuals" (Actions) or remove it from `master`.
 
 `stable/` appears with the first release tag `vX.Y.Z`. Until then the first page of the site
 and the old addresses lead to `latest/`, and addresses below `stable/` do not exist. So tag the

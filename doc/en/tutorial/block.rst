@@ -12,7 +12,7 @@ computes the :math:`2 \times 2` matrix
 
 for two sites :math:`i_0`, :math:`i_1` of a ring of 120 sites
 at the quadrature points on a circle, with one run of the shifted block BiCG method
-(``libkomega_block``; :ref:`block`, :ref:`blockalgorithm`), and passes it to ``komega_ss_eig`` with ``nl = 2``.
+(``libkomega_block``; reference: :ref:`block`; algorithm: :ref:`blockalgorithm`), and passes it to ``komega_ss_eig`` with ``nl = 2``.
 The eigenvalues of the ring, :math:`E_k = -2 \cos(2 \pi k / N)`, are doubly degenerate
 (:math:`k` and :math:`N - k`).
 With one right-hand side each pair would appear once (see :ref:`tutorialss`);
