@@ -76,10 +76,14 @@ static void chain_exact(double hopping, double complex coef, double complex *out
   }
 }
 
+/* Like fmax(), but a NaN is kept (fmax() and a comparison with ">" drop it,
+ * and the check of the result would pass). */
+static double max_or_nan(double a, double b) { return (b > a || b != b) ? b : a; }
+
 static double max_diff(const double complex *x, const double complex *y) {
   double d = 0.0;
   int i;
-  for (i = 0; i < NSITE; i++) d = fmax(d, cabs(x[i] - y[i]));
+  for (i = 0; i < NSITE; i++) d = max_or_nan(d, cabs(x[i] - y[i]));
   return d;
 }
 
@@ -123,8 +127,8 @@ int main(void) {
     p0 = creal(psi[SITE0] * conj(psi[SITE0]));
     /* comparison with the exact wave function, and output */
     chain_exact(chain.hopping, -I * DT * n, ref);
-    err_t = fmax(err_t, max_diff(psi, ref));
-    err_norm = fmax(err_norm, fabs(nrm2 - 1.0));
+    err_t = max_or_nan(err_t, max_diff(psi, ref));
+    err_norm = max_or_nan(err_norm, fabs(nrm2 - 1.0));
     printf("%5.1f %7d %7d   %.10f  %.10f  %9.5f  %9.1e\n", DT * n, res.nprod, res.nstep,
            p0, creal(ref[SITE0] * conj(ref[SITE0])), sqrt(width), nrm2 - 1.0);
   }

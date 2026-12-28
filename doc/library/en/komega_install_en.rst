@@ -1,3 +1,5 @@
+.. _install:
+
 Install
 =======
 
@@ -35,8 +37,10 @@ You can optionally run the regression tests with
 
    $ make check
 
-which runs the sample solvers and checks that they converge to within a
-tolerance (it returns a non-zero status on failure).
+which runs the test drivers of the four solvers, C tests of every solver and of the other
+methods against dense solutions, the example programs, multi-process tests in MPI builds
+and, when Python 3 and NumPy are available, tests through the Python interface and the sample
+program ``ShiftK.out`` (it returns a non-zero status on failure).
 
 Then please type
 
@@ -49,7 +53,7 @@ The header files for C/C++ (``komega.h``, ``komega_wrap.h``, ``komega_expm_wrap.
 are stored in ``install_dir/include``.
 The sample inputs of the sample program (the directories in ``app/sample``: ``denovo``, ``from_file``, ``chain_real`` and ``chain_complex``)
 are stored to ``install_dir/share/komega/sample``,
-and the example program of :ref:`tutorial` to ``install_dir/share/komega/example``.
+and the example programs of :ref:`tutorial` to ``install_dir/share/komega/example``.
 Although one can use libraries and the sample program without ``make install``,
 they are a little different to the installed one.
 
@@ -98,6 +102,10 @@ We show a part of them as follows:
 
    Default: ``--with-mpi=no`` (without MPI).
    Whether use MPI (``--with-mpi=yes``), or not.
+   With gfortran 10 or later, add ``-fallow-argument-mismatch`` to ``FCFLAGS``
+   (for example ``FCFLAGS="-O2 -fallow-argument-mismatch"``):
+   the library calls ``MPI_Allreduce`` with buffers of different types (real, complex and integer),
+   which these compilers otherwise reject when the MPI library has no explicit interface for it.
 
 ``--with-openmp``
 

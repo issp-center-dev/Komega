@@ -139,15 +139,27 @@ libkomega_la_LIBADD =
 am_libkomega_la_OBJECTS = komega_bicg.lo komega_cg_r.lo komega_cg_c.lo \
 	komega_cocg.lo komega_math.lo komega_vals.lo komega_kpm.lo
 libkomega_la_OBJECTS = $(am_libkomega_la_OBJECTS)
+libkomega_la_LINK = $(LIBTOOL) $(AM_V_lt) --tag=FC $(AM_LIBTOOLFLAGS) \
+	$(LIBTOOLFLAGS) --mode=link $(FCLD) $(AM_FCFLAGS) $(FCFLAGS) \
+	$(libkomega_la_LDFLAGS) $(LDFLAGS) -o $@
 libkomega_ss_la_LIBADD =
 am_libkomega_ss_la_OBJECTS = komega_ss.lo
 libkomega_ss_la_OBJECTS = $(am_libkomega_ss_la_OBJECTS)
+libkomega_ss_la_LINK = $(LIBTOOL) $(AM_V_lt) --tag=FC $(AM_LIBTOOLFLAGS) \
+	$(LIBTOOLFLAGS) --mode=link $(FCLD) $(AM_FCFLAGS) $(FCFLAGS) \
+	$(libkomega_ss_la_LDFLAGS) $(LDFLAGS) -o $@
 libkomega_expm_la_LIBADD =
 am_libkomega_expm_la_OBJECTS = komega_expm.lo
 libkomega_expm_la_OBJECTS = $(am_libkomega_expm_la_OBJECTS)
+libkomega_expm_la_LINK = $(LIBTOOL) $(AM_V_lt) --tag=FC $(AM_LIBTOOLFLAGS) \
+	$(LIBTOOLFLAGS) --mode=link $(FCLD) $(AM_FCFLAGS) $(FCFLAGS) \
+	$(libkomega_expm_la_LDFLAGS) $(LDFLAGS) -o $@
 libkomega_block_la_LIBADD =
 am_libkomega_block_la_OBJECTS = komega_bbicg.lo
 libkomega_block_la_OBJECTS = $(am_libkomega_block_la_OBJECTS)
+libkomega_block_la_LINK = $(LIBTOOL) $(AM_V_lt) --tag=FC $(AM_LIBTOOLFLAGS) \
+	$(LIBTOOLFLAGS) --mode=link $(FCLD) $(AM_FCFLAGS) $(FCFLAGS) \
+	$(libkomega_block_la_LDFLAGS) $(LDFLAGS) -o $@
 AM_V_lt = $(am__v_lt_@AM_V@)
 am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
 am__v_lt_0 = --silent
@@ -368,6 +380,20 @@ libkomega_expm_la_SOURCES = komega_expm.F90
 # The block solver needs LAPACK too, and libkomega (komega_math).
 libkomega_block_la_SOURCES = komega_bbicg.F90
 
+# Shared-library versions (libtool -version-info current:revision:age; this
+# is not the package version). Rule for each library at a release:
+#   - only the implementation changed:           revision + 1
+#   - routines were added, none changed/removed: current + 1, revision = 0, age + 1
+#   - a routine was removed or its arguments changed (old programs break):
+#                                                current + 1, revision = 0, age = 0
+# 2.0.0 had no -version-info, i.e. libkomega 0:0:0 (libkomega.so.0). 3.0.0
+# only adds routines to libkomega, so that its soname stays libkomega.so.0;
+# the three other libraries are new.
+libkomega_la_LDFLAGS = -version-info 1:0:1
+libkomega_ss_la_LDFLAGS = -version-info 0:0:0
+libkomega_expm_la_LDFLAGS = -version-info 0:0:0
+libkomega_block_la_LDFLAGS = -version-info 0:0:0
+
 all: all-am
 
 .SUFFIXES:
@@ -438,16 +464,16 @@ clean-libLTLIBRARIES:
 	}
 
 libkomega.la: $(libkomega_la_OBJECTS) $(libkomega_la_DEPENDENCIES) $(EXTRA_libkomega_la_DEPENDENCIES) 
-	$(AM_V_FCLD)$(FCLINK) -rpath $(libdir) $(libkomega_la_OBJECTS) $(libkomega_la_LIBADD) $(LIBS)
+	$(AM_V_FCLD)$(libkomega_la_LINK) -rpath $(libdir) $(libkomega_la_OBJECTS) $(libkomega_la_LIBADD) $(LIBS)
 
 libkomega_ss.la: $(libkomega_ss_la_OBJECTS) $(libkomega_ss_la_DEPENDENCIES) $(EXTRA_libkomega_ss_la_DEPENDENCIES) 
-	$(AM_V_FCLD)$(FCLINK) -rpath $(libdir) $(libkomega_ss_la_OBJECTS) $(libkomega_ss_la_LIBADD) $(LIBS)
+	$(AM_V_FCLD)$(libkomega_ss_la_LINK) -rpath $(libdir) $(libkomega_ss_la_OBJECTS) $(libkomega_ss_la_LIBADD) $(LIBS)
 
 libkomega_expm.la: $(libkomega_expm_la_OBJECTS) $(libkomega_expm_la_DEPENDENCIES) $(EXTRA_libkomega_expm_la_DEPENDENCIES) 
-	$(AM_V_FCLD)$(FCLINK) -rpath $(libdir) $(libkomega_expm_la_OBJECTS) $(libkomega_expm_la_LIBADD) $(LIBS)
+	$(AM_V_FCLD)$(libkomega_expm_la_LINK) -rpath $(libdir) $(libkomega_expm_la_OBJECTS) $(libkomega_expm_la_LIBADD) $(LIBS)
 
 libkomega_block.la: $(libkomega_block_la_OBJECTS) $(libkomega_block_la_DEPENDENCIES) $(EXTRA_libkomega_block_la_DEPENDENCIES) 
-	$(AM_V_FCLD)$(FCLINK) -rpath $(libdir) $(libkomega_block_la_OBJECTS) $(libkomega_block_la_LIBADD) $(LIBS)
+	$(AM_V_FCLD)$(libkomega_block_la_LINK) -rpath $(libdir) $(libkomega_block_la_OBJECTS) $(libkomega_block_la_LIBADD) $(LIBS)
 
 mostlyclean-compile:
 	-rm -f *.$(OBJEXT)

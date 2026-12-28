@@ -34,7 +34,8 @@
 #      compiled with -fcheck=all and required to run to completion.
 #
 #   3. The C convenience layer komega_wrap.h (test_wrap.c), compared with a
-#      direct solution, and the example programs example/c/green_chain.c,
+#      direct solution, and the example programs
+#      example/fortran/green_chain.F90, example/c/green_chain.c,
 #      example/c/eigen_ss.c, example/c/dos_kpm.c, example/c/evolve_chain.c and
 #      example/c/eigen_block.c.
 #
@@ -485,6 +486,28 @@ else
   fail=1
 fi
 rm -f green_chain.o green_chain.x green_chain_build.log
+
+# The Fortran example of the tutorial (example/fortran/green_chain.F90): the
+# reverse-communication loop of the shifted BiCG solver, checked against a
+# direct solution in the program itself. It writes the module file of its
+# own module (chain) into the current directory.
+if "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -I"${top_builddir}/src" \
+     -o green_chain_f.x "${srcdir}/../example/fortran/green_chain.F90" \
+     "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
+     >green_chain_f_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./green_chain_f.x 2>&1); then
+    note "PASS example/fortran/green_chain: $(printf '%s\n' "${out}" | grep 'max |G')"
+  else
+    note "FAIL example/fortran/green_chain"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL example/fortran/green_chain: build failed"
+  cat green_chain_f_build.log
+  fail=1
+fi
+rm -f green_chain_f.x green_chain_f_build.log green_chain.o chain.mod chain.MOD
 
 # The example of the Sakurai-Sugiura routines (example/c/eigen_ss.c), which
 # compares its results with the analytic eigenvalues of the chain.

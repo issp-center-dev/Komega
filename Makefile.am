@@ -1,7 +1,7 @@
 ACLOCAL_AMFLAGS         = -I config/m4
 MAINTAINERCLEANFILES    = Makefile.in aclocal.m4 configure
 
-EXTRA_DIST = doc app/sample \
+EXTRA_DIST = doc app/sample README.md README_ja.md NEWS.md \
              python/komega.py python/test_komega.py \
              python/shiftk_tool.py python/README.md \
              $(EXAMPLE_FILES)
@@ -32,11 +32,13 @@ SAMPLE_FILES = denovo/namelist.def \
 SAMPLE_DIRS = denovo/output denovo from_file/output from_file \
               chain_real chain_complex
 
-# Example program of the C convenience layer (komega_wrap.h), installed to
+# Example programs (C: the convenience layer komega_wrap.h and the other
+# methods; Fortran: the reverse-communication loop), installed to
 # $(pkgdatadir)/example (see the tutorial in the library manual).
 exampledir = $(pkgdatadir)/example
 EXAMPLE_FILES = example/c/green_chain.c example/c/eigen_ss.c example/c/dos_kpm.c \
-                example/c/evolve_chain.c example/c/eigen_block.c example/c/Makefile
+                example/c/evolve_chain.c example/c/eigen_block.c example/c/Makefile \
+                example/fortran/green_chain.F90 example/fortran/Makefile
 
 install-data-local:
 	@for f in $(SAMPLE_FILES); do \
@@ -45,7 +47,7 @@ install-data-local:
 	  echo " $(INSTALL_DATA) $(srcdir)/app/sample/$$f $(DESTDIR)$(sampledir)/$$f"; \
 	  $(INSTALL_DATA) "$(srcdir)/app/sample/$$f" "$(DESTDIR)$(sampledir)/$$f" || exit 1; \
 	done
-	@$(MKDIR_P) "$(DESTDIR)$(exampledir)/c" || exit 1; \
+	@$(MKDIR_P) "$(DESTDIR)$(exampledir)/c" "$(DESTDIR)$(exampledir)/fortran" || exit 1; \
 	for f in $(EXAMPLE_FILES); do \
 	  echo " $(INSTALL_DATA) $(srcdir)/$$f $(DESTDIR)$(pkgdatadir)/$$f"; \
 	  $(INSTALL_DATA) "$(srcdir)/$$f" "$(DESTDIR)$(pkgdatadir)/$$f" || exit 1; \
@@ -63,6 +65,7 @@ uninstall-local:
 	  rm -f "$(DESTDIR)$(pkgdatadir)/$$f"; \
 	done; \
 	rmdir "$(DESTDIR)$(exampledir)/c" 2>/dev/null || :; \
+	rmdir "$(DESTDIR)$(exampledir)/fortran" 2>/dev/null || :; \
 	rmdir "$(DESTDIR)$(exampledir)" 2>/dev/null || :; \
 	rmdir "$(DESTDIR)$(pkgdatadir)" 2>/dev/null || :
 

@@ -23,6 +23,20 @@ libkomega_expm_la_SOURCES = komega_expm.F90
 # The block solver needs LAPACK too, and libkomega (komega_math).
 libkomega_block_la_SOURCES = komega_bbicg.F90
 
+# Shared-library versions (libtool -version-info current:revision:age; this
+# is not the package version). Rule for each library at a release:
+#   - only the implementation changed:           revision + 1
+#   - routines were added, none changed/removed: current + 1, revision = 0, age + 1
+#   - a routine was removed or its arguments changed (old programs break):
+#                                                current + 1, revision = 0, age = 0
+# 2.0.0 had no -version-info, i.e. libkomega 0:0:0 (libkomega.so.0). 3.0.0
+# only adds routines to libkomega, so that its soname stays libkomega.so.0;
+# the three other libraries are new.
+libkomega_la_LDFLAGS = -version-info 1:0:1
+libkomega_ss_la_LDFLAGS = -version-info 0:0:0
+libkomega_expm_la_LDFLAGS = -version-info 0:0:0
+libkomega_block_la_LDFLAGS = -version-info 0:0:0
+
 # Clean up modules.
 clean-local: clean-modules
 clean-modules:

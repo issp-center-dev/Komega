@@ -4,7 +4,8 @@
 ==============
 
 この章では, ``komega_wrap.h`` (:ref:`cwrapper`)を通して本ライブラリを使う
-Cプログラムの全体を順に説明し, 次に櫻井・杉浦法で固有値を求めるプログラム
+Cプログラムの全体を順に説明し, 同じ計算をライブラリのルーチンを直接呼び出して行う
+Fortranプログラム(:ref:`tutorialfortran`), 次に櫻井・杉浦法で固有値を求めるプログラム
 (:ref:`tutorialss`), カーネル多項式法で状態密度を求めるプログラム
 (:ref:`tutorialkpm`), 時間発展のプログラム(:ref:`tutorialexpm`),
 Shifted block BiCG法で縮退した固有値を分離するプログラム(:ref:`tutorialblock`)を説明する.
@@ -62,12 +63,12 @@ Cコンパイラは ``CC=...`` で指定する.
    2. resumed   : converged (100 iterations in total, 100 products H v)
 
    #    omega       Re G          Im G       residual
-      -2.5000 -6.561049e-01 -7.233591e-02   1.5e-33
+      -2.5000 -6.561049e-01 -7.233591e-02   7.3e-11
       ...
    max |G - G_direct| = 1.43e-14
 
    3. recalc on 41 frequencies: converged (0 products H v)
-   max |G - G_direct| = 4.90e-14
+   max |G - G_direct| = 5.24e-14
    OK
 
 ``G_direct`` は, サンプルの中で三重対角の連立方程式を直接解いて得た値である.
@@ -158,6 +159,109 @@ Cコンパイラは ``CC=...`` で指定する.
 それ以外の場合は元のまま残される.
 プログラムの最後では ``komega_bicg_state_free(&state)`` でリスタート用のデータを解放している.
 
+.. _tutorialfortran:
+
+同じグリーン関数をFortranから計算する
+-------------------------------------
+
+サンプル ``example/fortran/green_chain.F90``
+(``install_dir/share/komega/example/fortran/`` にインストールされる)は,
+前節のグリーン関数を, Shifted BiCG法のルーチンを直接呼び出して計算する.
+Fortranには補助層はなく, その必要もない.
+反復のループはプログラムの側に書き, ライブラリの呼び出しの間で行列との2つの積を計算する
+(:ref:`usage` のリバースコミュニケーション).
+他のソルバー(``komega_cg_r``, ``komega_cg_c``, ``komega_cocg``)も同じように使う.
+それらでは1反復あたりの積は1回で, 影のベクトルは不要である.
+
+ビルドと実行
+~~~~~~~~~~~~
+
+``install_dir`` はインストール先の絶対パスを表す.
+
+.. code-block:: bash
+
+   $ cp -r install_dir/share/komega/example/fortran work_fortran
+   $ cd work_fortran
+   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas run
+
+ライブラリのビルドに使ったFortranコンパイラを使うこと.
+``install_dir/include`` にあるモジュールファイル ``komega_bicg.mod`` は, そのコンパイラでしか読めない.
+``gfortran`` と ``-O2 -fopenmp`` はこの ``Makefile`` の既定値にすぎない.
+ライブラリのビルドに合わせて, コンパイラとフラグを ``FC=...``, ``FCFLAGS=...`` で指定する
+(例: MPI版のライブラリでは ``FC=mpif90``).
+ライブラリのビルドディレクトリで ``make check`` を実行した場合にも, このサンプルはビルド・実行される.
+
+出力は次のようになる.
+
+.. code-block:: none
+
+   Converged in 100 iterations
+   #    omega       Re G          Im G       residual
+      -2.5000 -0.656105E+00 -0.723359E-01   0.7E-10
+      ...
+   max |G - G_direct| =  0.50E-14
+   OK
+
+末尾の桁はコンパイラやBLASライブラリによって変わる.
+
+ステップ1: 行列
+~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/fortran/green_chain.F90
+   :language: fortran
+   :start-after: [model]
+   :end-before: [model-end]
+
+ライブラリがこのモジュールを見ることはない. ``matvec`` は :math:`{\hat H}{\boldsymbol v}`
+または :math:`{\hat H}^\dagger{\boldsymbol v}` を計算する. ``direct`` は結果の確認にだけ使う.
+
+ステップ2: 初期化
+~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/fortran/green_chain.F90
+   :language: fortran
+   :start-after: [use]
+   :end-before: [use-end]
+
+.. literalinclude:: ../../../example/fortran/green_chain.F90
+   :language: fortran
+   :start-after: [setup]
+   :end-before: [setup-end]
+
+``v2`` には, 最初の反復の前に右辺ベクトルを入れておく.
+それ以降は残差ベクトルが入る(ライブラリが更新する). ``v4`` は影のベクトルで,
+右辺ベクトルと直交しないベクトルであれば何でもよい(ここでは同じベクトル).
+``x(nl,nz)`` に射影された解が入る. ``itermax`` は反復回数の上限で,
+``itermax > 0`` のときライブラリはリスタート用のデータも保存する(:ref:`restart`).
+MPIプログラムでは, 最後の省略可能な引数としてコミュニケーターを与える.
+
+ステップ3: ループ
+~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/fortran/green_chain.F90
+   :language: fortran
+   :start-after: [loop]
+   :end-before: [loop-end]
+
+``komega_BICG_update`` を呼ぶ前に毎回, 残差ベクトルの射影 ``r_l``
+(ここではサイト :math:`i_0` の成分)と,
+積 ``v12`` :math:`= {\hat H}` ``v2``, ``v14`` :math:`= {\hat H}^\dagger` ``v4`` を与える.
+``status(1)`` が負になったら反復は終了である.
+
+ステップ4: 結果
+~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/fortran/green_chain.F90
+   :language: fortran
+   :start-after: [result]
+   :end-before: [result-end]
+
+``status(2)`` は反復が終了した理由を表す. ``0`` は収束, ``1`` は ``itermax`` への到達,
+``2`` から ``4`` は破綻, ``5`` はNaNもしくはInfの出現である(:ref:`update`).
+``x`` を使う前に必ず確認すること.
+``komega_BICG_finalize`` は, 失敗した場合も含めてすべての経路で呼ぶ必要がある.
+同時に実行できる計算は1つだけであり, 次の ``*_init`` の前に配列を解放しておかなければならないためである.
+
 .. _tutorialss:
 
 円の内側の固有値 (C, 櫻井・杉浦法)
@@ -176,7 +280,7 @@ Cコンパイラは ``CC=...`` で指定する.
 
 の極と留数を求める.
 新しいソルバーは使わない.
-前節とまったく同じようにShifted BiCG法で円周上の点での :math:`G` を計算し
+最初の節とまったく同じようにShifted BiCG法で円周上の点での :math:`G` を計算し
 (すべての点を1回の計算で求める), その数値を ``komega_ss_eig`` で後処理する.
 固有ベクトルそのものは得られない.
 
@@ -751,7 +855,7 @@ BLASとLAPACKが別のライブラリの場合は ``BLAS_LIBS=-lblas LAPACK_LIBS
      0.4158233816   0.4158233816   0.4158233816   1.657536e-02   1.657536e-02
      0.5176380902   0.5176380902   0.5176380902   1.609876e-02   1.609876e-02
      0.6180339887   0.6180339887   0.6180339887   1.348362e-02   1.348362e-02
-   max |E - E_exact| = 2.00e-13, max |sum of weights - exact| = 6.48e-16
+   max |E - E_exact| = 1.58e-13, max |sum of weights - exact| = 5.69e-16
    OK
 
 円 :math:`|z - 0.4667| < 0.2` の内側の固有値がそれぞれ2回ずつ現れる.

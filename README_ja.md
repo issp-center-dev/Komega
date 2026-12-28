@@ -12,15 +12,31 @@
 Shifted-Krylov部分空間法に基づくソルバーライブラリと,
 それを用いてHamiltonianと励起状態ベクトルから動的Green関数を計算するミニアプリである.
 
+ライブラリは行列そのものを受け取らず, 行列とベクトルの積は呼び出し側が与える.
+バージョン3.0.0からは, シフト型ソルバーに加えて, 同じ積の上に作られた4つの手法を含む.
+
+| 計算するもの | 手法 | ライブラリ | 必要なもの | MPI |
+|---|---|---|---|---|
+| 多数の `z` でのGreen関数 `<i\|(z-H)^{-1}\|j>` を同時に | シフト型 CG / COCG / BiCG | `libkomega` | BLAS | 対応 |
+| 複素平面上の円の内側の固有値とその重み | 櫻井・杉浦法(シフト型ソルバーの解の後処理) | `libkomega_ss` | LAPACK | 不要(射影された解だけを扱う) |
+| スペクトル全体の状態密度とGreen関数(積の回数は固定) | カーネル多項式法(KPM) | `libkomega` | BLAS | 対応 |
+| `exp(cH)v`(実時間・虚時間発展), 誤差の見積もり付き | Krylov部分空間法 | `libkomega_expm` | LAPACK | 対応 |
+| 複数の右辺のGreen関数を1つのKrylov過程で | シフト型ブロックBiCG | `libkomega_block` | LAPACK | 対応 |
+
+それぞれについて, リファレンスの節, サンプルプログラム付きのチュートリアル
+(`example/c/`. シフト型ソルバーは `example/fortran/` にもある)があり, Pythonから試すこともできる(`python/README.md`).
+ミニアプリ `ShiftK.out` が使うのはシフト型ソルバー(COCGとBiCG)だけである.
+バージョン2.0.0からの変更点と, 2.0.0向けに書かれたプログラムが知っておくべきことは [NEWS.md](NEWS.md) にまとめてある(英語).
+
 # Download
 
  * 最新版のパッケージはこちらから.
  
-   https://github.com/issp-center-dev/Komega/releases/download/v2.0.0/komega-2.0.0.tar.gz
+   https://github.com/issp-center-dev/Komega/releases/download/v3.0.0/komega-3.0.0.tar.gz
 
  * リリースノート
  
-   https://github.com/issp-center-dev/Komega/releases/tag/v2.0.0
+   https://github.com/issp-center-dev/Komega/releases/tag/v3.0.0
  * 過去のリリース
  
    https://github.com/issp-center-dev/Komega/releases
@@ -50,7 +66,9 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
      * `denovo/`: ハミルトニアンや右辺ベクトルの入力ファイルを用いない場合の例
      * `from_file/`: ハミルトニアンや右辺ベクトルの入力ファイルを用いる場合の例
      * `chain_real/`, `chain_complex/`: `make check`で使われる小規模な(12サイト)`from_file`型の例. `python/README.md`を参照
- * `example/c/`: ライブラリを使うCプログラムの例(ライブラリのマニュアルのチュートリアルを参照)
+ * `example/c/`, `example/fortran/`: ライブラリを使うプログラムの例(ライブラリのマニュアルのチュートリアルを参照)
+ * `python/`: ライブラリを試す, テストするためのPythonの補助スクリプト(`python/README.md`を参照)
+ * `NEWS.md`: 各リリースの変更点(英語)
  * `doc/`: ドキュメント用ディレクトリ
    * `index.html` : ドキュメントのトップページ
    * `library/`: ライブラリのドキュメントのディレクトリ
@@ -71,7 +89,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
    * `install_dir/include/`内: C/C++用ヘッダーファイル(`komega.h`, `komega_wrap.h`, `komega_expm_wrap.h`)とFortranのモジュールファイル
    * `install_dir/bin/ShiftK.out`: ミニアプリ
    * `install_dir/share/komega/sample/`: ミニアプリのサンプル入力(`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`)
-   * `install_dir/share/komega/example/`: ライブラリを使うプログラムの例
+   * `install_dir/share/komega/example/`: ライブラリを使うプログラムの例(`c/`, `fortran/`)
 
 詳しくはマニュアルを参照のこと.
 
@@ -103,6 +121,14 @@ $ gcc myprog.c -L install_dir/lib -lkomega -lblas -I install_dir/include
 静的ライブラリをC/C++から使う場合は, FortranおよびOpenMPのランタイムライブラリが追加されるように
 Fortranコンパイラでリンクする
 (例: `gcc -c myprog.c -I install_dir/include; gfortran myprog.o -L install_dir/lib -lkomega -lblas -fopenmp`).
+
+その他の手法は別のライブラリになっており, `-lkomega` の前に指定する. これらはLAPACKも必要とする.
+``` bash
+$ gfortran myprog.f90 -L install_dir/lib -lkomega_ss -lkomega -llapack -lblas -I install_dir/include     # 櫻井・杉浦法
+$ gfortran myprog.f90 -L install_dir/lib -lkomega_expm -lkomega -llapack -lblas -I install_dir/include   # 時間発展
+$ gfortran myprog.f90 -L install_dir/lib -lkomega_block -lkomega -llapack -lblas -I install_dir/include  # ブロックBiCG
+```
+(カーネル多項式法は `libkomega` に含まれる).
 
 動的リンクを行ったファイルを実行するときには,
 環境変数`LD_LIBRARY_PATH`に`install_dir/lib`ディレクトリを追加しておく必要がある.

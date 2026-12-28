@@ -17,10 +17,12 @@ jobs:
             fc: gfortran
             configure_flags: ""
             fcflags: "-O2 -g"
-          # MPI leg: builds and links the library with -D__MPI and runs the
-          # drivers via "make check". The bundled drivers do not pass an MPI
-          # communicator, so this validates the MPI build/link and the serial
-          # code paths (a multi-rank runtime test is left as a follow-up).
+          # MPI leg: builds and links the library with -D__MPI and runs
+          # "make check". The Fortran drivers do not pass an MPI communicator
+          # (serial code paths of the MPI build); the C tests test_kpm,
+          # test_wrap_mpi, test_expm_mpi and test_block_mpi are run on
+          # KOMEGA_TEST_NPROCS processes, and none of them may be skipped
+          # (see the "no test was skipped" step).
           # -fallow-argument-mismatch is required because komega_math.F90 calls
           # MPI_Allreduce with both COMPLEX(8) and REAL(8) buffers, which
           # gfortran >= 10 rejects as a hard error without it.
@@ -28,6 +30,7 @@ jobs:
             fc: mpif90
             configure_flags: "--with-mpi=yes"
             fcflags: "-O2 -g -fallow-argument-mismatch"
+            nprocs: "4"
     steps:
       - uses: actions/checkout@v4
 
@@ -57,11 +60,27 @@ jobs:
         run: make
 
       - name: Run regression tests (make check)
-        run: make check
+        run: make check 2>&1 | tee check.log
         env:
           # Do not let the Python tests (C interface via ctypes, ShiftK.out
           # samples) be skipped silently.
           KOMEGA_REQUIRE_PYTHON: "1"
+          # Used by the MPI leg only. The runner may have fewer cores than
+          # processes, which Open MPI refuses without --oversubscribe.
+          KOMEGA_TEST_NPROCS: ${{ matrix.nprocs || '2' }}
+          MPIRUN_FLAGS: "--oversubscribe"
+
+      # run_tests.sh skips a multi-process test when mpicc or mpirun is not
+      # found: on CI that would hide the tests this leg exists for.
+      - name: No test was skipped
+        run: |
+          if grep '^SKIP' check.log; then exit 1; fi
+          if [ "${{ matrix.fc }}" = "mpif90" ]; then
+            grep "^PASS test_kpm (${{ matrix.nprocs }} processes)" check.log
+            grep "^PASS test_wrap_mpi (${{ matrix.nprocs }} processes)" check.log
+            grep "^PASS test_expm_mpi (${{ matrix.nprocs }} processes)" check.log
+            grep "^PASS test_block_mpi (${{ matrix.nprocs }} processes)" check.log
+          fi
 
   configure-zdot-smoke:
     name: configure zdot autodetect smoke test
@@ -85,3 +104,98 @@ jobs:
           # OpenBLAS is register-return, so the forced --enable-zdot build can
           # also be exercised end-to-end (make check) here.
           KOMEGA_RUN_ENABLE: "1"
+
+  # macOS: the BLAS is Accelerate, whose zdotc/zdotu return their result
+  # through a hidden argument. The bare configure must detect this and define
+  # -D__NO_ZDOT by itself (a wrong decision crashes the complex solvers).
+  macos-accelerate:
+    name: macOS (gfortran, Accelerate)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          brew install gcc
+          # NumPy is optional here (see "make check" below): its installation
+          # must not fail the job.
+          python3 -m pip install --user --break-system-packages numpy \
+            || python3 -m pip install --user numpy \
+            || echo "numpy not installed: the Python tests will be skipped"
+
+      - name: Refresh generated build files
+        run: |
+          touch aclocal.m4
+          touch configure config.h.in Makefile.in \
+                src/Makefile.in test/Makefile.in app/src/Makefile.in
+
+      - name: Configure (bare, zdot autodetection)
+        run: |
+          FC=$(ls "$(brew --prefix)"/bin/gfortran-[0-9]* | sort -V | tail -n 1)
+          ./configure FC="${FC}" FCFLAGS="-O2 -g" 2>&1 | tee configure.out
+
+      - name: The autodetection chose -D__NO_ZDOT
+        run: grep -e 'FCFLAGS = .*-D__NO_ZDOT' configure.out
+
+      - name: Build
+        run: make
+
+      # The Python tests are not required here (loading the Fortran library
+      # and Accelerate through ctypes has not been tried on macOS); the log
+      # shows whether they ran.
+      - name: Run regression tests (make check)
+        run: make check 2>&1 | tee check.log
+
+      - name: Skipped tests, if any
+        run: grep '^SKIP' check.log || true
+
+  # The release tarball: "make distcheck", then build, test and install from
+  # the tarball alone, and build the installed examples with their installed
+  # Makefiles against the installed libraries.
+  release-tarball:
+    name: release tarball (distcheck, install, installed examples)
+    runs-on: ubuntu-latest
+    env:
+      KOMEGA_REQUIRE_PYTHON: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev python3-numpy
+
+      - name: Refresh generated build files
+        run: |
+          touch aclocal.m4
+          touch configure config.h.in Makefile.in \
+                src/Makefile.in test/Makefile.in app/src/Makefile.in
+
+      - name: make distcheck
+        run: |
+          ./configure FC=gfortran FCFLAGS="-O2 -g"
+          make distcheck DISTCHECK_CONFIGURE_FLAGS='FC=gfortran FCFLAGS="-O2 -g"'
+
+      - name: Build, test and install from the tarball
+        run: |
+          mkdir "${RUNNER_TEMP}/rt"
+          tar xzf komega-*.tar.gz -C "${RUNNER_TEMP}/rt"
+          cd "${RUNNER_TEMP}"/rt/komega-*
+          ./configure --prefix="${RUNNER_TEMP}/prefix" FC=gfortran FCFLAGS="-O2 -g"
+          make
+          make check
+          make install
+
+      - name: Installed examples against the installed libraries
+        run: |
+          prefix="${RUNNER_TEMP}/prefix"
+          export LD_LIBRARY_PATH="${prefix}/lib"
+          cp -r "${prefix}/share/komega/example/c" "${RUNNER_TEMP}/ex_c"
+          cp -r "${prefix}/share/komega/example/fortran" "${RUNNER_TEMP}/ex_fortran"
+          cd "${RUNNER_TEMP}/ex_c"
+          for t in green_chain eigen_ss dos_kpm evolve_chain eigen_block; do
+            make KOMEGA="${prefix}" BLAS_LIBS=-lopenblas LAPACK_LIBS=-llapack "$t"
+            "./$t"
+          done
+          cd "${RUNNER_TEMP}/ex_fortran"
+          make KOMEGA="${prefix}" BLAS_LIBS=-lopenblas run
