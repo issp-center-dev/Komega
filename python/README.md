@@ -215,8 +215,8 @@ As a module (`import shiftk`): `session`, `set_ham_file` / `set_ham_chain`,
 `energy_range` (bounds, residual and whether LOBPCG converged), `kpm`, `ss`,
 ...; errors of the library raise
 `shiftk.ShiftKError` with the code of `shiftk.h`. The options, the output
-formats and the functions are described in the manual of the sample program
-("Library and Python front end").
+formats and the functions are described in the manual
+("Library and Python front end" and the ShiftK tutorials).
 
 `SHIFTK_LIB` selects `libshiftk.so`; `libkomega` is then taken from the
 matching place unless `KOMEGA_LIB` is set. Both are found without any

@@ -1,0 +1,189 @@
+name: Publish the manuals
+
+# Publishes the manuals on the gh-pages branch
+# (https://issp-center-dev.github.io/Komega/), automatically:
+#
+#   push to master        -> latest/         manual of the development version
+#   push of a tag vX.Y.Z  -> X.Y.Z/ and stable/   manual of the release
+#   by hand (Run workflow) -> the version given, built from the ref given
+#                            (to rebuild a version, or to add an old one)
+#
+# A run replaces only the directory of the version it builds (and stable/,
+# a copy of the newest release); the other versions stay as they are. The
+# files at the root (index.html, versions.json, versions.js) and the stubs at
+# the addresses used before 3.0.0 (library/..., software/...) are written
+# again by every run. doc/publish_site.py does this and is tested on every
+# pull request by the "manuals" job of ci.yml, without publishing.
+#
+# THE FIRST RUN (the first push to master which contains this file) REPLACES
+# THE PUBLIC SITE: everything which is on gh-pages now (the HTML, the PDF, the
+# Sphinx sources and the build products committed there in 2020, index.html,
+# http2https.sh) is removed by the commit this run adds, and latest/, the root
+# files and the stubs take its place. The history of gh-pages is kept, so the
+# old state can be restored with "git revert" (disable this workflow first:
+# the next push to master publishes again). stable/ appears with the first
+# release tag; until then the first page and the stubs lead to latest/.
+#
+# The PDF: a release is not published without its PDF (the run fails).
+# For latest a failure of LaTeX does not stop the HTML from being published;
+# the run then ends with a warning and latest/ has no PDF link.
+#
+# Every push to master runs this (there is no "paths" filter: a list of the
+# files the manual is made from would have to be kept in step with the
+# pages by hand). A run which does not change the site adds no commit.
+#
+# Several runs: runs for the same target (latest, or one tag) wait for each
+# other, and of several waiting ones only the newest is kept, which is what
+# is wanted for one target. Runs for different targets do not wait for each
+# other, so a release is never dropped from a queue by a push to master.
+# The branch is updated without force: doc/publish_push.sh pushes one commit
+# on top of the branch and, when another run has pushed first, fetches the
+# branch and assembles again (a run owns only its version directory; the
+# rest is derived from the directories it finds).
+#
+# Never runs for pull requests or in forks.
+on:
+  push:
+    branches: [master]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or tag to build the manual from"
+        required: true
+        default: master
+      version:
+        description: "Directory on the site: latest, or X.Y.Z for a release"
+        required: true
+        default: latest
+
+# One group per target, see above: "pages-latest", or "pages-vX.Y.Z" for a
+# release, whether it is started by the tag vX.Y.Z or by hand with the
+# version X.Y.Z. A running run is never cancelled.
+concurrency:
+  group: pages-${{ github.event_name == 'workflow_dispatch' && (inputs.version == 'latest' && 'latest' || format('v{0}', inputs.version)) || (github.ref_type == 'tag' && github.ref_name || 'latest') }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  publish:
+    if: github.repository == 'issp-center-dev/Komega'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      # Values which come from the event are passed through the environment
+      # and never written into the text of a script.
+      EVENT_NAME: ${{ github.event_name }}
+      REF_TYPE: ${{ github.ref_type }}
+      REF_NAME: ${{ github.ref_name }}
+      INPUT_REF: ${{ inputs.ref }}
+      INPUT_VERSION: ${{ inputs.version }}
+    steps:
+      - name: Which version
+        id: v
+        run: |
+          if [ "${EVENT_NAME}" = workflow_dispatch ]; then
+            ref="${INPUT_REF}"; version="${INPUT_VERSION}"
+          elif [ "${REF_TYPE}" = tag ]; then
+            ref="${REF_NAME}"; version="${REF_NAME#v}"
+          else
+            ref="${REF_NAME}"; version=latest
+          fi
+          # one line, and "latest" or X.Y.Z; a pre-release name (3.1.0rc1)
+          # is not published (publish_site.py refuses it as well)
+          [ "$(printf '%s' "${version}" | wc -l)" -eq 0 ] \
+            || { echo "::error::version must be one line"; exit 1; }
+          case "${version}" in
+            latest) kind=development ;;
+            *) printf '%s' "${version}" | grep -Eqx '(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)' \
+                 || { echo "::error::version must be latest or X.Y.Z"; exit 1; }
+               kind=release ;;
+          esac
+          [ "$(printf '%s' "${ref}" | wc -l)" -eq 0 ] \
+            && printf '%s' "${ref}" | grep -Eqx '[A-Za-z0-9._/-]+' \
+            || { echo "::error::unexpected characters in the ref"; exit 1; }
+          {
+            echo "ref=${ref}"
+            echo "version=${version}"
+            echo "kind=${kind}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.v.outputs.ref }}
+
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: gh-pages-site
+
+      # The site is always assembled by the script of master, also when an
+      # older ref is built, so that the root files (versions.js, index.html)
+      # never go back to an older state.
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          path: site-tools
+
+      # The manual has been built this way since 3.0.0.
+      - name: The ref has the manual in the layout of 3.0.0
+        env:
+          REF: ${{ steps.v.outputs.ref }}
+        run: |
+          for f in doc/Makefile doc/requirements.txt doc/conf_common.py doc/en/conf.py doc/ja/conf.py; do
+            [ -f "$f" ] || {
+              echo "::error::${REF} has no $f: this ref predates the 3.0.0 manual layout and cannot be built by this workflow"
+              exit 1
+            }
+          done
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Sphinx, the theme and LaTeX
+        run: |
+          python3 -m pip install -r doc/requirements.txt
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends latexmk \
+            texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended \
+            lmodern texlive-lang-japanese
+
+      # A release is published under the version of its own configure.ac.
+      - name: The version of a release matches configure.ac
+        if: steps.v.outputs.kind == 'release'
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          grep -F "AC_INIT([komega], [${VERSION}]," configure.ac
+
+      - name: Build the HTML (warnings are errors)
+        env:
+          KOMEGA_DOC_VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          make -C doc check
+          make -C doc html
+
+      - name: Build the PDF
+        id: pdf
+        continue-on-error: ${{ steps.v.outputs.kind == 'development' }}
+        env:
+          KOMEGA_DOC_VERSION: ${{ steps.v.outputs.version }}
+        run: make -C doc pdf
+
+      # Assemble and push; assembled again when another run pushed first.
+      - name: Assemble the site and commit to gh-pages
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          PDF_OUTCOME: ${{ steps.pdf.outcome }}
+        run: |
+          sha="$(git rev-parse --short HEAD)"
+          set -- --html doc/_build/html --version "${VERSION}"
+          if [ "${PDF_OUTCOME}" = success ]; then
+            set -- "$@" --pdf-en doc/_build/latex/en/komega.pdf --pdf-ja doc/_build/latex/ja/komega.pdf
+          else
+            echo "::warning::the PDF was not built: ${VERSION} is published without it"
+          fi
+          sh site-tools/doc/publish_push.sh gh-pages-site "Manual ${VERSION} (${sha})" "$@"

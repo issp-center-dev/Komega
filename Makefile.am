@@ -80,20 +80,15 @@ uninstall-local:
 	rmdir "$(DESTDIR)$(exampledir)" 2>/dev/null || :; \
 	rmdir "$(DESTDIR)$(pkgdatadir)" 2>/dev/null || :
 
+# The manuals are built below the build directory (doc/_build), so that an
+# out-of-tree build does not write into the source tree.
 docs:
-	cd doc/library/ja/;make latexpdfja; make html
-	cd doc/library/en/;make latexpdfja; make html
-	cd doc/software/ja/;make latexpdfja; make html
-	cd doc/software/en/;make latexpdfja; make html
-
-pngdocs:
-	cd doc/library/ja/;sed -i -e "s/mathjax/pngmath/g" conf.py; make latexpdfja; make html
-	cd doc/library/en/;sed -i -e "s/mathjax/pngmath/g" conf.py; make latexpdfja; make html
-	cd doc/software/ja/;sed -i -e "s/mathjax/pngmath/g" conf.py; make latexpdfja; make html
-	cd doc/software/en/;sed -i -e "s/mathjax/pngmath/g" conf.py; make latexpdfja; make html
+	$(MAKE) -C $(srcdir)/doc html pdf BUILDDIR=$(abs_builddir)/doc/_build
 
 docs-clean:
-	cd doc/library/ja/; make clean; sed -i -e "s/pngmath/mathjax/g" conf.py
-	cd doc/library/en/; make clean; sed -i -e "s/pngmath/mathjax/g" conf.py
-	cd doc/software/ja/; make clean; sed -i -e "s/pngmath/mathjax/g" conf.py
-	cd doc/software/en/; make clean; sed -i -e "s/pngmath/mathjax/g" conf.py
+	$(MAKE) -C $(srcdir)/doc clean BUILDDIR=$(abs_builddir)/doc/_build
+
+# "EXTRA_DIST = doc" copies the whole directory: leave the built manuals out.
+dist-hook:
+	rm -rf $(distdir)/doc/_build
+	find $(distdir)/doc -name __pycache__ -prune -exec rm -rf {} \;

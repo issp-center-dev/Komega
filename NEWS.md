@@ -4,7 +4,7 @@
 
 The first release since 2.0.0. The shifted solvers got error handling, tests and a C layer;
 four methods were added, each with a reference section, a tutorial and an example program
-in the library manual (English and Japanese).
+in the manual (English and Japanese).
 
 ### New methods
 
@@ -103,8 +103,9 @@ but it works on the solutions of the solvers in `libkomega`.
   vector. Before, the vector was computed again in the restart; it starts from random numbers
   and its iteration is limited by `maxloops` too, so that after a run interrupted by a small
   `maxloops` the restart used another vector and gave a wrong result without any message.
-- The manual of the sample program has a new chapter, "Library and Python front end"
-  (English and Japanese), with the reference of the C interface.
+- The manual has a new page on the sample program, "Library and Python front end"
+  (English and Japanese), with the reference of the C interface, and three tutorial pages
+  (the Python command, restart and recalculation, the C example).
 
 ### Bug fixes
 
@@ -136,6 +137,19 @@ but it works on the solutions of the solvers in `libkomega`.
   (`libkomega.so.0` on Linux; 2.0.0 had no version information, which libtool takes as 0:0:0):
   no routine of 2.0.0 was removed or changed.
 - Continuous integration on GitHub Actions.
+
+### Manual
+
+- The manual of the library and the manual of the sample program are one manual per language
+  now (`doc/en`, `doc/ja`), with one page per tutorial and per library, a table of the methods,
+  these release notes, and on every page a link to the same page in the other language.
+- `make docs` builds the HTML and the PDF of both languages (`doc/_build`); the Python packages
+  it needs are listed in `doc/requirements.txt`. `make pngdocs` was removed.
+- The manuals are published per version at https://issp-center-dev.github.io/Komega/ :
+  `stable/` is the newest release (from 3.0.0 on), `latest/` the `master` branch, and each release
+  keeps its own directory (`3.0.0/`, ...). Every page has a switch to the same page of the other versions, and
+  the addresses of the manuals before 3.0.0 lead to the new pages. `doc/README.md` describes how
+  the manual is built and published.
 
 ### Compatibility with 2.0.0
 

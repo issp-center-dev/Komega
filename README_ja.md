@@ -17,11 +17,11 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
 
 | 計算するもの | 手法 | ライブラリ | 必要なもの | MPI |
 |---|---|---|---|---|
-| 多数の `z` でのGreen関数 `<i\|(z-H)^{-1}\|j>` を同時に | シフト型 CG / COCG / BiCG | `libkomega` | BLAS | 対応 |
+| 多数の `z` でのGreen関数 `<i\|(z-H)^{-1}\|j>` を同時に | Shifted CG, COCG, BiCG法 | `libkomega` | BLAS | 対応 |
 | 複素平面上の円の内側の固有値とその重み | 櫻井・杉浦法(シフト型ソルバーの解の後処理) | `libkomega_ss` | LAPACK | 不要(射影された解だけを扱う) |
 | スペクトル全体の状態密度とGreen関数(積の回数は固定) | カーネル多項式法(KPM) | `libkomega` | BLAS | 対応 |
-| `exp(cH)v`(実時間・虚時間発展), 誤差の見積もり付き | Krylov部分空間法 | `libkomega_expm` | LAPACK | 対応 |
-| 複数の右辺のGreen関数を1つのKrylov過程で | シフト型ブロックBiCG | `libkomega_block` | LAPACK | 対応 |
+| `exp(cH)v`(実時間・虚時間発展), 誤差の見積もり付き | クリロフ部分空間法 | `libkomega_expm` | LAPACK | 対応 |
+| 複数の右辺のGreen関数を1つのクリロフ過程で | Shifted block BiCG法 | `libkomega_block` | LAPACK | 対応 |
 
 それぞれについて, リファレンスの節, サンプルプログラム付きのチュートリアル
 (`example/c/`. シフト型ソルバーは `example/fortran/` にもある)があり, Pythonから試すこともできる(`python/README.md`).
@@ -52,12 +52,17 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
  
 # Documents
 
- * Manual for the Library
-   * Japanese ([HTML](https://issp-center-dev.github.io/Komega/library/ja/_build/html/index.html)/[PDF](https://issp-center-dev.github.io/Komega/library/ja/_build/latex/komega.pdf))
-   * English ([HTML](https://issp-center-dev.github.io/Komega/library/en/_build/html/index.html)/[PDF](https://issp-center-dev.github.io/Komega/library/en/_build/latex/komega.pdf))
- * Manual for the sample program
-   * Japanese ([HTML](https://issp-center-dev.github.io/Komega/software/ja/_build/html/index.html)/[PDF](https://issp-center-dev.github.io/Komega/software/ja/_build/latex/shiftk.pdf))
-   * English ([HTML](https://issp-center-dev.github.io/Komega/software/en/_build/html/index.html)/[PDF](https://issp-center-dev.github.io/Komega/software/en/_build/latex/shiftk.pdf))
+マニュアルはライブラリとミニアプリの両方を扱う(チュートリアル, リファレンス, アルゴリズム).
+
+ * [マニュアル](https://issp-center-dev.github.io/Komega/) (全バージョンの一覧. 先頭のリンクは最新のリリース版, 3.0.0のリリースまでは開発版を開く)
+ * リリース版(`stable`, 3.0.0以降)
+   * 日本語 ([HTML](https://issp-center-dev.github.io/Komega/stable/ja/index.html)/[PDF](https://issp-center-dev.github.io/Komega/stable/ja/komega.pdf))
+   * 英語 ([HTML](https://issp-center-dev.github.io/Komega/stable/en/index.html)/[PDF](https://issp-center-dev.github.io/Komega/stable/en/komega.pdf))
+ * 開発版(`latest`, `master`ブランチ)
+   * 日本語 ([HTML](https://issp-center-dev.github.io/Komega/latest/ja/index.html)/[PDF](https://issp-center-dev.github.io/Komega/latest/ja/komega.pdf))
+   * 英語 ([HTML](https://issp-center-dev.github.io/Komega/latest/en/index.html)/[PDF](https://issp-center-dev.github.io/Komega/latest/en/komega.pdf))
+
+マニュアルのビルドと公開の方法: [doc/README.md](doc/README.md)(英語).
 
 # Directory Tree
 
@@ -69,13 +74,12 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
      * `from_file/`: ハミルトニアンや右辺ベクトルの入力ファイルを用いる場合の例
      * `chain_real/`, `chain_complex/`: `make check`で使われる小規模な(12サイト)`from_file`型の例. `python/README.md`を参照
      * `restart/`: 中断した計算, そのリスタート, 別の周波数での再計算の3段階の例
- * `example/c/`, `example/fortran/`: ライブラリを使うプログラムの例(ライブラリのマニュアルのチュートリアルを参照)
+ * `example/c/`, `example/fortran/`: ライブラリを使うプログラムの例(マニュアルのチュートリアルを参照)
  * `python/`: ライブラリを試す, テストするためのPythonの補助スクリプトと, ミニアプリのPythonフロントエンド`shiftk.py`(`python/README.md`を参照)
  * `NEWS.md`: 各リリースの変更点(英語)
- * `doc/`: ドキュメント用ディレクトリ
-   * `index.html` : ドキュメントのトップページ
-   * `library/`: ライブラリのドキュメントのディレクトリ
-   * `software/`: ミニアプリのドキュメントのディレクトリ
+ * `doc/`: マニュアル(`doc/README.md`を参照)
+   * `en/`, `ja/`: 英語・日本語のマニュアル(ライブラリとミニアプリ)
+   * `Makefile`, `conf_common.py`: マニュアルのビルド(トップディレクトリで`make docs`)
  * `configure`: ビルド環境指定ファイル
  * `src/`: ライブラリ本体のディレクトリ
  * `test/`: ライブラリのテスト用ディレクトリ
@@ -110,9 +114,9 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
    サンプルのディレクトリで`python3 ../../../python/shiftk.py namelist.def`
    (インストール後は`python3 install_dir/share/komega/python/shiftk.py namelist.def`)
    とするとPythonから同じ計算ができ(逐次. Python 3とNumPyが必要), `--method kpm` / `--method ss`
-   オプションで多項式展開法・櫻井-杉浦法による計算ができる.
+   オプションでカーネル多項式法と櫻井・杉浦法による計算ができる.
    `example/c/shiftk_green.c`はCからライブラリを呼び出す例.
-   ミニアプリのマニュアルの「ライブラリとPythonフロントエンド」を参照.
+   マニュアルの「ライブラリとPythonフロントエンド」を参照.
    MPI並列には`ShiftK.out`を使うか, `MPI_Init`を呼んだプログラムからライブラリを呼び出す.
 
 # ライブラリの使用方法

@@ -1,0 +1,12 @@
+{#- Version switch of the published manuals.  Only in builds made for
+    publication (KOMEGA_DOC_VERSION set, see doc/README.md): the site then has
+    <version>/<language>/ below its root, which holds index.html (all the
+    versions), versions.json and versions.js.  versions.js replaces the link
+    below by the list of the versions.  A local build has none of this. -#}
+{%- if doc_version %}
+<nav class="sidebar-language sidebar-version" aria-label="{{ version_nav_label }}"
+     data-komega-versions data-lang="{{ language }}" data-page="{{ pagename }}">
+  <a href="{{ pathto('../../index.html', 1) }}">{{ version_index_label }}</a>
+</nav>
+<script defer src="{{ pathto('../../versions.js', 1) }}"></script>
+{%- endif %}

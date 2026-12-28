@@ -1,0 +1,104 @@
+/* Additions to the furo theme for the Komega manuals. */
+
+/* logo: the image is 567 px wide; keep it small in the sidebar */
+.sidebar-logo {
+  max-width: 96px;
+  margin: 0.5rem auto 0.25rem;
+}
+
+/* link to the other language, below the title of the sidebar */
+.sidebar-language {
+  margin: 0 var(--sidebar-item-spacing-horizontal) 0.75rem;
+  text-align: center;
+}
+.sidebar-language a {
+  display: inline-block;
+  min-width: 6rem;
+  padding: 0.6rem 0.75rem;   /* a target of 44 px for touch screens */
+  border: 1px solid var(--color-brand-primary);
+  border-radius: 0.25rem;
+  color: var(--color-brand-primary);
+  font-size: var(--sidebar-item-font-size);
+  text-decoration: none;
+}
+.sidebar-language a:hover,
+.sidebar-language a:focus-visible {
+  background: var(--color-brand-primary);
+  color: var(--color-background-primary);
+}
+
+/* tables: keep words whole; a table wider than the page scrolls by itself */
+table.docutils td,
+table.docutils th {
+  overflow-wrap: normal;
+  word-break: normal;
+  vertical-align: top;
+}
+table.docutils td p,
+table.docutils th p {
+  margin: 0.2rem 0;
+}
+
+/* the table of the methods on the overview page: three columns which
+   become one block per method on a narrow screen */
+@media (max-width: 46em) {
+  table.methods-table,
+  table.methods-table tbody,
+  table.methods-table tr,
+  table.methods-table td {
+    display: block;
+    width: auto !important;
+  }
+  table.methods-table colgroup,
+  table.methods-table thead {
+    display: none;
+  }
+  table.methods-table tr {
+    border-bottom: 2px solid var(--color-table-border);
+    padding: 0.4rem 0;
+  }
+  table.methods-table td {
+    border: 0;
+    padding: 0.1rem 0.5rem;
+  }
+  table.methods-table td:first-child {
+    font-weight: 600;
+  }
+}
+
+/* the title in the sidebar stays on one line in both languages */
+.sidebar-brand-text {
+  font-size: 1.25rem;
+}
+
+/* a displayed equation wider than the page scrolls instead of being cut */
+div.math,
+mjx-container[display="true"] {
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+}
+
+/* cards of the entry page: one link per line */
+.sd-card-body ul {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+.sd-card-body ul li {
+  margin: 0;
+  padding: 0.3rem 0;
+}
+.sd-card-body ul li p {
+  margin: 0;
+}
+
+/* link "All versions" of a published manual (doc/site/versions.js turns it
+   into a list of the versions) */
+.sidebar-version {
+  text-align: left;
+}
+.sidebar-version a {
+  display: block;
+  text-align: center;
+}

@@ -48,14 +48,19 @@ The changes since version 2.0.0, and what a program written for 2.0.0 has to kno
  * LAPACK library (used by `libkomega_ss`, `libkomega_expm`, `libkomega_block`, the tests and the sample program; `libkomega` itself needs BLAS only)
  * MPI library (Optional)
 
-# Docments
+# Documents
 
- * Manual for the Library
-   * Japanese ([HTML](https://issp-center-dev.github.io/Komega/library/ja/_build/html/index.html)/[PDF](https://issp-center-dev.github.io/Komega/library/ja/_build/latex/komega.pdf))
-   * English ([HTML](https://issp-center-dev.github.io/Komega/library/en/_build/html/index.html)/[PDF](https://issp-center-dev.github.io/Komega/library/en/_build/latex/komega.pdf))
- * Manual for the sample program
-   * Japanese ([HTML](https://issp-center-dev.github.io/Komega/software/ja/_build/html/index.html)/[PDF](https://issp-center-dev.github.io/Komega/software/ja/_build/latex/shiftk.pdf))
-   * English ([HTML](https://issp-center-dev.github.io/Komega/software/en/_build/html/index.html)/[PDF](https://issp-center-dev.github.io/Komega/software/en/_build/latex/shiftk.pdf))
+The manual covers the library and the sample program (tutorials, reference, algorithms).
+
+ * [Manual](https://issp-center-dev.github.io/Komega/) (all versions; the first links there lead to the newest release, or to the development version before the first release with this manual)
+ * Released version (`stable`, from 3.0.0 on)
+   * Japanese ([HTML](https://issp-center-dev.github.io/Komega/stable/ja/index.html)/[PDF](https://issp-center-dev.github.io/Komega/stable/ja/komega.pdf))
+   * English ([HTML](https://issp-center-dev.github.io/Komega/stable/en/index.html)/[PDF](https://issp-center-dev.github.io/Komega/stable/en/komega.pdf))
+ * Development version (`latest`, the `master` branch)
+   * Japanese ([HTML](https://issp-center-dev.github.io/Komega/latest/ja/index.html)/[PDF](https://issp-center-dev.github.io/Komega/latest/ja/komega.pdf))
+   * English ([HTML](https://issp-center-dev.github.io/Komega/latest/en/index.html)/[PDF](https://issp-center-dev.github.io/Komega/latest/en/komega.pdf))
+
+How the manual is built and published: [doc/README.md](doc/README.md).
 
 # Directory Tree
 
@@ -67,13 +72,12 @@ The changes since version 2.0.0, and what a program written for 2.0.0 has to kno
      * `from_file/`: Sample files to input both Hamiltonian and the right-hand side initial vector
      * `chain_real/`, `chain_complex/`: Small `from_file`-type samples (12 sites) used by `make check`; see `python/README.md`
      * `restart/`: A three-step example of an interrupted run, its restart and a recalculation at other frequencies
- * `example/c/`, `example/fortran/`: Example programs using the library (see the tutorial in the library manual)
+ * `example/c/`, `example/fortran/`: Example programs using the library (see the tutorials in the manual)
  * `python/`: Python helpers to try the library and to test it, and `shiftk.py`, the Python front end of the sample program (see `python/README.md`)
  * `NEWS.md`: Changes of each release
- * `doc/`: The documents directory (Japanese and English)
-   * `index.html` : Top page for documents
-   * `library/`: Directory for the document of the librariy
-   * `software/`: Directory for the document of the sample program
+ * `doc/`: The manual (see `doc/README.md`)
+   * `en/`, `ja/`: The manual in English and in Japanese (library and sample program)
+   * `Makefile`, `conf_common.py`: Build of the manual (`make docs` at the top level)
  * `configure`: Configuration script to build
  * `src/`: The source directory for the libraries
  * `test/`: The test directory for the libraries
@@ -110,7 +114,7 @@ For more details, please see the manual.
    runs the same calculation from Python (serial; Python 3 and NumPy), and its `--method kpm` / `--method ss`
    options compute with the kernel polynomial and Sakurai-Sugiura methods;
    `example/c/shiftk_green.c` calls the library from C.
-   See "Library and Python front end" in the manual of the sample program.
+   See "Library and Python front end" in the manual.
    With MPI use `ShiftK.out`, or call the library from a program which has called `MPI_Init`.
 
 # Usage of libraries
