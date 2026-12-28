@@ -57,6 +57,15 @@ MODULE komega_cg_r
   PUBLIC komega_CG_R_init, komega_CG_R_restart, komega_CG_R_update, komega_CG_R_getcoef, &
   &      komega_CG_R_getvec, komega_CG_R_finalize, komega_CG_R_getresidual
   !
+  ! Residual norm of each converged shift, at the iteration where it converged
+  ! (0 if it was frozen while the restart data were replayed).
+  ! x, pi and pi_old of a converged shift are not updated any more.
+  !
+  REAL(8),ALLOCATABLE,SAVE :: res_conv(:)
+#if defined(__KOMEGA_THREAD)
+  !$OMP THREADPRIVATE(res_conv)
+#endif
+  !
 CONTAINS
 !>
 !! Stop the iteration with a breakdown (status(2) = 2, 3, 4) or because NaN
@@ -271,10 +280,12 @@ SUBROUTINE komega_CG_R_seed_switch(v2, status)
      !
      scale = 1d0 / pi(iz_seed)
      CALL dscal(ndim, scale, v2, 1)
-     CALL dscal(nz,scale,pi,1)
+     ! (The converged shifts are frozen: pi_seed is usually small, so that
+     ! scaling them at every seed switch would end in an overflow.)
+     WHERE(.NOT. lz_conv(1:nz)) pi(1:nz) = scale * pi(1:nz)
      scale = 1d0 / pi_old(iz_seed)
      CALL dscal(ndim, scale, v3, 1)
-     CALL dscal(nz,scale,pi_old,1)
+     WHERE(.NOT. lz_conv(1:nz)) pi_old(1:nz) = scale * pi_old(1:nz)
      !
      ! For restarting
      !
@@ -294,7 +305,7 @@ SUBROUTINE komega_CG_R_seed_switch(v2, status)
         !
         DO jter = 1, iter
            scale = 1d0 / pi_save(iz_seed, jter)
-           CALL dscal(nz,scale,pi_save(1:nz,jter),1)
+           WHERE(.NOT. lz_conv(1:nz)) pi_save(1:nz,jter) = scale * pi_save(1:nz,jter)
         END DO
         !
      END IF
@@ -336,7 +347,8 @@ SUBROUTINE komega_CG_R_init(ndim0, nl0, nz0, x, z0, itermax0, threshold0, comm0)
   IF(PRESENT(comm0)) lmpi = .TRUE.
 #endif
   !
-  ALLOCATE(z(nz), v3(ndim), pi(nz), pi_old(nz), p(nl,nz), lz_conv(nz))
+  ALLOCATE(z(nz), v3(ndim), pi(nz), pi_old(nz), p(nl,nz), lz_conv(nz), &
+  &        res_conv(nz))
   CALL dcopy(nz,z0,1,z,1)
   v3(1:ndim) = 0d0
   p(1:nl,1:nz) = 0d0
@@ -350,6 +362,7 @@ SUBROUTINE komega_CG_R_init(ndim0, nl0, nz0, x, z0, itermax0, threshold0, comm0)
   z_seed = z(iz_seed)
   iter = 0
   lz_conv(1:nz) = .FALSE.
+  res_conv(1:nz) = 0d0
   !
   IF(itermax > 0) THEN
      ALLOCATE(alpha_save(itermax), beta_save(itermax), &
@@ -389,6 +402,8 @@ SUBROUTINE komega_CG_R_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, sta
   !
   INTEGER :: iz, itermax_alloc
   LOGICAL :: lfinite
+  REAL(8) :: pi_min
+  REAL(8),PARAMETER :: pi_ratio_max = 1d150
   !
   ! The saved history (iter_old iterations) has to fit into the arrays
   ! allocated for itermax iterations. With 0 < itermax0 < iter_old the
@@ -425,6 +440,15 @@ SUBROUTINE komega_CG_R_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, sta
      !
      CALL komega_CG_R_shiftedeqn(r_l_save0(1:nl,iter), x)
      !
+     ! The residual norms of the replayed iterations are not saved, so that the
+     ! convergence cannot be checked against the threshold here. Without any
+     ! freezing, however, pi of the fast shifts overflows. Freeze the shifts
+     ! whose residual (proportional to 1/|pi|) is negligible compared with the
+     ! largest one. The shift of the largest residual itself is never frozen.
+     !
+     pi_min = MINVAL(ABS(pi(1:nz)), MASK=.NOT. lz_conv(1:nz))
+     WHERE(ABS(pi(1:nz)) / pi_ratio_max > pi_min) lz_conv(1:nz) = .TRUE.
+     !
   END DO
   !
   ! Rewind
@@ -453,7 +477,11 @@ SUBROUTINE komega_CG_R_restart(ndim0, nl0, nz0, x, z0, itermax0, threshold0, sta
   END IF
   !
   DO iz = 1, nz
-     IF(ABS(resnorm/pi(iz)) < threshold) lz_conv(iz) = .TRUE.
+     IF(lz_conv(iz)) cycle
+     IF(ABS(resnorm/pi(iz)) < threshold) THEN
+        lz_conv(iz) = .TRUE.
+        res_conv(iz) = ABS(resnorm/pi(iz))
+     END IF
   END DO
   !
   ! NaN or Inf in the saved data, or produced while they are replayed.
@@ -652,12 +680,12 @@ SUBROUTINE komega_CG_R_update(v12, v2, x, r_l, status) BIND(C)
   ! when the iteration stops with a failure.
   !
   DO iz = 1, nz
+     IF(lz_conv(iz)) cycle
      IF(.NOT. komega_isfinite(pi(iz))) THEN
         status(3) = iz
         CALL komega_CG_R_set_failure(status, 5, .TRUE.)
         EXIT
      END IF
-     IF(lz_conv(iz)) cycle
      IF(ABS(pi(iz)) < almost0) THEN
         status(3) = iz
         CALL komega_CG_R_set_failure(status, 3, .TRUE.)
@@ -669,7 +697,10 @@ SUBROUTINE komega_CG_R_update(v12, v2, x, r_l, status) BIND(C)
         CALL komega_CG_R_set_failure(status, 5, .TRUE.)
         EXIT
      END IF
-     IF(res_shift < threshold) lz_conv(iz) = .TRUE.
+     IF(res_shift < threshold) THEN
+        lz_conv(iz) = .TRUE.
+        res_conv(iz) = res_shift
+     END IF
   END DO
   !
   ! The projected solution can overflow while every scalar above is finite.
@@ -751,17 +782,24 @@ END SUBROUTINE komega_CG_R_getvec
 !>
 !! Return Residual Norm
 !!
+!! For a converged shift, that of the iteration where it converged (its
+!! solution has not been updated since).
+!!
 SUBROUTINE komega_CG_R_getresidual(res) BIND(C)
   !
   USE ISO_C_BINDING
-  USE komega_parameter, ONLY : nz, resnorm
+  USE komega_parameter, ONLY : lz_conv, nz, resnorm
   USE komega_vals_r, ONLY : pi
   !
   IMPLICIT NONE
   !
   REAL(C_DOUBLE),INTENT(OUT) :: res(nz)
   !
-  res(1:nz) = resnorm / ABS(pi(1:nz))
+  WHERE(lz_conv(1:nz))
+     res(1:nz) = res_conv(1:nz)
+  ELSEWHERE
+     res(1:nz) = resnorm / ABS(pi(1:nz))
+  END WHERE
   !
 END SUBROUTINE komega_CG_R_getresidual
 !>
@@ -776,7 +814,7 @@ SUBROUTINE komega_CG_R_finalize() BIND(C)
   !
   IMPLICIT NONE
   !
-  DEALLOCATE(z, v3, pi, pi_old, p, lz_conv)
+  DEALLOCATE(z, v3, pi, pi_old, p, lz_conv, res_conv)
   !
   IF(itermax > 0) THEN
      DEALLOCATE(alpha_save, beta_save, r_l_save, pi_save)

@@ -581,6 +581,10 @@ Parameters
 
       The values of 2-norm of the residual vector at each shift points are
       returned.
+      The solution at a shift point which has converged is not updated any
+      more, and the value at the iteration where it converged is returned
+      (0 if it had converged long before the end of the replayed iterations
+      of a restart).
 
 komega_bicg_getdiag
 ~~~~~~~~~~~~~~~~~~~
