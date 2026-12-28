@@ -162,6 +162,8 @@ MatrixMarket形式に従ったハミルトニアンの要素が記載された�
 
 ``output/`` フォルダ内にある ``dynamicalG.dat`` が
 出力(同名のファイルが存在する場合には上書き)されます. 
+出力されるのは ``output/dynamicalG.dat`` のみで,
+``TriDiagComp.dat`` および ``ResVec.dat`` は変更されません. 
 
 リスタート計算をする場合
 ------------------------

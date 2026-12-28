@@ -143,9 +143,11 @@ An eigenvalue outside the interval spoils the result, so the interval is
 checked and a calculation which fails the check ends with a message and a
 non-zero exit status, without writing the files:
 
-* Without ``--emin`` and ``--emax`` the LOBPCG values must be converged
-  (``maxloops`` of the input file limits the LOBPCG iteration too). If they
-  are not, give ``--emin`` and ``--emax``, or raise ``maxloops``.
+* Unless both ``--emin`` and ``--emax`` are given, the LOBPCG values must be
+  converged (``maxloops`` of the input file limits the LOBPCG iteration too;
+  one of the two options alone is not enough). If they are not, give both
+  ``--emin`` and ``--emax``, or raise ``maxloops``
+  (in the module: ``set_cg`` with a larger ``maxloops``, then ``kpm`` again).
 * A given interval (widened by ``--margin``) which does not contain the
   LOBPCG values is an error. These values lie inside the spectrum, so that
   this test proves a too narrow interval but can not prove a sufficient one:
@@ -466,7 +468,8 @@ and at most 255 characters long.
        (also a full disk; the output files must be regular files).
    * - 9
      - ``SHIFTK_ERR_MEMORY``
-     - The memory can not be allocated.
+     - The memory can not be allocated
+       (not for the allocations inside ``libkomega``: see :ref:`shiftklimits`).
 
 Order of the calls: ``shiftk_init`` → Hamiltonian
 (``shiftk_set_ham_file`` or ``shiftk_set_ham_chain``, once) →
@@ -558,8 +561,11 @@ No other file is written. The frequencies of ``shiftk_setup`` are kept.
                            int *converged);
 
 The product ``out`` :math:`= {\hat H}` ``in``, and the smallest and the
-largest eigenvalue by the LOBPCG method (computed once in a calculation;
-they are Ritz values, i.e. slightly inside the true interval).
+largest eigenvalue by the LOBPCG method. They are Rayleigh quotients, i.e.
+inside the true interval: ``e_min`` is not below and ``e_max`` is not above
+the true values (far inside when they are not converged).
+Converged values are kept; they are computed again after ``shiftk_set_cg``,
+and at every call as long as they are not converged.
 ``res`` is the larger residual norm :math:`|{\hat H}{\boldsymbol x} - e {\boldsymbol x}|`
 of the two, and ``converged`` is 1 if it is below the threshold of
 ``shiftk_set_cg`` and 0 otherwise (the iteration is limited by ``maxloops``):
@@ -594,6 +600,12 @@ Limits
   :math:`2^n`). Every process must make the same calls;
   the default of ``maxloops`` is the dimension of one process, so give it.
   ``make check`` of an MPI build tests this use (``test/test_shiftk_mpi.c``).
+* **Memory.** An allocation of ``libshiftk`` which fails is the error code 9.
+  The allocations inside ``libkomega`` (the vectors of the solver and, with
+  ``outrestart``, the storage of ``maxloops`` iterations) have no status:
+  if the memory runs out there, the process ends, also the Python
+  interpreter. ``libshiftk`` first tries to allocate the same amount, which
+  catches sizes that are plainly impossible, but this is not a guarantee.
 * One calculation at a time in a process, and no thread safety (see above).
 * The messages of the library are written by Fortran. When the standard output
   is redirected to a file, their order relative to the output of the calling

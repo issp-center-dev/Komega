@@ -166,8 +166,8 @@ deflation; see `BLOCK_STATUS_MESSAGE` and the manual).
   used only by `ss_points` / `ss_eig` and loaded at their first call.
 
 * `KOMEGA_LAPACK`: path of the LAPACK shared library, needed by `libkomega_ss`,
-  `libkomega_expm` and `libkomega_block` (not by `libkomega`). It is loaded
-  with the first of them; LAPACK is looked up by itself when the libraries
+  `libkomega_expm`, `libkomega_block` and `libshiftk` (not by `libkomega`).
+  It is loaded with the first of them; LAPACK is looked up by itself when the libraries
   loaded so far do not contain it (OpenBLAS does).
 
 * `KOMEGA_EXPM_LIB`: path of `libkomega_expm.so` (default: next to
@@ -218,11 +218,15 @@ formats and the functions are described in the manual of the sample program
 ("Library and Python front end").
 
 `SHIFTK_LIB` selects `libshiftk.so`; `libkomega` is then taken from the
-matching place unless `KOMEGA_LIB` is set, and both are found without any
-variable in the build tree and next to an installed `shiftk.py`. Serial
+matching place unless `KOMEGA_LIB` is set. Both are found without any
+variable in the build tree, and in `PREFIX/lib` from the place of an
+installed `shiftk.py` (`PREFIX/share/komega/python`). BLAS and LAPACK are
+not searched there: they come from the loader path (system directories,
+`LD_LIBRARY_PATH`) or from `KOMEGA_BLAS` / `KOMEGA_LAPACK`. Serial
 only: the library uses MPI only if the calling program has initialized it,
-which `shiftk.py` never does (an MPI build works as one process; use
-`ShiftK.out` for parallel runs). One calculation at a time per process.
+which `shiftk.py` never does (an MPI build works as one process; for
+parallel runs use `ShiftK.out`, or an MPI program which calls `libshiftk`
+after `MPI_Init`). One calculation at a time per process.
 
 ```sh
 python3 python/test_shiftk.py -v       # SHIFTK_EXE=... selects ShiftK.out

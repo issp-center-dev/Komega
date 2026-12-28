@@ -17,8 +17,8 @@ CFLAGS = -O2
 FC = gfortran
 FCFLAGS = -fopenmp
 BLAS_LIBS = -lblas
-# eigen_ss, evolve_chain and eigen_block only (libkomega_ss, libkomega_expm
-# and libkomega_block need LAPACK)
+# eigen_ss, evolve_chain, eigen_block and shiftk_green only (libkomega_ss,
+# libkomega_expm, libkomega_block and libshiftk need LAPACK)
 LAPACK_LIBS = -llapack
 
 green_chain: green_chain.o

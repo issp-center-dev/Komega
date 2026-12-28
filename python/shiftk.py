@@ -45,7 +45,8 @@ same directory, or ``src/.libs`` of the same build tree), so that
 Only serial calculations: the library uses MPI only when the calling program
 has initialized it, and this module never does. A library built with MPI
 works (as one process) if its MPI shared library can be loaded. For parallel
-calculations use ``ShiftK.out``.
+calculations use ``ShiftK.out``, or an MPI program which calls libshiftk
+after ``MPI_Init`` (``shiftk.h``).
 
 The state is kept in the library: one calculation (`init` ... `finalize`) at
 a time in a process.
@@ -253,8 +254,10 @@ def set_ham_chain(nsite=4, Jx=1.0, Jy=1.0, Jz=1.0, Dz=0.0):
 
 
 def set_cg(maxloops=0, convfactor=8):
-    """Namelist ``cg``: at most ``maxloops`` iterations (0: the dimension);
-    the threshold is ``10**(-convfactor)``."""
+    """Namelist ``cg``: at most ``maxloops`` iterations (0: the dimension;
+    ``maxloops >= 0``); the threshold is ``10**(-convfactor)``,
+    ``0 <= convfactor <= 300``. May be called again; `energy_range` is then
+    computed again with the new values."""
     _call("shiftk_set_cg", _i(_cint("maxloops", maxloops, 0)),
           _i(_cint("convfactor", convfactor, 0)))
 
@@ -323,7 +326,8 @@ def ham_prod(vec):
 
 def energy_range():
     """`EnergyRange` (emin, emax, residual, converged): estimates of the
-    extreme eigenvalues of H by LOBPCG (computed once in a calculation).
+    extreme eigenvalues of H by LOBPCG. Converged values are kept; they are
+    computed again after `set_cg`, and at every call while not converged.
 
     They are Rayleigh quotients, i.e. inside the true range. ``residual`` is
     the larger norm ``|H x - e x|`` of the two vectors and ``converged``
@@ -381,7 +385,7 @@ def kpm(z, nmom=200, kernel="none", kparam=4.0, margin=0.01, emin=None,
     * A bound that is not given is the LOBPCG estimate moved outwards by its
       residual norm. This needs converged estimates: otherwise (``maxloops``
       also limits LOBPCG) a `RuntimeError` tells to give ``emin`` and
-      ``emax`` or to raise ``maxloops``.
+      ``emax`` or to raise ``maxloops`` (`set_cg`, then `kpm` again).
     * Given bounds are compared with the estimates, which are inside the
       spectrum whether converged or not: an estimate outside the interval
       proves that an eigenvalue is outside, and is a `ValueError`. If the
@@ -535,9 +539,12 @@ def main(argv=None):
     g.add_argument("--margin", type=float, default=0.01)
     g.add_argument("--emin", type=float, default=None,
                    help="lower bound of the spectrum (default: LOBPCG, which "
-                   "must converge within maxloops)")
+                   "must converge within maxloops unless --emin and --emax "
+                   "are both given)")
     g.add_argument("--emax", type=float, default=None,
-                   help="upper bound of the spectrum (default: LOBPCG)")
+                   help="upper bound of the spectrum (default: LOBPCG, which "
+                   "must converge within maxloops unless --emin and --emax "
+                   "are both given)")
     g = ap.add_argument_group("ss")
     g.add_argument("--center", type=float, default=None,
                    help="center of the circle on the real axis (default: "

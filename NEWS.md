@@ -75,7 +75,10 @@ but it works on the solutions of the solvers in `libkomega`.
   `shiftk_energy_range`, the getters and `shiftk_finalize` do it step by step and in memory.
   Every function returns 0 or an error code; the library contains no `STOP`, and a file which
   can not be read or written, a wrong size in a file and a failed allocation are error codes
-  too (not run-time errors which would end the calling program).
+  too (not run-time errors which would end the calling program). The exception is the memory
+  which `libkomega` allocates itself (the vectors of the solver and, with `outrestart`, the
+  storage of `maxloops` iterations): its routines have no status for it, and the process ends
+  if it runs out there. `libshiftk` tries the same amount first, which is not a guarantee.
   One calculation at a time in a process.
 - **`ShiftK.out`** is a thin main program over this library. Input files, output files and
   messages are unchanged, apart from the points listed under "Compatibility" below.
@@ -88,7 +91,7 @@ but it works on the solutions of the solvers in `libkomega`.
   are available as a module (`import shiftk`). `make install` puts it in `share/komega/python`.
   The interval of the kernel polynomial method is checked: without `--emin` / `--emax` the
   bounds by LOBPCG must be converged (`shiftk_energy_range` returns their residual and whether
-  they are), and a given interval which does not contain them is an error.
+  they are, and computes them again after `shiftk_set_cg` or while they are not), and a given interval which does not contain them is an error.
   For parallel calculations with MPI use `ShiftK.out`, or call the library from a program which
   has called `MPI_Init` (the library then uses `MPI_COMM_WORLD`; tested in `make check` of an
   MPI build); a program which has not, such as the Python front end, runs serially.
@@ -168,8 +171,8 @@ but it works on the solutions of the solvers in `libkomega`.
   - The exit status is 1 after an error (unreadable input file, wrong dimension, invalid
     `calctype`, ...). In 2.0.0 a serial build ended with `STOP`, i.e. with the status 0;
     an MPI build called `MPI_ABORT`, as it still does.
-  - A file which can not be written ends the program with the status 1 and the message
-    `ERROR ! Cannot write <file>`. This includes a full disk: every output file is checked after
+  - A file which can not be opened or written ends the program with the status 1 and the
+    message `ERROR ! Cannot open <file>` or `ERROR ! Cannot write <file>`. This includes a full disk: every output file is checked after
     it was closed (size and last line), because the Fortran run-time library does not always
     report it; 2.0.0 ended with the status 0 and truncated files. As a consequence the output
     files (`residual.dat`, `output/*`) must be regular files: a link to `/dev/null` is an error.

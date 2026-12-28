@@ -141,7 +141,8 @@ for specifying the numerical condition for the
 
 -  ``MaxLoops``
 
-   **Type :** int (default: the dimension of the Hamiltonian)
+   **Type :** int (default: the dimension of the Hamiltonian;
+   with MPI, the dimension of the part of one process)
 
    **Description :** The maximum number of iterations.
 

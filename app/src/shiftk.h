@@ -39,6 +39,13 @@ For more details, See ‘COPYING.LESSER’ in the root directory of this library
  * every process must make the same calls, and the conditions of ShiftK.out
  * hold: the spin chain only, and 2^n processes (test/test_shiftk_mpi.c).
  * A program which has not called MPI_Init (Python too) runs serially.
+ *
+ * Memory: an allocation of this library which fails returns
+ * SHIFTK_ERR_MEMORY. The allocations inside libkomega (the vectors of the
+ * solver and, with outrestart, the storage of maxloops iterations) have no
+ * status: if the memory runs out there, the process ends. Before starting
+ * the solver the library tries to allocate the same amount, which catches
+ * sizes that are plainly impossible but is not a guarantee.
  */
 
 #include <complex.h>
@@ -57,7 +64,7 @@ extern "C" {
 #define SHIFTK_ERR_STATE     6 /* wrong order of the calls */
 #define SHIFTK_ERR_NPROC     7 /* not available with this number of processes */
 #define SHIFTK_ERR_OUTPUT    8 /* output file can not be opened or written */
-#define SHIFTK_ERR_MEMORY    9 /* memory can not be allocated */
+#define SHIFTK_ERR_MEMORY    9 /* memory can not be allocated (see below) */
 
 /* mode of shiftk_green (calctype of the namelist DYN) */
 #define SHIFTK_NORMAL  0 /* from scratch */
@@ -100,8 +107,9 @@ int shiftk_set_rhs(const double _Complex *vec);
 
 /* G(z) = <rhs|(z - H)^{-1}|rhs> at nz frequencies -> g[nz].
  * mode: SHIFTK_NORMAL, SHIFTK_RESTART or SHIFTK_RECALC.
- * outrestart != 0: write output/TriDiagComp.dat and output/ResVec.dat0, and
- * output/RHSVec.dat0 if the vector is that of shiftk_set_rhs_ground (it starts
+ * outrestart != 0: write output/TriDiagComp.dat and output/ResVec.dat<rank>
+ * (<rank>: number of the process, 0 without MPI), and
+ * output/RHSVec.dat<rank> if the vector is that of shiftk_set_rhs_ground (it starts
  * from random numbers; SHIFTK_RESTART reads it back and continues with it).
  * status[3]: status of Komega (see komega.h); status[1] == 0 when converged
  * and abs(status[0]) is the number of iterations. For SHIFTK_RECALC it is
@@ -113,8 +121,9 @@ int shiftk_green(const int *nz, const double _Complex *z, const int *mode,
 
 /* out = H * in */
 int shiftk_ham_prod(const double _Complex *in, double _Complex *out);
-/* Estimates of the smallest and the largest eigenvalue (LOBPCG; computed
- * once). They are Rayleigh quotients: e_min is not below and e_max is not
+/* Estimates of the smallest and the largest eigenvalue (LOBPCG). Converged
+ * values are kept; they are computed again after shiftk_set_cg, and at
+ * every call as long as they are not converged. They are Rayleigh quotients: e_min is not below and e_max is not
  * above the true values. res: the larger residual norm |H x - e x| of the
  * two normalized vectors; converged: 1 if it is below the threshold of
  * shiftk_set_cg, 0 if the iteration ended at maxloops. Values which are not
