@@ -31,10 +31,34 @@ CONTAINS
 !
 SUBROUTINE dyn()
   !
+  USE shiftk_vals, ONLY : ierr_shiftk
+  !
+  IMPLICIT NONE
+  !
+  INTEGER :: status(3)
+  !
+  CALL dyn_solve(status)
+  IF(ierr_shiftk /= 0) THEN
+     CALL dyn_free()
+     RETURN
+  END IF
+  CALL dyn_output()
+  !
+END SUBROUTINE dyn
+!
+!> Solve the shifted equations at the frequencies z(1:nomega) of shiftk_vals.
+!! The projected solution is left in x_l; dyn_output or dyn_free releases it.
+!
+SUBROUTINE dyn_solve(status)
+  !
   USE shiftk_io, ONLY : input_restart_parameter, input_restart_vector, &
-  &                     output_result, output_result_debug, output_restart_parameter, output_restart_vector
+  &                     output_restart_parameter, output_restart_vector, make_output_dir
   USE shiftk_vals, ONLY : alpha, beta, calctype, ndim, nomega, maxloops, iter_old, lBiCG, nl, myrank, &
-  &                       outrestart, v12, v2, v14, v4, rhs, r_l, r_l_save, stdout, threshold, x_l, z, z_seed
+  &                       outrestart, v12, v2, v14, v4, rhs, r_l, r_l_save, stdout, threshold, x_l, z, z_seed, &
+  &                       ierr_shiftk, lfiles, shiftk_fail
+#if defined(__MPI)
+  USE shiftk_vals, ONLY : lmpi
+#endif
   !
   USE komega_cocg, ONLY : komega_COCG_init, komega_COCG_restart, komega_COCG_update, komega_COCG_getcoef, &
   &                       komega_COCG_getresidual, komega_COCG_getvec, komega_COCG_finalize
@@ -49,9 +73,11 @@ SUBROUTINE dyn()
   !
   IMPLICIT NONE
   !
+  INTEGER,INTENT(OUT) :: status(3) !< [out] Status of the last update of Komega
+  !
   INTEGER :: &
   & iter, & ! Counter for Iteration
-  & status(3), &
+  & itermax_k, & ! itermax of Komega: 0 does not keep the restart variables
   & fres = 30, &
   & iomega
   !
@@ -62,11 +88,24 @@ SUBROUTINE dyn()
   COMPLEX(8),allocatable :: test_r(:,:,:) 
 #endif
   !
+  status(1:3) = 0
+  !
+  IF(TRIM(calctype) /= "recalc" .AND. TRIM(calctype) /= "restart" &
+  &  .AND. TRIM(calctype) /= "normal") THEN
+     !
+     WRITE(stdout,*) "ERROR ! calctype = ", TRIM(calctype)
+     CALL shiftk_fail(5)
+     RETURN
+     !
+  END IF
+  !
   nl = 1
 #if defined(NO_PROJ)
   nl = ndim
 #endif
   !lBiCG = .TRUE.
+  !
+  IF(outrestart .EQV. .TRUE.) CALL make_output_dir()
   !
   ALLOCATE(v12(ndim), v2(ndim), r_l(nl), x_l(nl,nomega))
   IF(lBiCG) ALLOCATE(v14(ndim), v4(ndim))
@@ -81,49 +120,49 @@ SUBROUTINE dyn()
      ! For restarting with the previous result
      !
      CALL input_restart_parameter()
+     IF(ierr_shiftk /= 0) THEN
+        CALL dyn_free()
+        RETURN
+     END IF
      IF(TRIM(calctype) == "restart") CALL input_restart_vector()
+     IF(ierr_shiftk /= 0) THEN
+        DEALLOCATE(alpha, beta, r_l_save)
+        CALL dyn_free()
+        RETURN
+     END IF
      maxloops = MAX(maxloops, iter_old)
      !
      WRITE(stdout,*)
      WRITE(stdout,*) "##########  CG Restart  ##########"
      WRITE(stdout,*)
      !
-     IF(outrestart .EQV. .TRUE.) THEN
-        IF(lBiCG) THEN
+     itermax_k = 0
+     IF(outrestart .EQV. .TRUE.) itermax_k = maxloops
+     !
+     IF(lBiCG) THEN
 #if defined(__MPI)
-           CALL komega_BiCG_restart(ndim, nl, nomega, x_l, z, maxloops, threshold, status, &
+        IF(lmpi) THEN
+           CALL komega_BiCG_restart(ndim, nl, nomega, x_l, z, itermax_k, threshold, status, &
            &                 iter_old, v2, v12, v4, v14, alpha, beta, z_seed, r_l_save, MPI_COMM_WORLD)
-#else
-           CALL komega_BiCG_restart(ndim, nl, nomega, x_l, z, maxloops, threshold, status, &
-           &                 iter_old, v2, v12, v4, v14, alpha, beta, z_seed, r_l_save)
-#endif
         ELSE
-#if defined(__MPI)
-           CALL komega_COCG_restart(ndim, nl, nomega, x_l, z, maxloops, threshold, status, &
-           &                 iter_old, v2, v12,          alpha, beta, z_seed, r_l_save, MPI_COMM_WORLD)
-#else
-           CALL komega_COCG_restart(ndim, nl, nomega, x_l, z, maxloops, threshold, status, &
-           &                 iter_old, v2, v12,          alpha, beta, z_seed, r_l_save)
 #endif
+           CALL komega_BiCG_restart(ndim, nl, nomega, x_l, z, itermax_k, threshold, status, &
+           &                 iter_old, v2, v12, v4, v14, alpha, beta, z_seed, r_l_save)
+#if defined(__MPI)
         END IF
+#endif
      ELSE
-        IF(lBiCG) THEN
 #if defined(__MPI)
-           CALL komega_BiCG_restart(ndim, nl, nomega, x_l, z, 0,        threshold, status, &
-           &                 iter_old, v2, v12, v4, v14, alpha, beta, z_seed, r_l_save, MPI_COMM_WORLD)
-#else
-           CALL komega_BiCG_restart(ndim, nl, nomega, x_l, z, 0,        threshold, status, &
-           &                 iter_old, v2, v12, v4, v14, alpha, beta, z_seed, r_l_save)
-#endif
-        ELSE
-#if defined(__MPI)
-           CALL komega_COCG_restart(ndim, nl, nomega, x_l, z, 0,        threshold, status, &
+        IF(lmpi) THEN
+           CALL komega_COCG_restart(ndim, nl, nomega, x_l, z, itermax_k, threshold, status, &
            &                 iter_old, v2, v12,          alpha, beta, z_seed, r_l_save, MPI_COMM_WORLD)
-#else
-           CALL komega_COCG_restart(ndim, nl, nomega, x_l, z, 0,        threshold, status, &
-           &                 iter_old, v2, v12,          alpha, beta, z_seed, r_l_save)
+        ELSE
 #endif
+           CALL komega_COCG_restart(ndim, nl, nomega, x_l, z, itermax_k, threshold, status, &
+           &                 iter_old, v2, v12,          alpha, beta, z_seed, r_l_save)
+#if defined(__MPI)
         END IF
+#endif
      END IF
      DEALLOCATE(alpha, beta, r_l_save)
      !
@@ -140,40 +179,30 @@ SUBROUTINE dyn()
      v2(1:ndim) = rhs(1:ndim)
      IF(lBiCG) v4(1:ndim) = rhs(1:ndim)
      !
-     IF(outrestart .EQV. .TRUE.) THEN
-        IF(lBiCG) THEN
+     itermax_k = 0
+     IF(outrestart .EQV. .TRUE.) itermax_k = maxloops
+     !
+     IF(lBiCG) THEN
 #if defined(__MPI)
-           CALL komega_BiCG_init(ndim, nl, nomega, x_l, z, maxloops, threshold, MPI_COMM_WORLD)
-#else
-           CALL komega_BiCG_init(ndim, nl, nomega, x_l, z, maxloops, threshold)
-#endif
+        IF(lmpi) THEN
+           CALL komega_BiCG_init(ndim, nl, nomega, x_l, z, itermax_k, threshold, MPI_COMM_WORLD)
         ELSE
-#if defined(__MPI)
-           CALL komega_COCG_init(ndim, nl, nomega, x_l, z, maxloops, threshold, MPI_COMM_WORLD)
-#else
-           CALL komega_COCG_init(ndim, nl, nomega, x_l, z, maxloops, threshold)
 #endif
+           CALL komega_BiCG_init(ndim, nl, nomega, x_l, z, itermax_k, threshold)
+#if defined(__MPI)
         END IF
+#endif
      ELSE
-        IF(lBiCG) THEN
 #if defined(__MPI)
-           CALL komega_BiCG_init(ndim, nl, nomega, x_l, z, 0,        threshold, MPI_COMM_WORLD)
-#else
-           CALL komega_BiCG_init(ndim, nl, nomega, x_l, z, 0,        threshold)
-#endif
+        IF(lmpi) THEN
+           CALL komega_COCG_init(ndim, nl, nomega, x_l, z, itermax_k, threshold, MPI_COMM_WORLD)
         ELSE
-#if defined(__MPI)
-           CALL komega_COCG_init(ndim, nl, nomega, x_l, z, 0,        threshold, MPI_COMM_WORLD)
-#else
-           CALL komega_COCG_init(ndim, nl, nomega, x_l, z, 0,        threshold)
 #endif
+           CALL komega_COCG_init(ndim, nl, nomega, x_l, z, itermax_k, threshold)
+#if defined(__MPI)
         END IF
+#endif
      END IF
-     !
-  ELSE
-     !
-     WRITE(stdout,*) "ERROR ! calctype = ", TRIM(calctype)
-     STOP
      !
   END IF
   !
@@ -183,7 +212,7 @@ SUBROUTINE dyn()
   WRITE(stdout,*) "#####  BiCG Iteration  #####"
   WRITE(stdout,*)
   !
-  IF(myrank == 0) OPEN(fres, file = "residual.dat")
+  IF(myrank == 0 .AND. lfiles) OPEN(fres, file = "residual.dat")
   !
   WRITE(stdout,'(a)') "    iter status1 status2 status3      Residual       Proj. Res."
   !
@@ -226,7 +255,7 @@ SUBROUTINE dyn()
         CALL komega_COCG_getresidual(res2norm)
      END IF
      !
-     IF(myrank == 0) THEN
+     IF(myrank == 0 .AND. lfiles) THEN
         DO iomega = 1, nomega
            WRITE(fres, '(2i8,5e25.15)') iter, iomega, z(iomega), x_l(1,iomega), res2norm(iomega)
         END DO
@@ -238,7 +267,7 @@ SUBROUTINE dyn()
      !
   END DO
   !
-  CLOSE(fres)
+  IF(myrank == 0 .AND. lfiles) CLOSE(fres)
   !
   IF(status(2) == 0) THEN
      WRITE(stdout,*) "  Converged in iteration ", ABS(status(1))
@@ -270,9 +299,11 @@ SUBROUTINE dyn()
   END DO
 #endif
   !
-  ! Get these vectors for restart in the Next run
+  ! Get these vectors for restart in the Next run.
+  ! "recalc" does not iterate and has not read the residual vectors:
+  ! it leaves the restart files as they are.
   !
-  IF(outrestart .EQV. .TRUE.) THEN
+  IF((outrestart .EQV. .TRUE.) .AND. TRIM(calctype) /= "recalc") THEN
      !
      ALLOCATE(alpha(iter_old), beta(iter_old), r_l_save(nl, iter_old))
      !
@@ -299,7 +330,17 @@ SUBROUTINE dyn()
      CALL komega_COCG_finalize()
   END IF
   !
-  ! Output to a file
+END SUBROUTINE dyn_solve
+!
+!> Write the Green's function to output/dynamicalG.dat and release the vectors
+!
+SUBROUTINE dyn_output()
+  !
+  USE shiftk_io, ONLY : output_result, output_result_debug, make_output_dir
+  !
+  IMPLICIT NONE
+  !
+  CALL make_output_dir()
   !
 #if defined(NO_PROJ)
   CALL output_result_debug()
@@ -307,9 +348,26 @@ SUBROUTINE dyn()
   CALL output_result()
 #endif
   !
-  DEALLOCATE(v12, v2, r_l, x_l, z)
-  IF(lBiCG) DEALLOCATE(v14, v4)
+  CALL dyn_free()
   !
-END SUBROUTINE dyn
+END SUBROUTINE dyn_output
+!
+!> Release the vectors and the frequencies of dyn_solve
+!
+SUBROUTINE dyn_free()
+  !
+  USE shiftk_vals, ONLY : v12, v2, v14, v4, r_l, x_l, z
+  !
+  IMPLICIT NONE
+  !
+  IF(ALLOCATED(v12)) DEALLOCATE(v12)
+  IF(ALLOCATED(v2)) DEALLOCATE(v2)
+  IF(ALLOCATED(r_l)) DEALLOCATE(r_l)
+  IF(ALLOCATED(x_l)) DEALLOCATE(x_l)
+  IF(ALLOCATED(z)) DEALLOCATE(z)
+  IF(ALLOCATED(v14)) DEALLOCATE(v14)
+  IF(ALLOCATED(v4)) DEALLOCATE(v4)
+  !
+END SUBROUTINE dyn_free
 !
 END MODULE dyn_mod

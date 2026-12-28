@@ -26,7 +26,7 @@ MODULE lobpcg_mod
   IMPLICIT NONE
   !
   PRIVATE
-  PUBLIC lobpcg_driver, zdotcMPI
+  PUBLIC lobpcg_driver, lobpcg_range, zdotcMPI
   !
   INTERFACE
      COMPLEX(8) FUNCTION zdotc(n,zx,incx,zy,incy)
@@ -41,7 +41,7 @@ CONTAINS
 !
 SUBROUTINE lobpcg_driver()
   !
-  USE shiftk_vals, ONLY : ndim, rhs, e_min, e_max, stdout
+  USE shiftk_vals, ONLY : ndim, rhs, stdout
 #if defined(DEBUG)
   USE shiftk_vals, ONLY : nproc
 #endif  
@@ -60,21 +60,13 @@ SUBROUTINE lobpcg_driver()
   WRITE(stdout,*)
   !
   ALLOCATE(x(ndim,3), hx(ndim,3), x_r(ndim), x_i(ndim))
-  WRITE(stdout,*)
-  WRITE(stdout,*) "  Compute Maximum energy"
-  WRITE(stdout,*)
-  CALL lobpcg(-1,x,hx,x_r,x_i,e_max)
-  WRITE(stdout,*) "    E_max = ", e_max
-  WRITE(stdout,*)
-  WRITE(stdout,*) "  Compute Minimum energy"
-  WRITE(stdout,*)
-  CALL lobpcg(1,x,hx,x_r,x_i,e_min)
-  WRITE(stdout,*) "    E_min = ", e_min
+  CALL lobpcg_minmax(x,hx,x_r,x_i)
   !
   WRITE(stdout,*) 
   WRITE(stdout,*) "##########  Generate Right Hand Side Vector ##########"
   WRITE(stdout,*)
   !
+  IF(ALLOCATED(rhs)) DEALLOCATE(rhs)
   ALLOCATE(rhs(ndim))
   !
   DO idim = 1, ndim
@@ -103,6 +95,53 @@ SUBROUTINE lobpcg_driver()
   DEALLOCATE(x, hx, x_r, x_i)
   !
 END SUBROUTINE lobpcg_driver
+!
+!> The largest and the smallest eigenvalue (e_max, e_min of shiftk_vals).
+!! x(:,2) is the eigenvector of the smallest one at the end.
+!
+SUBROUTINE lobpcg_minmax(x,hx,x_r,x_i)
+  !
+  USE shiftk_vals, ONLY : ndim, e_min, e_max, stdout
+  !
+  IMPLICIT NONE
+  !
+  COMPLEX(8),INTENT(OUT) :: x(ndim,3), hx(ndim,3) !< Work: x(:,1) = w, x(:,2) = x, x(:,3) = p
+  REAL(8),INTENT(OUT) :: x_r(ndim), x_i(ndim) !< Work: random numbers
+  !
+  WRITE(stdout,*)
+  WRITE(stdout,*) "  Compute Maximum energy"
+  WRITE(stdout,*)
+  CALL lobpcg(-1,x,hx,x_r,x_i,e_max)
+  WRITE(stdout,*) "    E_max = ", e_max
+  WRITE(stdout,*)
+  WRITE(stdout,*) "  Compute Minimum energy"
+  WRITE(stdout,*)
+  CALL lobpcg(1,x,hx,x_r,x_i,e_min)
+  WRITE(stdout,*) "    E_min = ", e_min
+  !
+END SUBROUTINE lobpcg_minmax
+!
+!> The largest and the smallest eigenvalue only (the right hand side
+!! vector is not changed)
+!
+SUBROUTINE lobpcg_range()
+  !
+  USE shiftk_vals, ONLY : ndim, stdout
+  !
+  IMPLICIT NONE
+  !
+  COMPLEX(8),allocatable :: x(:,:), hx(:,:)
+  REAL(8),allocatable :: x_r(:), x_i(:)
+  !
+  WRITE(stdout,*) 
+  WRITE(stdout,*) "##########  Calculation of the Ground State ##########"
+  WRITE(stdout,*)
+  !
+  ALLOCATE(x(ndim,3), hx(ndim,3), x_r(ndim), x_i(ndim))
+  CALL lobpcg_minmax(x,hx,x_r,x_i)
+  DEALLOCATE(x, hx, x_r, x_i)
+  !
+END SUBROUTINE lobpcg_range
 !
 ! Core routine for the LOBPCG method
 !
@@ -202,6 +241,7 @@ FUNCTION zdotcMPI(n,zx,zy) RESULT(prod)
   !
 #if defined(__MPI)
   use mpi, only : MPI_IN_PLACE, MPI_DOUBLE_COMPLEX, MPI_SUM, MPI_COMM_WORLD
+  USE shiftk_vals, ONLY : lmpi
 #endif
   !
   IMPLICIT NONE
@@ -221,7 +261,7 @@ FUNCTION zdotcMPI(n,zx,zy) RESULT(prod)
 #endif
   !
 #if defined(__MPI)
-  call MPI_allREDUCE(MPI_IN_PLACE, prod, 1, &
+  IF(lmpi) call MPI_allREDUCE(MPI_IN_PLACE, prod, 1, &
   &                  MPI_DOUBLE_COMPLEX, MPI_SUM, MPI_COMM_WORLD, ierr)
 #endif
   !

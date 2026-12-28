@@ -63,6 +63,21 @@ MODULE shiftk_vals
   lBiCG, &   ! BiCG is used for Complex-Hermitian case
   outrestart ! Flag for output restart parameters
   !
+  ! State of the library (libshiftk). Only one calculation at a time.
+  !
+  INTEGER,SAVE :: &
+  & ierr_shiftk = 0 !< Status of the last call (0: no error; see shiftk.h)
+  !
+  LOGICAL,SAVE :: &
+  & lmpi   = .FALSE., & !< MPI is initialized: MPI_COMM_WORLD is used
+  & lactive = .FALSE., & !< Between shiftk_init and shiftk_finalize
+  & lham   = .FALSE., & !< The Hamiltonian is set
+  & lcg    = .FALSE., & !< maxloops and threshold are set
+  & lrhs   = .FALSE., & !< The right hand side vector is set
+  & ldyn   = .FALSE., & !< The frequencies (namelist DYN) are set
+  & lerange = .FALSE., & !< e_min and e_max are those of the Hamiltonian
+  & lfiles = .TRUE.     !< dyn_solve writes residual.dat
+  !
   ! Variables for Restart
   !
   COMPLEX(8),ALLOCATABLE,SAVE :: &
@@ -72,4 +87,32 @@ MODULE shiftk_vals
   COMPLEX(8),ALLOCATABLE,SAVE :: &
   & r_l_save(:,:) ! (nl,iter_old) Projected residual vectors
   !
+CONTAINS
+!
+!> Record an error of the library.
+!! In a run on several processes (MPI is initialized) the job is aborted here,
+!! as the program always did; otherwise the status is kept and the caller returns.
+!
+SUBROUTINE shiftk_fail(code)
+  !
+#if defined(__MPI)
+  USE mpi, ONLY : MPI_COMM_WORLD
+#endif
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: code !< [in] Status (see shiftk.h)
+  !
+#if defined(__MPI)
+  INTEGER :: ierr
+#endif
+  !
+  ierr_shiftk = code
+  !
+#if defined(__MPI)
+  IF(lmpi) CALL MPI_ABORT(MPI_COMM_WORLD, 1, ierr)
+#endif
+  !
+END SUBROUTINE shiftk_fail
+!
 END MODULE shiftk_vals

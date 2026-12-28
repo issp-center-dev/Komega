@@ -27,58 +27,88 @@ MODULE shiftk_io
   !
 CONTAINS
 !
-! Initialization of MPI
+!> Number of processes, rank and the unit of the standard output.
+!! MPI is used (lmpi) only when the calling program has initialized it;
+!! the library itself never calls MPI_INIT.
 !
-SUBROUTINE shiftk_init()
+SUBROUTINE shiftk_env()
   !
 #if defined(__MPI)
   USE mpi, only : MPI_COMM_WORLD
 #endif
-  !$ USE omp_lib, only : OMP_GET_NUM_THREADS
-  USE shiftk_vals, ONLY : myrank, nproc, stdout, inpunit
+  USE shiftk_vals, ONLY : myrank, nproc, stdout, inpunit, lmpi
   !
   IMPLICIT NONE
   !
-  CHARACTER(256) :: fname
-  INTEGER ierr
-  !
-  if(iargc() == 0) then
-     write(*,*) "ERROR ! Input file is absent."
-     stop
-  end if
-  !
 #if defined(__MPI)
-  call MPI_INIT(ierr)
-  call MPI_COMM_SIZE (MPI_COMM_WORLD, nproc, ierr)
-  call MPI_COMM_RANK (MPI_COMM_WORLD, myrank, ierr)
-#else
+  INTEGER ierr
+#endif
+  !
   nproc = 1
   myrank = 0
+  lmpi = .FALSE.
+#if defined(__MPI)
+  CALL MPI_INITIALIZED(lmpi, ierr)
+  IF(lmpi) THEN
+     call MPI_COMM_SIZE (MPI_COMM_WORLD, nproc, ierr)
+     call MPI_COMM_RANK (MPI_COMM_WORLD, myrank, ierr)
+  END IF
 #endif
+  !
+  inpunit = 50
+  stdout = 6
+  IF(myrank /= 0) OPEN(stdout, file='/dev/null', status='unknown')
+  !
+END SUBROUTINE shiftk_env
+!
+!> Make the directory of the output files (first process)
+!
+SUBROUTINE make_output_dir()
+  !
+  USE shiftk_vals, ONLY : myrank
+  !
+  IMPLICIT NONE
+  !
+  IF(myrank == 0) CALL system("mkdir -p output")
+  !
+END SUBROUTINE make_output_dir
+!
+!> Open the input file (namelists) on the first process
+!
+SUBROUTINE open_input(fname)
+  !
+  USE shiftk_vals, ONLY : myrank, inpunit, shiftk_fail
+  !
+  IMPLICIT NONE
+  !
+  CHARACTER(*),INTENT(IN) :: fname !< [in] Name of the input file
+  !
+  INTEGER ierr
   !
   IF(myrank == 0) THEN
      !
-     CALL system("mkdir -p output")
-     inpunit = 5
-     stdout = 6
-     !
-     call getarg(1, fname)
-     OPEN(inpunit, file = TRIM(fname), status = "OLD", iostat = ierr)
+     OPEN(inpunit, file = TRIM(fname), status = "OLD", action = "READ", iostat = ierr)
      !
      IF(ierr /= 0) THEN
         WRITE(*,*) "Cannot open input file ", TRIM(fname)
-#if defined(__MPI)
-        CALL MPI_ABORT(MPI_COMM_WORLD, 1, ierr)
-#endif
-        STOP
+        CALL shiftk_fail(1)
+        RETURN
      ELSE
         WRITE(*,*) "  Open input file ", TRIM(fname)
      END IF
      !
-  ELSE
-     stdout = 6
-     OPEN(stdout, file='/dev/null', status='unknown')
   END IF
+  !
+END SUBROUTINE open_input
+!
+!> Print the number of processes and threads
+!
+SUBROUTINE print_env()
+  !
+  !$ USE omp_lib, only : OMP_GET_NUM_THREADS
+  USE shiftk_vals, ONLY : nproc, stdout
+  !
+  IMPLICIT NONE
   !
   WRITE(stdout,*)
   WRITE(stdout,*) "  Number of processes : ", nproc
@@ -89,7 +119,7 @@ SUBROUTINE shiftk_init()
   !$OMP END PARALLEL
   WRITE(stdout,*)
   !
-END SUBROUTINE shiftk_init
+END SUBROUTINE print_env
 !
 ! Filname for Hamiltonian and RHS vector
 !
@@ -98,23 +128,31 @@ SUBROUTINE input_filename()
 #if defined(__MPI)
   USE mpi, only : MPI_COMM_WORLD, MPI_CHARACTER
 #endif
-  USE shiftk_vals, ONLY : inham, invec, stdout, myrank, inpunit
+  USE shiftk_vals, ONLY : inham, invec, stdout, myrank, inpunit, shiftk_fail
+#if defined(__MPI)
+  USE shiftk_vals, ONLY : lmpi
+#endif
   !
   IMPLICIT NONE
   !
 #if defined(__MPI)
   INTEGER ierr
 #endif
+  INTEGER :: ios
   NAMELIST /filename/ inham, invec
   !
   inham = ""
   invec = ""
   !
-  IF(myrank == 0) READ(inpunit,filename,err=100)
+  ios = 0
+  IF(myrank == 0) READ(inpunit,filename,iostat=ios)
+  IF(ios /= 0) GOTO 100
   !
 #if defined(__MPI)
-  call MPI_BCAST(inham, 256, MPI_CHARACTER, 0, MPI_COMM_WORLD, ierr)
-  call MPI_BCAST(invec, 256, MPI_CHARACTER, 0, MPI_COMM_WORLD, ierr)
+  IF(lmpi) THEN
+     call MPI_BCAST(inham, 256, MPI_CHARACTER, 0, MPI_COMM_WORLD, ierr)
+     call MPI_BCAST(invec, 256, MPI_CHARACTER, 0, MPI_COMM_WORLD, ierr)
+  END IF
 #endif
   !
   WRITE(stdout,*)
@@ -127,10 +165,7 @@ SUBROUTINE input_filename()
   !
 100 write(*,*) "Stop in INPUT_FILENAME. reading namelist FILENAME"
   !
-#if defined(__MPI)
-     CALL MPI_ABORT(MPI_COMM_WORLD, 1, ierr)
-#endif
-  STOP
+  CALL shiftk_fail(1)
   !
 END SUBROUTINE input_filename
 !
@@ -141,14 +176,18 @@ SUBROUTINE input_parameter_ham()
 #if defined(__MPI)
   USE mpi, only : MPI_COMM_WORLD, MPI_INTEGER, MPI_DOUBLE_PRECISION
 #endif
-  USE shiftk_vals, ONLY : ndim, almost0, lBiCG, stdout, myrank, nproc, inpunit
-  USE ham_vals, ONLY : Jx, Jy, Jz, Dz, nsite, nsitep
+  USE shiftk_vals, ONLY : myrank, inpunit, shiftk_fail
+#if defined(__MPI)
+  USE shiftk_vals, ONLY : lmpi
+#endif
+  USE ham_vals, ONLY : Jx, Jy, Jz, Dz, nsite
   !
   IMPLICIT NONE
   !
 #if defined(__MPI)
   INTEGER ierr
 #endif
+  INTEGER :: ios
   NAMELIST /ham/ Jx, Jy, Jz, Dz, nsite
   !
   Jx = 1d0
@@ -157,15 +196,39 @@ SUBROUTINE input_parameter_ham()
   Dz = 0d0
   nsite = 4
   !
-  IF(myrank == 0) READ(inpunit,ham,err=100)
+  ios = 0
+  IF(myrank == 0) READ(inpunit,ham,iostat=ios)
+  IF(ios /= 0) GOTO 100
   !
 #if defined(__MPI)
-  call MPI_BCAST(nsite, 1, MPI_INTEGER,       0, MPI_COMM_WORLD, ierr)
-  call MPI_BCAST(Jx, 1, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-  call MPI_BCAST(Jy, 1, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-  call MPI_BCAST(Jz, 1, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-  call MPI_BCAST(Dz, 1, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
+  IF(lmpi) THEN
+     call MPI_BCAST(nsite, 1, MPI_INTEGER,       0, MPI_COMM_WORLD, ierr)
+     call MPI_BCAST(Jx, 1, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
+     call MPI_BCAST(Jy, 1, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
+     call MPI_BCAST(Jz, 1, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
+     call MPI_BCAST(Dz, 1, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
+  END IF
 #endif
+  !
+  CALL setup_parameter_ham()
+  !
+  return
+  !
+100 write(*,*) "Stop in INPUT_PARAMETER for Hamiltonian. reading namelist HAM"
+  !
+  CALL shiftk_fail(1)
+  !
+END SUBROUTINE input_parameter_ham
+!
+!> Dimension and solver of the On-The-Fly Hamiltonian
+!! from Jx, Jy, Jz, Dz and nsite of ham_vals
+!
+SUBROUTINE setup_parameter_ham()
+  !
+  USE shiftk_vals, ONLY : ndim, almost0, lBiCG, stdout, nproc, shiftk_fail
+  USE ham_vals, ONLY : Jx, Jy, Jz, Dz, nsite, nsitep
+  !
+  IMPLICIT NONE
   !
   WRITE(stdout,*)
   WRITE(stdout,*) "##########  Input Parameter for Hamiltonian ##########"
@@ -175,12 +238,18 @@ SUBROUTINE input_parameter_ham()
   nsitep = NINT(LOG(DBLE(nproc)) / LOG(2d0))
   IF(2**nsitep /= nproc) THEN
      WRITE(*,*) "ERROR ! Number of processes is not 2-exponent."
-#if defined(__MPI)
-     CALL MPI_ABORT(MPI_COMM_WORLD, 1, ierr)
-#endif
-     STOP
+     CALL shiftk_fail(7)
+     RETURN
   END IF
   WRITE(stdout,*) "    LOCAL Number of sites : ", nsite - nsitep
+  !
+  ! The states of a process are numbered with the bits of a default integer
+  !
+  IF(nsite - nsitep < 1 .OR. nsite - nsitep > 30) THEN
+     WRITE(*,*) "ERROR ! LOCAL Number of sites must be from 1 to 30."
+     CALL shiftk_fail(5)
+     RETURN
+  END IF
   !
   WRITE(stdout,*) "                       Jx : ", Jx
   WRITE(stdout,*) "                       Jy : ", Jy
@@ -199,16 +268,7 @@ SUBROUTINE input_parameter_ham()
      lBiCG = .FALSE.
   END IF
   !
-  return
-  !
-100 write(*,*) "Stop in INPUT_PARAMETER for Hamiltonian. reading namelist HAM"
-  !
-#if defined(__MPI)
-  CALL MPI_ABORT(MPI_COMM_WORLD, 1, ierr)
-#endif
-  STOP
-  !
-END SUBROUTINE input_parameter_ham
+END SUBROUTINE setup_parameter_ham
 !
 ! Parameter for All CG calculations
 !
@@ -217,7 +277,10 @@ SUBROUTINE input_parameter_cg()
 #if defined(__MPI)
   USE mpi, only : MPI_COMM_WORLD, MPI_INTEGER
 #endif
-  USE shiftk_vals, ONLY : maxloops, threshold, ndim, stdout, myrank, inpunit
+  USE shiftk_vals, ONLY : maxloops, ndim, myrank, inpunit, shiftk_fail
+#if defined(__MPI)
+  USE shiftk_vals, ONLY : lmpi
+#endif
   !
   IMPLICIT NONE
   !
@@ -225,17 +288,42 @@ SUBROUTINE input_parameter_cg()
 #if defined(__MPI)
   INTEGER ierr
 #endif
+  INTEGER :: ios
   NAMELIST /cg/ maxloops, convfactor
   !
   maxloops = ndim
   convfactor = 8
   !
-  IF(myrank == 0) READ(inpunit,cg,err=100)
+  ios = 0
+  IF(myrank == 0) READ(inpunit,cg,iostat=ios)
+  IF(ios /= 0) GOTO 100
   !
 #if defined(__MPI)
-  call MPI_BCAST(maxloops,   1, MPI_INTEGER, 0, MPI_COMM_WORLD, ierr)
-  call MPI_BCAST(convfactor, 1, MPI_INTEGER, 0, MPI_COMM_WORLD, ierr)
+  IF(lmpi) THEN
+     call MPI_BCAST(maxloops,   1, MPI_INTEGER, 0, MPI_COMM_WORLD, ierr)
+     call MPI_BCAST(convfactor, 1, MPI_INTEGER, 0, MPI_COMM_WORLD, ierr)
+  END IF
 #endif
+  !
+  CALL setup_parameter_cg(convfactor)
+  !
+  return
+  !
+100 write(*,*) "Stop in INPUT_PARAMETER for CG. reading namelist CG"
+  !
+  CALL shiftk_fail(1)
+  !
+END SUBROUTINE input_parameter_cg
+!
+!> Threshold from convfactor; maxloops of shiftk_vals is already set
+!
+SUBROUTINE setup_parameter_cg(convfactor)
+  !
+  USE shiftk_vals, ONLY : maxloops, threshold, stdout
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: convfactor !< [in] Threshold is 10^{-convfactor}
   !
   threshold = 10d0**(-convfactor)
   !
@@ -245,16 +333,7 @@ SUBROUTINE input_parameter_cg()
   WRITE(stdout,*) "  Maximum number of loop : ", maxloops
   WRITE(stdout,*) "   Convergence Threshold : ", threshold
   !
-  return
-  !
-100 write(*,*) "Stop in INPUT_PARAMETER for CG. reading namelist CG"
-  !
-#if defined(__MPI)
-  CALL MPI_ABORT(MPI_COMM_WORLD, 1, ierr)
-#endif
-  STOP
-  !
-END SUBROUTINE input_parameter_cg
+END SUBROUTINE setup_parameter_cg
 !
 ! Read Parameter for the Spectrum calculation
 !
@@ -264,7 +343,11 @@ SUBROUTINE input_parameter_dyn()
   USE mpi, only : MPI_COMM_WORLD, MPI_INTEGER, MPI_DOUBLE_COMPLEX, &
   &               MPI_CHARACTER, MPI_LOGICAL
 #endif
-  USE shiftk_vals, ONLY : nomega, outrestart, calctype, z, e_max, e_min, stdout, myrank, inpunit
+  USE shiftk_vals, ONLY : nomega, outrestart, calctype, z, e_max, e_min, stdout, myrank, inpunit, &
+  &                       shiftk_fail
+#if defined(__MPI)
+  USE shiftk_vals, ONLY : lmpi
+#endif
   !
   IMPLICIT NONE
   !
@@ -273,6 +356,7 @@ SUBROUTINE input_parameter_dyn()
   INTEGER ierr
 #endif
   COMPLEX(8) :: omegamax, omegamin
+  INTEGER :: ios
   NAMELIST /dyn/ omegamax, omegamin, nomega, calctype, outrestart
   !
   calctype = "normal"
@@ -281,14 +365,18 @@ SUBROUTINE input_parameter_dyn()
   omegamax = CMPLX(e_max, 0.01d0*(e_max - e_min), KIND(0d0))
   outrestart = .FALSE.
   !
-  IF(myrank == 0) READ(inpunit,dyn,err=100)
+  ios = 0
+  IF(myrank == 0) READ(inpunit,dyn,iostat=ios)
+  IF(ios /= 0) GOTO 100
   !
 #if defined(__MPI)
-  call MPI_BCAST(nomega,   1, MPI_INTEGER,        0, MPI_COMM_WORLD, ierr)
-  call MPI_BCAST(omegamin, 1, MPI_DOUBLE_COMPLEX, 0, MPI_COMM_WORLD, ierr)
-  call MPI_BCAST(omegamax, 1, MPI_DOUBLE_COMPLEX, 0, MPI_COMM_WORLD, ierr)
-  call MPI_BCAST(calctype, 256, MPI_CHARACTER,    0, MPI_COMM_WORLD, ierr)
-  call MPI_BCAST(outrestart, 1, MPI_LOGICAL,      0, MPI_COMM_WORLD, ierr)
+  IF(lmpi) THEN
+     call MPI_BCAST(nomega,   1, MPI_INTEGER,        0, MPI_COMM_WORLD, ierr)
+     call MPI_BCAST(omegamin, 1, MPI_DOUBLE_COMPLEX, 0, MPI_COMM_WORLD, ierr)
+     call MPI_BCAST(omegamax, 1, MPI_DOUBLE_COMPLEX, 0, MPI_COMM_WORLD, ierr)
+     call MPI_BCAST(calctype, 256, MPI_CHARACTER,    0, MPI_COMM_WORLD, ierr)
+     call MPI_BCAST(outrestart, 1, MPI_LOGICAL,      0, MPI_COMM_WORLD, ierr)
+  END IF
 #endif
   !
   WRITE(stdout,*)
@@ -299,6 +387,13 @@ SUBROUTINE input_parameter_dyn()
   WRITE(stdout,*) "           Num. of Omega : ", nomega
   WRITE(stdout,'(a,a)') "         Calculation type : ", calctype
   !
+  IF(nomega < 1) THEN
+     WRITE(*,*) "ERROR ! nomega must be positive."
+     CALL shiftk_fail(5)
+     RETURN
+  END IF
+  !
+  IF(ALLOCATED(z)) DEALLOCATE(z)
   ALLOCATE(z(nomega))
   z(1) = omegamin
   DO iomega = 2, nomega
@@ -309,10 +404,7 @@ SUBROUTINE input_parameter_dyn()
   !
 100 write(*,*) "Stop in INPUT_PARAMETER_DYN. reading namelist DYN"
   !
-#if defined(__MPI)
-  CALL MPI_ABORT(MPI_COMM_WORLD, 1, ierr)
-#endif
-  STOP
+  CALL shiftk_fail(1)
   !
 END SUBROUTINE input_parameter_dyn
 !
@@ -320,18 +412,12 @@ END SUBROUTINE input_parameter_dyn
 !
 SUBROUTINE input_hamiltonian()
   !
-#if defined(__MPI)
-  USE mpi, only : MPI_COMM_WORLD
-#endif
-  USE shiftk_vals, ONLY : ndim, inham, lBiCG, almost0, nproc, stdout
+  USE shiftk_vals, ONLY : ndim, inham, lBiCG, almost0, nproc, stdout, shiftk_fail
   USE ham_vals, ONLY : ham, ham_indx, nham, ndiag
   !
   IMPLICIT NONE
   !
-  INTEGER :: fi = 10, ndim2, iham, ham_indx0(2)
-#if defined(__MPI)
-  INTEGER ierr
-#endif
+  INTEGER :: fi = 10, ndim2, iham, ham_indx0(2), ierr
   REAL(8) :: ham_r, ham_i
   COMPLEX(8) :: ham0
   CHARACTER(100) :: ctmp
@@ -342,27 +428,55 @@ SUBROUTINE input_hamiltonian()
   !
   IF(nproc /= 1) THEN
      WRITE(*,*) "ERROR ! MPI is not available in this mode."
-#if defined(__MPI)
-     CALL MPI_ABORT(MPI_COMM_WORLD, 1, ierr)
-#endif
-     STOP
+     CALL shiftk_fail(7)
+     RETURN
   END IF
   !
-  OPEN(fi, file = TRIM(inham))
-  READ(fi, *) ctmp
-  READ(fi,*) ndim, ndim2, nham
+  OPEN(fi, file = TRIM(inham), status = "OLD", action = "READ", iostat = ierr)
+  IF(ierr /= 0) THEN
+     WRITE(*,*) "ERROR ! Cannot open Hamiltonian file ", TRIM(inham)
+     CALL shiftk_fail(2)
+     RETURN
+  END IF
+  READ(fi, *, iostat = ierr) ctmp
+  IF(ierr == 0) READ(fi,*, iostat = ierr) ndim, ndim2, nham
+  IF(ierr /= 0) THEN
+     WRITE(*,*) "ERROR ! Cannot read the header of Hamiltonian file ", TRIM(inham)
+     CLOSE(fi)
+     CALL shiftk_fail(2)
+     RETURN
+  END IF
   WRITE(stdout,*) "          Dim. of Hamiltonian : ", ndim, ndim2
   WRITE(stdout,*) "  Num. of Non-Zero Components : ", nham
   !
   IF(ndim2 /= ndim) THEN
      WRITE(stdout,*) "ERROR ! Hamiltonian is not square."
-     STOP
+     CLOSE(fi)
+     CALL shiftk_fail(2)
+     RETURN
+  END IF
+  !
+  IF(ndim < 1 .OR. nham < 1) THEN
+     WRITE(stdout,*) "ERROR ! Dimension and number of components must be positive."
+     CLOSE(fi)
+     CALL shiftk_fail(2)
+     RETURN
   END IF
   !
   ALLOCATE(ham(nham), ham_indx(2,nham))
   !
   DO iham = 1, nham
-     READ(fi,*) ham_indx(1,iham), ham_indx(2,iham), ham_r, ham_i
+     READ(fi,*, iostat = ierr) ham_indx(1,iham), ham_indx(2,iham), ham_r, ham_i
+     IF(ierr == 0) THEN
+        IF(MINVAL(ham_indx(1:2,iham)) < 1 .OR. MAXVAL(ham_indx(1:2,iham)) > ndim) ierr = 1
+     END IF
+     IF(ierr /= 0) THEN
+        WRITE(stdout,*) "ERROR ! Cannot read the component of Hamiltonian : ", iham
+        CLOSE(fi)
+        DEALLOCATE(ham, ham_indx)
+        CALL shiftk_fail(2)
+        RETURN
+     END IF
      ham(iham) = CMPLX(ham_r, ham_i, KIND(0d0))
   END DO
   !
@@ -406,17 +520,11 @@ END SUBROUTINE input_hamiltonian
 !
 SUBROUTINE input_rhs_vector()
   !
-#if defined(__MPI)
-  USE mpi, only : MPI_COMM_WORLD
-#endif
-  USE shiftk_vals, ONLY : ndim, rhs, invec, e_min, e_max, nproc, stdout
+  USE shiftk_vals, ONLY : ndim, rhs, invec, e_min, e_max, nproc, stdout, shiftk_fail
   !
   IMPLICIT NONE
   !
-  INTEGER :: fi = 10, ndim2, idim
-#if defined(__MPI)
-  INTEGER ierr
-#endif
+  INTEGER :: fi = 10, ndim2, idim, ierr
   REAL(8) :: rhs_r, rhs_i
   !
   WRITE(stdout,*)
@@ -425,25 +533,39 @@ SUBROUTINE input_rhs_vector()
   !
   IF(nproc /= 1) THEN
      WRITE(*,*) "ERROR ! MPI is not available in this mode."
-#if defined(__MPI)
-     CALL MPI_ABORT(MPI_COMM_WORLD, 1, ierr)
-#endif
-     STOP
+     CALL shiftk_fail(7)
+     RETURN
   END IF
   !
-  OPEN(fi, file = TRIM(invec))
-  READ(fi,*) ndim2
+  OPEN(fi, file = TRIM(invec), status = "OLD", action = "READ", iostat = ierr)
+  IF(ierr == 0) READ(fi,*, iostat = ierr) ndim2
+  IF(ierr /= 0) THEN
+     WRITE(*,*) "ERROR ! Cannot read excited state file ", TRIM(invec)
+     CLOSE(fi)
+     CALL shiftk_fail(3)
+     RETURN
+  END IF
   WRITE(stdout,*) "  Dim. of RHS vector : ", ndim2
   !
   IF(ndim2 /= ndim) THEN
      WRITE(stdout,*) "ERROR ! Dimension is Incorrect."
-     STOP
+     CLOSE(fi)
+     CALL shiftk_fail(3)
+     RETURN
   END IF
   !
+  IF(ALLOCATED(rhs)) DEALLOCATE(rhs)
   ALLOCATE(rhs(ndim))
   !
   DO idim = 1, ndim
-     READ(fi,*) rhs_r, rhs_i
+     READ(fi,*, iostat = ierr) rhs_r, rhs_i
+     IF(ierr /= 0) THEN
+        WRITE(stdout,*) "ERROR ! Cannot read the component of RHS vector : ", idim
+        CLOSE(fi)
+        DEALLOCATE(rhs)
+        CALL shiftk_fail(3)
+        RETURN
+     END IF
      rhs(idim) = CMPLX(rhs_r, rhs_i, KIND(0d0))
   END DO
   !
@@ -461,14 +583,14 @@ SUBROUTINE input_restart_parameter()
 #if defined(__MPI)
   USE mpi, only : MPI_COMM_WORLD, MPI_INTEGER, MPI_DOUBLE_COMPLEX
 #endif
-  USE shiftk_vals, ONLY : iter_old, alpha, beta, z_seed, nl, r_l_save, myrank, stdout
+  USE shiftk_vals, ONLY : iter_old, alpha, beta, z_seed, nl, r_l_save, myrank, stdout, shiftk_fail
+#if defined(__MPI)
+  USE shiftk_vals, ONLY : lmpi
+#endif
   !
   IMPLICIT NONE
   !
-  INTEGER :: fi = 10, iter, il
-#if defined(__MPI)
-  INTEGER ierr
-#endif
+  INTEGER :: fi = 10, iter, il, ierr
   REAL(8) :: z_seed_r, z_seed_i, alpha_r, alpha_i, beta_r, beta_i
   REAL(8) :: r_l_save_r, r_l_save_i
   !
@@ -478,14 +600,21 @@ SUBROUTINE input_restart_parameter()
   !
   IF(myrank == 0) THEN
      !
-     OPEN(fi, file = 'output/TriDiagComp.dat')
-     !
-     READ(fi,*) iter_old
+     OPEN(fi, file = 'output/TriDiagComp.dat', status = "OLD", action = "READ", iostat = ierr)
+     IF(ierr == 0) READ(fi,*, iostat = ierr) iter_old
+     IF(ierr == 0 .AND. iter_old < 0) ierr = 1
+     IF(ierr /= 0) THEN
+        WRITE(*,*) "ERROR ! Cannot read output/TriDiagComp.dat"
+        CLOSE(fi)
+        CALL shiftk_fail(4)
+        RETURN
+     END IF
      WRITE(stdout,*) "  Num. of Iteration (Previous Run) : ", iter_old
      !
      ALLOCATE(alpha(iter_old), beta(iter_old), r_l_save(nl, iter_old))
      !
-     READ(fi,*) z_seed_r, z_seed_i
+     READ(fi,*, iostat = ierr) z_seed_r, z_seed_i
+     IF(ierr /= 0) GOTO 100
      WRITE(stdout,*) "  Previous Omega_Seed : ", z_seed_r, z_seed_i
      z_seed = CMPLX(z_seed_r, z_seed_i, KIND(0d0))
      !
@@ -493,7 +622,8 @@ SUBROUTINE input_restart_parameter()
      !
      DO iter = 1, iter_old
         !
-        READ(fi,*) alpha_r, alpha_i, beta_r, beta_i
+        READ(fi,*, iostat = ierr) alpha_r, alpha_i, beta_r, beta_i
+        IF(ierr /= 0) GOTO 100
         alpha(iter) = CMPLX(alpha_r, alpha_i, KIND(0d0))
         beta(iter) = CMPLX(beta_r, beta_i, KIND(0d0))
         !
@@ -504,7 +634,8 @@ SUBROUTINE input_restart_parameter()
      DO iter = 1, iter_old
         !
         DO il = 1, nl
-           READ(fi,*) r_l_save_r, r_l_save_i
+           READ(fi,*, iostat = ierr) r_l_save_r, r_l_save_i
+           IF(ierr /= 0) GOTO 100
            r_l_save(il,iter) = CMPLX(r_l_save_r, r_l_save_i, KIND(0d0))
         END DO
         !
@@ -515,15 +646,24 @@ SUBROUTINE input_restart_parameter()
   END IF ! (myrank == 0)
   !
 #if defined(__MPI)
-  call MPI_BCAST(iter_old, 1, MPI_INTEGER,          0, MPI_COMM_WORLD, ierr)
-  IF(myrank /= 0) THEN
-     ALLOCATE(alpha(iter_old), beta(iter_old), r_l_save(nl, iter_old))
+  IF(lmpi) THEN
+     call MPI_BCAST(iter_old, 1, MPI_INTEGER,          0, MPI_COMM_WORLD, ierr)
+     IF(myrank /= 0) THEN
+        ALLOCATE(alpha(iter_old), beta(iter_old), r_l_save(nl, iter_old))
+     END IF
+     call MPI_BCAST(z_seed,   1,             MPI_DOUBLE_COMPLEX, 0, MPI_COMM_WORLD, ierr)
+     call MPI_BCAST(alpha,    iter_old,      MPI_DOUBLE_COMPLEX, 0, MPI_COMM_WORLD, ierr)
+     call MPI_BCAST(beta,     iter_old,      MPI_DOUBLE_COMPLEX, 0, MPI_COMM_WORLD, ierr)
+     call MPI_BCAST(r_l_save, iter_old * nl, MPI_DOUBLE_COMPLEX, 0, MPI_COMM_WORLD, ierr)
   END IF
-  call MPI_BCAST(z_seed,   1,             MPI_DOUBLE_COMPLEX, 0, MPI_COMM_WORLD, ierr)
-  call MPI_BCAST(alpha,    iter_old,      MPI_DOUBLE_COMPLEX, 0, MPI_COMM_WORLD, ierr)
-  call MPI_BCAST(beta,     iter_old,      MPI_DOUBLE_COMPLEX, 0, MPI_COMM_WORLD, ierr)
-  call MPI_BCAST(r_l_save, iter_old * nl, MPI_DOUBLE_COMPLEX, 0, MPI_COMM_WORLD, ierr)
 #endif
+  !
+  RETURN
+  !
+100 WRITE(*,*) "ERROR ! Cannot read output/TriDiagComp.dat"
+  CLOSE(fi)
+  DEALLOCATE(alpha, beta, r_l_save)
+  CALL shiftk_fail(4)
   !
 END SUBROUTINE input_restart_parameter
 !
@@ -534,16 +674,13 @@ SUBROUTINE input_restart_vector()
 #if defined(__MPI)
   USE mpi, only : MPI_COMM_WORLD
 #endif
-  USE shiftk_vals, ONLY : ndim, v2, v12, v4, v14, lBiCG, myrank, stdout
+  USE shiftk_vals, ONLY : ndim, v2, v12, v4, v14, lBiCG, myrank, stdout, shiftk_fail
   !
   IMPLICIT NONE
   !
-  INTEGER :: fi = 10, ndim2, idim
+  INTEGER :: fi = 10, ndim2, idim, ierr
   REAL(8) :: v2_r, v2_i, v12_r, v12_i
   CHARACTER(256) :: fname, cmyrank
-#if defined(__MPI)
-  INTEGER ierr
-#endif
   !
   WRITE(stdout,*)
   WRITE(stdout,*) "##########  Input Restart Vector  ##########"
@@ -551,23 +688,23 @@ SUBROUTINE input_restart_vector()
   !
   WRITE(cmyrank,*) myrank
   WRITE(fname,'(a,a)') 'output/ResVec.dat', TRIM(ADJUSTL(cmyrank))
-  OPEN(fi, file = TRIM(fname))
-  !
-  READ(fi,*) ndim2
+  OPEN(fi, file = TRIM(fname), status = "OLD", action = "READ", iostat = ierr)
+  IF(ierr == 0) READ(fi,*, iostat = ierr) ndim2
+  IF(ierr /= 0) GOTO 100
   WRITE(stdout,*) "  Dim. of Residual vector : ", ndim2
   !
   IF(ndim2 /= ndim) THEN
      WRITE(stdout,*) "ERROR ! Dimension is Incorrect."
-#if defined(__MPI)
-     CALL MPI_ABORT(MPI_COMM_WORLD, 1, ierr)
-#endif
-     STOP
+     CLOSE(fi)
+     CALL shiftk_fail(4)
+     RETURN
   END IF
   !
   ! Last two residual vectors
   !
   DO idim = 1, ndim
-     READ(fi,*) v2_r, v2_i, v12_r, v12_i
+     READ(fi,*, iostat = ierr) v2_r, v2_i, v12_r, v12_i
+     IF(ierr /= 0) GOTO 100
      v2(idim) = CMPLX(v2_r, v2_i, KIND(0d0))
      v12(idim) = CMPLX(v12_r, v12_i, KIND(0d0))
   END DO
@@ -576,7 +713,8 @@ SUBROUTINE input_restart_vector()
   !
   IF(lBiCG) THEN
      DO idim = 1, ndim
-        READ(fi,*) v2_r, v2_i, v12_r, v12_i
+        READ(fi,*, iostat = ierr) v2_r, v2_i, v12_r, v12_i
+        IF(ierr /= 0) GOTO 100
         v4(idim) = CMPLX(v2_r, v2_i, KIND(0d0))
         v14(idim) = CMPLX(v12_r, v12_i, KIND(0d0))
      END DO
@@ -584,17 +722,23 @@ SUBROUTINE input_restart_vector()
   !
   CLOSE(fi)
   !
+  RETURN
+  !
+100 WRITE(*,*) "ERROR ! Cannot read ", TRIM(fname)
+  CLOSE(fi)
+  CALL shiftk_fail(4)
+  !
 END SUBROUTINE input_restart_vector
 !
 ! Input restart variables from file
 !
 SUBROUTINE output_restart_parameter()
   !
-  USE shiftk_vals, ONLY : iter_old, alpha, beta, z_seed, r_l_save, nl, myrank, stdout
+  USE shiftk_vals, ONLY : iter_old, alpha, beta, z_seed, r_l_save, nl, myrank, stdout, shiftk_fail
   !
   IMPLICIT NONE
   !
-  INTEGER :: fo = 20, iter, il
+  INTEGER :: fo = 20, iter, il, ierr
   !
   WRITE(stdout,*)
   WRITE(stdout,*) "##########  Output Restart Parameter  ##########"
@@ -602,7 +746,12 @@ SUBROUTINE output_restart_parameter()
   !
   IF(myrank == 0) THEN
      !
-     OPEN(fo, file = 'output/TriDiagComp.dat')
+     OPEN(fo, file = 'output/TriDiagComp.dat', iostat = ierr)
+     IF(ierr /= 0) THEN
+        WRITE(*,*) "ERROR ! Cannot open output/TriDiagComp.dat"
+        CALL shiftk_fail(8)
+        RETURN
+     END IF
      !
      WRITE(fo,*) iter_old
      WRITE(stdout,*) "  Num. of Iteration (Current Run) : ", iter_old
@@ -634,11 +783,11 @@ END SUBROUTINE output_restart_parameter
 !
 SUBROUTINE output_restart_vector()
   !
-  USE shiftk_vals, ONLY : ndim, v2, v12, v4, v14, lBiCG, myrank, stdout
+  USE shiftk_vals, ONLY : ndim, v2, v12, v4, v14, lBiCG, myrank, stdout, shiftk_fail
   !
   IMPLICIT NONE
   !
-  INTEGER :: fo = 20, idim
+  INTEGER :: fo = 20, idim, ierr
   CHARACTER(256) :: fname, cmyrank
   !
   WRITE(stdout,*)
@@ -647,7 +796,12 @@ SUBROUTINE output_restart_vector()
   !
   WRITE(cmyrank,*) myrank
   WRITE(fname,'(a,a)') 'output/ResVec.dat', TRIM(ADJUSTL(cmyrank))
-  OPEN(fo, file = TRIM(fname))
+  OPEN(fo, file = TRIM(fname), iostat = ierr)
+  IF(ierr /= 0) THEN
+     WRITE(*,*) "ERROR ! Cannot open ", TRIM(fname)
+     CALL shiftk_fail(8)
+     RETURN
+  END IF
   !
   WRITE(fo,*) ndim
   WRITE(stdout,*) "  Dim. of Residual vector : ", ndim
@@ -670,15 +824,20 @@ END SUBROUTINE output_restart_vector
 !
 SUBROUTINE output_result()
   !
-  USE shiftk_vals, ONLY : x_l, z, nomega, myrank
+  USE shiftk_vals, ONLY : x_l, z, nomega, myrank, shiftk_fail
   !
   IMPLICIT NONE
   !
-  INTEGER :: iz, fo = 20
+  INTEGER :: iz, fo = 20, ierr
   !
   IF(myrank == 0) THEN
      !
-     OPEN(fo, file = "output/dynamicalG.dat")
+     OPEN(fo, file = "output/dynamicalG.dat", iostat = ierr)
+     IF(ierr /= 0) THEN
+        WRITE(*,*) "ERROR ! Cannot open output/dynamicalG.dat"
+        CALL shiftk_fail(8)
+        RETURN
+     END IF
      !
      DO iz = 1, nomega
         !
