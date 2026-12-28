@@ -248,7 +248,8 @@ jobs:
   # The manuals (doc/en and doc/ja): the two languages must have the same
   # pages and labels, and the HTML must build without a warning (the Makefile
   # of doc/ passes "-W --keep-going"). The PDF is not built here (it needs a
-  # LaTeX installation with Japanese support); "make docs" builds it locally.
+  # LaTeX installation with Japanese support); "make docs" builds it locally
+  # and docs-publish.yml builds it for the site.
   docs:
     name: manuals (HTML, en and ja)
     runs-on: ubuntu-latest
@@ -270,6 +271,17 @@ jobs:
 
       - name: Redirect stubs for the addresses of the old manuals
         run: make -C doc redirects
+
+      # The LaTeX sources of the PDF (Sphinx only, no TeX installation).
+      - name: LaTeX builder (warnings are errors)
+        run: make -C doc latex
+
+      # The assembly of the published site (doc/publish_site.py) on a scratch
+      # directory: first run on a tree like the gh-pages of 2020, a release,
+      # master again, a second release; every local link of the assembled
+      # site is checked. Nothing is published from here.
+      - name: Assembly of the versioned site
+        run: make -C doc site-test
 
       - uses: actions/upload-artifact@v4
         with:

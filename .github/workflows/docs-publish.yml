@@ -1,39 +1,116 @@
 name: Publish the manuals
 
-# Started by hand only (Actions -> "Publish the manuals" -> Run workflow).
-# It builds the manuals of the chosen ref and REPLACES the content of the
-# gh-pages branch (https://issp-center-dev.github.io/Komega/) by
+# Publishes the manuals on the gh-pages branch
+# (https://issp-center-dev.github.io/Komega/), automatically:
 #
-#   index.html                     choice of the language
-#   en/, ja/                       the HTML manuals
-#   en/komega.pdf, ja/komega.pdf   the PDF manuals
-#   library/.../_build/html/*.html, software/.../_build/html/*.html
-#                                  stubs which send the addresses of the
-#                                  manuals before 3.0.0 to the new pages
-#   library/{en,ja}/_build/latex/komega.pdf, software/{en,ja}/_build/latex/shiftk.pdf
-#                                  copies of the new PDF at the old addresses
+#   push to master        -> latest/         manual of the development version
+#   push of a tag vX.Y.Z  -> X.Y.Z/ and stable/   manual of the release
+#   by hand (Run workflow) -> the version given, built from the ref given
+#                            (to rebuild a version, or to add an old one)
 #
-# Everything else on gh-pages (the HTML of 2020 and the Sphinx sources and
-# build products committed there) is removed by the new commit; the history
-# of the branch is kept.
+# A run replaces only the directory of the version it builds (and stable/,
+# a copy of the newest release); the other versions stay as they are. The
+# files at the root (index.html, versions.json, versions.js) and the stubs at
+# the addresses used before 3.0.0 (library/..., software/...) are written
+# again by every run. doc/publish_site.py does this and is tested on every
+# pull request by the "manuals" job of ci.yml, without publishing.
+#
+# THE FIRST RUN (the first push to master which contains this file) REPLACES
+# THE PUBLIC SITE: everything which is on gh-pages now (the HTML, the PDF, the
+# Sphinx sources and the build products committed there in 2020, index.html,
+# http2https.sh) is removed by the commit this run adds, and latest/, the root
+# files and the stubs take its place. The history of gh-pages is kept, so the
+# old state can be restored with "git revert". stable/ appears with the first
+# release tag; until then the first page and the stubs lead to latest/.
+#
+# The PDF: a release is not published without its PDF (the run fails).
+# For latest a failure of LaTeX does not stop the HTML from being published;
+# the run then ends with a warning and latest/ has no PDF link.
+#
+# Never runs for pull requests or in forks.
 on:
+  push:
+    branches: [master]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+    paths:
+      - "doc/**"
+      - "example/**"
+      - "NEWS.md"
+      - "configure.ac"
+      - ".github/workflows/docs-publish.yml"
   workflow_dispatch:
     inputs:
       ref:
-        description: "Branch or tag to build the manuals from"
+        description: "Branch or tag to build the manual from"
         required: true
         default: master
+      version:
+        description: "Directory on the site: latest, or X.Y.Z for a release"
+        required: true
+        default: latest
 
-permissions:
-  contents: write
+# One run at a time on gh-pages; a waiting run is not cancelled.
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
+permissions: {}
 
 jobs:
   publish:
+    if: github.repository == 'issp-center-dev/Komega'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      # Values which come from the event are passed through the environment
+      # and never written into the text of a script.
+      EVENT_NAME: ${{ github.event_name }}
+      REF_TYPE: ${{ github.ref_type }}
+      REF_NAME: ${{ github.ref_name }}
+      INPUT_REF: ${{ inputs.ref }}
+      INPUT_VERSION: ${{ inputs.version }}
     steps:
+      - name: Which version
+        id: v
+        run: |
+          if [ "${EVENT_NAME}" = workflow_dispatch ]; then
+            ref="${INPUT_REF}"; version="${INPUT_VERSION}"
+          elif [ "${REF_TYPE}" = tag ]; then
+            ref="${REF_NAME}"; version="${REF_NAME#v}"
+          else
+            ref="${REF_NAME}"; version=latest
+          fi
+          case "${version}" in
+            latest) kind=development ;;
+            *) printf '%s\n' "${version}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' \
+                 || { echo "::error::version must be latest or X.Y.Z"; exit 1; }
+               kind=release ;;
+          esac
+          printf '%s\n' "${ref}" | grep -Eq '^[A-Za-z0-9._/-]+$' \
+            || { echo "::error::unexpected characters in the ref"; exit 1; }
+          {
+            echo "ref=${ref}"
+            echo "version=${version}"
+            echo "kind=${kind}"
+          } >> "${GITHUB_OUTPUT}"
+
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ steps.v.outputs.ref }}
+
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: gh-pages-site
+
+      # The site is always assembled by the script of master, also when an
+      # older ref is built, so that the root files (versions.js, index.html)
+      # never go back to an older state.
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          path: site-tools
 
       - uses: actions/setup-python@v5
         with:
@@ -47,34 +124,54 @@ jobs:
             texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended \
             lmodern texlive-lang-japanese
 
-      - name: Build
+      # A release is published under the version of its own configure.ac.
+      - name: The version of a release matches configure.ac
+        if: steps.v.outputs.kind == 'release'
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          grep -F "AC_INIT([komega], [${VERSION}]," configure.ac
+
+      - name: Build the HTML (warnings are errors)
+        env:
+          KOMEGA_DOC_VERSION: ${{ steps.v.outputs.version }}
         run: |
           make -C doc check
-          make -C doc html pdf
-          make -C doc redirects
+          make -C doc html
 
-      - name: Lay out the site
+      - name: Build the PDF
+        id: pdf
+        continue-on-error: ${{ steps.v.outputs.kind == 'development' }}
+        env:
+          KOMEGA_DOC_VERSION: ${{ steps.v.outputs.version }}
+        run: make -C doc pdf
+
+      - name: Assemble the site
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          PDF_OUTCOME: ${{ steps.pdf.outcome }}
         run: |
-          site="${RUNNER_TEMP}/site"
-          cp -r doc/_build/html "${site}"
-          touch "${site}/.nojekyll"
-          for l in en ja; do
-            cp "doc/_build/latex/${l}/komega.pdf" "${site}/${l}/komega.pdf"
-            mkdir -p "${site}/library/${l}/_build/latex" "${site}/software/${l}/_build/latex"
-            cp "doc/_build/latex/${l}/komega.pdf" "${site}/library/${l}/_build/latex/komega.pdf"
-            cp "doc/_build/latex/${l}/komega.pdf" "${site}/software/${l}/_build/latex/shiftk.pdf"
-          done
+          set -- update --site gh-pages-site --html doc/_build/html --version "${VERSION}"
+          if [ "${PDF_OUTCOME}" = success ]; then
+            set -- "$@" --pdf-en doc/_build/latex/en/komega.pdf --pdf-ja doc/_build/latex/ja/komega.pdf
+          else
+            echo "::warning::the PDF was not built: ${VERSION} is published without it"
+          fi
+          python3 site-tools/doc/publish_site.py "$@"
+          python3 site-tools/doc/publish_site.py check gh-pages-site
 
       - name: Commit to gh-pages
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
         run: |
           sha="$(git rev-parse --short HEAD)"
-          git fetch origin gh-pages
-          git worktree add "${RUNNER_TEMP}/pages" origin/gh-pages
-          cd "${RUNNER_TEMP}/pages"
-          git rm -r -q .
-          cp -r "${RUNNER_TEMP}/site/." .
+          cd gh-pages-site
           git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing changed on the site."
+            exit 0
+          fi
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -q -m "Manuals of ${{ inputs.ref }} (${sha})"
+              commit -q -m "Manual ${VERSION} (${sha})"
           git push origin HEAD:gh-pages

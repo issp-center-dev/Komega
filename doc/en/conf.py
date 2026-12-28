@@ -6,10 +6,10 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from conf_common import *          # noqa: E402,F401,F403
-from conf_common import language_settings, latex_elements, release   # noqa: E402
+from conf_common import language_settings, latex_elements, version_label   # noqa: E402
 
 language = 'en'
-html_title = 'Kω ' + release + ' manual'
+html_title = 'Kω ' + version_label(language) + ' manual'
 html_context = language_settings(language)
 numfig_format = {'figure': 'Fig. %s', 'table': 'Table %s', 'code-block': 'Listing %s'}
 

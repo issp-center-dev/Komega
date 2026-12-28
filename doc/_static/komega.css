@@ -92,3 +92,13 @@ mjx-container[display="true"] {
 .sd-card-body ul li p {
   margin: 0;
 }
+
+/* link "All versions" of a published manual (doc/site/versions.js turns it
+   into a list of the versions) */
+.sidebar-version {
+  text-align: left;
+}
+.sidebar-version a {
+  display: block;
+  text-align: center;
+}

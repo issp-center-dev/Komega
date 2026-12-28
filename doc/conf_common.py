@@ -52,6 +52,7 @@ html_sidebars = {
     '**': [
         'sidebar/brand.html',
         'sidebar/language.html',     # doc/_templates/sidebar/language.html
+        'sidebar/version.html',      # only in builds for publication
         'sidebar/search.html',
         'sidebar/scroll-start.html',
         'sidebar/navigation.html',
@@ -95,13 +96,30 @@ latex_elements = {
 }
 
 
+# Builds for publication (doc/publish_site.py) set KOMEGA_DOC_VERSION to the
+# directory of the version on the site: "latest" for the development version,
+# the version number for a release.  It adds the version switch to the sidebar.
+doc_version = os.environ.get('KOMEGA_DOC_VERSION', '')
+
+
+def version_label(lang):
+    """The version in the title: "3.0.0", or "3.0.0 (development)" for latest."""
+    if doc_version == 'latest':
+        return release + {'en': ' (development)', 'ja': ' (開発版)'}[lang]
+    return release
+
+
 def language_settings(lang):
-    """html_context of one language: the link to the other one."""
+    """html_context of one language: the links to the other language and to
+    the other versions."""
     other = {'en': ('ja', '日本語'), 'ja': ('en', 'English')}[lang]
     return {
         'other_language': other[0],
         'other_language_label': other[1],
         'language_nav_label': {'en': 'Language', 'ja': '言語'}[lang],
+        'doc_version': doc_version,
+        'version_nav_label': {'en': 'Version', 'ja': 'バージョン'}[lang],
+        'version_index_label': {'en': 'All versions', 'ja': 'すべてのバージョン'}[lang],
     }
 
 

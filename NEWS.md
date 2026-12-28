@@ -145,6 +145,11 @@ but it works on the solutions of the solvers in `libkomega`.
   these release notes, and on every page a link to the same page in the other language.
 - `make docs` builds the HTML and the PDF of both languages (`doc/_build`); the Python packages
   it needs are listed in `doc/requirements.txt`. `make pngdocs` was removed.
+- The manuals are published per version at https://issp-center-dev.github.io/Komega/ :
+  `stable/` is the newest release, `latest/` the `master` branch, and each release keeps its own
+  directory (`3.0.0/`, ...). Every page has a switch to the same page of the other versions, and
+  the addresses of the manuals before 3.0.0 lead to the new pages. `doc/README.md` describes how
+  the manual is built and published.
 
 ### Compatibility with 2.0.0
 

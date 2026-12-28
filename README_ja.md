@@ -52,12 +52,17 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
  
 # Documents
 
- * Manual for the Library
-   * Japanese ([HTML](https://issp-center-dev.github.io/Komega/library/ja/_build/html/index.html)/[PDF](https://issp-center-dev.github.io/Komega/library/ja/_build/latex/komega.pdf))
-   * English ([HTML](https://issp-center-dev.github.io/Komega/library/en/_build/html/index.html)/[PDF](https://issp-center-dev.github.io/Komega/library/en/_build/latex/komega.pdf))
- * Manual for the sample program
-   * Japanese ([HTML](https://issp-center-dev.github.io/Komega/software/ja/_build/html/index.html)/[PDF](https://issp-center-dev.github.io/Komega/software/ja/_build/latex/shiftk.pdf))
-   * English ([HTML](https://issp-center-dev.github.io/Komega/software/en/_build/html/index.html)/[PDF](https://issp-center-dev.github.io/Komega/software/en/_build/latex/shiftk.pdf))
+マニュアルはライブラリとミニアプリの両方を扱う(チュートリアル, リファレンス, アルゴリズム).
+
+ * リリース版(`stable`)
+   * 日本語 ([HTML](https://issp-center-dev.github.io/Komega/stable/ja/index.html)/[PDF](https://issp-center-dev.github.io/Komega/stable/ja/komega.pdf))
+   * 英語 ([HTML](https://issp-center-dev.github.io/Komega/stable/en/index.html)/[PDF](https://issp-center-dev.github.io/Komega/stable/en/komega.pdf))
+ * 開発版(`latest`, `master`ブランチ)
+   * 日本語 ([HTML](https://issp-center-dev.github.io/Komega/latest/ja/index.html)/[PDF](https://issp-center-dev.github.io/Komega/latest/ja/komega.pdf))
+   * 英語 ([HTML](https://issp-center-dev.github.io/Komega/latest/en/index.html)/[PDF](https://issp-center-dev.github.io/Komega/latest/en/komega.pdf))
+ * [すべてのバージョン](https://issp-center-dev.github.io/Komega/)
+
+マニュアルのビルドと公開の方法: [doc/README.md](doc/README.md)(英語).
 
 # Directory Tree
 
@@ -72,10 +77,9 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
  * `example/c/`, `example/fortran/`: ライブラリを使うプログラムの例(マニュアルのチュートリアルを参照)
  * `python/`: ライブラリを試す, テストするためのPythonの補助スクリプトと, ミニアプリのPythonフロントエンド`shiftk.py`(`python/README.md`を参照)
  * `NEWS.md`: 各リリースの変更点(英語)
- * `doc/`: ドキュメント用ディレクトリ
-   * `index.html` : ドキュメントのトップページ
-   * `library/`: ライブラリのドキュメントのディレクトリ
-   * `software/`: ミニアプリのドキュメントのディレクトリ
+ * `doc/`: マニュアル(`doc/README.md`を参照)
+   * `en/`, `ja/`: 英語・日本語のマニュアル(ライブラリとミニアプリ)
+   * `Makefile`, `conf_common.py`: マニュアルのビルド(トップディレクトリで`make docs`)
  * `configure`: ビルド環境指定ファイル
  * `src/`: ライブラリ本体のディレクトリ
  * `test/`: ライブラリのテスト用ディレクトリ

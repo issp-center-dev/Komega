@@ -9,8 +9,10 @@ This script writes one small HTML file per old page which sends the reader to
 the new page, so that old links and bookmarks keep working.  Anchors inside
 the old pages (#...) cannot be kept: the reader lands at the top of the new page.
 
-Usage: python3 make_redirects.py SITE_ROOT
-       (SITE_ROOT contains en/ and ja/, e.g. _build/html)
+Usage: python3 make_redirects.py SITE_ROOT [VERSION]
+       SITE_ROOT contains en/ and ja/ (a local build, e.g. _build/html), or,
+       with VERSION, VERSION/en/ and VERSION/ja/ (the published site, where
+       doc/publish_site.py calls this with "stable" or "latest").
 """
 import os
 import sys
@@ -46,24 +48,29 @@ STUB = """<!DOCTYPE html>
 TEXT = {'en': 'This page has moved.', 'ja': 'このページは移動しました.'}
 
 
-def main(root):
+def main(root, version=''):
+    """root: the directory which holds library/ and software/ of the old
+    layout.  version: '' when en/ and ja/ are directly below root (a local
+    build), else the directory of the version the stubs lead to ("stable")."""
+    prefix = version + '/' if version else ''
     count = 0
     for manual, table in (('library', LIBRARY), ('software', SOFTWARE)):
         for lang in ('en', 'ja'):
             old_dir = os.path.join(root, manual, lang, '_build', 'html')
             os.makedirs(old_dir, exist_ok=True)
             for old, new in table.items():
-                if not os.path.isfile(os.path.join(root, lang, new + '.html')):
-                    sys.exit('make_redirects: %s/%s.html does not exist' % (lang, new))
+                if not os.path.isfile(os.path.join(root, prefix + lang, new + '.html')):
+                    sys.exit('make_redirects: %s%s/%s.html does not exist' % (prefix, lang, new))
                 name = old if old in ('index', 'genindex', 'search') else '%s_%s' % (old, lang)
-                target = '../../../../%s/%s.html' % (lang, new)
+                target = '../../../../%s%s/%s.html' % (prefix, lang, new)
                 with open(os.path.join(old_dir, name + '.html'), 'w', encoding='utf-8') as f:
                     f.write(STUB.format(lang=lang, target=target, text=TEXT[lang]))
                 count += 1
     print('make_redirects: %d stubs written under %s' % (count, root))
+    return count
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
-    main(sys.argv[1])
+    main(*sys.argv[1:])

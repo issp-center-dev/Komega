@@ -4,6 +4,7 @@
 #   make pdf         PDF of both languages in _build/latex/{en,ja}/komega.pdf
 #   make check       the two languages have the same pages and labels
 #   make redirects   stubs at the addresses of the manuals before 3.0.0
+#   make site-test   test of the assembly of the published site (publish_site.py)
 #   make clean
 #
 # The Python packages are listed in requirements.txt.
@@ -13,7 +14,7 @@ PYTHON      ?= python3
 BUILDDIR    ?= _build
 LANGS        = en ja
 
-.PHONY: all html pdf latex check redirects clean
+.PHONY: all html pdf latex check redirects site-test clean
 
 all: html pdf
 
@@ -40,6 +41,15 @@ check:
 
 redirects:
 	$(PYTHON) make_redirects.py $(BUILDDIR)/html
+
+# The manual is built as for publication (with the version switch) and
+# publish_site.py is run on a scratch copy of a site: nothing is published.
+site-test:
+	@for l in $(LANGS); do \
+	  KOMEGA_DOC_VERSION=latest $(SPHINXBUILD) -b html $(SPHINXOPTS) -q \
+	    -d $(BUILDDIR)/doctrees/site-$$l $$l $(BUILDDIR)/site-html/$$l || exit 1; \
+	done
+	$(PYTHON) test_publish_site.py $(BUILDDIR)/site-html $(BUILDDIR)/site-test
 
 clean:
 	rm -rf $(BUILDDIR)
