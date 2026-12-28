@@ -120,6 +120,15 @@ When the static library is used from C/C++, link with the Fortran compiler
 (e.g. `gcc -c myprog.c -I install_dir/include; gfortran myprog.o -L install_dir/lib -lkomega -lblas -fopenmp`),
 which adds the Fortran and OpenMP run-time libraries.
 
+The other methods are in libraries of their own, which are given before `-lkomega`
+and need LAPACK as well:
+```
+$ gfortran myprog.f90 -L install_dir/lib -lkomega_ss -lkomega -llapack -lblas -I install_dir/include     # Sakurai-Sugiura
+$ gfortran myprog.f90 -L install_dir/lib -lkomega_expm -lkomega -llapack -lblas -I install_dir/include   # time evolution
+$ gfortran myprog.f90 -L install_dir/lib -lkomega_block -lkomega -llapack -lblas -I install_dir/include  # block BiCG
+```
+(the kernel polynomial method is in `libkomega`).
+
 Add the `install_dir/lib` directry to the environment
 variable `LD_LIBRARY_PATH` to execute the file with dynamic link.
 

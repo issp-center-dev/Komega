@@ -15,8 +15,9 @@ This library provides routines to solve the following shifted linear equation
      {\boldsymbol \varphi}_i^{*} \cdot (z{\hat I}-{\hat H})^{-1} {\boldsymbol \varphi}_j.
      \end{align}
 
-The source codes of :math:`K\omega` is written in FORTRAN
-and requires the BLAS Level 1 routines.
+The source codes of :math:`K\omega` is written in FORTRAN.
+The shifted solvers and the kernel polynomial method (the library ``libkomega``) require only BLAS;
+the libraries of the other three methods below require LAPACK as well (:ref:`install`).
 
 Since version 3.0.0 the library also contains four methods which are built on the same
 matrix-vector products supplied by the caller (the library never sees the matrix itself):

@@ -63,12 +63,12 @@ Cコンパイラは ``CC=...`` で指定する.
    2. resumed   : converged (100 iterations in total, 100 products H v)
 
    #    omega       Re G          Im G       residual
-      -2.5000 -6.561049e-01 -7.233591e-02   1.5e-33
+      -2.5000 -6.561049e-01 -7.233591e-02   7.3e-11
       ...
    max |G - G_direct| = 1.43e-14
 
    3. recalc on 41 frequencies: converged (0 products H v)
-   max |G - G_direct| = 4.90e-14
+   max |G - G_direct| = 5.24e-14
    OK
 
 ``G_direct`` は, サンプルの中で三重対角の連立方程式を直接解いて得た値である.
@@ -178,12 +178,15 @@ Fortranには補助層はなく, その必要もない.
 
 .. code-block:: bash
 
-   $ cp -r install_dir/share/komega/example/fortran work
-   $ cd work
+   $ cp -r install_dir/share/komega/example/fortran work_fortran
+   $ cd work_fortran
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas run
 
-ライブラリのビルドに使ったFortranコンパイラを使うこと(``FC=...``, ``FCFLAGS=...``).
+ライブラリのビルドに使ったFortranコンパイラを使うこと.
 ``install_dir/include`` にあるモジュールファイル ``komega_bicg.mod`` は, そのコンパイラでしか読めない.
+``gfortran`` と ``-O2 -fopenmp`` はこの ``Makefile`` の既定値にすぎない.
+ライブラリのビルドに合わせて, コンパイラとフラグを ``FC=...``, ``FCFLAGS=...`` で指定する
+(例: MPI版のライブラリでは ``FC=mpif90``).
 ライブラリのビルドディレクトリで ``make check`` を実行した場合にも, このサンプルはビルド・実行される.
 
 出力は次のようになる.
@@ -850,7 +853,7 @@ BLASとLAPACKが別のライブラリの場合は ``BLAS_LIBS=-lblas LAPACK_LIBS
      0.4158233816   0.4158233816   0.4158233816   1.657536e-02   1.657536e-02
      0.5176380902   0.5176380902   0.5176380902   1.609876e-02   1.609876e-02
      0.6180339887   0.6180339887   0.6180339887   1.348362e-02   1.348362e-02
-   max |E - E_exact| = 2.00e-13, max |sum of weights - exact| = 6.48e-16
+   max |E - E_exact| = 1.58e-13, max |sum of weights - exact| = 5.69e-16
    OK
 
 円 :math:`|z - 0.4667| < 0.2` の内側の固有値がそれぞれ2回ずつ現れる.

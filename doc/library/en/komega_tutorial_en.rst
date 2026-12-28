@@ -63,12 +63,12 @@ The output is
    2. resumed   : converged (100 iterations in total, 100 products H v)
 
    #    omega       Re G          Im G       residual
-      -2.5000 -6.561049e-01 -7.233591e-02   1.5e-33
+      -2.5000 -6.561049e-01 -7.233591e-02   7.3e-11
       ...
    max |G - G_direct| = 1.43e-14
 
    3. recalc on 41 frequencies: converged (0 products H v)
-   max |G - G_direct| = 4.90e-14
+   max |G - G_direct| = 5.24e-14
    OK
 
 ``G_direct`` is obtained in the example by a direct solution of the tridiagonal system.
@@ -180,12 +180,15 @@ Building and running
 
 .. code-block:: bash
 
-   $ cp -r install_dir/share/komega/example/fortran work
-   $ cd work
+   $ cp -r install_dir/share/komega/example/fortran work_fortran
+   $ cd work_fortran
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas run
 
-Use the Fortran compiler which was used for the library (``FC=...``, ``FCFLAGS=...``):
+Use the Fortran compiler which was used for the library:
 the module file ``komega_bicg.mod`` in ``install_dir/include`` can be read only by that compiler.
+``gfortran`` and ``-O2 -fopenmp`` are only the defaults of this ``Makefile``;
+give the compiler and the flags of your build of the library with ``FC=...`` and ``FCFLAGS=...``
+(for example ``FC=mpif90`` for a library built with MPI).
 ``make check`` in the build directory of the library also builds and runs this example.
 
 The output is
@@ -851,7 +854,7 @@ The output is
      0.4158233816   0.4158233816   0.4158233816   1.657536e-02   1.657536e-02
      0.5176380902   0.5176380902   0.5176380902   1.609876e-02   1.609876e-02
      0.6180339887   0.6180339887   0.6180339887   1.348362e-02   1.348362e-02
-   max |E - E_exact| = 2.00e-13, max |sum of weights - exact| = 6.48e-16
+   max |E - E_exact| = 1.58e-13, max |sum of weights - exact| = 5.69e-16
    OK
 
 Each eigenvalue inside the circle :math:`|z - 0.4667| < 0.2` appears twice.

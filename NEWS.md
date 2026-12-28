@@ -26,6 +26,11 @@ as the shifted solvers do.
 `libkomega_ss` needs no MPI (it works on small projected arrays); the other three reduce their
 inner products over the processes like the shifted solvers.
 
+Linking: `-lkomega_ss`, `-lkomega_expm` and `-lkomega_block` are given before `-lkomega`,
+followed by LAPACK and BLAS (for example `-lkomega_expm -lkomega -llapack -lblas`).
+`libkomega_expm` and `libkomega_block` call routines of `libkomega`; `libkomega_ss` does not,
+but it works on the solutions of the solvers in `libkomega`.
+
 ### C, C++ and Python
 
 - `komega_wrap.h`: a header-only C layer over `komega_bicg_*`. The matrix is given as callback
@@ -45,12 +50,16 @@ inner products over the processes like the shifted solvers.
   `x` keeps the value of the previous iteration.
 - With MPI, every decision to stop is taken from quantities reduced over the processes,
   so that all the processes stop at the same iteration.
-- The first iteration is centred at the Rayleigh quotient of the right-hand side. This removes a
-  loss of accuracy when the right-hand side is close to an eigenvector (BiCG).
+- The first iteration of all the four solvers is centred at the Rayleigh quotient of the
+  right-hand side. With BiCG this removes a loss of accuracy which was observed when the
+  right-hand side is close to an eigenvector; for the other three solvers no difference was
+  measured in a scan over random cases.
 - Shifts which have converged are frozen: their `pi` is no longer rescaled at seed switches.
   Before, a long iteration for the last shifts could overflow `pi` of the first converged ones
   and stop the solver, or make `*_restart` reject the saved data.
-  `*_getresidual` returns, for a converged shift, the residual norm at its convergence.
+  `*_getresidual` returns, for a converged shift, the residual norm at its convergence
+  (0 for a shift which was frozen while `*_restart` replayed the saved iterations: the
+  residual norms of those iterations are not saved).
 - `komega_bicg_getdiag`: the scalars of the last update, to find out where a breakdown appeared.
 - `*_restart` stops with `status(2) = 5` when the saved data contain NaN or Inf, or when one appears in the replay.
 
@@ -60,10 +69,11 @@ inner products over the processes like the shifted solvers.
 
 ### Bug fixes
 
-- `komega_cg_r_finalize` did not deallocate `lz_conv` in every case, so that a second
+- `komega_cg_r_finalize` did not deallocate `lz_conv` when `itermax` was 0, so that the next
   `komega_cg_r_init` failed.
 - Out-of-bounds write to `v12(1)` when `ndim` is 0 (an empty MPI partition).
-- The restart history could be written beyond `itermax`.
+- `*_restart` with `0 < itermax < iter_old` wrote the restart history beyond the end of its
+  arrays (see "Compatibility" below for the present rule).
 - With a BLAS whose `zdotc`/`zdotu` return their result through a hidden argument
   (for example Accelerate on macOS) the library crashed unless `--disable-zdot` was given;
   see "Build" below.
@@ -78,10 +88,11 @@ inner products over the processes like the shifted solvers.
   and, when Python 3 and NumPy are available, tests through the Python interface and the sample program.
 - `make install` also installs the sample inputs of `ShiftK.out` to `share/komega/sample`
   and the example programs to `share/komega/example` (C and Fortran).
-- The name of the Fortran module files follows the compiler (not always `.mod`); the modules
-  of the new methods are installed as well.
+- The extension of the Fortran module files follows the compiler (not always `.mod`); the
+  modules of the new methods are installed as well.
 - The shared libraries have libtool version information. `libkomega` keeps its soname
-  (`libkomega.so.0` on Linux): no routine of 2.0.0 was removed or changed.
+  (`libkomega.so.0` on Linux; 2.0.0 had no version information, which libtool takes as 0:0:0):
+  no routine of 2.0.0 was removed or changed.
 - Continuous integration on GitHub Actions.
 
 ### Compatibility with 2.0.0
@@ -96,12 +107,18 @@ inner products over the processes like the shifted solvers.
 - **`status(3)`** is the index of the seed shift as before; when the iteration stops because of a
   breakdown or NaN/Inf found for a particular shift, it is the index of that shift.
 - **`*_restart`** returns only 0, 1, 3 and 5 in `status(2)` (it replays the saved coefficients;
-  2 and 4 belong to `*_update`).
+  2 and 4 belong to `*_update`). If `itermax` is positive and smaller than `iter_old`, the limit
+  of the iterations is regarded as `iter_old`: `status(2) = 1` is returned unless the calculation
+  has converged. (2.0.0 allocated the arrays of the restart data with `itermax` and wrote
+  `iter_old` entries into them.)
 - **Numbers.** The results agree with those of 2.0.0 within the convergence threshold, but not
   bit by bit: the centred first iteration and the frozen shifts change the rounding, and the
   number of iterations can differ by a few.
 - **After a failure.** In 2.0.0 the update was carried out also when a breakdown was detected,
-  so that `x` could contain Inf or NaN afterwards. Now `x` is that of the last complete iteration.
+  so that `x` could contain Inf or NaN afterwards. Now a breakdown or NaN/Inf which is detected
+  before the solution is updated leaves `x` at the value of the previous iteration. A failure
+  which is found later in the same call (in the seed switch, in the residual norm, or because
+  `x` itself overflowed) is returned after `x` was updated.
 - **One solve at a time**, as in 2.0.0: the solvers keep their state in module variables,
   shared by the four solvers and by the block solver.
 - **Build.** LAPACK is needed for `libkomega_ss`, `libkomega_expm`, `libkomega_block`, the tests

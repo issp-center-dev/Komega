@@ -37,8 +37,10 @@ You can optionally run the regression tests with
 
    $ make check
 
-which runs the sample solvers and checks that they converge to within a
-tolerance (it returns a non-zero status on failure).
+which runs the test drivers of the four solvers, C tests of every solver and of the other
+methods against dense solutions, the example programs, multi-process tests in MPI builds
+and, when Python 3 and NumPy are available, tests through the Python interface and the sample
+program ``ShiftK.out`` (it returns a non-zero status on failure).
 
 Then please type
 
@@ -102,7 +104,7 @@ We show a part of them as follows:
    Whether use MPI (``--with-mpi=yes``), or not.
    With gfortran 10 or later, add ``-fallow-argument-mismatch`` to ``FCFLAGS``
    (for example ``FCFLAGS="-O2 -fallow-argument-mismatch"``):
-   the library calls ``MPI_Allreduce`` with real and with complex buffers,
+   the library calls ``MPI_Allreduce`` with buffers of different types (real, complex and integer),
    which these compilers otherwise reject when the MPI library has no explicit interface for it.
 
 ``--with-openmp``

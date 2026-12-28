@@ -122,6 +122,14 @@ $ gcc myprog.c -L install_dir/lib -lkomega -lblas -I install_dir/include
 Fortranコンパイラでリンクする
 (例: `gcc -c myprog.c -I install_dir/include; gfortran myprog.o -L install_dir/lib -lkomega -lblas -fopenmp`).
 
+その他の手法は別のライブラリになっており, `-lkomega` の前に指定する. これらはLAPACKも必要とする.
+``` bash
+$ gfortran myprog.f90 -L install_dir/lib -lkomega_ss -lkomega -llapack -lblas -I install_dir/include     # 櫻井・杉浦法
+$ gfortran myprog.f90 -L install_dir/lib -lkomega_expm -lkomega -llapack -lblas -I install_dir/include   # 時間発展
+$ gfortran myprog.f90 -L install_dir/lib -lkomega_block -lkomega -llapack -lblas -I install_dir/include  # ブロックBiCG
+```
+(カーネル多項式法は `libkomega` に含まれる).
+
 動的リンクを行ったファイルを実行するときには,
 環境変数`LD_LIBRARY_PATH`に`install_dir/lib`ディレクトリを追加しておく必要がある.
 
