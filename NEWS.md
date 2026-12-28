@@ -54,6 +54,10 @@ inner products over the processes like the shifted solvers.
 - `komega_bicg_getdiag`: the scalars of the last update, to find out where a breakdown appeared.
 - `*_restart` stops with `status(2) = 5` when the saved data contain NaN or Inf, or when one appears in the replay.
 
+### Sample program ShiftK
+
+<!-- PLACEHOLDER (to be filled before the release): ShiftK: computation as a library, driven from Python -->
+
 ### Bug fixes
 
 - `komega_cg_r_finalize` did not deallocate `lz_conv` in every case, so that a second
