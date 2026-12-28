@@ -52,10 +52,11 @@ END SUBROUTINE dyn
 SUBROUTINE dyn_solve(status)
   !
   USE shiftk_io, ONLY : input_restart_parameter, input_restart_vector, &
-  &                     output_restart_parameter, output_restart_vector, make_output_dir
+  &                     output_restart_parameter, output_restart_vector, make_output_dir, &
+  &                     input_restart_rhs, output_restart_rhs
   USE shiftk_vals, ONLY : alpha, beta, calctype, ndim, nomega, maxloops, iter_old, lBiCG, nl, myrank, &
   &                       outrestart, v12, v2, v14, v4, rhs, r_l, r_l_save, stdout, threshold, x_l, z, z_seed, &
-  &                       ierr_shiftk, lfiles, shiftk_fail
+  &                       ierr_shiftk, lfiles, lrhsgen, shiftk_fail
 #if defined(__MPI)
   USE shiftk_vals, ONLY : lmpi
 #endif
@@ -125,6 +126,12 @@ SUBROUTINE dyn_solve(status)
         RETURN
      END IF
      IF(TRIM(calctype) == "restart") CALL input_restart_vector()
+     !
+     ! A generated right hand side vector is not reproducible:
+     ! the iteration continues with that of the saved run.
+     !
+     IF(TRIM(calctype) == "restart" .AND. lrhsgen .AND. ierr_shiftk == 0) &
+     &  CALL input_restart_rhs()
      IF(ierr_shiftk /= 0) THEN
         DEALLOCATE(alpha, beta, r_l_save)
         CALL dyn_free()
@@ -317,6 +324,7 @@ SUBROUTINE dyn_solve(status)
      !
      CALL output_restart_parameter()
      CALL output_restart_vector()
+     IF(lrhsgen) CALL output_restart_rhs()
      !
      DEALLOCATE(alpha, beta, r_l_save)
      !     

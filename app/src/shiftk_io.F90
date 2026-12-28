@@ -520,7 +520,7 @@ END SUBROUTINE input_hamiltonian
 !
 SUBROUTINE input_rhs_vector()
   !
-  USE shiftk_vals, ONLY : ndim, rhs, invec, e_min, e_max, nproc, stdout, shiftk_fail
+  USE shiftk_vals, ONLY : ndim, rhs, invec, e_min, e_max, nproc, stdout, shiftk_fail, lrhsgen
   !
   IMPLICIT NONE
   !
@@ -573,8 +573,94 @@ SUBROUTINE input_rhs_vector()
   !
   e_min = 0d0
   e_max = 1d0
+  lrhsgen = .FALSE.
   !
 END SUBROUTINE input_rhs_vector
+!
+!> Write the right hand side vector to output/RHSVec.dat{rank} (the format
+!! of the file of InVec). Used when the vector was generated in the program:
+!! it starts from random numbers, and a restart needs the same vector.
+!
+SUBROUTINE output_restart_rhs()
+  !
+  USE shiftk_vals, ONLY : ndim, rhs, myrank, stdout, shiftk_fail
+  !
+  IMPLICIT NONE
+  !
+  INTEGER :: fo = 20, idim, ierr
+  CHARACTER(256) :: fname, cmyrank
+  !
+  WRITE(stdout,*)
+  WRITE(stdout,*) "##########  Output Restart RHS Vector  ##########"
+  WRITE(stdout,*)
+  !
+  WRITE(cmyrank,*) myrank
+  WRITE(fname,'(a,a)') 'output/RHSVec.dat', TRIM(ADJUSTL(cmyrank))
+  OPEN(fo, file = TRIM(fname), iostat = ierr)
+  IF(ierr /= 0) THEN
+     WRITE(*,*) "ERROR ! Cannot open ", TRIM(fname)
+     CALL shiftk_fail(8)
+     RETURN
+  END IF
+  !
+  WRITE(fo,*) ndim
+  WRITE(stdout,*) "  Dim. of RHS vector : ", ndim
+  !
+  DO idim = 1, ndim
+     WRITE(fo,'(2e25.16)') rhs(idim)
+  END DO
+  !
+  CLOSE(fo)
+  !
+END SUBROUTINE output_restart_rhs
+!
+!> Read the right hand side vector of the saved run from
+!! output/RHSVec.dat{rank} (see output_restart_rhs)
+!
+SUBROUTINE input_restart_rhs()
+  !
+  USE shiftk_vals, ONLY : ndim, rhs, myrank, stdout, shiftk_fail
+  !
+  IMPLICIT NONE
+  !
+  INTEGER :: fi = 10, ndim2, idim, ierr
+  REAL(8) :: rhs_r, rhs_i
+  COMPLEX(8),ALLOCATABLE :: rhs0(:)
+  CHARACTER(256) :: fname, cmyrank
+  !
+  WRITE(stdout,*)
+  WRITE(stdout,*) "##########  Input Restart RHS Vector  ##########"
+  WRITE(stdout,*)
+  !
+  WRITE(cmyrank,*) myrank
+  WRITE(fname,'(a,a)') 'output/RHSVec.dat', TRIM(ADJUSTL(cmyrank))
+  OPEN(fi, file = TRIM(fname), status = "OLD", action = "READ", iostat = ierr)
+  IF(ierr == 0) READ(fi,*, iostat = ierr) ndim2
+  IF(ierr == 0) THEN
+     IF(ndim2 /= ndim) ierr = 1
+  END IF
+  IF(ierr == 0) THEN
+     WRITE(stdout,*) "  Dim. of RHS vector : ", ndim2
+     ALLOCATE(rhs0(ndim))
+     DO idim = 1, ndim
+        READ(fi,*, iostat = ierr) rhs_r, rhs_i
+        IF(ierr /= 0) EXIT
+        rhs0(idim) = CMPLX(rhs_r, rhs_i, KIND(0d0))
+     END DO
+     IF(ierr == 0) rhs(1:ndim) = rhs0(1:ndim)
+     DEALLOCATE(rhs0)
+  END IF
+  CLOSE(fi)
+  !
+  IF(ierr /= 0) THEN
+     WRITE(*,*) "ERROR ! Cannot read ", TRIM(fname)
+     WRITE(*,*) "  The right hand side vector was generated in this program (InVec is empty):"
+     WRITE(*,*) "  the restart needs the vector of the saved run, which is written to this file"
+     WRITE(*,*) "  together with the other restart files."
+     CALL shiftk_fail(4)
+  END IF
+  !
+END SUBROUTINE input_restart_rhs
 !
 ! Input restart variables from file
 !

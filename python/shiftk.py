@@ -270,7 +270,9 @@ def green(z, mode="normal", outrestart=False):
                  ``output/``) or "recalc" (no iteration: from the saved
                  coefficients, also for other frequencies).
     outrestart : write ``output/TriDiagComp.dat`` and ``output/ResVec.dat0``
-                 for a later "restart" / "recalc".
+                 for a later "restart" / "recalc" (and ``output/RHSVec.dat0``
+                 for the vector of `set_rhs_ground`, which starts from random
+                 numbers: "restart" reads it back and continues with it).
 
     Returns `GreenResult` (g, status, iterations, converged). ``status`` is
     that of the library Komega. A run that did not converge is not an

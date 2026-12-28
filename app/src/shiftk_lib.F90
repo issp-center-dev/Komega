@@ -97,7 +97,7 @@ END SUBROUTINE flush_out
 !
 SUBROUTINE reset_state()
   !
-  USE shiftk_vals, ONLY : ierr_shiftk, lactive, lham, lcg, lrhs, ldyn, lerange, lfiles, &
+  USE shiftk_vals, ONLY : ierr_shiftk, lactive, lham, lcg, lrhs, ldyn, lerange, lfiles, lrhsgen, &
   &                       inham, invec, calctype, outrestart, nomega
   USE shiftk_io, ONLY : shiftk_env
   !
@@ -109,6 +109,7 @@ SUBROUTINE reset_state()
   lrhs = .FALSE.
   ldyn = .FALSE.
   lerange = .FALSE.
+  lrhsgen = .FALSE.
   lfiles = .TRUE.
   inham = ""
   invec = ""
@@ -591,7 +592,7 @@ END FUNCTION shiftk_set_rhs_ground
 !
 FUNCTION shiftk_set_rhs(vec) RESULT(ierr) BIND(C, NAME='shiftk_set_rhs')
   !
-  USE shiftk_vals, ONLY : lactive, lham, lrhs, rhs, ndim, e_min, e_max, lerange
+  USE shiftk_vals, ONLY : lactive, lham, lrhs, rhs, ndim, e_min, e_max, lerange, lrhsgen
   !
   COMPLEX(C_DOUBLE_COMPLEX),INTENT(IN) :: vec(*) !< [in] (ndim) Vector
   INTEGER(C_INT) :: ierr !< 0 or the error code
@@ -604,6 +605,7 @@ FUNCTION shiftk_set_rhs(vec) RESULT(ierr) BIND(C, NAME='shiftk_set_rhs')
   IF(ALLOCATED(rhs)) DEALLOCATE(rhs)
   ALLOCATE(rhs(ndim))
   rhs(1:ndim) = vec(1:ndim)
+  lrhsgen = .FALSE.
   IF(.NOT. lerange) THEN
      e_min = 0d0
      e_max = 1d0

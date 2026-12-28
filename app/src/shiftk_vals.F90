@@ -76,6 +76,7 @@ MODULE shiftk_vals
   & lrhs   = .FALSE., & !< The right hand side vector is set
   & ldyn   = .FALSE., & !< The frequencies (namelist DYN) are set
   & lerange = .FALSE., & !< e_min and e_max are those of the Hamiltonian
+  & lrhsgen = .FALSE., & !< rhs was generated (LOBPCG): it is saved with the restart files
   & lfiles = .TRUE.     !< dyn_solve writes residual.dat
   !
   ! Variables for Restart

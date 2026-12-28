@@ -41,7 +41,7 @@ CONTAINS
 !
 SUBROUTINE lobpcg_driver()
   !
-  USE shiftk_vals, ONLY : ndim, rhs, stdout
+  USE shiftk_vals, ONLY : ndim, rhs, stdout, lrhsgen
 #if defined(DEBUG)
   USE shiftk_vals, ONLY : nproc
 #endif  
@@ -93,6 +93,11 @@ SUBROUTINE lobpcg_driver()
 #endif
   !
   DEALLOCATE(x, hx, x_r, x_i)
+  !
+  !
+  ! Generated from random numbers: a restart needs this very vector
+  !
+  lrhsgen = .TRUE.
   !
 END SUBROUTINE lobpcg_driver
 !

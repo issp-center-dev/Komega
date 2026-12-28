@@ -222,6 +222,95 @@ class Restart(unittest.TestCase):
         for a, b in zip(self.steps("exe"), self.steps("py")):
             self.assertTrue(np.array_equal(a, b))
 
+    def generated(self, front):
+        """Restart of a run whose right-hand side vector was generated.
+
+        The first run is cut after 1 iteration, which also cuts the LOBPCG
+        iteration: its vector is not the converged ground state which the
+        second run computes. The restart must continue with the saved one.
+        """
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        work = tmp.name
+        with open(os.path.join(SAMPLE, "denovo", "namelist.def")) as f:
+            text = f.read()
+        for old in ("!  omegamin = (-2d0, 0.1d0)", "!  omegamax = ( 1d0, 0.1d0)",
+                    "maxloops = 100", '"normal"'):
+            self.assertIn(old, text)
+        text = text.replace("!  omegamin = (-2d0, 0.1d0)", "  omegamin = (-2d0, 0.1d0)")
+        text = text.replace("!  omegamax = ( 1d0, 0.1d0)", "  omegamax = ( 1d0, 0.1d0)")
+        with open(os.path.join(work, "gen1.def"), "w") as f:
+            f.write(text.replace("maxloops = 100", "maxloops = 1"))
+        with open(os.path.join(work, "gen2.def"), "w") as f:
+            f.write(text.replace('"normal"', '"restart"'))
+        z = shiftk_tool.frequencies(shiftk_tool.read_namelist(os.path.join(work, "gen1.def")))
+        self.assertIn("Not Converged in iteration", run_front(front, work, "gen1.def"))
+        b = shiftk_tool.read_vector(os.path.join(work, "output", "RHSVec.dat0"))
+        out = run_front(front, work, "gen2.def")
+        self.assertIn("Input Restart RHS Vector", out)
+        self.assertNotIn("Not Converged", out)
+        _, g = read_g(os.path.join(work, "output", "dynamicalG.dat"))
+        with workdir() as tmp2:
+            shiftk.init(os.path.join(tmp2, "log"))
+            shiftk.set_ham_chain(nsite=4, Jx=1.0, Jy=0.0, Jz=1.0, Dz=1.0)
+            H = dense_h(16)
+            shiftk.set_rhs_ground()
+            bnew = shiftk.get_rhs()
+            shiftk.finalize()
+        ref = dense_g(H, b, z)
+        scale = np.abs(ref).max()
+        self.assertLess(np.abs(g - ref).max(), DIGIT * scale)
+        # the test distinguishes the two vectors: with the regenerated one
+        # (what the restart used before the vector was saved) G is different
+        self.assertGreater(np.abs(dense_g(H, bnew, z) - ref).max(), 20 * DIGIT * scale)
+        # without the saved vector the restart is refused
+        os.remove(os.path.join(work, "output", "RHSVec.dat0"))
+        cmd = [EXE, "gen2.def"] if front == "exe" else \
+            [sys.executable, os.path.join(HERE, "shiftk.py"), "gen2.def"]
+        r = subprocess.run(cmd, cwd=work, text=True, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Cannot read output/RHSVec.dat0", r.stdout)
+
+    def test_generated_rhs_python(self):
+        self.generated("py")
+
+    def test_generated_rhs_executable(self):
+        need_exe(self)
+        self.generated("exe")
+
+    def test_generated_rhs_module(self):
+        with workdir() as tmp:
+            z = np.linspace(-3.0, 3.0, 7) + 0.1j
+            log = os.path.join(tmp, "log")
+            shiftk.init(log)
+            shiftk.set_ham_chain(nsite=4, Jx=1.0, Jy=0.0, Jz=1.0, Dz=1.0)
+            H = dense_h(16)
+            shiftk.set_cg(maxloops=2, convfactor=10)
+            shiftk.set_rhs_ground()            # LOBPCG cut after 2 iterations
+            b = shiftk.get_rhs()
+            self.assertFalse(shiftk.green(z, outrestart=True).converged)
+            shiftk.finalize()
+            shiftk.init(log)                   # as in another run
+            shiftk.set_ham_chain(nsite=4, Jx=1.0, Jy=0.0, Jz=1.0, Dz=1.0)
+            shiftk.set_cg(maxloops=100, convfactor=10)
+            shiftk.set_rhs_ground()
+            self.assertGreater(np.abs(shiftk.get_rhs() - b).max(), 1e-3)
+            res = shiftk.green(z, mode="restart")
+            self.assertTrue(res.converged)
+            self.assertLess(np.abs(shiftk.get_rhs() - b).max(), 1e-14)
+            self.assertLess(np.abs(res.g - dense_g(H, b, z)).max(), 1e-8)
+            # a vector given by the caller is not replaced
+            shiftk.set_rhs(2.0 * b)
+            shiftk.green(z, mode="restart")
+            self.assertTrue(np.array_equal(shiftk.get_rhs(), 2.0 * b))
+            os.remove(os.path.join("output", "RHSVec.dat0"))
+            shiftk.set_rhs_ground()
+            with self.assertRaises(shiftk.ShiftKError) as cm:
+                shiftk.green(z, mode="restart")
+            self.assertEqual(cm.exception.code, 4)
+            shiftk.finalize()
+
     def test_module(self):
         with workdir("restart") as tmp:
             H = shiftk_tool.read_hamiltonian(FILES[0])
