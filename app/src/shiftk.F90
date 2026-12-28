@@ -33,52 +33,30 @@
 !!
 PROGRAM shiftk
   !
-  USE shiftk_io, ONLY : shiftk_init, input_filename, input_hamiltonian, input_rhs_vector, &
-  &                     input_parameter_cg, input_parameter_dyn, input_parameter_ham
-  USE shiftk_vals, ONLY : invec, inham,stdout
-  USE lobpcg_mod, ONLY : lobpcg_driver
-  USE ham_prod_mod, ONLY : print_ham, onthefly_init, finalize_ham
-  USE dyn_mod, ONLY : dyn
+  USE shiftk_vals, ONLY : stdout
+  USE shiftk_lib, ONLY : shiftk_run_file
   !
   IMPLICIT NONE
   !
-#if defined(__MPI)
+  CHARACTER(256) :: fname
   INTEGER :: ierr
+  !
+  if(iargc() == 0) then
+     write(*,*) "ERROR ! Input file is absent."
+     CALL EXIT(1)
+  end if
+  !
+#if defined(__MPI)
+  call MPI_INIT(ierr)
 #endif
   !
-  CALL shiftk_init()
+  call getarg(1, fname)
   !
-  CALL input_filename()
+  ! The whole calculation is in the library libshiftk
+  ! (on several processes an error aborts the job there)
   !
-  ! Initialize hamiltonian
-  !
-  IF(inham == "") THEN
-     CALL input_parameter_ham()
-     CALL onthefly_init()
-#if defined(DEBUG)
-     CALL print_ham()
-#endif
-  ELSE
-     CALL input_hamiltonian()
-  END IF
-  !
-  CALL input_parameter_cg()
-  !
-  ! Initialize Right Hand Side Vector
-  !
-  IF(invec == "") THEN
-     CALL lobpcg_driver()
-  ELSE
-     CALL input_rhs_vector()
-  END IF
-  !
-  ! Calculation of the Dynamical Green's function
-  !
-  CALL input_parameter_dyn()
-  !
-  CALL dyn()
-  !
-  CALL finalize_ham()
+  ierr = shiftk_run_file(TRIM(fname))
+  IF(ierr /= 0) CALL EXIT(1)
   !
 #if defined(__MPI)
   call MPI_FINALIZE(ierr)

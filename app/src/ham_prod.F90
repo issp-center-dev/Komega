@@ -444,7 +444,7 @@ END SUBROUTINE ham_prod_onthefly
 !
 SUBROUTINE onthefly_init()
   !
-  USE shiftk_vals, ONLY : ndim
+  USE shiftk_vals, ONLY : ndim, shiftk_alloc_fail
   USE ham_vals, ONLY : ud, du, para, pair
 #if defined(__MPI)
   USE ham_vals, ONLY : veci_buf
@@ -452,10 +452,17 @@ SUBROUTINE onthefly_init()
   !
   IMPLICIT NONE
   !
-  ALLOCATE(ud(ndim), du(ndim), para(ndim), pair(ndim))
+  INTEGER :: ierr
+  !
+  CALL finalize_ham()
+  ALLOCATE(ud(ndim), du(ndim), para(ndim), pair(ndim), STAT = ierr)
 #if defined(__MPI)
-  ALLOCATE(veci_buf(ndim))
+  IF(ierr == 0) ALLOCATE(veci_buf(ndim), STAT = ierr)
 #endif
+  IF(ierr /= 0) THEN
+     CALL finalize_ham()
+     CALL shiftk_alloc_fail("the Hamiltonian of the chain")
+  END IF
   !
 END SUBROUTINE onthefly_init
 !
@@ -463,7 +470,6 @@ END SUBROUTINE onthefly_init
 !
 SUBROUTINE finalize_ham()
   !
-  USE shiftk_vals, ONLY : inham
   USE ham_vals, ONLY : ud, du, para, pair, ham, ham_indx
 #if defined(__MPI)
   USE ham_vals, ONLY : veci_buf
@@ -471,14 +477,17 @@ SUBROUTINE finalize_ham()
   !
   IMPLICIT NONE
   !
-  IF(inham == "") THEN
-     DEALLOCATE(ud, du, para, pair)
+  ! Whatever is allocated (also after a failure in the middle of a setting)
+  !
+  IF(ALLOCATED(ud)) DEALLOCATE(ud)
+  IF(ALLOCATED(du)) DEALLOCATE(du)
+  IF(ALLOCATED(para)) DEALLOCATE(para)
+  IF(ALLOCATED(pair)) DEALLOCATE(pair)
 #if defined(__MPI)
-     DEALLOCATE(veci_buf)
+  IF(ALLOCATED(veci_buf)) DEALLOCATE(veci_buf)
 #endif
-  ELSE
-     DEALLOCATE(ham, ham_indx)
-  END IF
+  IF(ALLOCATED(ham)) DEALLOCATE(ham)
+  IF(ALLOCATED(ham_indx)) DEALLOCATE(ham_indx)
   !
 END SUBROUTINE finalize_ham
 !
@@ -490,6 +499,9 @@ SUBROUTINE print_ham()
   use mpi, ONLY : MPI_COMM_WORLD, MPI_IN_PLACE, MPI_INTEGER, MPI_SUM
 #endif
   USE shiftk_vals, ONLY : ndim, almost0, myrank, nproc
+#if defined(__MPI)
+  USE shiftk_vals, ONLY : lmpi
+#endif
   USE ham_vals, ONLY : nham
   !
   IMPLICIT NONE
@@ -526,7 +538,7 @@ SUBROUTINE print_ham()
   END DO ! iproc = 1, nproc
   !
 #if defined(__MPI)
-  call MPI_allREDUCE(MPI_IN_PLACE,nham, 1, &
+  IF(lmpi) call MPI_allREDUCE(MPI_IN_PLACE,nham, 1, &
   &                  MPI_INTEGER, MPI_SUM, MPI_COMM_WORLD, ierr)
 #endif
   IF(myrank == 0) WRITE(fo,'(3i10)') ndim*nproc, ndim*nproc, nham 
@@ -550,7 +562,7 @@ SUBROUTINE print_ham()
               & DBLE(veco(jdim)), AIMAG(veco(jdim))
            END DO
 #if defined(__MPI)
-           CALL MPI_BARRIER(MPI_COMM_WORLD, ierr)
+           IF(lmpi) CALL MPI_BARRIER(MPI_COMM_WORLD, ierr)
 #endif
         END DO
         !

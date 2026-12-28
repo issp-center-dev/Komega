@@ -37,10 +37,14 @@
 #      direct solution, and the example programs
 #      example/fortran/green_chain.F90, example/c/green_chain.c,
 #      example/c/eigen_ss.c, example/c/dos_kpm.c, example/c/evolve_chain.c and
-#      example/c/eigen_block.c.
+#      example/c/eigen_block.c; example/c/shiftk_green.c calls libshiftk, the
+#      library of the sample program.
+#      In an MPI build libshiftk (test_shiftk_mpi.c) and ShiftK.out (a
+#      restart with a generated vector) are also run on several processes.
 #
-#   4. Optional Python tests of the C interface and of the ShiftK.out sample
-#      program (see the section below; skipped without python3 + numpy).
+#   4. Optional Python tests of the C interface, of the ShiftK.out sample
+#      program and of libshiftk driven from Python (python/test_shiftk.py)
+#      (see the section below; skipped without python3 + numpy).
 #
 # Exit status is non-zero if any check fails, so "make check" fails the build.
 #
@@ -594,6 +598,180 @@ else
 fi
 rm -f eigen_block.o eigen_block.x eigen_block_build.log
 
+# The example of libshiftk, the library of the sample program, called from C
+# (example/c/shiftk_green.c with app/src/shiftk.h), compared with a direct
+# solution. It does not call MPI_Init: in an MPI build the library runs
+# serially, as it does when it is loaded from Python.
+if ${CC} ${CFLAGS} -I"${srcdir}/../app/src" -c "${exdir}/shiftk_green.c" \
+     -o shiftk_green.o >shiftk_green_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o shiftk_green.x \
+     shiftk_green.o "${top_builddir}/app/src/libshiftk.la" \
+     "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
+     -lm >>shiftk_green_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./shiftk_green.x 2>&1); then
+    note "PASS example/c/shiftk_green: $(printf '%s\n' "${out}" | grep 'max |G')"
+  else
+    note "FAIL example/c/shiftk_green"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL example/c/shiftk_green: build failed"
+  cat shiftk_green_build.log
+  fail=1
+fi
+rm -f shiftk_green.o shiftk_green.x shiftk_green_build.log shiftk_green.log
+
+# libshiftk on several processes (MPI build only; the spin chain needs a power
+# of two, so the largest one up to KOMEGA_TEST_NPROCS is used):
+#  - test_shiftk_mpi.c calls the library step by step after its own MPI_Init;
+#  - ShiftK.out runs an interrupted calculation with a generated right hand
+#    side vector and its restart, which reads output/RHSVec.dat<rank> on every
+#    process. The result is compared with an uninterrupted calculation of one
+#    process for the same vector (the files of the ranks joined in InVec);
+#  - without the file of one rank the restart must stop on all the processes
+#    (a hang is a timeout).
+if [ -n "${WRAP_DEFS}" ]; then
+  MPIRUN=${MPIRUN:-mpirun}
+  SK_NPROCS=1
+  while [ $((SK_NPROCS * 2)) -le "${KOMEGA_TEST_NPROCS:-2}" ]; do
+    SK_NPROCS=$((SK_NPROCS * 2))
+  done
+  TIMEOUT=""
+  if command -v timeout >/dev/null 2>&1; then TIMEOUT="timeout 120"; fi
+  shiftk_exe="${top_builddir}/app/src/ShiftK.out"
+  if ! command -v "${MPIRUN}" >/dev/null 2>&1; then
+    note "SKIP test_shiftk_mpi, ShiftK.out on several processes: ${MPIRUN} not found"
+  else
+    if ${WRAP_CC} ${CFLAGS} -I"${srcdir}/../app/src" -c "${srcdir}/test_shiftk_mpi.c" \
+         -o test_shiftk_mpi.o >test_shiftk_mpi_build.log 2>&1 &&
+       "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_shiftk_mpi.x \
+         test_shiftk_mpi.o "${top_builddir}/app/src/libshiftk.la" \
+         "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
+         -lm >>test_shiftk_mpi_build.log 2>&1; then
+      rm -rf output
+      if out=$(${TIMEOUT} "${LIBTOOL}" --mode=execute "${MPIRUN}" ${MPIRUN_FLAGS:-} \
+                 -np "${SK_NPROCS}" ./test_shiftk_mpi.x 2>&1); then
+        note "PASS test_shiftk_mpi (${SK_NPROCS} processes): $(printf '%s\n' "${out}" | tail -n 1)"
+      else
+        note "FAIL test_shiftk_mpi (${SK_NPROCS} processes; exit status 124 = timeout = hang)"
+        printf '%s\n' "${out}" | tail -n 20
+        fail=1
+      fi
+    else
+      note "FAIL test_shiftk_mpi: build failed"
+      cat test_shiftk_mpi_build.log
+      fail=1
+    fi
+    rm -rf test_shiftk_mpi.o test_shiftk_mpi.x test_shiftk_mpi_build.log \
+           test_shiftk_mpi.log output
+
+    if [ ! -x "${shiftk_exe}" ]; then
+      note "FAIL ShiftK.out on several processes: ${shiftk_exe} not built"
+      fail=1
+    else
+      skdir=shiftk_mpi_work
+      rm -rf "${skdir}"
+      mkdir -p "${skdir}/par" "${skdir}/ser"
+      sk_ham='&ham
+  nsite = 6
+  Jx = 1d0
+  Jy = 1d0
+  Jz = 0.8d0
+  Dz = 0.3d0
+/'
+      sk_dyn='  nomega = 21
+  omegamin = (-3d0, 0.1d0)
+  omegamax = ( 3d0, 0.1d0)'
+      printf '&filename\n/\n%s\n&cg\n  maxloops = 4\n  convfactor = 9\n/\n&dyn\n  calctype = "normal"\n%s\n  outrestart = .TRUE.\n/\n' \
+        "${sk_ham}" "${sk_dyn}" > "${skdir}/par/step1.def"
+      printf '&filename\n/\n%s\n&cg\n  maxloops = 300\n  convfactor = 9\n/\n&dyn\n  calctype = "restart"\n%s\n  outrestart = .TRUE.\n/\n' \
+        "${sk_ham}" "${sk_dyn}" > "${skdir}/par/step2.def"
+      printf '&filename\n  invec = "rhs_all.dat"\n/\n%s\n&cg\n  maxloops = 300\n  convfactor = 9\n/\n&dyn\n  calctype = "normal"\n%s\n/\n' \
+        "${sk_ham}" "${sk_dyn}" > "${skdir}/ser/full.def"
+      # the runs are in sub-directories: absolute paths
+      sk_exe="$(cd "$(dirname "${shiftk_exe}")" && pwd)/ShiftK.out"
+      sk_libtool="$(cd "$(dirname "${LIBTOOL}")" && pwd)/$(basename "${LIBTOOL}")"
+      sk_run() {    # sk_run DIR NPROCS INPUT : the output in DIR/log.txt
+        (cd "$1" && ${TIMEOUT} "${sk_libtool}" --mode=execute "${MPIRUN}" ${MPIRUN_FLAGS:-} \
+           -np "$2" "${sk_exe}" "$3" >log.txt 2>&1)
+      }
+      sk_ok=yes
+      sk_why=""
+      if ! sk_run "${skdir}/par" "${SK_NPROCS}" step1.def ||
+         ! grep -q "Not Converged in iteration" "${skdir}/par/log.txt"; then
+        sk_ok=no; sk_why="the interrupted run"
+      fi
+      if [ "${sk_ok}" = yes ]; then
+        sk_total=0
+        r=0
+        while [ "${r}" -lt "${SK_NPROCS}" ]; do
+          f="${skdir}/par/output/RHSVec.dat${r}"
+          if [ ! -s "${f}" ]; then sk_ok=no; sk_why="no output/RHSVec.dat${r}"; break; fi
+          sk_total=$((sk_total + $(head -n 1 "${f}")))
+          r=$((r + 1))
+        done
+      fi
+      if [ "${sk_ok}" = yes ]; then
+        { echo "${sk_total}"
+          r=0
+          while [ "${r}" -lt "${SK_NPROCS}" ]; do
+            tail -n +2 "${skdir}/par/output/RHSVec.dat${r}"
+            r=$((r + 1))
+          done; } > "${skdir}/ser/rhs_all.dat"
+        if ! sk_run "${skdir}/par" "${SK_NPROCS}" step2.def ||
+           ! grep -q "Input Restart RHS Vector" "${skdir}/par/log.txt" ||
+           ! grep -q "^ *Converged in iteration" "${skdir}/par/log.txt"; then
+          sk_ok=no; sk_why="the restart"
+        elif ! sk_run "${skdir}/ser" 1 full.def ||
+             ! grep -q "^ *Converged in iteration" "${skdir}/ser/log.txt"; then
+          sk_ok=no; sk_why="the uninterrupted run of one process"
+        fi
+      fi
+      if [ "${sk_ok}" = yes ]; then
+        # the files have 5 digits: one unit of the last one, relative to max|G|
+        sk_diff=$(paste "${skdir}/par/output/dynamicalG.dat" "${skdir}/ser/output/dynamicalG.dat" |
+          awk 'BEGIN { d = 0; m = 0; n = 0 }
+               NF == 8 { n++
+                 for (i = 3; i <= 4; i++) {
+                   x = $i - $(i + 4); if (x < 0) x = -x; if (x > d) d = x
+                   y = $(i + 4); if (y < 0) y = -y; if (y > m) m = y } }
+               NF != 8 { n = -1000000 }
+               END { if (n == 21 && m > 0 && d <= 2e-4 * m) printf "ok %.2e", d / m
+                     else printf "bad %s %s %s", n, d, m }')
+        case "${sk_diff}" in
+          ok*) ;;
+          *) sk_ok=no; sk_why="restart and uninterrupted run differ (${sk_diff})" ;;
+        esac
+      fi
+      if [ "${sk_ok}" = yes ]; then
+        note "PASS ShiftK.out restart with a generated vector (${SK_NPROCS} processes): max |dG| / max |G| = ${sk_diff#ok }"
+      else
+        note "FAIL ShiftK.out restart with a generated vector (${SK_NPROCS} processes): ${sk_why}"
+        tail -n 20 "${skdir}/par/log.txt" 2>/dev/null
+        fail=1
+      fi
+      # the file of the last rank is missing: every process must stop
+      if [ "${sk_ok}" = yes ]; then
+        sk_last=$((SK_NPROCS - 1))
+        rm -f "${skdir}/par/output/RHSVec.dat${sk_last}"
+        sk_run "${skdir}/par" "${SK_NPROCS}" step2.def
+        sk_status=$?
+        if [ "${sk_status}" -ne 0 ] && [ "${sk_status}" -ne 124 ] &&
+           grep -q "Cannot read output/RHSVec.dat${sk_last}" "${skdir}/par/log.txt" &&
+           ! grep -q "Converged in iteration" "${skdir}/par/log.txt"; then
+          note "PASS ShiftK.out restart without output/RHSVec.dat${sk_last} is refused (${SK_NPROCS} processes, exit status ${sk_status})"
+        else
+          note "FAIL ShiftK.out restart without output/RHSVec.dat${sk_last} (${SK_NPROCS} processes): exit status ${sk_status} (124 = timeout = hang)"
+          tail -n 20 "${skdir}/par/log.txt"
+          fail=1
+        fi
+      fi
+      rm -rf "${skdir}"
+    fi
+  fi
+fi
+
 # 4. Python tests (optional): the C interface driven through ctypes and compared
 # with dense direct solves (python/test_komega.py), and the ShiftK.out sample
 # program run on the small "chain" samples (python/shiftk_tool.py check).
@@ -652,6 +830,33 @@ else
       fi
     done
   fi
+
+  # libshiftk (the library of ShiftK.out) driven from Python: python/shiftk.py
+  # against ShiftK.out and dense solves, restart / recalc, the KPM and
+  # Sakurai-Sugiura options, and the error codes (python/test_shiftk.py).
+  shiftk_lib=""
+  for cand in "${top_builddir}/app/src/.libs/libshiftk.so" \
+              "${top_builddir}/app/src/.libs/libshiftk.dylib"; do
+    if [ -f "${cand}" ]; then shiftk_lib=${cand}; break; fi
+  done
+  if [ -z "${komega_lib}" ] || [ -z "${shiftk_lib}" ]; then
+    skip_or_fail "test_shiftk.py: shared libshiftk not built"
+  elif [ ! -x "${shiftk}" ]; then
+    skip_or_fail "test_shiftk.py: ${shiftk} not built (run make first)"
+  elif ! KOMEGA_LIB="${komega_lib}" SHIFTK_LIB="${shiftk_lib}" PYTHONPATH="${pydir}" \
+         "${PYTHON}" -c "import shiftk; shiftk.load()" >python_load.log 2>&1; then
+    tail -n 2 python_load.log
+    skip_or_fail "test_shiftk.py: cannot load libshiftk (set KOMEGA_BLAS?)"
+  elif KOMEGA_LIB="${komega_lib}" SHIFTK_LIB="${shiftk_lib}" SHIFTK_EXE="${shiftk}" \
+         SHIFTK_SAMPLE="${sampledir}" "${PYTHON}" "${pydir}/test_shiftk.py" \
+         >python_test.log 2>&1; then
+    note "PASS test_shiftk.py: $(grep '^Ran ' python_test.log)"
+  else
+    note "FAIL test_shiftk.py"
+    tail -n 40 python_test.log
+    fail=1
+  fi
+  rm -f python_load.log python_test.log
 fi
 
 note "==================================="

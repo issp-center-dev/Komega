@@ -13,6 +13,7 @@ Welcome to :math:`K\omega`\ -sample program's documentation!
    shiftk_copy_en.rst
    shiftk_env_en.rst
    shiftk_flow_en.rst
+   shiftk_lib_en.rst
    shiftk_format_en.rst
    shiftk_contact_en.rst
 

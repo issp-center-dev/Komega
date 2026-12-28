@@ -14,6 +14,8 @@
 
 @SET_MAKE@
 
+
+
 VPATH = @srcdir@
 am__is_gnu_make = { \
   if test -z '$(MAKELEVEL)'; then \
@@ -99,23 +101,61 @@ am__aclocal_m4_deps = $(top_srcdir)/config/m4/libtool.m4 \
 	$(top_srcdir)/configure.ac
 am__configure_deps = $(am__aclocal_m4_deps) $(CONFIGURE_DEPENDENCIES) \
 	$(ACLOCAL_M4)
-DIST_COMMON = $(srcdir)/Makefile.am $(am__DIST_COMMON)
+DIST_COMMON = $(srcdir)/Makefile.am $(include_HEADERS) \
+	$(am__DIST_COMMON)
 mkinstalldirs = $(install_sh) -d
 CONFIG_HEADER = $(top_builddir)/config.h
 CONFIG_CLEAN_FILES =
 CONFIG_CLEAN_VPATH_FILES =
-am__installdirs = "$(DESTDIR)$(bindir)"
+am__installdirs = "$(DESTDIR)$(bindir)" "$(DESTDIR)$(libdir)" \
+	"$(DESTDIR)$(includedir)"
 PROGRAMS = $(bin_PROGRAMS)
-am_ShiftK_out_OBJECTS = dyn_mod.$(OBJEXT) ham_prod.$(OBJEXT) \
-	lobpcg_mod.$(OBJEXT) shiftk.$(OBJEXT) shiftk_io.$(OBJEXT) \
-	shiftk_vals.$(OBJEXT)
-ShiftK_out_OBJECTS = $(am_ShiftK_out_OBJECTS)
+am__vpath_adj_setup = srcdirstrip=`echo "$(srcdir)" | sed 's|.|.|g'`;
+am__vpath_adj = case $$p in \
+    $(srcdir)/*) f=`echo "$$p" | sed "s|^$$srcdirstrip/||"`;; \
+    *) f=$$p;; \
+  esac;
+am__strip_dir = f=`echo $$p | sed -e 's|^.*/||'`;
+am__install_max = 40
+am__nobase_strip_setup = \
+  srcdirstrip=`echo "$(srcdir)" | sed 's/[].[^$$\\*|]/\\\\&/g'`
+am__nobase_strip = \
+  for p in $$list; do echo "$$p"; done | sed -e "s|$$srcdirstrip/||"
+am__nobase_list = $(am__nobase_strip_setup); \
+  for p in $$list; do echo "$$p $$p"; done | \
+  sed "s| $$srcdirstrip/| |;"' / .*\//!s/ .*/ ./; s,\( .*\)/[^/]*$$,\1,' | \
+  $(AWK) 'BEGIN { files["."] = "" } { files[$$2] = files[$$2] " " $$1; \
+    if (++n[$$2] == $(am__install_max)) \
+      { print $$2, files[$$2]; n[$$2] = 0; files[$$2] = "" } } \
+    END { for (dir in files) print dir, files[dir] }'
+am__base_list = \
+  sed '$$!N;$$!N;$$!N;$$!N;$$!N;$$!N;$$!N;s/\n/ /g' | \
+  sed '$$!N;$$!N;$$!N;$$!N;s/\n/ /g'
+am__uninstall_files_from_dir = { \
+  test -z "$$files" \
+    || { test ! -d "$$dir" && test ! -f "$$dir" && test ! -r "$$dir"; } \
+    || { echo " ( cd '$$dir' && rm -f" $$files ")"; \
+         $(am__cd) "$$dir" && rm -f $$files; }; \
+  }
+LTLIBRARIES = $(lib_LTLIBRARIES)
 am__DEPENDENCIES_1 =
-ShiftK_out_DEPENDENCIES = $(am__DEPENDENCIES_1) $(am__DEPENDENCIES_1)
+libshiftk_la_DEPENDENCIES = $(top_builddir)/src/libkomega.la \
+	$(am__DEPENDENCIES_1) $(am__DEPENDENCIES_1)
+am_libshiftk_la_OBJECTS = dyn_mod.lo ham_prod.lo lobpcg_mod.lo \
+	shiftk_io.lo shiftk_vals.lo shiftk_lib.lo
+libshiftk_la_OBJECTS = $(am_libshiftk_la_OBJECTS)
+libshiftk_la_LINK = $(LIBTOOL) $(AM_V_lt) --tag=FC $(AM_LIBTOOLFLAGS) \
+	$(LIBTOOLFLAGS) --mode=link $(FCLD) $(AM_FCFLAGS) $(FCFLAGS) \
+	$(libshiftk_la_LDFLAGS) $(LDFLAGS) -o $@
 AM_V_lt = $(am__v_lt_@AM_V@)
 am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
 am__v_lt_0 = --silent
 am__v_lt_1 = 
+am_ShiftK_out_OBJECTS = shiftk.$(OBJEXT)
+ShiftK_out_OBJECTS = $(am_ShiftK_out_OBJECTS)
+ShiftK_out_DEPENDENCIES = libshiftk.la \
+	$(top_builddir)/src/libkomega.la $(am__DEPENDENCIES_1) \
+	$(am__DEPENDENCIES_1)
 AM_V_P = $(am__v_P_@AM_V@)
 am__v_P_ = $(am__v_P_@AM_DEFAULT_V@)
 am__v_P_0 = false
@@ -147,13 +187,14 @@ AM_V_FCLD = $(am__v_FCLD_@AM_V@)
 am__v_FCLD_ = $(am__v_FCLD_@AM_DEFAULT_V@)
 am__v_FCLD_0 = @echo "  FCLD    " $@;
 am__v_FCLD_1 = 
-SOURCES = $(ShiftK_out_SOURCES)
-DIST_SOURCES = $(ShiftK_out_SOURCES)
+SOURCES = $(libshiftk_la_SOURCES) $(ShiftK_out_SOURCES)
+DIST_SOURCES = $(libshiftk_la_SOURCES) $(ShiftK_out_SOURCES)
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
     *) (install-info --version) >/dev/null 2>&1;; \
   esac
+HEADERS = $(include_HEADERS)
 am__tagged_files = $(HEADERS) $(SOURCES) $(TAGS_FILES) $(LISP)
 # Read a list of newline-separated strings from the standard input,
 # and print each of them once, without duplicates.  Input order is
@@ -305,11 +346,26 @@ top_build_prefix = @top_build_prefix@
 top_builddir = @top_builddir@
 top_srcdir = @top_srcdir@
 MAINTAINERCLEANFILES = Makefile.in
-ShiftK_out_SOURCES = dyn_mod.F90 ham_prod.F90 lobpcg_mod.F90 \
-                     shiftk.F90 shiftk_io.F90 shiftk_vals.F90
 
+# The computational part of the sample program is the library libshiftk
+# (C interface: shiftk.h); ShiftK.out is a thin main program over it, and
+# python/shiftk.py loads the same library.
+lib_LTLIBRARIES = libshiftk.la
+include_HEADERS = shiftk.h
+libshiftk_la_SOURCES = dyn_mod.F90 ham_prod.F90 lobpcg_mod.F90 \
+                       shiftk_io.F90 shiftk_vals.F90 shiftk_lib.F90
+
+libshiftk_la_LIBADD = $(top_builddir)/src/libkomega.la $(LAPACK_LIBS) $(BLAS_LIBS)
+# Shared-library version (libtool -version-info current:revision:age; the
+# rule is written in src/Makefile.am). libshiftk is new in 3.0.0.
+libshiftk_la_LDFLAGS = -version-info 0:0:0
+ShiftK_out_SOURCES = shiftk.F90
 AM_FCFLAGS = -I$(top_builddir) -I$(top_builddir)/src
-ShiftK_out_LDADD = -L$(top_builddir)/src -lkomega $(LAPACK_LIBS) $(BLAS_LIBS)
+# libkomega and BLAS are named again: not every linker follows the
+# dependencies recorded in the shared libshiftk.
+ShiftK_out_LDADD = libshiftk.la $(top_builddir)/src/libkomega.la \
+                   $(LAPACK_LIBS) $(BLAS_LIBS)
+
 all: all-am
 
 .SUFFIXES:
@@ -393,6 +449,44 @@ clean-binPROGRAMS:
 	echo " rm -f" $$list; \
 	rm -f $$list
 
+install-libLTLIBRARIES: $(lib_LTLIBRARIES)
+	@$(NORMAL_INSTALL)
+	@list='$(lib_LTLIBRARIES)'; test -n "$(libdir)" || list=; \
+	list2=; for p in $$list; do \
+	  if test -f $$p; then \
+	    list2="$$list2 $$p"; \
+	  else :; fi; \
+	done; \
+	test -z "$$list2" || { \
+	  echo " $(MKDIR_P) '$(DESTDIR)$(libdir)'"; \
+	  $(MKDIR_P) "$(DESTDIR)$(libdir)" || exit 1; \
+	  echo " $(LIBTOOL) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=install $(INSTALL) $(INSTALL_STRIP_FLAG) $$list2 '$(DESTDIR)$(libdir)'"; \
+	  $(LIBTOOL) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=install $(INSTALL) $(INSTALL_STRIP_FLAG) $$list2 "$(DESTDIR)$(libdir)"; \
+	}
+
+uninstall-libLTLIBRARIES:
+	@$(NORMAL_UNINSTALL)
+	@list='$(lib_LTLIBRARIES)'; test -n "$(libdir)" || list=; \
+	for p in $$list; do \
+	  $(am__strip_dir) \
+	  echo " $(LIBTOOL) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=uninstall rm -f '$(DESTDIR)$(libdir)/$$f'"; \
+	  $(LIBTOOL) $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=uninstall rm -f "$(DESTDIR)$(libdir)/$$f"; \
+	done
+
+clean-libLTLIBRARIES:
+	-test -z "$(lib_LTLIBRARIES)" || rm -f $(lib_LTLIBRARIES)
+	@list='$(lib_LTLIBRARIES)'; \
+	locs=`for p in $$list; do echo $$p; done | \
+	      sed 's|^[^/]*$$|.|; s|/[^/]*$$||; s|$$|/so_locations|' | \
+	      sort -u`; \
+	test -z "$$locs" || { \
+	  echo rm -f $${locs}; \
+	  rm -f $${locs}; \
+	}
+
+libshiftk.la: $(libshiftk_la_OBJECTS) $(libshiftk_la_DEPENDENCIES) $(EXTRA_libshiftk_la_DEPENDENCIES) 
+	$(AM_V_FCLD)$(libshiftk_la_LINK) -rpath $(libdir) $(libshiftk_la_OBJECTS) $(libshiftk_la_LIBADD) $(LIBS)
+
 ShiftK.out$(EXEEXT): $(ShiftK_out_OBJECTS) $(ShiftK_out_DEPENDENCIES) $(EXTRA_ShiftK_out_DEPENDENCIES) 
 	@rm -f ShiftK.out$(EXEEXT)
 	$(AM_V_FCLD)$(FCLINK) $(ShiftK_out_OBJECTS) $(ShiftK_out_LDADD) $(LIBS)
@@ -417,6 +511,27 @@ mostlyclean-libtool:
 
 clean-libtool:
 	-rm -rf .libs _libs
+install-includeHEADERS: $(include_HEADERS)
+	@$(NORMAL_INSTALL)
+	@list='$(include_HEADERS)'; test -n "$(includedir)" || list=; \
+	if test -n "$$list"; then \
+	  echo " $(MKDIR_P) '$(DESTDIR)$(includedir)'"; \
+	  $(MKDIR_P) "$(DESTDIR)$(includedir)" || exit 1; \
+	fi; \
+	for p in $$list; do \
+	  if test -f "$$p"; then d=; else d="$(srcdir)/"; fi; \
+	  echo "$$d$$p"; \
+	done | $(am__base_list) | \
+	while read files; do \
+	  echo " $(INSTALL_HEADER) $$files '$(DESTDIR)$(includedir)'"; \
+	  $(INSTALL_HEADER) $$files "$(DESTDIR)$(includedir)" || exit $$?; \
+	done
+
+uninstall-includeHEADERS:
+	@$(NORMAL_UNINSTALL)
+	@list='$(include_HEADERS)'; test -n "$(includedir)" || list=; \
+	files=`for p in $$list; do echo $$p; done | sed -e 's|^.*/||'`; \
+	dir='$(DESTDIR)$(includedir)'; $(am__uninstall_files_from_dir)
 
 ID: $(am__tagged_files)
 	$(am__define_uniq_tagged_files); mkid -fID $$unique
@@ -502,9 +617,11 @@ distdir: $(DISTFILES)
 	done
 check-am: all-am
 check: check-am
-all-am: Makefile $(PROGRAMS)
+all-am: Makefile $(PROGRAMS) $(LTLIBRARIES) $(HEADERS)
+install-binPROGRAMS: install-libLTLIBRARIES
+
 installdirs:
-	for dir in "$(DESTDIR)$(bindir)"; do \
+	for dir in "$(DESTDIR)$(bindir)" "$(DESTDIR)$(libdir)" "$(DESTDIR)$(includedir)"; do \
 	  test -z "$$dir" || $(MKDIR_P) "$$dir"; \
 	done
 install: install-am
@@ -540,8 +657,8 @@ maintainer-clean-generic:
 	-test -z "$(MAINTAINERCLEANFILES)" || rm -f $(MAINTAINERCLEANFILES)
 clean: clean-am
 
-clean-am: clean-binPROGRAMS clean-generic clean-libtool clean-local \
-	mostlyclean-am
+clean-am: clean-binPROGRAMS clean-generic clean-libLTLIBRARIES \
+	clean-libtool clean-local mostlyclean-am
 
 distclean: distclean-am
 	-rm -f Makefile
@@ -560,13 +677,13 @@ info: info-am
 
 info-am:
 
-install-data-am:
+install-data-am: install-includeHEADERS
 
 install-dvi: install-dvi-am
 
 install-dvi-am:
 
-install-exec-am: install-binPROGRAMS
+install-exec-am: install-binPROGRAMS install-libLTLIBRARIES
 
 install-html: install-html-am
 
@@ -605,24 +722,27 @@ ps: ps-am
 
 ps-am:
 
-uninstall-am: uninstall-binPROGRAMS
+uninstall-am: uninstall-binPROGRAMS uninstall-includeHEADERS \
+	uninstall-libLTLIBRARIES
 
 .MAKE: install-am install-strip
 
 .PHONY: CTAGS GTAGS TAGS all all-am check check-am clean \
-	clean-binPROGRAMS clean-generic clean-libtool clean-local \
-	cscopelist-am \
+	clean-binPROGRAMS clean-generic clean-libLTLIBRARIES \
+	clean-libtool clean-local cscopelist-am \
 	ctags ctags-am distclean distclean-compile distclean-generic \
 	distclean-libtool distclean-tags distdir dvi dvi-am html \
 	html-am info info-am install install-am install-binPROGRAMS \
 	install-data install-data-am install-dvi install-dvi-am \
 	install-exec install-exec-am install-html install-html-am \
-	install-info install-info-am install-man install-pdf \
+	install-includeHEADERS install-info install-info-am \
+	install-libLTLIBRARIES install-man install-pdf \
 	install-pdf-am install-ps install-ps-am install-strip \
 	installcheck installcheck-am installdirs maintainer-clean \
 	maintainer-clean-generic mostlyclean mostlyclean-compile \
 	mostlyclean-generic mostlyclean-libtool pdf pdf-am ps ps-am \
-	tags tags-am uninstall uninstall-am uninstall-binPROGRAMS
+	tags tags-am uninstall uninstall-am uninstall-binPROGRAMS \
+	uninstall-includeHEADERS uninstall-libLTLIBRARIES
 
 .PRECIOUS: Makefile
 
@@ -632,12 +752,13 @@ clean-local: clean-modules
 clean-modules:
 	test -z "$(FC_MODEXT)" || $(RM) *.$(FC_MODEXT)
 
-dyn_mod.o : dyn_mod.F90 ham_prod.o lobpcg_mod.o shiftk_vals.o shiftk_io.o
-ham_prod.o : ham_prod.F90 shiftk_vals.o
-lobpcg_mod.o : lobpcg_mod.F90 ham_prod.o shiftk_vals.o
-shiftk.o : shiftk.F90 dyn_mod.o ham_prod.o lobpcg_mod.o shiftk_vals.o shiftk_io.o
-shiftk_io.o : shiftk_io.F90 lobpcg_mod.o ham_prod.o ham_prod.o shiftk_vals.o
-shiftk_vals.o : shiftk_vals.F90
+dyn_mod.lo : dyn_mod.F90 ham_prod.lo lobpcg_mod.lo shiftk_vals.lo shiftk_io.lo
+ham_prod.lo : ham_prod.F90 shiftk_vals.lo
+lobpcg_mod.lo : lobpcg_mod.F90 ham_prod.lo shiftk_vals.lo
+shiftk_io.lo : shiftk_io.F90 lobpcg_mod.lo ham_prod.lo shiftk_vals.lo
+shiftk_vals.lo : shiftk_vals.F90
+shiftk_lib.lo : shiftk_lib.F90 dyn_mod.lo ham_prod.lo lobpcg_mod.lo shiftk_vals.lo shiftk_io.lo
+shiftk.o : shiftk.F90 shiftk_lib.lo shiftk_vals.lo
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.

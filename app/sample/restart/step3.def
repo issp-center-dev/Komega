@@ -1,0 +1,17 @@
+&filename
+  inham = "zvo_Ham.dat"
+  invec = "zvo_Excited.dat"
+/
+&ham
+/
+&cg
+  maxloops = 120
+  convfactor = 10
+/
+&dyn
+  calctype = "recalc"
+  nomega = 61
+  omegamin = (-1.500000d0, 0.050000d0)
+  omegamax = (1.500000d0, 0.050000d0)
+  outrestart = .TRUE.
+/

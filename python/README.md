@@ -2,16 +2,20 @@
 
 Small tools to try the library and the sample program on small problems and to
 compare the results with dense direct solves. They are test tools, not a
-supported Python interface. Requirements: Python 3 and NumPy.
+supported Python interface of the library; `shiftk.py`, the Python front end
+of the sample program, is the one installed by `make install`.
+Requirements: Python 3 and NumPy.
 
 | File | Purpose |
 |---|---|
 | `komega.py` | `ctypes` wrapper of `libkomega`, calling the same C interface (`komega.h`) that C programs such as HΦ use |
 | `test_komega.py` | `unittest` tests of the four solvers against `numpy.linalg.solve` |
 | `shiftk_tool.py` | writes small inputs for `ShiftK.out` and checks its `dynamicalG.dat` |
+| `shiftk.py` | Python front end of the sample program: command and module over `libshiftk` (`app/src/shiftk.h`); installed with `komega.py` in `PREFIX/share/komega/python` |
+| `test_shiftk.py` | `unittest` tests of `libshiftk` and `shiftk.py` against `ShiftK.out`, dense solves and `komega.py` |
 
-`make check` runs `test_komega.py` and `shiftk_tool.py check` on the
-`app/sample/chain_*` and `app/sample/from_file` samples when Python 3 with NumPy is available (otherwise
+`make check` runs `test_komega.py`, `shiftk_tool.py check` on the
+`app/sample/chain_*` and `app/sample/from_file` samples, and `test_shiftk.py` when Python 3 with NumPy is available (otherwise
 the step is skipped; set `KOMEGA_REQUIRE_PYTHON=1` to make a skip an error).
 
 ## Trying the library
@@ -153,7 +157,8 @@ deflation; see `BLOCK_STATUS_MESSAGE` and the manual).
 ### Finding the shared libraries
 
 * `KOMEGA_LIB`: path of `libkomega.so` (default: `../src/.libs/` of the build
-  tree, then the system loader).
+  tree, `PREFIX/lib` or `PREFIX/lib64` for an installed `komega.py`, then the
+  system loader).
 * `KOMEGA_BLAS`: path of the BLAS shared library. `libkomega` does not record
   its BLAS dependency, so BLAS is loaded first (default: `openblas` or `blas`
   as found by the system; add its directory to `LD_LIBRARY_PATH` if needed).
@@ -162,8 +167,8 @@ deflation; see `BLOCK_STATUS_MESSAGE` and the manual).
   used only by `ss_points` / `ss_eig` and loaded at their first call.
 
 * `KOMEGA_LAPACK`: path of the LAPACK shared library, needed by `libkomega_ss`,
-  `libkomega_expm` and `libkomega_block` (not by `libkomega`). It is loaded
-  with the first of them; LAPACK is looked up by itself when the libraries
+  `libkomega_expm`, `libkomega_block` and `libshiftk` (not by `libkomega`).
+  It is loaded with the first of them; LAPACK is looked up by itself when the libraries
   loaded so far do not contain it (OpenBLAS does).
 
 * `KOMEGA_EXPM_LIB`: path of `libkomega_expm.so` (default: next to
@@ -179,6 +184,53 @@ The wrapper passes no MPI communicator, i.e. it uses the library serially.
 
 ```sh
 python3 python/test_komega.py -v
+```
+
+## The sample program from Python (`shiftk.py`)
+
+The computational part of `ShiftK.out` is the library `libshiftk`;
+`shiftk.py` loads it and reads the same input file:
+
+```sh
+cd app/sample/chain_complex
+python3 ../../../python/shiftk.py namelist.def                    # same files as ShiftK.out
+python3 ../../../python/shiftk.py namelist.def --method kpm --nmom 400
+python3 ../../../python/shiftk.py namelist.def --method ss --center -0.1 --radius 0.45
+```
+
+* default: the calculation of `ShiftK.out` (`calctype` `normal` / `restart` /
+  `recalc`), done by the library; the output files are the same.
+  `app/sample/restart` is a three-step example (`step1.def`, `step2.def`,
+  `step3.def`).
+* `--method kpm`: Green's function on the frequency grid of the input file by
+  the kernel polynomial method (`komega.kpm_moments` / `kpm_green` with the
+  Hamiltonian of the library) -> `output/dynamicalG_kpm.dat`,
+  `output/kpm_moments.dat`.
+* `--method ss`: eigenvalues in a circle by the Sakurai-Sugiura method
+  (shifted COCG/BiCG at the quadrature points, then `komega.ss_eig`) ->
+  `output/ss_eig.dat`.
+
+As a module (`import shiftk`): `session`, `set_ham_file` / `set_ham_chain`,
+`set_rhs_file` / `set_rhs_ground` / `set_rhs`, `green`, `ham_prod`,
+`energy_range` (bounds, residual and whether LOBPCG converged), `kpm`, `ss`,
+...; errors of the library raise
+`shiftk.ShiftKError` with the code of `shiftk.h`. The options, the output
+formats and the functions are described in the manual of the sample program
+("Library and Python front end").
+
+`SHIFTK_LIB` selects `libshiftk.so`; `libkomega` is then taken from the
+matching place unless `KOMEGA_LIB` is set. Both are found without any
+variable in the build tree, and in `PREFIX/lib` or `PREFIX/lib64` from the place of an
+installed `shiftk.py` (`PREFIX/share/komega/python`). BLAS and LAPACK are
+not searched there: they come from the loader path (system directories,
+`LD_LIBRARY_PATH`) or from `KOMEGA_BLAS` / `KOMEGA_LAPACK`. Serial
+only: the library uses MPI only if the calling program has initialized it,
+which `shiftk.py` never does (an MPI build works as one process; for
+parallel runs use `ShiftK.out`, or an MPI program which calls `libshiftk`
+after `MPI_Init`). One calculation at a time per process.
+
+```sh
+python3 python/test_shiftk.py -v       # SHIFTK_EXE=... selects ShiftK.out
 ```
 
 ## Small samples for ShiftK.out
