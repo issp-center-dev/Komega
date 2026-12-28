@@ -75,6 +75,11 @@ jobs:
       - name: No test was skipped
         run: |
           if grep '^SKIP' check.log; then exit 1; fi
+          # libshiftk (the library of ShiftK.out): its C example, and the
+          # Python front end against ShiftK.out. In the MPI leg both use the
+          # MPI build without MPI_Init, i.e. serially.
+          grep "^PASS example/c/shiftk_green" check.log
+          grep "^PASS test_shiftk.py" check.log
           if [ "${{ matrix.fc }}" = "mpif90" ]; then
             grep "^PASS test_kpm (${{ matrix.nprocs }} processes)" check.log
             grep "^PASS test_wrap_mpi (${{ matrix.nprocs }} processes)" check.log
@@ -142,7 +147,9 @@ jobs:
 
       # The Python tests are not required here (loading the Fortran library
       # and Accelerate through ctypes has not been tried on macOS); the log
-      # shows whether they ran.
+      # shows whether they ran. This holds for test_shiftk.py too: it is
+      # skipped when libshiftk.dylib cannot be loaded. The library itself and
+      # its C example (example/c/shiftk_green) are built and run in any case.
       - name: Run regression tests (make check)
         run: make check 2>&1 | tee check.log
 
@@ -193,9 +200,38 @@ jobs:
           cp -r "${prefix}/share/komega/example/c" "${RUNNER_TEMP}/ex_c"
           cp -r "${prefix}/share/komega/example/fortran" "${RUNNER_TEMP}/ex_fortran"
           cd "${RUNNER_TEMP}/ex_c"
-          for t in green_chain eigen_ss dos_kpm evolve_chain eigen_block; do
+          for t in green_chain eigen_ss dos_kpm evolve_chain eigen_block shiftk_green; do
             make KOMEGA="${prefix}" BLAS_LIBS=-lopenblas LAPACK_LIBS=-llapack "$t"
             "./$t"
           done
           cd "${RUNNER_TEMP}/ex_fortran"
           make KOMEGA="${prefix}" BLAS_LIBS=-lopenblas run
+
+      # The installed Python front end of the sample program finds the
+      # installed libshiftk and libkomega by itself (no SHIFTK_LIB /
+      # KOMEGA_LIB) and writes the same file as the installed ShiftK.out.
+      - name: Installed shiftk.py on an installed sample
+        run: |
+          prefix="${RUNNER_TEMP}/prefix"
+          export LD_LIBRARY_PATH="${prefix}/lib"
+          test -f "${prefix}/include/shiftk.h"
+          for w in exe py; do
+            cp -r "${prefix}/share/komega/sample/chain_complex" "${RUNNER_TEMP}/run_${w}"
+          done
+          cd "${RUNNER_TEMP}/run_exe"
+          "${prefix}/bin/ShiftK.out" namelist.def
+          cd "${RUNNER_TEMP}/run_py"
+          python3 "${prefix}/share/komega/python/shiftk.py" namelist.def
+          cmp output/dynamicalG.dat "${RUNNER_TEMP}/run_exe/output/dynamicalG.dat"
+          python3 "${prefix}/share/komega/python/shiftk.py" namelist.def --method kpm --nmom 400
+          test -s output/dynamicalG_kpm.dat
+          python3 "${prefix}/share/komega/python/shiftk.py" namelist.def --method ss \
+            --center -0.1 --radius 0.45 | tee ss.log
+          grep "2 eigenvalue(s)" ss.log
+          # the three steps of the restart sample
+          cp -r "${prefix}/share/komega/sample/restart" "${RUNNER_TEMP}/run_restart"
+          cd "${RUNNER_TEMP}/run_restart"
+          python3 "${prefix}/share/komega/python/shiftk.py" step1.def | grep "Not Converged in iteration"
+          "${prefix}/bin/ShiftK.out" step2.def | grep "  Converged in iteration"
+          python3 "${prefix}/share/komega/python/shiftk.py" step3.def
+          test "$(wc -l < output/dynamicalG.dat)" -eq 61
