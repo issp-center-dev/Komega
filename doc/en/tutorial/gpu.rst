@@ -84,6 +84,8 @@ to the standard output otherwise. The output is
    OK
 
 The times and the last digits depend on the machine, the compiler and the libraries.
+In a program compiled without OpenMP, as here, the times are processor times (``clock()``);
+with OpenMP they are elapsed times (``omp_get_wtime()``).
 The lines which begin with ``#`` are the record of the run;
 the columns of the table are :math:`\omega`, :math:`{\rm Re}\,G_{00}`, :math:`{\rm Im}\,G_{00}`,
 :math:`\rho_0` and the absolute deviation from the exact value.
@@ -110,7 +112,7 @@ The matrix is not stored; the four neighbours are computed from the site index
 because ``L`` is added before the remainder is taken.
 ``main`` accepts only :math:`L \le 32767`, so that :math:`2 L^2` fits in an ``int`` of 32 bits:
 the dimension :math:`L^2` is an ``int`` in the library,
-and the loop below addresses the vectors as arrays of :math:`2 L^2` real numbers with ``int`` indices.
+and the loop above addresses the vectors as arrays of :math:`2 L^2` real numbers with ``int`` indices.
 
 -  ``map(to: ...)`` copies the input vector to the device before the loop
    and ``map(from: ...)`` copies the result back after it.
@@ -303,9 +305,10 @@ Three remarks on the commands:
 -  The program is linked with ``clang``, and the Fortran run-time library of ``libkomega``
    is named in ``SQUARE_LIBS``. The directory of ``libgfortran.so`` must be in ``LIBRARY_PATH``
    if the linker does not find it.
-   The directory of the LLVM libraries came before those of GCC in ``LIBRARY_PATH`` and ``LD_LIBRARY_PATH``;
+   Put the directory of the LLVM libraries before those of GCC in ``LIBRARY_PATH`` and ``LD_LIBRARY_PATH``:
    ``libgomp`` in that directory is another name of the OpenMP library of LLVM,
-   so that the program and ``libkomega`` use one OpenMP run-time library.
+   so that the program and ``libkomega`` use one OpenMP run-time library
+   and not the two of LLVM and of GCC together.
    In the run described below this library for the host (``libomp.so.5``) was the one of LLVM 20.1.2
    (package ``libomp5-20`` of Ubuntu 24.04), because the packages of LLVM 22.1.8 which were used
    did not contain it; Clang and the libraries for offloading were those of 22.1.8.

@@ -27,7 +27,7 @@ LAPACK_LIBS = -llapack
 # and "green_square gpu" is refused.  Examples (see the tutorial):
 #   GCC          OFFLOAD_FLAGS="-fopenmp -foffload=nvptx-none"
 #   Clang        CC=clang OFFLOAD_FLAGS="-fopenmp --offload-arch=native"   and
-#                SQUARE_LD below
+#                SQUARE_LD, SQUARE_LIBS below
 #   NVIDIA HPC   CC=nvc FC=nvfortran FCFLAGS= OFFLOAD_FLAGS=-mp=gpu   (not tried)
 # make does not rebuild when only these variables change: remove green_square
 # and green_square.o first.
