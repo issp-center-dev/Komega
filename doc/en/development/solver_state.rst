@@ -899,7 +899,12 @@ Two pieces of work done in parallel with this note used the released interface f
 `Issue #36 <https://github.com/issp-center-dev/Komega/issues/36>`_ wrote a skill and templates which integrate the library
 into small external C and Fortran projects (serial and MPI), against versions 3.0.0 and 2.0.0.
 `Issue #45 <https://github.com/issp-center-dev/Komega/issues/45>`_ wrote an example whose matrix-vector product runs on a GPU with OpenMP ``target``.
-"Measured" means that the finding was observed in a run there; "source" that it was read from the code.
+In addition, four agents without any knowledge of the library applied the skill to four small projects
+(a spin chain in C, a ring in Fortran, a non-Hermitian chain, and a spin chain in C against 2.0.0).
+All four integrations succeeded, with differences of :math:`3\times10^{-15}` to :math:`3\times10^{-13}` from independent references computed with numpy.
+The findings marked "trial" are therefore points of friction, not obstacles.
+"Measured" means that the finding was observed in a run there; "source" that it was read from the code; "trial" that one of these agents reported it.
+`#49 <https://github.com/issp-center-dev/Komega/pull/49>`_ is the pull request of `#38 <https://github.com/issp-center-dev/Komega/issues/38>`_ (CMake package and pkg-config files).
 The last column says how this design answers it.
 
 .. list-table::
@@ -969,10 +974,41 @@ The last column says how this design answers it.
    * - Scalars by address, indices in ``status`` starting at 1, ``x`` in column-major order
      - Source
      - The new C routines take scalars by value and document the layout; the indices returned by the query of layer 3 are stated to start at 0 in C (point 14)
-   * - The ``.mod`` files depend on the compiler and its version, and a C program must be linked with the Fortran compiler
-     - Measured
-     - Not a matter of the state. `#38 <https://github.com/issp-center-dev/Komega/issues/38>`_ records the compilers and the link line.
+   * - The ``.mod`` files depend on the compiler and its version, and a C program must be linked with the Fortran compiler.
+       The stamp in a module file is a format number, not a compiler version, so that compatibility is found only by compiling something
+     - Measured; trial
+     - Not a matter of the state. #49 records the Fortran compiler and the link line, but does not compare the compiler of the consumer with the module files (point 17).
        The handles of layers 1 and 3 are ``BIND(C)`` and can be used from any Fortran compiler through ``ISO_C_BINDING`` without the ``.mod`` files
+   * - Nothing installed says which BLAS the library needs: BLAS is not a recorded dependency of ``libkomega.so``, and the consumer must guess the link line
+     - Trial; measured
+     - Answered by #49 (link lines of BLAS and LAPACK in the CMake package and the ``.pc`` files). Not a matter of this design
+   * - Whether the OpenMP flag is needed at link time cannot be learned from the installation:
+       ``configure`` adds it by default, yet ``libkomega`` built with gfortran has no reference to the OpenMP run-time
+     - Trial; measured
+     - Belongs to the files of #49. The build query of step 1 reports the options which change the compiled code
+       (MPI, ``--enable-threadsafe``, ``zdot``), which #49 records only in part (MPI; point 17)
+   * - No release number anywhere in an installation: with a prefix of 2.0.0 an agent could only establish "before 3.0.0".
+       The number in the file name of the shared library is the interface version of libtool
+     - Trial; measured
+     - Version macros and version routine (step 1; first row of this table). #49 gives the number to CMake and pkg-config
+   * - A Fortran user cannot read the interface: the ``.mod`` files are binary, and ``komega.h`` does not say which arguments are ``OPTIONAL``
+     - Trial
+     - The interface of layers 1 and 3 is installed as text (the ``BIND(C)`` interface blocks as a source file) in addition to the modules (proposal, point 17).
+       For the existing routines this is a matter of the manual
+   * - Neither ``komega_wrap.h`` nor the manual states that a callback must overwrite its output; the agent whose host product adds had to infer it
+     - Trial
+     - The convention is part of the operator description of layer 3 (point 16). A sentence in the present header can be added independently of this design
+   * - ``komega_*_finalize()`` is declared without ``(void)`` (warnings with ``-Wstrict-prototypes``); the header of 2.0.0 has no ``extern "C"``
+     - Trial; source
+     - The new prototypes are written with ``(void)`` and inside ``extern "C"``, and the headers are compiled with strict warnings as C and as C++ in the tests of step 2.
+       Correcting the present declarations does not change the binary interface
+   * - No example of a correlation function :math:`\langle\psi|A^\dagger (z-H)^{-1} B|\psi\rangle`: every example uses unit vectors as right-hand side and projection
+     - Trial
+     - Layer 3 takes the projection vectors themselves (see the row on ``r_l``), and its tutorial uses a general projection vector.
+       An example for the present interface is documentation work outside this design
+   * - No C example of the low-level restart, and no wrapper for COCG and CG; on 2.0.0 there is no template with a context pointer or a check of non-finite values
+     - Trial
+     - Layer 3 covers all the methods with ``restart`` on the same handle (rows above). 2.0.0 is not changed
    * - The present callback hands host pointers only (``const double _Complex *v``, ``double _Complex *out``).
        With the product on a GPU every call transfers the input and the output (about :math:`32N` bytes for the dimension :math:`N`, estimated from the sizes of the arrays);
        vectors resident on the device need an extension of the interface
@@ -1017,6 +1053,10 @@ Points to be decided in the review
     A method which does not need :math:`H^\dagger v` is a separate subject and would need its own issue.
 16. **Products which add into the output:** a declared convention with the clearing done by the library (proposal),
     or left to the adapter of the caller as today.
+17. **What an installation says about itself.** The build query of step 1 would report every option which changes the compiled code
+    (MPI, ``--enable-threadsafe``, ``zdot``); #49 records the link lines, the MPI state and the Fortran compiler, but not the other options,
+    and does not compare the compiler of the consumer with the module files.
+    Should the files of #49 carry the same list, and should the interface of the new layers be installed as text?
 
 References
 ----------
