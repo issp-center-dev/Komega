@@ -9,6 +9,8 @@
 # of each case is printed, and this script itself ends with 0.
 set -u
 PREFIX=${1:?usage: sh run_experiments.sh PREFIX [BLAS_LIBS]}
+# the programs are built in a temporary directory: make PREFIX absolute first
+PREFIX=$(cd "$PREFIX" && pwd) || exit 1
 BLAS_LIBS=${2:-"-llapack -lblas"}
 CC=${CC:-cc}
 FC=${FC:-gfortran}

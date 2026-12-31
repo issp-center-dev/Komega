@@ -18,6 +18,12 @@
 同じ設計がブロックソルバー, Python, デバイス(GPU)のメモリにも使え,
 しかもバージョン3.0.0向けに書かれたプログラムはすべてそのまま動くことを目指す.
 
+時間のない読者は, 次の3つを読めばよい.
+:ref:`solverstate_problems` (現在の問題とその根拠),
+:ref:`solverstate_proposal` (推奨する設計とその理由),
+:ref:`solverstate_decisions` (レビューで決めること).
+他の節は, これらの裏付けとなる資料である.
+
 .. contents::
    :local:
    :depth: 1
@@ -27,7 +33,7 @@
 現在の構成 (バージョン3.0.0)
 ----------------------------
 
-この節の内容は, 各表に挙げたソースファイルを読んで確認したものである.
+この節の内容は, 各表に挙げたソースファイルを読んで確認したものである. 「ソース」と書いたものは, 読んだだけのものである.
 「実行」と書いたものは, :ref:`solverstate_experiments` の実験でも確かめた.
 
 ライブラリと入口
@@ -62,6 +68,8 @@
 4つのライブラリが公開しているCのシンボルは合わせて42個である.
 ``komega_wrap.h`` と ``komega_expm_wrap.h`` は ``static inline`` 関数と型だけからなり,
 静的変数を持たない. データはすべて呼び出し側の構造体と配列にある.
+
+.. _solverstate_inventory:
 
 状態の一覧
 ~~~~~~~~~~
@@ -173,13 +181,13 @@
    * - 実数と複素数のシフトソルバー (例: ``komega_cg_r`` と ``komega_bicg``)
      - 同じ. どちらも ``komega_parameter`` の ``lz_conv`` を割り付けるため (実行)
    * - シフトソルバーが進行中に ``komega_bbicg_init``
-     - 状態コード7で正常に拒否され, 何も変更されない (実行)
+     - ステータスコード7で正常に拒否され, 何も変更されない (実行)
    * - ブロックソルバーが進行中に, シフトソルバーの ``*_init``
      - プログラムが終了する. ``lz_conv`` が割り付け済みのため (実行)
    * - 2つのブロック求解
-     - 2つ目の ``komega_bbicg_init`` が状態コード7を返す (ソース)
+     - 2つ目の ``komega_bbicg_init`` がステータスコード7を返す (ソース)
    * - 2つのKPMの計算
-     - 2つ目の ``komega_kpm_init`` が, 全プロセスで状態コード4を返す (ソース)
+     - 2つ目の ``komega_kpm_init`` が, 全プロセスでステータスコード4を返す (ソース)
    * - シフトソルバーの求解の途中での, KPMまたは時間発展
      - 動作する. シフトソルバーの結果は最後のビットまで変わらない (実行)
    * - 複数の時間発展
@@ -187,7 +195,8 @@
 
 まとめると, ``komega_parameter`` を使う5つのソルバーの求解は, 1つのプロセス内に高々1つしか存在できない
 (``--enable-threadsafe`` ではスレッドごとに1つ).
-しかも, ブロックソルバーとKPMを除いて, ライブラリはそのことをプログラムを終了させることでしか伝えられない.
+この5つのうち, 衝突をステータスで報告するのはブロックソルバーだけで, 4つのシフトソルバーはプログラムを終了させる.
+これらと独立なKPMも, 2つ目のKPMの計算をステータスで報告する.
 
 メモリ: 誰が何を所有するか
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -209,7 +218,7 @@
    * - 1つ前の残差 ``v3`` (``v5``), ``p``, ``pi``, リスタート用の履歴
      - ライブラリ
      - ``*_init`` の中で ``STAT`` なしで割り付ける. 割り付けに失敗するとプログラムが終了する.
-       ブロックソルバーは ``STAT`` 付きで割り付け, 状態コード7を返す
+       ブロックソルバーは ``STAT`` 付きで割り付け, ステータスコード7を返す
    * - 呼び出し側のリスタートデータ (``alpha_save``, ``beta_save``, ``r_l_save``, ``z_seed``, ``v12``, ``v14``)
      - 呼び出し側
      - ``*_getcoef`` / ``*_getvec`` で呼び出し側の配列に写し, ``*_restart`` で再び写し入れる
@@ -243,8 +252,11 @@ MPI
 - 既定のビルド: モジュール変数は全スレッドで共有される.
   ``komega_parameter`` を使う5つのソルバーを2つのスレッドから呼ぶとデータ競合になる (ソース).
 - ``--enable-threadsafe`` (実験的, CIではビルドしていない): モジュール変数が ``THREADPRIVATE`` になる.
-  スレッドごとに1つの求解が可能になるが, 状態はスレッドに結び付く.
-  1つの求解の ``init``, ``update``, ``finalize`` は同じスレッドで実行しなければならない.
+  ただし ``komega_parameter`` の ``lmpi`` は例外で (:ref:`上の一覧 <solverstate_inventory>`), 共有されたままである (ソース).
+  コミュニケーターを渡すかどうかが全スレッドで同じであれば, スレッドごとに1つの求解が可能になる.
+  どの ``*_init`` も ``lmpi`` に書き込むので, コミュニケーターを渡す求解と渡さない求解を2つのスレッドで行うと互いの縮約を乱し,
+  2つの ``*_init`` が同時に実行されると, 形式上は ``lmpi`` についてのデータ競合になる.
+  状態はスレッドに結び付く. 1つの求解の ``init``, ``update``, ``finalize`` は同じスレッドで実行しなければならない.
   1つのスレッドで2つの求解を持つことは, やはりできない.
 
 リスタートデータ
@@ -296,7 +308,7 @@ ShiftKの ``TriDiagComp.dat`` と ``ResVec.dat``, :math:`{\mathcal H}\Phi` の�
    * - ``cgr_bicg``
      - ``komega_cg_r`` の求解中の ``komega_bicg_init``: ``lz_conv`` について同じエラー
    * - ``bicg_block``
-     - BiCGの求解中の ``komega_bbicg_init`` は状態 (-1, 7, 0) を返し, ``komega_bicg_finalize`` の後は成功する.
+     - BiCGの求解中の ``komega_bbicg_init`` は ``status`` (-1, 7, 0) を返し, ``komega_bicg_finalize`` の後は成功する.
        ブロック求解中の ``komega_bicg_init`` はプログラムを終了させる
    * - ``finalize_only``
      - ``init`` なしの ``komega_bicg_finalize``: "Attempt to DEALLOCATE unallocated 'z'", 終了ステータス2
@@ -319,6 +331,9 @@ ShiftKの ``TriDiagComp.dat`` と ``ResVec.dat``, :math:`{\mathcal H}\Phi` の�
 
    $ sh doc/design/run_experiments.sh install_dir "-llapack -lblas"
 
+``install_dir`` は逐次ビルドのインストール先である (相対パスは, 呼び出したディレクトリから解釈される).
+このスクリプトは ``handle_roundtrip`` (表の最後の行) もビルドして実行する.
+
 .. _solverstate_problems:
 
 現在の設計の制約
@@ -326,13 +341,13 @@ ShiftKの ``TriDiagComp.dat`` と ``ResVec.dat``, :math:`{\mathcal H}\Phi` の�
 
 1. **1プロセスに求解は1つ.** アプリケーションは, 2つの演算子(または2つの右辺)のグリーン関数を同時に進めることができない.
    別の求解の行列ベクトル積の中でシフトソルバーを使うこともできない (ケース ``nested``).
-   この制限はインターフェースからは見えず, プログラムはコンパイラの実行時ライブラリの中で終了する.
+   この制限はインターフェースからは見えず, プログラムはコンパイラーの実行時ライブラリの中で終了する.
 2. **失敗の後には必ず** ``finalize`` **が要る.** 破綻や非有限値の後も状態は割り付けられたまま残る.
    呼び出し側が自身のエラー経路(PythonやC++の例外, 途中の ``return``)で ``*_finalize`` を呼ばずにループを抜けると,
    次の ``*_init`` でプログラムが終了する (ケース ``fail_lowlevel``).
    ``*_init`` なしの ``*_finalize`` でも終了する (ケース ``finalize_only``) ので, 無条件に後始末を呼ぶこともできない.
 3. **シフトソルバーとKPMは割り付けの失敗を報告しない** (``STAT`` なしの ``ALLOCATE``).
-   シフトソルバーの ``*_init`` には, それを報告するための状態引数がない.
+   シフトソルバーの ``*_init`` には, それを報告するための ``status`` 引数がない.
 4. **コミュニケーターが計算ではなくプロセスの属性になっている.** シフトソルバーとブロックソルバーの縮約がどのコミュニケーターを使うかは,
    最後に呼ばれた ``*_init`` で決まる.
 5. **スレッド.** 既定のビルドは2つのスレッドから呼べない. スレッドセーフのビルドは求解をスレッドに結び付け, テストもされていない.
@@ -387,8 +402,8 @@ D. **状態を呼び出し側の作業配列に置く.** 現在の ``komega_expm
      - 呼び出し側. 大きさは呼び出し側が計算する
    * - 割り付け失敗の報告
      - 新しい引数が必要
-     - 生成ルーチンの状態
-     - ``create`` の状態
+     - 生成ルーチンのステータス
+     - ``create`` のステータス
      - ライブラリ内では不要
    * - コミュニケーター
      - プロセスに1つ
@@ -442,7 +457,7 @@ Fortranの呼び出し側は型を, Cの呼び出し側はそれから作った�
   しかし, シフトソルバーは ``itermax`` とともに大きくなる履歴を持ち, ブロックソルバーは幅が変わるようになる
   (`#41 <https://github.com/issp-center-dev/Komega/issues/41>`_). 配置を公開すると, それを固定してしまう.
 - Bなしのハンドルや, モジュール変数を指す整数ハンドルの登録表では, グローバルな状態が残る.
-- 不透明ハンドルは, 現在使っているコンパイラで動作する (:ref:`solverstate_handle`).
+- 不透明ハンドルは, 現在使っているコンパイラーで動作する (:ref:`solverstate_handle`).
 
 層
 ~~
@@ -462,10 +477,10 @@ Fortranの呼び出し側は型を, Cの呼び出し側はそれから作った�
    * - 1
      - 状態を明示するreverse communication (新規)
      - オブジェクトに対する ``create`` / ``restart`` / ``step`` / 問い合わせ / ``destroy``.
-       現在のルーチンに引数を1つ加え, すべてに状態を返させたもの
+       現在のルーチンに引数を1つ加え, すべてにステータスを返させたもの
    * - 2
      - 3.0.0のルーチン (維持)
-     - ``komega_bicg_init`` など. 名前, 引数, 状態は変えない.
+     - ``komega_bicg_init`` など. 名前, 引数, ステータスは変えない.
        各ソルバーのモジュールが, これらのためのオブジェクト(「既定の状態」)を1つ保持し, それに対して層1を呼ぶ
    * - 3
      - コールバック駆動のインターフェース (`#39 <https://github.com/issp-center-dev/Komega/issues/39>`_)
@@ -487,9 +502,11 @@ Fortranでの素描 (提案であり, 既存のインターフェースではな
    TYPE(komega_bicg_solver) :: s1, s2      ! components are PRIVATE
    INTEGER :: st1(3), st2(3), info
    !
+   ! comm is OPTIONAL as in the routines of 3.0.0: both are omitted in a serial program
    CALL komega_bicg_create(s1, ndim1, nl, nz, x1, z, itermax, threshold, info, comm)
-   CALL komega_bicg_create(s2, ndim2, nl, nz, x2, z, itermax, threshold, info)
    IF(info /= 0) STOP 1                    ! e.g. no memory; nothing is left allocated
+   CALL komega_bicg_create(s2, ndim2, nl, nz, x2, z, itermax, threshold, info, comm)
+   IF(info /= 0) STOP 1                    ! (a routine which returns instead destroys s1 first)
    !
    st1 = 0; st2 = 0
    DO WHILE (st1(1) >= 0 .OR. st2(1) >= 0)
@@ -519,9 +536,12 @@ Cでの素描 (提案であり, 既存のインターフェースではない)
    komega_bicg_solver *s1 = NULL, *s2 = NULL;
    int st1[3] = {0}, st2[3] = {0};
 
-   /* returns 0, or a negative code (argument, memory); *s stays NULL on failure */
+   /* returns 0, or a negative code (argument, memory); *s stays NULL on failure.
+      comm_or_NULL: pointer to the Fortran handle of the communicator; NULL in a serial program */
    if (komega_bicg_create(&s1, ndim1, nl, nz, x1, z, itermax, threshold, comm_or_NULL) != 0) return 1;
-   if (komega_bicg_create(&s2, ndim2, nl, nz, x2, z, itermax, threshold, NULL) != 0) return 1;
+   if (komega_bicg_create(&s2, ndim2, nl, nz, x2, z, itermax, threshold, comm_or_NULL) != 0) {
+     komega_bicg_destroy(&s1);   /* the only clean-up needed on an error path */
+     return 1; }
 
    while (st1[0] >= 0 || st2[0] >= 0) {
      if (st1[0] >= 0) { /* r_l, H v, H^dagger v of problem 1 */
@@ -553,15 +573,15 @@ Cで層1を公開するか, 層3だけにするかは, レビューで決める�
 gfortran 13.3.0 で ``-fcheck=all`` を付けて実行した結果, 2つのオブジェクトは独立しており,
 1つ目を破棄しても2つ目は壊れず, 生成と破棄を100000回繰り返しても, エラーもvalgrindが報告するリークもなかった.
 gfortranのマニュアルは, この用途での ``C_LOC`` と ``C_F_POINTER`` の使い方を説明している [gfortran-cptr]_.
-一方, gfortranのメーリングリストには, ``C_F_POINTER`` で得たポインターを通した解放がすべてのコンパイラで動くわけではなかった,
+一方, gfortranのメーリングリストには, ``C_F_POINTER`` で得たポインターを通した解放がすべてのコンパイラーで動くわけではなかった,
 という報告がある [gfortran-roundtrip]_.
-この方式は, 対応する各コンパイラ(gfortran, Intel, 対象とする計算機のコンパイラ)でのテストに含める必要がある.
+この方式は, 対応する各コンパイラー(gfortran, Intel, 対象とする計算機のコンパイラー)でのテストに含める必要がある.
 ここで実行したのはgfortranだけである.
 
 .. _solverstate_states:
 
-オブジェクトの状態
-------------------
+オブジェクトの状態 (提案)
+-------------------------
 
 .. list-table::
    :header-rows: 1
@@ -571,7 +591,7 @@ gfortranのマニュアルは, この用途での ``C_LOC`` と ``C_F_POINTER`` 
      - 入る契機
      - 次に許されるもの
    * - (なし)
-     - 宣言 (Fortran), ``NULL`` のハンドル (C)
+     - 宣言 (Fortran), ``NULL`` のハンドル (C). ``destroy``. 失敗した ``create`` または ``restart``
      - ``create``, ``restart``. ``destroy`` (何もしない)
    * - READY
      - ``create``. もしくは, 再生した状態が未収束だった ``restart``
@@ -581,30 +601,34 @@ gfortranのマニュアルは, この用途での ``C_LOC`` と ``C_F_POINTER`` 
      - ``step``, 問い合わせ, ``destroy``
    * - STOPPED
      - ``status(1) < 0`` でコード0 (収束) または1 (``itermax``) を返した ``step`` または ``restart``
-     - 問い合わせ (``getcoef``, ``getvec``, ``getresidual``), ``destroy``. ``step`` は同じ状態を再び返す
+     - 問い合わせ (``getcoef``, ``getvec``, ``getresidual``), ``destroy``. ``step`` は同じ ``status`` を再び返す
    * - FAILED
      - コード :math:`\geq 2` (破綻, 非有限値, 将来はブロックの線形従属) を返した ``step`` または ``restart``.
        もしくはコールバックが報告したエラー (層3)
-     - 失敗の前に保存された分の問い合わせ, ``destroy``. ``step`` は同じ状態を再び返す
-   * - (なし)
-     - ``destroy``
-     - 同じ変数での再度の ``create``
+     - 失敗の前に保存された分の問い合わせ, ``destroy``. ``step`` は同じ ``status`` を再び返す
 
 規則:
 
-- ``create`` は, 完全に成功するか, 何も割り付けずにオブジェクトを(なし)の状態に残すかのどちらかである.
+- ``create`` と ``restart`` は(なし)の状態から始める. どちらも, 完全に成功するか,
+  (不正な引数, メモリ不足の場合) ステータスを返し, 何も割り付けずにオブジェクトを(なし)の状態に残すかのどちらかである.
 - ``destroy`` はどの状態でも有効で, 呼び出し側のエラー経路で必要な後始末はこれだけである.
-- 現在の状態で許されない呼び出しは, 状態(引数エラー)を返し, 何も変更しない.
+  その後オブジェクトは(なし)の状態になり, 同じ変数を再び ``create`` に渡せる.
+- 現在の状態で許されない呼び出しは, ステータス (引数エラー) を返し, 何も変更しない.
+  特に, (なし)の状態にないオブジェクトに対する ``create`` や ``restart`` は, そのオブジェクトをそのまま残す.
   プログラムを終了させる呼び出しはない.
 - ``x`` は呼び出し側の配列であり, 3.0.0と同じに扱う. ある反復の更新の前に検出された失敗では,
   最後に完了した反復での値のまま残る.
 - 層2のルーチンは, 2つの実行時エラー(2回目の ``init``, ``init`` なしの ``finalize``)を含めて, 現在の挙動を保つ.
-  ただし, レビューでこれらを無害な操作に変えると決めた場合はその限りでない (:ref:`solverstate_decisions`).
+  ただし, レビューでこれらを無害な操作に変えると決めた場合はその限りでない
+  (2回目の ``init`` は前の状態を解放し, 単独の ``finalize`` は何もしない. :ref:`solverstate_decisions` の項目4).
+
+.. _solverstate_errors:
 
 エラー
 ~~~~~~
 
-- ``status(1:3)`` とコード0から7の意味は保つ. 新しい状況には新しいコードを割り当てる.
+- ``status(1:3)`` とコード0から7の意味は, 層1と層2で保つ (層3については :ref:`solverstate_decisions` の項目14).
+  新しい状況には新しいコードを割り当てる.
   これまでライブラリが報告できなかったものには, ``komega_wrap.h`` のコード (-1 引数, -2 メモリ) を使う.
 - 層3のコールバックは ``int`` を返す (成功は0). どれかのプロセスが返した非ゼロの値は,
   どのプロセスも求解を抜ける前にコミュニケーター上で縮約される. オブジェクトはFAILEDになり,
@@ -616,15 +640,18 @@ gfortranのマニュアルは, この用途での ``C_LOC`` と ``C_F_POINTER`` 
 - ライブラリのバージョンと, MPI付きでビルドされたかどうかを問い合わせるルーチンを追加する.
   呼び出し側は, 最初の求解の前に不一致を検出できる.
 
-MPI
----
+MPI (提案)
+----------
 
 - ライブラリはMPIを初期化も終了もせず, コミュニケーターを複製しない. これは変えない.
 - コミュニケーターはオブジェクトの属性とする. 借用であり, 呼び出し側が ``destroy`` まで有効に保つ.
   ``destroy`` はMPIの呼び出しをしないので, オブジェクトは ``MPI_Finalize`` の後でも破棄できる.
 - オブジェクトごとに異なるコミュニケーターを使ってよい. たとえば ``MPI_COMM_WORLD`` を2つに分け, それぞれで別の問題を解ける.
 - あるオブジェクトのコミュニケーターに属する全プロセスは, そのオブジェクトの同じルーチンを同じ順序で呼ぶ (現在と同じ).
-  *異なる* オブジェクトの呼び出しは, 1つのスレッド上で自由に交互に行ってよい.
+  *異なる* オブジェクトの呼び出しは, 1つのスレッド上で交互に行ってよい.
+  2つのオブジェクトが同じコミュニケーターを使う場合は, その全プロセスが同じ順序で交互に呼ぶ.
+  1つのコミュニケーター上の縮約は, 呼び出しの順序で対応付けられるためである.
+  異なるコミュニケーターを使うオブジェクトの間には, この制約はない (:ref:`solverstate_decisions` の項目6).
 - 逐次ビルドのライブラリにコミュニケーターを渡した場合, 層2ではこれまでどおり受け取る (互換性).
   層1と層3では引数エラーとする. 縮約が黙って局所的になってしまうためである.
   同じ理由で, MPIビルドのライブラリは, 層1と層3では, MPIが初期化されているのにコミュニケーターのないオブジェクトを拒否する.
@@ -633,8 +660,8 @@ MPI
   ``komega.h`` が ``mpi.h`` を必要としないようにするためである.
   ``MPI_Comm`` を受け取るインライン関数は, ラッパーのヘッダーに置いたままにする.
 
-スレッド
---------
+スレッド (提案)
+---------------
 
 次の場合を区別する.
 
@@ -750,7 +777,7 @@ MPI
    * - 副次的に層2で可能になること
      - 各ソルバーのモジュールが自分の既定の状態を持つので, たとえば旧ルーチンによるBiCGとCOCGの求解が衝突しなくなる.
        また, シフトソルバーが進行中であることを理由に ``komega_bbicg_init`` がコード7を返すこともなくなる.
-       ``komega.h`` はこのコード7を説明している. この拒否を残すかどうかは, レビューで決める点である
+       ``komega.h`` はこのコード7を説明している. この拒否を残すかどうかは, レビューで決める点である (:ref:`solverstate_decisions` の項目5)
 
 既存のプログラムに影響がないことの試験方法
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -766,19 +793,23 @@ MPI
    $ ./configure ... && make && KOMEGA_REQUIRE_PYTHON=1 make check
 
    # 2. Programs linked with 3.0.0 run with the new shared libraries (binary compatibility)
-   $ (build and install v3.0.0 to prefix300, the new version to prefix_new)
-   $ cp -r prefix300/share/komega/example/c work && cd work
-   $ make KOMEGA=prefix300 BLAS_LIBS=... green_chain eigen_ss dos_kpm evolve_chain eigen_block
+   $ OLD=/absolute/path/of/prefix300     # v3.0.0 built and installed here
+   $ NEW=/absolute/path/of/prefix_new    # the new version built and installed here
+   $ cp -r $OLD/share/komega/example/c work && cd work
+   $ make KOMEGA=$OLD BLAS_LIBS=... green_chain eigen_ss dos_kpm evolve_chain eigen_block
    $ for p in green_chain eigen_ss dos_kpm evolve_chain eigen_block; do
-   >   LD_LIBRARY_PATH=prefix_new/lib ./$p || echo "FAILED: $p"; done
+   >   LD_LIBRARY_PATH=$NEW/lib ./$p || echo "FAILED: $p"; done
 
    # 3. No exported routine was lost
-   $ nm -D --defined-only prefix300/lib/libkomega*.so | awk '$2 == "T" && $3 !~ /_MOD_/ {print $3}' | sort > old
-   $ nm -D --defined-only prefix_new/lib/libkomega*.so | awk '$2 == "T" && $3 !~ /_MOD_/ {print $3}' | sort > new
+   $ nm -D --defined-only $OLD/lib/libkomega*.so | awk '$2 == "T" && $3 !~ /_MOD_/ {print $3}' | sort > old
+   $ nm -D --defined-only $NEW/lib/libkomega*.so | awk '$2 == "T" && $3 !~ /_MOD_/ {print $3}' | sort > new
    $ comm -23 old new        # must print nothing
 
-移行によって手順1が変わる点は1つだけである. ``doc/design/state_exp.c`` のケースのうち現在プログラムが終了するものは,
-層2では引き続き終了する見込みである (レビューでそう決めた場合は, 無害になる).
+この3つの手順は, 3.0.0のソースを何も変えずに通る見込みである.
+``doc/design/state_exp.c`` の実験はこの手順には含まれず, その結果は変わる.
+異なる2つのソルバーの間の衝突 (``bicg_cocg``, ``cgr_bicg``, ``bicg_block``) は, 上の表の最後の行のとおりなくなる.
+一方, 1つのソルバーの中のケース (``twice``, ``finalize_only``, ``nested``, ``fail_lowlevel``) は, 層2では引き続きプログラムが終了する.
+ただし, レビューでこれらを無害にすると決めた場合を除く (:ref:`solverstate_decisions` の項目4).
 
 .. _solverstate_plan:
 
@@ -828,7 +859,7 @@ MPI
      - `#41 <https://github.com/issp-center-dev/Komega/issues/41>`_,
        `#43 <https://github.com/issp-center-dev/Komega/issues/43>`_,
        `#44 <https://github.com/issp-center-dev/Komega/issues/44>`_
-     - 新しい状態コードとルーチン
+     - 新しいステータスコードとルーチン
    * - 7
      - ベクトルバックエンド. 別ライブラリとしてのデバイスバックエンド. まず1つのソルバーと1つのデバイスで
      - `#46 <https://github.com/issp-center-dev/Komega/issues/46>`_
@@ -863,7 +894,7 @@ MPI
    * - T4
      - ライフサイクル: すべての状態での ``destroy``, 2回の ``destroy``, 一度も生成していないオブジェクトの ``destroy``.
        停止後の ``step``. 不正な引数での ``create``.
-       割り付け失敗の模擬 (``python/test_shiftk.py`` の ``malloc`` の差し替えと同様): 状態が返り, リークがない (valgrindまたはサニタイザーで実行)
+       割り付け失敗の模擬 (``python/test_shiftk.py`` の ``malloc`` の差し替えと同様): ステータスが返り, リークがない (valgrindまたはサニタイザーで実行)
      - 2
    * - T5
      - 互換性: :ref:`solverstate_compat` の3つの手順をCIで行う. 3.0.0のテストを変更せずに含める
@@ -882,7 +913,7 @@ MPI
        (使える環境ではスレッドサニタイザーで実行)
      - 2
    * - T9
-     - ハンドルの往復 (``doc/design/handle_roundtrip``) を, CIのすべてのコンパイラで
+     - ハンドルの往復 (``doc/design/handle_roundtrip``) を, CIのすべてのコンパイラーで
      - 2
    * - T10
      - ブロックソルバー, KPM: 2つのブロック求解および2つのKPMの計算についてのT1とT2. ブロック求解とシフトソルバーの求解の交互実行
@@ -905,14 +936,15 @@ MPI
 さらに, ライブラリについての知識を持たない4つのエージェントが, このSkillを4つの小さなプロジェクト
 (Cのスピン鎖, Fortranのリング, 非エルミートな鎖, 2.0.0に対するCのスピン鎖) に適用した.
 4つの組み込みはすべて成功し, numpyで計算した独立な参照値との差は :math:`3\times10^{-15}` から :math:`3\times10^{-13}` であった.
-したがって, 「試行」と記した知見は摩擦のある点であり, 障害ではない.
+「根拠」の列では3つの語を使う.
 「実測」はそこでの実行で観察されたこと, 「ソース」はコードを読んで得たこと, 「試行」はこれらのエージェントのいずれかが報告したことを表す.
+4つの組み込みはすべて成功したので, 「試行」と記した知見は摩擦のある点であり, 障害ではない.
 `#49 <https://github.com/issp-center-dev/Komega/pull/49>`_ は, `#38 <https://github.com/issp-center-dev/Komega/issues/38>`_ (CMakeパッケージとpkg-configのファイル) のプルリクエストである.
 最後の列は, この設計がどう答えるかを示す.
 
 .. list-table::
    :header-rows: 1
-   :widths: 34 12 54
+   :widths: 32 16 52
 
    * - 知見
      - 根拠
@@ -931,11 +963,12 @@ MPI
        MPIビルドのライブラリで, MPIが初期化されているのにコミュニケーターがなく, 計算がプロセス内に閉じていると呼び出し側が明示していない場合も, 引数エラーとする
        (レビューで決める点7). 層2は変えない
    * - 便利なラッパーはBiCGにしかなく, ``komega_bicg_solve`` はループが知っている情報を隠す.
-       ``status[2]`` (シード, もしくは停止の原因となったシフト) を返さず, ラッパーが ``finalize`` を呼ぶので ``komega_bicg_getdiag`` も使えない
+       ``status[2]`` (シード, もしくは停止の原因となったシフト) を返さず, 診断情報も返さない. 診断情報は, ラッパーから戻った後に ``komega_bicg_getdiag`` を別に呼んで読むしかない
+       (``finalize`` の後も, 次の ``komega_bicg_init`` まで保持される)
      - ソース
-     - 寿命が明示されたオブジェクト (層1) は, ``destroy`` まで状態と診断情報を保持する.
+     - 寿命が明示されたオブジェクト (層1) は, ``destroy`` まで ``status`` と診断情報を保持する.
        層3はすべての解法を対象とし, コード, 該当するシフト, シードを別々に返す問い合わせを持つ
-   * - ラッパーの影のベクトルは右辺に固定されている. コード4のブレークダウンに対する通常の対処には, 低レベルのループが必要になる
+   * - ラッパーの影のベクトルは右辺に固定されている. コード4の破綻に対する通常の対処には, 低レベルのループが必要になる
      - ソース
      - 層3の演算子の記述は, 任意で影のベクトルを受け取る
    * - ``status`` の意味が系統 (シフトソルバー, ブロックソルバー, KPM, 時間発展, Sakurai-Sugiura) ごとに異なる.
@@ -945,7 +978,7 @@ MPI
        レビューで決める点14である. 提案は, 層3でそうすることである
    * - ``finalize`` の前の2回目の ``init`` はプログラムを終了させる. 状態は4つのシフトソルバーとブロックソルバーで共有されているので,
        内部で :math:`K\omega` を使うライブラリを, 同じく :math:`K\omega` を使うアプリケーションと組み合わせられない
-     - そこではソース. ここで実行した (:ref:`solverstate_experiments`)
+     - そこではソース. ここで実測 (:ref:`solverstate_experiments`)
      - この文書の主題である. 別々のオブジェクト (層1と層3). 旧ルーチンは, ソルバーのモジュールごとに1つの計算のままである
    * - ライブラリ内部でのメモリ不足が報告されない
      - ソース
@@ -960,15 +993,15 @@ MPI
      - ソース
      - 新しい引数では64ビットの局所次元 (:ref:`solverstate_vectors`, 点8)
    * - コールバックは出力を上書きしなければならないが, ホスト側のルーチンの多くは出力に加算する (``out += H v``).
-       その場合, アダプターでベクトルを消去するための走査がもう1回必要になる
+       その場合, アダプターでベクトルをゼロにするための走査がもう1回必要になる
      - 実測 (その種類のCの試験用プログラム)
      - 層3の演算子の記述で, それぞれの積の規約 (「上書きする」か「加算する」か) を指定する.
-       「加算する」の場合は, ライブラリが呼び出しの前に出力を消去する (点16)
+       「加算する」の場合は, ライブラリが呼び出しの前に出力をゼロにする (点16)
    * - 射影 ``r_l`` は, 毎回の反復で, 更新の前に呼び出し側が計算する. 共役を忘れると, 正常な状態のまま誤った値になる
      - ソース
      - 層3は, 射影をコールバックもしくはベクトルそのものとして受け取り, 右辺に対して1回検証できる.
        層1は現在の規則のままである
-   * - 閾値は, シフトソルバーでは絶対値, ブロックソルバーでは相対値である
+   * - しきい値は, シフトソルバーでは絶対値, ブロックソルバーでは相対値である
      - ソース
      - 既存のルーチンでは変えない. 層3では, 計算の記述の中で規約を明示する (点14)
    * - 局所的な停止の判断は, 呼び出し側がループを抜ける前に縮約しなければならない
@@ -1051,13 +1084,13 @@ MPI
     統一のために層3に任意のオブジェクトを用意する.
 13. **バージョンとsoname.** バージョンマクロ, バージョンルーチン, ``create`` での検査を提案している.
     2.0.0と3.0.0が ``libkomega.so.0`` を共有し, ``status[2]`` の意味が異なることを踏まえて, sonameについて現在の規則以上のものが必要か.
-14. **層3で全系統に共通の状態コードを使うこと** (シードと原因のシフトを別々に返す. Cでは添字は0から. 閾値の規約を明示する).
+14. **層3で全系統に共通のステータスコードを使うこと** (シードと原因のシフトを別々に返す. Cでは添字は0から. しきい値の規約を明示する).
     既存のルーチンのコードは変えない.
 15. **演算子の検査.** 層3での, 随伴および仮定する対称性の任意の検査.
     :math:`H^\dagger v` を必要としない解法は別の主題であり, 別のIssueが必要になる.
-16. **出力に加算する積:** 規約を宣言させ, 消去はライブラリが行う (提案) か, 現在と同じく呼び出し側のアダプターに任せるか.
+16. **出力に加算する積:** 規約を宣言させ, ゼロにする操作はライブラリが行う (提案) か, 現在と同じく呼び出し側のアダプターに任せるか.
 17. **インストールされたものが自分自身について示す情報.** 段階1のビルド問い合わせは, コンパイル結果を変えるすべてのオプション
-    (MPI, ``--enable-threadsafe``, ``zdot``) を報告する. #49はリンクの行, MPIの状態, Fortranコンパイラーを記録するが, 他のオプションは記録せず,
+    (MPI, ``--enable-threadsafe``, ``zdot``) を報告する. #49はリンクの行, MPIの有無, Fortranコンパイラーを記録するが, 他のオプションは記録せず,
     利用側のコンパイラーとモジュールファイルの照合もしない.
     #49のファイルにも同じ一覧を持たせるか. また, 新しい層のインターフェースをテキストとしてインストールするか.
 

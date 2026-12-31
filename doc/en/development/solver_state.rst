@@ -19,6 +19,12 @@ several objects in a Python session), that a failure of one of them leaves the o
 and that the same design carries the block solver, Python and device (GPU) memory,
 while every program written for version 3.0.0 keeps working.
 
+A reader with little time can read three parts:
+:ref:`solverstate_problems` (what is wrong today, with the evidence),
+:ref:`solverstate_proposal` (what is recommended and why), and
+:ref:`solverstate_decisions` (what the review has to decide).
+The other sections are the material behind them.
+
 .. contents::
    :local:
    :depth: 1
@@ -28,7 +34,7 @@ while every program written for version 3.0.0 keeps working.
 Current architecture (version 3.0.0)
 ------------------------------------
 
-The statements of this section were read from the source files named in each table.
+The statements of this section were read from the source files named in each table; those marked "source" rest on the reading alone.
 Those marked "run" were also checked by the experiments of :ref:`solverstate_experiments`.
 
 Libraries and entry points
@@ -63,6 +69,8 @@ Libraries and entry points
 The four libraries export 42 C symbols in total.
 ``komega_wrap.h`` and ``komega_expm_wrap.h`` contain only ``static inline`` functions and types:
 they have no static variable, and all their data are in structures and arrays of the caller.
+
+.. _solverstate_inventory:
 
 Inventory of the state
 ~~~~~~~~~~~~~~~~~~~~~~
@@ -187,8 +195,9 @@ Which calculations can be active at the same time
      - Work: each has its own ``basis``, ``rwork``, ``iwork`` (source; ``komega.h`` states it)
 
 In short, at most one solve of the five solvers which use ``komega_parameter`` can exist in a process
-(in a thread, with ``--enable-threadsafe``), and the library can only tell so by ending the program,
-except in the block solver and the KPM.
+(in a thread, with ``--enable-threadsafe``).
+Of these five, only the block solver reports the conflict with a status; the four shifted solvers end the program.
+The KPM, which is independent of them, also reports a second KPM calculation with a status.
 
 Memory: who owns what
 ~~~~~~~~~~~~~~~~~~~~~
@@ -243,9 +252,12 @@ Threads
 
 - Default build: the module variables are shared by all the threads.
   Calls of the five solvers of ``komega_parameter`` from two threads are a data race (source).
-- ``--enable-threadsafe`` (experimental, not built in CI): every module variable is ``THREADPRIVATE``.
-  One solve per thread is then possible, and the state is bound to the thread:
-  ``init``, ``update`` and ``finalize`` of a solve must run on the same thread.
+- ``--enable-threadsafe`` (experimental, not built in CI): the module variables are ``THREADPRIVATE``,
+  except ``lmpi`` of ``komega_parameter`` (:ref:`the list above <solverstate_inventory>`), which stays shared (source).
+  One solve per thread is then possible as long as all the threads make the same choice about the communicator:
+  every ``*_init`` writes ``lmpi``, so that a solve with a communicator and one without on two threads disturb the reductions of each other,
+  and two ``*_init`` at the same moment are formally a data race on it.
+  The state is bound to the thread: ``init``, ``update`` and ``finalize`` of a solve must run on the same thread.
   Two solves on one thread remain impossible.
 
 Restart data
@@ -320,6 +332,9 @@ Result with version 3.0.0 (serial build, gfortran 13.3.0, OpenBLAS):
 .. code-block:: bash
 
    $ sh doc/design/run_experiments.sh install_dir "-llapack -lblas"
+
+``install_dir`` is the installation prefix of a serial build (a relative path is taken from the directory of the call).
+The script also builds and runs ``handle_roundtrip`` (last row).
 
 .. _solverstate_problems:
 
@@ -490,9 +505,11 @@ Sketch for Fortran (proposal, not an existing interface)
    TYPE(komega_bicg_solver) :: s1, s2      ! components are PRIVATE
    INTEGER :: st1(3), st2(3), info
    !
+   ! comm is OPTIONAL as in the routines of 3.0.0: both are omitted in a serial program
    CALL komega_bicg_create(s1, ndim1, nl, nz, x1, z, itermax, threshold, info, comm)
-   CALL komega_bicg_create(s2, ndim2, nl, nz, x2, z, itermax, threshold, info)
    IF(info /= 0) STOP 1                    ! e.g. no memory; nothing is left allocated
+   CALL komega_bicg_create(s2, ndim2, nl, nz, x2, z, itermax, threshold, info, comm)
+   IF(info /= 0) STOP 1                    ! (a routine which returns instead destroys s1 first)
    !
    st1 = 0; st2 = 0
    DO WHILE (st1(1) >= 0 .OR. st2(1) >= 0)
@@ -522,9 +539,12 @@ Sketch for C (proposal, not an existing interface)
    komega_bicg_solver *s1 = NULL, *s2 = NULL;
    int st1[3] = {0}, st2[3] = {0};
 
-   /* returns 0, or a negative code (argument, memory); *s stays NULL on failure */
+   /* returns 0, or a negative code (argument, memory); *s stays NULL on failure.
+      comm_or_NULL: pointer to the Fortran handle of the communicator; NULL in a serial program */
    if (komega_bicg_create(&s1, ndim1, nl, nz, x1, z, itermax, threshold, comm_or_NULL) != 0) return 1;
-   if (komega_bicg_create(&s2, ndim2, nl, nz, x2, z, itermax, threshold, NULL) != 0) return 1;
+   if (komega_bicg_create(&s2, ndim2, nl, nz, x2, z, itermax, threshold, comm_or_NULL) != 0) {
+     komega_bicg_destroy(&s1);   /* the only clean-up needed on an error path */
+     return 1; }
 
    while (st1[0] >= 0 || st2[0] >= 0) {
      if (st1[0] >= 0) { /* r_l, H v, H^dagger v of problem 1 */
@@ -538,7 +558,7 @@ Sketch for C (proposal, not an existing interface)
 The generic form ``komega_create`` / ``komega_solve`` / ``komega_destroy`` on one handle type
 ``komega_solver`` belongs to layer 3: there the handle holds the description of the operator and the method,
 and is implemented with the per-solver objects of layer 1.
-Whether layer 1 is public in C or only layer 3 is a point for the review.
+Whether layer 1 is public in C or only layer 3 is a point for the review (item 2 of :ref:`solverstate_decisions`).
 
 Note that ``komega_wrap.h`` already defines a structure named ``komega_bicg_state`` (the restart data of the caller).
 The new objects therefore need another word; "solver" is used here.
@@ -563,8 +583,8 @@ on each compiler supported (gfortran, Intel, and the compilers of the target mac
 
 .. _solverstate_states:
 
-States of an object
--------------------
+States of an object (proposal)
+------------------------------
 
 .. list-table::
    :header-rows: 1
@@ -574,7 +594,7 @@ States of an object
      - Entered by
      - Allowed next
    * - (none)
-     - Declaration (Fortran), ``NULL`` handle (C)
+     - Declaration (Fortran), ``NULL`` handle (C); ``destroy``; a ``create`` or ``restart`` which failed
      - ``create``, ``restart``; ``destroy`` (no effect)
    * - READY
      - ``create``, or ``restart`` when the replayed state is not converged
@@ -586,29 +606,32 @@ States of an object
      - ``step`` or ``restart`` which returned ``status(1) < 0`` with the code 0 (converged) or 1 (``itermax``)
      - Queries (``getcoef``, ``getvec``, ``getresidual``), ``destroy``; ``step`` returns the same status again
    * - FAILED
-     - ``step`` or ``restart`` with a code :math:`\geq 2` (breakdown, non-finite value, later: dependence in a block),
+     - ``step`` or ``restart`` with a code :math:`\geq 2` (breakdown, non-finite value, later: linear dependence in a block),
        or an error reported by a callback (layer 3)
      - Queries of what was stored before the failure, ``destroy``; ``step`` returns the same status again
-   * - (none)
-     - ``destroy``
-     - ``create`` again with the same variable
 
 Rules:
 
-- ``create`` either succeeds completely or leaves nothing allocated and the object in the state (none).
+- ``create`` and ``restart`` start from the state (none). Each either succeeds completely, or
+  (invalid argument, no memory) returns a status and leaves nothing allocated and the object in the state (none).
 - ``destroy`` is valid in every state and is the only clean-up a caller needs on its error paths.
-- A call which is not allowed in the present state returns a status (argument error) and changes nothing.
+  After it the object is in the state (none) and the same variable can be given to ``create`` again.
+- A call which is not allowed in the present state returns a status (argument error) and changes nothing:
+  in particular ``create`` or ``restart`` on an object which is not in the state (none) leaves that object as it is.
   No call ends the program.
 - ``x`` is the array of the caller and is treated as in 3.0.0: a failure detected before the update of an iteration leaves it
   at the values of the last completed iteration.
 - The layer 2 routines keep their present behaviour, including the two run-time errors
-  (second ``init``, ``finalize`` without ``init``), unless the review decides to turn them into no-operations
-  (:ref:`solverstate_decisions`).
+  (second ``init``, ``finalize`` without ``init``), unless the review decides to make them harmless
+  (the second ``init`` releases the previous state, the lone ``finalize`` does nothing: item 4 of :ref:`solverstate_decisions`).
+
+.. _solverstate_errors:
 
 Errors
 ~~~~~~
 
-- The meaning of ``status(1:3)`` and of the codes 0 to 7 is kept. New conditions get new codes; the codes of
+- The meaning of ``status(1:3)`` and of the codes 0 to 7 is kept in layers 1 and 2
+  (for layer 3 see item 14 of :ref:`solverstate_decisions`). New conditions get new codes; the codes of
   ``komega_wrap.h`` (-1 argument, -2 memory) are used for what the library could not report before.
 - Layer 3 callbacks return ``int`` (0 for success). A non-zero value from any process is reduced over the communicator
   before any process leaves the solve, the object goes to FAILED, and the value is returned to the caller together with a code
@@ -618,15 +641,18 @@ Errors
 - Routines to ask for the version of the library and whether it was built with MPI are added, so that a caller can
   detect a mismatch before the first solve.
 
-MPI
----
+MPI (proposal)
+--------------
 
 - The library does not initialize or finalize MPI and does not duplicate communicators: this is unchanged.
 - The communicator is a property of an object. It is borrowed: the caller keeps it valid until ``destroy``,
   and ``destroy`` makes no MPI call, so that an object may also be destroyed after ``MPI_Finalize``.
 - Different objects may use different communicators, for instance two halves of ``MPI_COMM_WORLD`` solving two problems.
 - All the processes of the communicator of an object call the same routine of that object in the same order
-  (as today). Calls of *different* objects may be interleaved freely on one thread.
+  (as today). Calls of *different* objects may be interleaved on one thread;
+  when two objects use the same communicator, all its processes interleave them in the same way,
+  because the reductions on one communicator are matched by their order.
+  Objects on different communicators are not tied to each other (item 6 of :ref:`solverstate_decisions`).
 - A serial library asked for a communicator keeps accepting it in layer 2 (compatibility);
   in layers 1 and 3 it is an argument error, since the reductions would silently be local.
   For the same reason an MPI library refuses, in layers 1 and 3, an object without a communicator while MPI is initialized,
@@ -634,10 +660,10 @@ MPI
 - The C interface keeps the Fortran handle (``int``, from ``MPI_Comm_c2f``) so that ``komega.h`` does not need ``mpi.h``;
   the inline helper which takes an ``MPI_Comm`` stays in the wrapper header.
 
-Threads
--------
+Threads (proposal)
+------------------
 
-Three situations are distinguished.
+The following situations are distinguished.
 
 .. list-table::
    :header-rows: 1
@@ -750,7 +776,7 @@ Compatibility with version 3.0.0
    * - What becomes possible in layer 2 as a side effect
      - Each solver module has its own default state, so that e.g. a BiCG and a COCG solve through the old routines no longer collide,
        and ``komega_bbicg_init`` no longer returns the code 7 because a shifted solver is active.
-       ``komega.h`` documents that code 7; whether to keep the refusal is a point for the review
+       ``komega.h`` documents that code 7; whether to keep the refusal is a point for the review (item 5 of :ref:`solverstate_decisions`)
 
 How to test that existing programs are unaffected
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -766,19 +792,23 @@ The tests, examples and Python scripts of the tag ``v3.0.0`` are taken unchanged
    $ ./configure ... && make && KOMEGA_REQUIRE_PYTHON=1 make check
 
    # 2. Programs linked with 3.0.0 run with the new shared libraries (binary compatibility)
-   $ (build and install v3.0.0 to prefix300, the new version to prefix_new)
-   $ cp -r prefix300/share/komega/example/c work && cd work
-   $ make KOMEGA=prefix300 BLAS_LIBS=... green_chain eigen_ss dos_kpm evolve_chain eigen_block
+   $ OLD=/absolute/path/of/prefix300     # v3.0.0 built and installed here
+   $ NEW=/absolute/path/of/prefix_new    # the new version built and installed here
+   $ cp -r $OLD/share/komega/example/c work && cd work
+   $ make KOMEGA=$OLD BLAS_LIBS=... green_chain eigen_ss dos_kpm evolve_chain eigen_block
    $ for p in green_chain eigen_ss dos_kpm evolve_chain eigen_block; do
-   >   LD_LIBRARY_PATH=prefix_new/lib ./$p || echo "FAILED: $p"; done
+   >   LD_LIBRARY_PATH=$NEW/lib ./$p || echo "FAILED: $p"; done
 
    # 3. No exported routine was lost
-   $ nm -D --defined-only prefix300/lib/libkomega*.so | awk '$2 == "T" && $3 !~ /_MOD_/ {print $3}' | sort > old
-   $ nm -D --defined-only prefix_new/lib/libkomega*.so | awk '$2 == "T" && $3 !~ /_MOD_/ {print $3}' | sort > new
+   $ nm -D --defined-only $OLD/lib/libkomega*.so | awk '$2 == "T" && $3 !~ /_MOD_/ {print $3}' | sort > old
+   $ nm -D --defined-only $NEW/lib/libkomega*.so | awk '$2 == "T" && $3 !~ /_MOD_/ {print $3}' | sort > new
    $ comm -23 old new        # must print nothing
 
-Step 1 changes with the migration in one respect only: the cases of ``doc/design/state_exp.c`` which end the program today
-are expected to keep doing so for layer 2 (or to become harmless, if the review decides so).
+These three steps are expected to pass without any change of the sources of 3.0.0.
+The experiments of ``doc/design/state_exp.c`` are not part of them, and their outcome does change:
+the conflicts between two different solvers (``bicg_cocg``, ``cgr_bicg``, ``bicg_block``) disappear as described in the last row of the table above,
+while the cases within one solver (``twice``, ``finalize_only``, ``nested``, ``fail_lowlevel``) keep ending the program in layer 2,
+unless the review makes them harmless (item 4 of :ref:`solverstate_decisions`).
 
 .. _solverstate_plan:
 
@@ -902,14 +932,15 @@ into small external C and Fortran projects (serial and MPI), against versions 3.
 In addition, four agents without any knowledge of the library applied the skill to four small projects
 (a spin chain in C, a ring in Fortran, a non-Hermitian chain, and a spin chain in C against 2.0.0).
 All four integrations succeeded, with differences of :math:`3\times10^{-15}` to :math:`3\times10^{-13}` from independent references computed with numpy.
-The findings marked "trial" are therefore points of friction, not obstacles.
-"Measured" means that the finding was observed in a run there; "source" that it was read from the code; "trial" that one of these agents reported it.
+The column "Evidence" uses three words:
+"measured" means that the finding was observed in a run there; "source" that it was read from the code; "trial" that one of these agents reported it.
+Since all four integrations succeeded, the findings marked "trial" are points of friction, not obstacles.
 `#49 <https://github.com/issp-center-dev/Komega/pull/49>`_ is the pull request of `#38 <https://github.com/issp-center-dev/Komega/issues/38>`_ (CMake package and pkg-config files).
 The last column says how this design answers it.
 
 .. list-table::
    :header-rows: 1
-   :widths: 34 12 54
+   :widths: 32 16 52
 
    * - Finding
      - Evidence
@@ -928,7 +959,8 @@ The last column says how this design answers it.
        and so is a missing communicator in an MPI library when MPI is initialized and the caller did not state that the calculation is local
        (point 7 of the review). Layer 2 is unchanged
    * - The convenience wrapper exists for BiCG only, and ``komega_bicg_solve`` hides what the loop knows:
-       ``status[2]`` (the seed, or the shift which caused the stop) is not returned, and ``komega_bicg_getdiag`` cannot be used because the wrapper calls ``finalize``
+       ``status[2]`` (the seed, or the shift which caused the stop) is not returned, and the diagnostics are not returned either: they can only be read by a separate call of ``komega_bicg_getdiag``
+       after the wrapper has returned (they are kept after ``finalize``, until the next ``komega_bicg_init``)
      - Source
      - An object with an explicit life (layer 1) keeps the status and the diagnostics until ``destroy``.
        Layer 3 is for all the methods, and a query returns the code, the shift concerned and the seed separately
@@ -942,7 +974,7 @@ The last column says how this design answers it.
        with the seed and the shift at fault as separate values, is point 14 of the review; the proposal is to do so in layer 3
    * - A second ``init`` before ``finalize`` ends the program; the state is shared by the four shifted solvers and the block solver,
        so that a library which uses :math:`K\omega` internally cannot be combined with an application which does too
-     - Source there; run here (:ref:`solverstate_experiments`)
+     - Source there; measured here (:ref:`solverstate_experiments`)
      - The subject of this note: separate objects (layers 1 and 3). The old routines keep one calculation per solver module
    * - Memory exhaustion inside the library is not reported
      - Source
@@ -970,7 +1002,7 @@ The last column says how this design answers it.
      - Kept in the existing routines. Layer 3 names the convention explicitly in the description of the calculation (point 14)
    * - Local decisions to stop must be reduced by the caller before it leaves its loop
      - Measured (MPI template)
-     - The public agreement routine (see "Errors")
+     - The public agreement routine (:ref:`solverstate_errors`)
    * - Scalars by address, indices in ``status`` starting at 1, ``x`` in column-major order
      - Source
      - The new C routines take scalars by value and document the layout; the indices returned by the query of layer 3 are stated to start at 0 in C (point 14)
@@ -980,16 +1012,16 @@ The last column says how this design answers it.
      - Not a matter of the state. #49 records the Fortran compiler and the link line, but does not compare the compiler of the consumer with the module files (point 17).
        The handles of layers 1 and 3 are ``BIND(C)`` and can be used from any Fortran compiler through ``ISO_C_BINDING`` without the ``.mod`` files
    * - Nothing installed says which BLAS the library needs: BLAS is not a recorded dependency of ``libkomega.so``, and the consumer must guess the link line
-     - Trial; measured
+     - Measured; trial
      - Answered by #49 (link lines of BLAS and LAPACK in the CMake package and the ``.pc`` files). Not a matter of this design
    * - Whether the OpenMP flag is needed at link time cannot be learned from the installation:
        ``configure`` adds it by default, yet ``libkomega`` built with gfortran has no reference to the OpenMP run-time
-     - Trial; measured
+     - Measured; trial
      - Belongs to the files of #49. The build query of step 1 reports the options which change the compiled code
        (MPI, ``--enable-threadsafe``, ``zdot``), which #49 records only in part (MPI; point 17)
    * - No release number anywhere in an installation: with a prefix of 2.0.0 an agent could only establish "before 3.0.0".
        The number in the file name of the shared library is the interface version of libtool
-     - Trial; measured
+     - Measured; trial
      - Version macros and version routine (step 1; first row of this table). #49 gives the number to CMake and pkg-config
    * - A Fortran user cannot read the interface: the ``.mod`` files are binary, and ``komega.h`` does not say which arguments are ``OPTIONAL``
      - Trial
