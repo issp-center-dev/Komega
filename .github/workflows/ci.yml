@@ -168,8 +168,10 @@ jobs:
       # best-effort basis, and they are skipped when it is missing or when
       # libkomega.dylib / libshiftk.dylib cannot be loaded through ctypes. The
       # log shows whether they ran; when they run, a failure fails the job.
-      # A test case that depends on the system skips itself (the memory test
-      # of test_shiftk.py: macOS refuses the address-space limit). The library
+      # Test cases that depend on the system skip themselves; in
+      # test_shiftk.py on macOS these are the one that writes to /dev/full,
+      # the memory test (macOS refuses the address-space limit) and the one
+      # with a malloc shim for glibc. The next step lists them. The library
       # and its C example (example/c/shiftk_green) are built and run in any
       # case.
       - name: Run regression tests (make check)
@@ -182,7 +184,7 @@ jobs:
 
       # grep exits with 1 when nothing was skipped: that is not a failure.
       - name: Skipped tests, if any
-        run: grep -e '^SKIP' -e 'skipped=' check.log || true
+        run: grep -e '^SKIP' -e '^PASS test_.*\.py.*skipped' check.log || true
 
   # The release tarball: "make distcheck", then build, test and install from
   # the tarball alone, and build the installed examples with their installed
