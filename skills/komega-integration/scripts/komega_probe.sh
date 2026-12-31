@@ -80,8 +80,11 @@ if [ -n "${first_mod}" ]; then
   if command -v "${hostfc}" >/dev/null 2>&1 &&
      tmp=$(mktemp -d "${TMPDIR:-/tmp}/komega_probe.XXXXXX" 2>/dev/null); then
     printf 'module komega_probe_m\nend module komega_probe_m\n' >"${tmp}/p.f90"
-    if (cd "${tmp}" && "${hostfc}" -c p.f90 >/dev/null 2>&1) && [ -f "${tmp}/komega_probe_m.mod" ]; then
-      hstamp=$( (gzip -dc "${tmp}/komega_probe_m.mod" 2>/dev/null || cat "${tmp}/komega_probe_m.mod") \
+    hmod="${tmp}/komega_probe_m.mod"
+    (cd "${tmp}" && "${hostfc}" -c p.f90 >/dev/null 2>&1)
+    [ -f "${hmod}" ] || hmod="${tmp}/KOMEGA_PROBE_M.mod" # some compilers write upper case
+    if [ -f "${hmod}" ]; then
+      hstamp=$( (gzip -dc "${hmod}" 2>/dev/null || cat "${hmod}") \
                 | head -c 200 | tr -d '\000' | head -n 1 | sed 's/ created from.*//' | cut -c1-70)
       echo "host_compiler = ${hostfc} ($("${hostfc}" --version 2>/dev/null | head -n 1))"
       case "${hstamp}" in "GFORTRAN module version"*) ;; *) hstamp="" ;; esac
@@ -96,8 +99,7 @@ if [ -n "${first_mod}" ]; then
         echo "modules_usable_by_host_compiler = no (different format: rebuild Komega with ${hostfc}, or see references/fortran-interface.md)"
       fi
     fi
-    rm -f "${tmp}/p.f90" "${tmp}/p.o" "${tmp}/komega_probe_m.mod"
-    rmdir "${tmp}" 2>/dev/null
+    rm -rf "${tmp}" # the directory made above by mktemp, nothing else
   fi
 fi
 
@@ -148,9 +150,9 @@ if [ -n "${core}" ] && command -v nm >/dev/null 2>&1; then
   syms=$(nm -D "${core}" 2>/dev/null; nm "${core}" 2>/dev/null)
   if [ -n "${syms}" ]; then
     if printf '%s\n' "${syms}" | grep -qi 'mpi_allreduce'; then mpi=yes; else mpi=no; fi
-    if printf '%s\n' "${syms}" | grep -q 'GOMP_\|omp_get_\|__kmpc_'; then omp=yes; else omp=no; fi
+    if printf '%s\n' "${syms}" | grep -Eq 'GOMP_|omp_get_|__kmpc_'; then omp=yes; else omp=no; fi
     blas=$(printf '%s\n' "${syms}" | awk '$1 == "U" { print $2 }' | sed 's/^_//' \
-           | grep -i '^[sdcz]\(dot[cu]*\|axpy\|scal\|copy\|nrm2\|gemv\|gemm\)_*$' | sort -u | tr '\n' ' ')
+           | grep -Ei '^[sdcz](dot[cu]*|axpy|scal|copy|nrm2|gemv|gemm)_*$' | sort -u | tr '\n' ' ')
     echo "undefined_blas_symbols = ${blas:-none found}"
     if printf '%s\n' "${syms}" | grep -q ' [TtW] _*komega_bicg_getdiag'; then
       echo "library defines komega_bicg_getdiag = yes"
@@ -173,7 +175,7 @@ if [ -n "${shared}" ]; then
     # direct dependencies only
     deps=$(objdump -p "${shared}" 2>/dev/null | awk '$1 == "NEEDED" { print $2 }' | tr '\n' ' ')
   elif command -v ldd >/dev/null 2>&1; then
-    deps=$(ldd "${shared}" 2>/dev/null | awk '{ print $1 }' | grep -v 'linux-vdso\|ld-linux\|^/' | tr '\n' ' ')
+    deps=$(ldd "${shared}" 2>/dev/null | awk '{ print $1 }' | grep -Ev 'linux-vdso|ld-linux|^/' | tr '\n' ' ')
   elif command -v otool >/dev/null 2>&1; then
     deps=$(otool -L "${shared}" 2>/dev/null | awk 'NR > 2 { n = split($1, a, "/"); print a[n] }' | tr '\n' ' ')
   fi

@@ -41,19 +41,20 @@ FCFLAGS = -fopenmp
 BLAS_LIBS = -lblas
 LAPACK_LIBS =
 
+# (the paths are quoted: a prefix may contain spaces)
 KOMEGA_LIBDIR = $(KOMEGA)/lib
-RPATH_FLAGS = -Wl,-rpath,$(KOMEGA_LIBDIR)
-KOMEGA_LIBS = -L$(KOMEGA_LIBDIR) -lkomega $(LAPACK_LIBS) $(BLAS_LIBS) -lm $(RPATH_FLAGS)
+RPATH_FLAGS = -Wl,-rpath,"$(KOMEGA_LIBDIR)"
+KOMEGA_LIBS = -L"$(KOMEGA_LIBDIR)" -lkomega $(LAPACK_LIBS) $(BLAS_LIBS) -lm $(RPATH_FLAGS)
 
 komega_green: komega_green.o
 	$(FC) $(FCFLAGS) -o $@ komega_green.o $(KOMEGA_LIBS)
 
 komega_green.o: komega_green.c komega_host_checks.h
-	$(CC) $(CFLAGS) -I$(KOMEGA)/include -c komega_green.c
+	$(CC) $(CFLAGS) -I"$(KOMEGA)/include" -c komega_green.c
 
 # Fortran: "make komega_green_f"
 komega_green_f: komega_host_checks.F90 komega_green.F90
-	$(FC) $(FCFLAGS) -I$(KOMEGA)/include -o $@ komega_host_checks.F90 komega_green.F90 $(KOMEGA_LIBS)
+	$(FC) $(FCFLAGS) -I"$(KOMEGA)/include" -o $@ komega_host_checks.F90 komega_green.F90 $(KOMEGA_LIBS)
 
 # libkomega is found through the rpath; a BLAS outside the default loader
 # path still needs LD_LIBRARY_PATH (or its own -Wl,-rpath in BLAS_LIBS).

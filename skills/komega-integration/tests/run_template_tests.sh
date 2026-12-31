@@ -18,6 +18,11 @@
 #   KI_PROBE     first argument of komega_probe.sh (default: ${KOMEGA})
 #   KI_PROBE_LIB its second argument (the library directory of a build tree)
 #
+# The paths given to this script (KOMEGA, the build tree) must not contain
+# spaces: its variables are lists of flags, which the shell splits. What a
+# user may meet with such a path is tested separately below: the probe
+# script and templates/build/Makefile, through a link with a space.
+#
 # Exit status 0 if nothing failed. Lines start with PASS / FAIL / SKIP / NOTE.
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -265,6 +270,19 @@ if [ -n "${KOMEGA:-}" ]; then
     note "PASS skill: templates/build/Makefile against the installed prefix"
   else
     note "FAIL skill: templates/build/Makefile"; cat consumer/make.log consumer/run.log 2>/dev/null | tail -n 20; fail=1
+  fi
+  # the same with a prefix whose name contains a space
+  mkdir consumer_sp && ln -s "${KOMEGA}" "prefix dir" && cp "${tc}/komega_green.c" \
+    "${tc}/komega_host_checks.h" "${tf}/komega_green.F90" "${tf}/komega_host_checks.F90" \
+    "${skill}/templates/build/Makefile" consumer_sp/
+  if (cd consumer_sp && make KOMEGA="${work}/prefix dir" CC="${CC}" FC="${FC}" \
+        BLAS_LIBS="${BLAS_LIBS}" komega_green komega_green_f >make.log 2>&1 &&
+        ./komega_green >run.log 2>&1 && [ "$(tail -n 1 run.log)" = "OK" ] &&
+        ./komega_green_f >run_f.log 2>&1 && [ "$(tail -n 1 run_f.log)" = "OK" ]); then
+    note "PASS skill: templates/build/Makefile with a space in the prefix"
+  else
+    note "FAIL skill: templates/build/Makefile with a space in the prefix"
+    cat consumer_sp/make.log consumer_sp/run.log 2>/dev/null | tail -n 20; fail=1
   fi
   if command -v cmake >/dev/null 2>&1 && [ "${KI_MPI}" != 1 ]; then
     mkdir consumer_cmake && cp "${tc}/komega_green.c" "${tc}/komega_host_checks.h" consumer_cmake/ &&

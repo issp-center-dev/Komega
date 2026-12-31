@@ -70,7 +70,8 @@ static double solve_and_compare(komega_matvec_fn dagger, int *code) {
     double e;
     if (komega_host_direct(NSITE, z[k], matvec, project, NULL, rhs, gref) != 0) return -1.0;
     e = cabs(g[k] - gref[0]);
-    if (!(e <= err)) err = e; /* NaN counts as an error */
+    if (!(e - e == 0.0)) return HUGE_VAL; /* NaN/Inf at any shift is an error */
+    if (e > err) err = e;
   }
   return err;
 }

@@ -14,7 +14,8 @@
  *
  * Build (see templates/build/ for Makefile and CMake versions):
  *   cc -O2 -I$KOMEGA/include -I. -c komega_green.c     (komega_host_checks.h is beside this file)
- *   gfortran -fopenmp -o komega_green komega_green.o -L$KOMEGA/lib -lkomega -lblas -lm
+ *   gfortran -fopenmp -o komega_green komega_green.o -L$KOMEGA/lib -lkomega -lblas -lm \
+ *       -Wl,-rpath,$KOMEGA/lib          (or set LD_LIBRARY_PATH to run)
  * Run:  ./komega_green [nsite]        exit status 0 = all checks passed
  */
 #include <complex.h>

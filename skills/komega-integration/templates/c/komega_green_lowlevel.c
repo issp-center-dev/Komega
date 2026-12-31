@@ -13,7 +13,8 @@
  *   - the library does not detect NaN/Inf (no status code 5): the loop below
  *     tests r_l itself;
  *   - status[2] is always the seed shift (see the comment at the failure);
- *   - komega.h has no extern "C" guard (C++: wrap the #include in one).
+ *   - komega.h has no extern "C" guard and says "double complex": it can
+ *     not be included from C++ (keep this file C; see c-interface.md).
  * (The headers of 2.0.0 and 3.0.0 declare the *_finalize() routines without
  * "(void)", which some warning options report; harmless.)
  *
@@ -23,7 +24,7 @@
  *   cc -O2 -I$KOMEGA/include -I. -c komega_green_lowlevel.c
  *       (komega_host_checks.h is beside this file)
  *   gfortran -fopenmp -o komega_green_lowlevel komega_green_lowlevel.o \
- *       -L$KOMEGA/lib -lkomega -lblas -lm
+ *       -L$KOMEGA/lib -lkomega -lblas -lm -Wl,-rpath,$KOMEGA/lib
  */
 #include <complex.h>
 #include <math.h>
@@ -108,7 +109,9 @@ int main(void) {
     host_project(v2, r_l, &host);           /* r_l[i] = <l_i|v2>  */
     /* Releases before 3.0.0 do not detect NaN/Inf and would run to itermax.
      * (With MPI, r_l is the reduced value: all processes decide alike.) */
-    if (!isfinite(creal(r_l[0])) || !isfinite(cimag(r_l[0]))) { nonfinite = 1; break; }
+    for (k = 0; k < NL; k++) /* every projected component */
+      if (!isfinite(creal(r_l[k])) || !isfinite(cimag(r_l[k]))) nonfinite = 1;
+    if (nonfinite) break;
     host_matvec(v2, v12, &host);            /* v12 = H v2         */
     host_matvec_dagger(v4, v14, &host);     /* v14 = H^dagger v4  */
     komega_bicg_update(v12, v2, v14, v4, x, r_l, status);

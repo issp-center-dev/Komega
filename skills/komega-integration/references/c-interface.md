@@ -106,8 +106,12 @@ afterwards), and the library has no callbacks: the host's data need no
 `ctx`, but giving the product the callback signature, as the template does,
 lets `komega_host_checks.h` test it.
 
-The header of 2.0.0 has no `extern "C"` guard (C++ callers wrap the
-`#include`). The headers of 2.0.0 **and** 3.0.0 declare
+The header of 2.0.0 has no `extern "C"` guard and writes the type as
+`double complex`, which a C++ compiler does not accept even inside
+`extern "C" { }` (checked with g++). A C++ host on 2.0.0 therefore keeps
+the Komega calls in a `.c` file compiled with the C compiler, or declares
+the few routines it calls itself (`extern "C"`, `double _Complex`, argument
+lists copied from that header). The headers of 2.0.0 **and** 3.0.0 declare
 `komega_*_finalize()` without `(void)` (reported by `-Wstrict-prototypes`;
 harmless). The 2.0.0 header is a different file from the 3.x
 header: compile against the one that belongs to the linked library.

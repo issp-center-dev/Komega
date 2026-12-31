@@ -18,7 +18,8 @@
  *
  * Build:
  *   mpicc -O2 -I$KOMEGA/include -c komega_green_mpi.c
- *   mpif90 -fopenmp -o komega_green_mpi komega_green_mpi.o -L$KOMEGA/lib -lkomega -lblas -lm
+ *   mpif90 -fopenmp -o komega_green_mpi komega_green_mpi.o -L$KOMEGA/lib -lkomega -lblas -lm \
+ *       -Wl,-rpath,$KOMEGA/lib
  * Run:  mpirun -np 1 ./komega_green_mpi 12; mpirun -np 3 ./komega_green_mpi 12
  *       (the printed values must not depend on the number of processes)
  */

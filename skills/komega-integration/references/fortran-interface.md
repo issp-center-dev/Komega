@@ -139,7 +139,7 @@ iterations.)
 
 **Recalculation** (other shifts from the saved data, without any product):
 call `*_restart` with `itermax = 0` and the new `z`, skip the loop, then
-`*_getresidual` and `*_finalize`. `x` is then the solution at the new
+`*_getresidual` (only when `status(2) == 0`) and `*_finalize` (always). `x` is then the solution at the new
 shifts **only if** `status(1) < 0` and `status(2) == 0`. With `itermax = 0`
 there is no iteration limit, so saved iterations which are not enough for
 the new shifts are reported as `status(1) > 0` with `status(2) = 0`
