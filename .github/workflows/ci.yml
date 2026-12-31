@@ -80,6 +80,9 @@ jobs:
       - name: No test was skipped
         run: |
           if grep '^SKIP' check.log; then exit 1; fi
+          # ... and no test case of the Python tests skipped itself (unittest
+          # ends with "OK (skipped=N)" then; run_tests.sh copies that line).
+          if grep '^PASS test_.*\.py.*skipped' check.log; then exit 1; fi
           # libshiftk (the library of ShiftK.out): its C example, and the
           # Python front end against ShiftK.out. In the MPI leg both use the
           # MPI build without MPI_Init, i.e. serially.
@@ -147,8 +150,12 @@ jobs:
                 src/Makefile.in test/Makefile.in app/src/Makefile.in
 
       - name: Configure (bare, zdot autodetection)
+        # bash with pipefail: a failing configure (or ls) must fail the step.
+        shell: bash
         run: |
+          set -o pipefail
           FC=$(ls "$(brew --prefix)"/bin/gfortran-[0-9]* | sort -V | tail -n 1)
+          test -n "${FC}"
           ./configure FC="${FC}" FCFLAGS="-O2 -g" 2>&1 | tee configure.out
 
       - name: The autodetection chose -D__NO_ZDOT
@@ -157,11 +164,14 @@ jobs:
       - name: Build
         run: make
 
-      # The Python tests are not required here (loading the Fortran library
-      # and Accelerate through ctypes has not been tried on macOS); the log
-      # shows whether they ran. This holds for test_shiftk.py too: it is
-      # skipped when libshiftk.dylib cannot be loaded. The library itself and
-      # its C example (example/c/shiftk_green) are built and run in any case.
+      # The Python tests are not required here: NumPy is installed on a
+      # best-effort basis, and they are skipped when it is missing or when
+      # libkomega.dylib / libshiftk.dylib cannot be loaded through ctypes. The
+      # log shows whether they ran; when they run, a failure fails the job.
+      # A test case that depends on the system skips itself (the memory test
+      # of test_shiftk.py: macOS refuses the address-space limit). The library
+      # and its C example (example/c/shiftk_green) are built and run in any
+      # case.
       - name: Run regression tests (make check)
         # bash with pipefail: the exit status of make must not be lost in the
         # pipe to tee.
@@ -170,8 +180,9 @@ jobs:
           set -o pipefail
           make check 2>&1 | tee check.log
 
+      # grep exits with 1 when nothing was skipped: that is not a failure.
       - name: Skipped tests, if any
-        run: grep '^SKIP' check.log || true
+        run: grep -e '^SKIP' -e 'skipped=' check.log || true
 
   # The release tarball: "make distcheck", then build, test and install from
   # the tarball alone, and build the installed examples with their installed
@@ -230,7 +241,11 @@ jobs:
       # and LAPACK are in the system directories here) and writes the same
       # file as the installed ShiftK.out.
       - name: Installed shiftk.py on an installed sample
+        # bash with pipefail: a program that prints the expected line and then
+        # fails must fail the step.
+        shell: bash
         run: |
+          set -o pipefail
           prefix="${RUNNER_TEMP}/prefix"
           unset LD_LIBRARY_PATH SHIFTK_LIB KOMEGA_LIB KOMEGA_BLAS KOMEGA_LAPACK
           test -f "${prefix}/include/shiftk.h"
