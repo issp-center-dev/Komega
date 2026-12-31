@@ -42,8 +42,9 @@ A `.mod` file cannot be read like a header. Use, in this order:
 not the compiler release (several gfortran releases share one), so it is
 compared, not looked up: run the probe with `FC=<host compiler>` and read
 `modules_usable_by_host_compiler`. Module files of other compilers have no
-readable stamp (`unknown`); then the compile test of a one-line program
-with `USE komega_bicg` decides.
+readable stamp: the probe then prints `unknown` for both and does not
+compare; the compile test of a one-line program with `USE komega_bicg`
+decides.
 
 **The `.mod` files belong to the compiler, and the version of it, that
 built the library.** A host compiled with another Fortran compiler cannot
@@ -69,8 +70,8 @@ DO
    CALL komega_BICG_update(v12, v2, v14, v4, x, r_l, status)
    IF(status(1) < 0) EXIT
 END DO
-CALL komega_BICG_getresidual(res)
-CALL komega_BICG_finalize()
+IF(status(2) == 0) CALL komega_BICG_getresidual(res)  ! after a converged stop only
+CALL komega_BICG_finalize()                           ! on every path
 ```
 
 Types (double precision only):
@@ -125,7 +126,7 @@ IF(status(1) > 0) THEN
    ! not yet converged: go on with the usual loop (project, products, update)
 END IF
 ! ... after the loop (or at once, for a recalculation):
-CALL komega_BICG_getresidual(res)
+IF(status(2) == 0) CALL komega_BICG_getresidual(res)
 CALL komega_BICG_finalize()          ! also after a restart, on every path
 ```
 

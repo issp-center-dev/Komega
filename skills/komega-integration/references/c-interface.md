@@ -14,7 +14,7 @@ release that is actually linked. What follows is the layout of 3.0.0.
   `k`; `r_l_save[i + nl*(it-1)]`.
 - Indices *returned* by the library are 1-based (`status[2]`, the seed).
 - `comm`: pointer to the **Fortran** communicator handle,
-  `int f = (int)MPI_Comm_c2f(comm); ... , &f)`, or `NULL` (no reduction
+  `int f = (int)MPI_Comm_c2f(comm); komega_bicg_init(..., &f);`, or `NULL` (no reduction
   over processes).
 - Link with the Fortran compiler that built the library
   (`gfortran -fopenmp obj.o -lkomega -lblas -lm`; `-fopenmp` is required
@@ -81,7 +81,10 @@ for (;;) {
   komega_bicg_update(v12, v2, v14, v4, x, r_l, status);
   if (status[0] < 0) break;
 }
-komega_bicg_getresidual(res);   /* optional, before finalize */
+if (status[1] == 0)
+  komega_bicg_getresidual(res); /* optional; before finalize, and after a
+                                   converged stop only (not defined after
+                                   a failure in the first iteration) */
 komega_bicg_finalize();         /* on every path */
 ```
 
@@ -104,8 +107,9 @@ afterwards), and the library has no callbacks: the host's data need no
 lets `komega_host_checks.h` test it.
 
 The header of 2.0.0 has no `extern "C"` guard (C++ callers wrap the
-`#include`), and declares `komega_*_finalize()` without `(void)` (reported
-by `-Wstrict-prototypes`; harmless). It is a different file from the 3.x
+`#include`). The headers of 2.0.0 **and** 3.0.0 declare
+`komega_*_finalize()` without `(void)` (reported by `-Wstrict-prototypes`;
+harmless). The 2.0.0 header is a different file from the 3.x
 header: compile against the one that belongs to the linked library.
 
 `itermax`: the maximum number of iterations, and the size of the storage

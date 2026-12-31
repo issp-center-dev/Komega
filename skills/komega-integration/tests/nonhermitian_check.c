@@ -63,6 +63,9 @@ static double solve_and_compare(komega_matvec_fn dagger, int *code) {
   p.ndim = NSITE; p.nl = 1; p.nz = NZ; p.z = z; p.itermax = 200; p.threshold = 1e-12;
   p.matvec = matvec; p.matvec_dagger = dagger; p.project = project;
   *code = komega_bicg_solve(&p, rhs, g, NULL, NULL, NULL);
+  /* A negative code (argument, memory) means that the library was not
+   * called and g was not written: nothing to compare. */
+  if (*code < 0) return -1.0;
   for (k = 0; k < NZ; k++) {
     double e;
     if (komega_host_direct(NSITE, z[k], matvec, project, NULL, rhs, gref) != 0) return -1.0;
@@ -96,7 +99,7 @@ int main(void) {
   err_wrong = solve_and_compare(matvec, &code_wrong);
   printf("solve, matvec for both callbacks : %s, max |G - G_direct| = %.1e\n",
          komega_status_message(code_wrong), err_wrong);
-  if (code_wrong == KOMEGA_CONVERGED || !(err_wrong > 1e-6)) {
+  if (code_wrong <= KOMEGA_CONVERGED || !(err_wrong > 1e-6)) { /* a solver status > 0 is expected */
     printf("FAILED: expected no convergence without the adjoint\n");
     ok = 0;
   }

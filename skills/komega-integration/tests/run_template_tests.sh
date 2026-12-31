@@ -193,6 +193,7 @@ if [ "${KI_MPI}" = 1 ]; then
     if [ ${built} = 1 ]; then
       for exe in green_mpi green_fmpi; do
         bad=0
+        nrun=0
         rm -f ref_12 ref_2
         for np in ${KI_NPROCS:-1 2 3}; do
           # 12 sites; and 2 sites, which leaves processes without any site
@@ -201,7 +202,10 @@ if [ "${KI_MPI}" = 1 ]; then
                [ "$(printf '%s\n' "${out}" | tail -n 1)" = "OK" ]; then
               # Re G, Im G of all the shifts must not depend on np (1e-9)
               printf '%s\n' "${out}" | awk 'NF == 6 { print $3, $4 }' >"val_${ns}_${np}"
-              if [ ! -f "ref_${ns}" ]; then cp "val_${ns}_${np}" "ref_${ns}"
+              nrun=$((nrun + 1))
+              if [ ! -s "val_${ns}_${np}" ]; then
+                bad=1; note "  ${exe}: no values in the output with ${np} processes (${ns} sites)"
+              elif [ ! -f "ref_${ns}" ]; then cp "val_${ns}_${np}" "ref_${ns}"
               elif ! paste "ref_${ns}" "val_${ns}_${np}" | awk '
                      { d1 = $1 - $3; d2 = $2 - $4; n++
                        if (NF != 4 || d1 > 1e-9 || d1 < -1e-9 || d2 > 1e-9 || d2 < -1e-9) bad = 1 }
@@ -215,7 +219,9 @@ if [ "${KI_MPI}" = 1 ]; then
             fi
           done
         done
-        if [ ${bad} = 0 ]; then
+        if [ ${nrun} = 0 ]; then
+          note "FAIL skill: ${exe}: nothing was run (KI_NPROCS = '${KI_NPROCS:-}')"; fail=1
+        elif [ ${bad} = 0 ]; then
           note "PASS skill: ${exe} (processes: ${KI_NPROCS:-1 2 3}; 12 and 2 sites): same G for every number of processes"
         else
           note "FAIL skill: ${exe}"; fail=1
@@ -228,9 +234,9 @@ fi
 # 8. The "before" host projects of the manual evaluation still build and run
 #    (they do not use Komega; see tests/README.md).
 # (the sources may be read-only, as in "make distcheck")
-cp -r "${here}/fixtures/host_c" "${here}/fixtures/host_fortran" . &&
-chmod -R u+w host_c host_fortran &&
-if (cd host_c && make CC="${CC}" >make.log 2>&1 && ./spinchain >run.log 2>&1) &&
+if cp -r "${here}/fixtures/host_c" "${here}/fixtures/host_fortran" . &&
+   chmod -R u+w host_c host_fortran &&
+   (cd host_c && make CC="${CC}" >make.log 2>&1 && ./spinchain >run.log 2>&1) &&
    (cd host_fortran && make FC="${FC}" >make.log 2>&1 && ./ring >run.log 2>&1); then
   note "PASS skill: tests/fixtures/host_c and host_fortran build and run"
 else
@@ -245,6 +251,12 @@ if [ -n "${KOMEGA:-}" ]; then
     "${tf}/komega_green.F90" "${tf}/komega_host_checks.F90" \
     "${skill}/templates/build/Makefile" consumer/
   # no loader path for libkomega here: the Makefile must have set the rpath
+  # (an inherited loader path is kept, because BLAS may need it; if it names
+  # the Komega directory itself, the run does not prove the rpath)
+  case ":${LD_LIBRARY_PATH:-}:${DYLD_LIBRARY_PATH:-}:" in
+    *":${KOMEGA}/lib:"*|*":${KOMEGA}/lib64:"*)
+      note "NOTE skill: the loader path already contains ${KOMEGA}/lib: the rpath of the consumer builds is not tested by this run" ;;
+  esac
   if (cd consumer && make KOMEGA="${KOMEGA}" CC="${CC}" FC="${FC}" \
         BLAS_LIBS="${BLAS_LIBS}" komega_green komega_green_f >make.log 2>&1 &&
         make KOMEGA="${KOMEGA}" run >run.log 2>&1 &&

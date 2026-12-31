@@ -13,14 +13,15 @@
  *   - the library does not detect NaN/Inf (no status code 5): the loop below
  *     tests r_l itself;
  *   - status[2] is always the seed shift (see the comment at the failure);
- *   - komega.h has no extern "C" guard (C++: wrap the #include in one) and
- *     declares the *_finalize() routines without "(void)", which some
- *     warning options report; both are harmless.
+ *   - komega.h has no extern "C" guard (C++: wrap the #include in one).
+ * (The headers of 2.0.0 and 3.0.0 declare the *_finalize() routines without
+ * "(void)", which some warning options report; harmless.)
  *
  * Public domain (CC0). Parts to replace are marked "HOST:".
  *
  * Build:
- *   cc -O2 -I$KOMEGA/include -c komega_green_lowlevel.c
+ *   cc -O2 -I$KOMEGA/include -I. -c komega_green_lowlevel.c
+ *       (komega_host_checks.h is beside this file)
  *   gfortran -fopenmp -o komega_green_lowlevel komega_green_lowlevel.o \
  *       -L$KOMEGA/lib -lkomega -lblas -lm
  */

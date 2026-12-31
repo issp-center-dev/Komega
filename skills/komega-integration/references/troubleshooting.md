@@ -100,7 +100,7 @@ the right-hand sides in smaller groups or one by one with `komega_bicg`.
 ## Version mismatch
 
 Symptoms: `komega_wrap.h: No such file`, `undefined reference to
-komega_bicg_getdiag_` / `komega_kpm_init`, "module file created by a
+komega_bicg_getdiag` / `komega_kpm_init`, "module file created by a
 different version", a status code 5 that never appears.
 
 1. `sh scripts/komega_probe.sh PREFIX`: which interface is installed, and
@@ -117,7 +117,7 @@ different version", a status code 5 that never appears.
 
 - `undefined reference to _gfortran_...` / `for_...`: the C program was
   linked with the C compiler. Link with the Fortran compiler.
-- `undefined reference to zdotc_ / dgemm_`: BLAS missing on the link line,
+- `undefined reference to zdotc_ / zaxpy_`: BLAS missing on the link line,
   after `-lkomega`. `zgesvd_`, `zgeev_`: LAPACK, needed only by
   `-lkomega_ss`, `-lkomega_expm`, `-lkomega_block`.
 - `undefined reference to mpi_allreduce_`: the library is an MPI build;

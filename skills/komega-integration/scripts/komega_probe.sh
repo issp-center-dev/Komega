@@ -68,6 +68,9 @@ if [ -n "${first_mod}" ]; then
   echo "module_dir = ${moddir}"
   stamp=$( (gzip -dc "${moddir}/${first_mod}" 2>/dev/null || cat "${moddir}/${first_mod}") \
            | head -c 200 | tr -d '\000' | head -n 1 | cut -c1-70)
+  # Only the text header of gfortran is a stamp; the first bytes of a binary
+  # module file of another compiler are not.
+  case "${stamp}" in "GFORTRAN module version"*) ;; *) stamp="" ;; esac
   echo "module_stamp = ${stamp:-unknown}"
   # The stamp is the FORMAT of the module file, not the compiler release:
   # several gfortran releases share one number (e.g. gfortran 13 writes
@@ -81,10 +84,13 @@ if [ -n "${first_mod}" ]; then
       hstamp=$( (gzip -dc "${tmp}/komega_probe_m.mod" 2>/dev/null || cat "${tmp}/komega_probe_m.mod") \
                 | head -c 200 | tr -d '\000' | head -n 1 | sed 's/ created from.*//' | cut -c1-70)
       echo "host_compiler = ${hostfc} ($("${hostfc}" --version 2>/dev/null | head -n 1))"
+      case "${hstamp}" in "GFORTRAN module version"*) ;; *) hstamp="" ;; esac
       echo "host_compiler_module_stamp = ${hstamp:-unknown}"
       a=$(printf '%s' "${stamp}" | sed 's/ created from.*//')
       b=$(printf '%s' "${hstamp}" | sed 's/ created from.*//')
-      if [ -n "${a}" ] && [ "${a}" = "${b}" ]; then
+      if [ -z "${a}" ] || [ -z "${b}" ]; then
+        echo "modules_usable_by_host_compiler = unknown (no readable stamp: compile a one-line program with USE komega_bicg)"
+      elif [ "${a}" = "${b}" ]; then
         echo "modules_usable_by_host_compiler = yes (same module format)"
       else
         echo "modules_usable_by_host_compiler = no (different format: rebuild Komega with ${hostfc}, or see references/fortran-interface.md)"
