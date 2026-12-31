@@ -78,7 +78,7 @@ Inventory of the state
 Every module variable of ``src/*.F90`` is in the following table.
 All of them have the ``SAVE`` attribute (explicitly, or through an initial value), and with
 ``--enable-threadsafe`` all of them are ``!$OMP THREADPRIVATE``, except ``lmpi`` of ``komega_parameter``,
-which is missing in the directive and stays shared by the threads.
+which is missing from the directive and stays shared by the threads.
 "Life" is the interval in which the value is meaningful.
 The last column is where the variable goes in the design proposed below.
 
@@ -229,7 +229,7 @@ Memory: who owns what
    * - Vectors and restart data of ``komega_bicg_solve`` (``komega_wrap.h``)
      - The wrapper (``malloc`` / ``free``); the structure ``komega_bicg_state`` belongs to the caller
        and is released with ``komega_bicg_state_free``
-     - The structure is replaced only when all the processes could allocate the new one
+     - The structure is replaced only when all the processes have allocated the new one
 
 MPI
 ~~~
@@ -244,8 +244,12 @@ MPI
 - In a library built without ``--with-mpi`` the communicator argument is accepted and ignored.
   The library has no routine which tells how it was built, nor its version.
 - The vectors are distributed by the caller; only scalars are reduced.
-  Decisions which depend on data of one process (non-finite values, sizes, allocations) are reduced
-  before any process leaves a routine (``komega_finite_all``; ``komega_agree_`` in ``komega_wrap.h``).
+  Where a routine stops on data of one process, the decision is reduced before any process leaves the routine, in these places:
+  non-finite values in ``*_update`` of the shifted and block solvers (``komega_finite_all``);
+  the arguments and the allocation in ``komega_bbicg_init``; the arguments in ``komega_kpm_init`` and in the routines of the time evolution;
+  sizes and allocations in ``komega_wrap.h`` (``komega_agree_``).
+  The allocations without ``STAT`` are not covered (``*_init`` of the shifted solvers, also when it is called by ``*_restart``; ``kpm_vold`` in ``komega_kpm_init``):
+  a failure there ends one process while the others go on.
 
 Threads
 ~~~~~~~
@@ -651,8 +655,10 @@ MPI (proposal)
 - All the processes of the communicator of an object call the same routine of that object in the same order
   (as today). Calls of *different* objects may be interleaved on one thread;
   when two objects use the same communicator, all its processes interleave them in the same way,
-  because the reductions on one communicator are matched by their order.
-  Objects on different communicators are not tied to each other (item 6 of :ref:`solverstate_decisions`).
+  because the reductions on one communicator are matched by their order (item 6 of :ref:`solverstate_decisions`).
+  Objects whose communicators have no process in common are not tied to each other.
+  When two different communicators share processes, these processes also call the two objects in the same order:
+  a reduction returns only when all the processes of its communicator have entered it, and opposite orders can block for ever.
 - A serial library asked for a communicator keeps accepting it in layer 2 (compatibility);
   in layers 1 and 3 it is an argument error, since the reductions would silently be local.
   For the same reason an MPI library refuses, in layers 1 and 3, an object without a communicator while MPI is initialized,
@@ -680,7 +686,8 @@ The following situations are distinguished.
    * - One object used by two threads at the same time
      - Not allowed; the caller serializes. The library may use OpenMP inside a routine as it does today
    * - Routines of 3.0.0 (layer 2)
-     - As today: one solve per process, or per thread with ``--enable-threadsafe``
+     - One solve per solver module in a process, or in a thread with ``--enable-threadsafe``
+       (today: one solve of the five solvers of ``komega_parameter`` together; see :ref:`solverstate_compat`)
 
 .. _solverstate_vectors:
 
@@ -758,7 +765,8 @@ Compatibility with version 3.0.0
    * - Fortran sources
      - Programs using the eight installed modules compile without change. The module names and the public routines stay
    * - ``komega_wrap.h``, ``komega_expm_wrap.h``
-     - Types, functions and codes stay. They may be re-implemented on layer 1
+     - Types, functions and codes stay. ``komega_wrap.h`` is re-expressed on layer 1 (step 2), so that each call of
+       ``komega_bicg_solve`` has its own object; the time evolution already keeps its state in the arrays of the caller
    * - Numerical results
      - The kernels do the same operations in the same order: results of layer 2 are expected to be identical to 3.0.0 to the last bit
        for the same build options. This is tested (below), not assumed
@@ -804,11 +812,13 @@ The tests, examples and Python scripts of the tag ``v3.0.0`` are taken unchanged
    $ nm -D --defined-only $NEW/lib/libkomega*.so | awk '$2 == "T" && $3 !~ /_MOD_/ {print $3}' | sort > new
    $ comm -23 old new        # must print nothing
 
-These three steps are expected to pass without any change of the sources of 3.0.0.
+These three steps are expected to pass without any change to the sources of 3.0.0.
 The experiments of ``doc/design/state_exp.c`` are not part of them, and their outcome does change:
 the conflicts between two different solvers (``bicg_cocg``, ``cgr_bicg``, ``bicg_block``) disappear as described in the last row of the table above,
-while the cases within one solver (``twice``, ``finalize_only``, ``nested``, ``fail_lowlevel``) keep ending the program in layer 2,
+while three cases within one solver (``twice``, ``finalize_only``, ``fail_lowlevel``) keep ending the program in layer 2,
 unless the review makes them harmless (item 4 of :ref:`solverstate_decisions`).
+``nested`` calls ``komega_bicg_solve`` inside the product of another ``komega_bicg_solve``: item 4 cannot make it work,
+since the inner solve would take the state of the outer one. It works once ``komega_wrap.h`` stands on layer 1 (step 2; test T3).
 
 .. _solverstate_plan:
 
@@ -835,12 +845,12 @@ Each step is a pull request which keeps ``make check`` and the compatibility tes
      - `#39 <https://github.com/issp-center-dev/Komega/issues/39>`_
      - Two query routines
    * - 2
-     - BiCG: derived type, layer 1 in Fortran and C, layer 2 on the default state. Acceptance test "two problems in turn"
+     - BiCG: derived type, layer 1 in Fortran and C, layer 2 on the default state, ``komega_wrap.h`` on layer 1. Acceptance test "two problems in turn"
      - `#39 <https://github.com/issp-center-dev/Komega/issues/39>`_
      - New routines; old ones unchanged
    * - 3
      - The same for ``komega_cg_r``, ``komega_cg_c``, ``komega_cocg`` (one text with type variants), for the block solver
-       (its state is already private to one module) and for the KPM. ``komega_parameter`` and ``komega_vals_*`` are removed
+       (its state is already private to one module) and for the KPM. ``komega_parameter``, ``komega_vals_*`` and ``komega_vecs_*`` are removed
      - `#39 <https://github.com/issp-center-dev/Komega/issues/39>`_
      - New routines
    * - 4
@@ -881,7 +891,8 @@ Regression tests planned
      - From step
    * - T1
      - **Acceptance condition.** Two different problems (different matrices, dimensions and shifts) solved in turn, one iteration each,
-       in C and in Fortran: both results agree with the direct solutions, and with the results of the same solves done one after the other, to the last bit
+       in C and in Fortran: both results agree with the direct solutions within the tolerance of the existing tests,
+       and are identical to the last bit to the results of the same solves done one after the other
      - 2
    * - T2
      - **Acceptance condition.** As T1, but a NaN is injected into one problem in the middle: that object ends with the code 5,
@@ -912,7 +923,8 @@ Regression tests planned
      - Handle round trip (``doc/design/handle_roundtrip``) with every compiler of the CI
      - 2
    * - T10
-     - Block solver, KPM: T1 and T2 for two block solves and for two KPM runs; a block solve and a shifted solve in turn
+     - Block solver, KPM: T1 and T2 for two block solves and for two KPM runs, with the code of each family for the non-finite value
+       (5 in the block solver, 3 in the KPM); a block solve and a shifted solve in turn
      - 3
    * - T11
      - Python: several solver objects alive, an exception raised in a callback, objects released in any order
