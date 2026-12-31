@@ -509,7 +509,7 @@ Sketch for Fortran (proposal, not an existing interface)
    TYPE(komega_bicg_solver) :: s1, s2      ! components are PRIVATE
    INTEGER :: st1(3), st2(3), info
    !
-   ! comm is OPTIONAL as in the routines of 3.0.0: both are omitted in a serial program
+   ! comm is OPTIONAL as in the routines of 3.0.0: it is omitted in both calls in a serial program
    CALL komega_bicg_create(s1, ndim1, nl, nz, x1, z, itermax, threshold, info, comm)
    IF(info /= 0) STOP 1                    ! e.g. no memory; nothing is left allocated
    CALL komega_bicg_create(s2, ndim2, nl, nz, x2, z, itermax, threshold, info, comm)
@@ -658,7 +658,7 @@ MPI (proposal)
   because the reductions on one communicator are matched by their order (item 6 of :ref:`solverstate_decisions`).
   Objects whose communicators have no process in common are not tied to each other.
   When two different communicators share processes, these processes also call the two objects in the same order:
-  a reduction returns only when all the processes of its communicator have entered it, and opposite orders can block for ever.
+  a blocking reduction may not complete before the other processes of its communicator take part in it, so that opposite orders can block for ever.
 - A serial library asked for a communicator keeps accepting it in layer 2 (compatibility);
   in layers 1 and 3 it is an argument error, since the reductions would silently be local.
   For the same reason an MPI library refuses, in layers 1 and 3, an object without a communicator while MPI is initialized,
@@ -766,7 +766,8 @@ Compatibility with version 3.0.0
      - Programs using the eight installed modules compile without change. The module names and the public routines stay
    * - ``komega_wrap.h``, ``komega_expm_wrap.h``
      - Types, functions and codes stay. ``komega_wrap.h`` is re-expressed on layer 1 (step 2), so that each call of
-       ``komega_bicg_solve`` has its own object; the time evolution already keeps its state in the arrays of the caller
+       ``komega_bicg_solve`` has its own object; the time evolution already keeps its state in the arrays of the caller.
+       What ``komega_bicg_getdiag`` returns after the wrapper is then to be decided (item 2 of :ref:`solverstate_decisions`)
    * - Numerical results
      - The kernels do the same operations in the same order: results of layer 2 are expected to be identical to 3.0.0 to the last bit
        for the same build options. This is tested (below), not assumed
@@ -987,7 +988,7 @@ The last column says how this design answers it.
    * - A second ``init`` before ``finalize`` ends the program; the state is shared by the four shifted solvers and the block solver,
        so that a library which uses :math:`K\omega` internally cannot be combined with an application which does too
      - Source there; measured here (:ref:`solverstate_experiments`)
-     - The subject of this note: separate objects (layers 1 and 3). The old routines keep one calculation per solver module
+     - The subject of this note: separate objects (layers 1 and 3). The old routines are limited to one calculation per solver module (today: one for the five solvers together)
    * - Memory exhaustion inside the library is not reported
      - Source
      - ``create`` allocates with ``STAT`` and returns a code agreed by all the processes
@@ -1074,6 +1075,11 @@ Points to be decided in the review
 1. **Names.** "solver" for the objects (``komega_bicg_solver``), ``create`` / ``step`` / ``destroy`` for layer 1, and the module names.
    ``komega_bicg_state`` is already taken by ``komega_wrap.h``.
 2. **Is layer 1 public in C**, or only layer 3 (callbacks)? Reverse communication is what :math:`{\mathcal H}\Phi` and the Fortran callers use; a public layer 1 roughly doubles the number of reverse-communication symbols.
+   ``komega_wrap.h`` is planned to stand on layer 1 (step 2); being ``static inline``, it needs symbols of layer 1 which a C program can reach:
+   if layer 1 is not public in C, it either uses internal symbols or waits for layer 3 (step 4).
+   Connected with this: today ``komega_bicg_getdiag`` returns the diagnostics of the last ``komega_bicg_solve`` after the wrapper has returned.
+   With an object of its own in the wrapper, either the wrapper copies them to the default object before it destroys its object
+   (the behaviour of 3.0.0 is kept), or the change is stated as an exception to the compatibility.
 3. **One type per solver or one generic type.** The proposal is one type per solver in layer 1 (real and complex arguments differ) and a generic handle in layer 3.
 4. **Second** ``init`` **and** ``finalize`` **without** ``init`` **in the old routines:** keep the run-time errors (strictly the behaviour of 3.0.0),
    or make the second ``init`` release the previous state and the lone ``finalize`` do nothing.
