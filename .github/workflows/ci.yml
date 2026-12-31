@@ -296,3 +296,105 @@ jobs:
           name: manual-html
           path: doc/_build/html
           retention-days: 7
+
+  # aarch64 (Issue #54). What this job is: a portability check of the bare
+  # configure and of "make check" on a 64-bit Arm machine with the OpenBLAS of
+  # the distribution. What it is not: a regression test of the wrong zdotc /
+  # zdotu values. Whether the fault shows here depends on the CPU of the
+  # runner and on the kernel OpenBLAS selects for it at run time, which the
+  # first steps print; the path "BLAS gives wrong values" is tested on every
+  # architecture with a simulated BLAS in the configure-zdot job.
+  aarch64:
+    name: aarch64 (gfortran, OpenBLAS)
+    runs-on: ubuntu-24.04-arm
+    defaults:
+      run:
+        # bash with pipefail: the exit status of a command must not be lost in
+        # a pipe to tee.
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev python3-numpy
+
+      - name: CPU and BLAS of the runner
+        run: |
+          uname -m
+          grep -m1 -i 'model name\|CPU part' /proc/cpuinfo || true
+          if grep -m1 Features /proc/cpuinfo | tr ' ' '\n' | grep -qx sve; then
+            echo "CPU: SVE available"
+          else
+            echo "CPU: no SVE"
+          fi
+          dpkg -l | awk '/openblas|liblapack3|libblas3/ {print $2, $3}'
+          update-alternatives --display libblas.so.3-aarch64-linux-gnu | sed -n 1,3p || true
+
+      # Informative only (never fails the job): the kernel OpenBLAS selects,
+      # one complex inner product whose exact value is known, and the residual
+      # of the Hermitian eigensolver of the same library, which uses these
+      # inner products internally.
+      - name: Values of zdotc, zdotu and zheev of the BLAS / LAPACK in use
+        run: |
+          mkdir -p "${RUNNER_TEMP}/blasdiag" && cd "${RUNNER_TEMP}/blasdiag"
+          cat > diag.f90 <<'EOT'
+          program diag
+            implicit none
+            integer, parameter :: n = 8
+            complex(8), external :: zdotc, zdotu
+            complex(8) :: x(1), y(1), a(n,n), v(n,n), r(n,n), work(4*n*n)
+            real(8) :: re(n,n), im(n,n), w(n), rwork(3*n)
+            integer :: info, j
+            x(1) = (2d0, 3d0); y(1) = (5d0, 7d0)
+            write(*,'(a,2f8.2,a)') 'zdotc((2,3),(5,7)) = ', zdotc(1,x,1,y,1), '   exact  31 -1'
+            write(*,'(a,2f8.2,a)') 'zdotu((2,3),(5,7)) = ', zdotu(1,x,1,y,1), '   exact -11 29'
+            call random_number(re); call random_number(im)
+            a = cmplx(re - 0.5d0, im - 0.5d0, 8); a = a + conjg(transpose(a))
+            v = a
+            call zheev('V', 'U', n, v, n, w, work, size(work), rwork, info)
+            r = matmul(a, v)
+            do j = 1, n
+               r(:,j) = r(:,j) - w(j)*v(:,j)
+            end do
+            write(*,'(a,i2,a,es9.2,a)') 'zheev: info = ', info, ', max |A v - w v| = ', &
+                 maxval(abs(r)), '   (about 1e-15 when correct)'
+          end program diag
+          EOT
+          gfortran -O1 -o diag diag.f90 -llapack -lblas
+          OPENBLAS_VERBOSE=2 ./diag || true
+
+      - name: Refresh generated build files
+        run: |
+          touch aclocal.m4
+          touch configure config.h.in Makefile.in \
+                src/Makefile.in test/Makefile.in app/src/Makefile.in
+
+      - name: Configure (bare, zdot autodetection)
+        run: |
+          set -o pipefail
+          ./configure FC=gfortran FCFLAGS="-O2 -g" 2>&1 | tee configure.out
+
+      - name: Path chosen for the complex inner products
+        run: |
+          grep -i 'zdot' configure.out || true
+          if grep -q -e 'FCFLAGS = .*-D__NO_ZDOT' Makefile; then
+            echo "chosen: DOT_PRODUCT / SUM (-D__NO_ZDOT)"
+          else
+            echo "chosen: BLAS zdotc / zdotu"
+          fi
+
+      - name: Build
+        run: make
+
+      - name: Run regression tests (make check)
+        env:
+          KOMEGA_REQUIRE_PYTHON: "1"
+        run: |
+          set -o pipefail
+          make check 2>&1 | tee check.log
+
+      - name: Skipped tests, if any
+        if: always()
+        run: grep '^SKIP' check.log || true
