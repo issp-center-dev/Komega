@@ -1,0 +1,287 @@
+.. _tutorialgpu:
+
+GPU上での行列ベクトル積 (C, OpenMP target)
+-------------------------------------------
+
+行列ベクトル積 :math:`{\hat H}{\boldsymbol v}` をすでにGPU上で計算しているプログラムは,
+本ライブラリをそのまま利用できる.
+ライブラリは行列そのものを受け取らず, 呼び出し側に積を求めるだけだからである.
+``example/c/green_square.c``
+(``install_dir/share/komega/example/c/`` にインストールされる)は,
+OpenMPの ``target`` 指示文と :ref:`tutorialgreen` のインターフェース
+(``komega_wrap.h``. リファレンス: :ref:`cwrapper`)でこれを示す例である.
+デバイス上で実行されるのは積だけである.
+反復のベクトルと内積はホスト側に残る.
+そのコストは :ref:`tutorialgpucost` で述べる.
+ライブラリ自体は変更しておらず, GPU用のオプションなしで通常通りビルドしたものを使う.
+
+模型は周期境界条件の :math:`L \times L` 正方格子上のtight-binding模型
+
+.. math::
+
+   ({\hat H}{\boldsymbol v})(x,y) = -v(x+1,y) - v(x-1,y) - v(x,y+1) - v(x,y-1)
+
+であり, 原点での局所Green関数と局所状態密度
+
+.. math::
+
+   G_{00}(z) = \langle 0 | (z - {\hat H})^{-1} | 0 \rangle, \qquad
+   \rho_0(\omega) = -\frac{1}{\pi} {\rm Im}\, G_{00}(\omega + i\eta)
+
+を, :math:`\eta = 0.25` として41個の周波数 :math:`\omega = -5, -4.75, \cdots, 5` で,
+Shifted BiCG法の1回の実行により計算する.
+結果は有限の格子の厳密な値
+
+.. math::
+
+   G_{00}(z) = \frac{1}{L^2} \sum_{\boldsymbol k} \frac{1}{z - \varepsilon_{\boldsymbol k}}, \qquad
+   \varepsilon_{\boldsymbol k} = -2 (\cos k_x + \cos k_y), \qquad
+   {\boldsymbol k} = \frac{2\pi}{L} (n_x, n_y)
+
+と比較する.
+
+ホスト上でのビルドと実行
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+``install_dir`` はインストール先の絶対パスを表す.
+
+.. code-block:: bash
+
+   $ cp -r install_dir/share/komega/example/c work
+   $ cd work
+   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas run_square
+
+これはOpenMPのオプションなしでプログラムをコンパイルし(指示文は無視される),
+``./green_square cpu 64`` を実行する.
+GPUも特定のコンパイラも必要ない.
+ライブラリのビルドディレクトリでの ``make check`` は, この方法でこの例をビルド・実行する.
+引数は次の通りである.
+
+.. code-block:: none
+
+   green_square [cpu|gpu [L [file.csv]]]
+
+``cpu`` (デフォルト)では積をホスト上で, ``gpu`` ではOpenMPのデフォルトのデバイス上で計算する.
+``L`` は格子の一辺の長さ(デフォルトは64)である.
+表は ``file.csv`` を指定すればそのファイルに, 指定しなければ標準出力に書き出される.
+出力は次のようになる.
+
+.. code-block:: none
+
+   # device               : cpu
+   # lattice              : 64 x 64, dimension 4096
+   # frequencies          : 41, omega = -5 ... 5, eta = 0.25
+   # product alone        : max |H v - reference| = 0.00e+00 (30 products)
+   # status               : converged
+   # iterations           : 359
+   # products H v, H^+ v  : 718 (718 on the host)
+   # time of the solver   : 0.044419 s (0.027563 s in the products)
+   # max |G - G_exact|    : 1.70e-12
+   omega,re_g,im_g,ldos,abs_error
+   -5.00,-2.513112955093909e-01,-2.213884094432165e-02,7.047011941228068e-03,8.328e-16
+   -4.75,-2.753435898316406e-01,-2.900377041770072e-02,9.232186860559110e-03,1.222e-15
+   ...
+   5.00,1.110254433307633e-01,-3.084040092521202e-03,9.816804508366711e-04,1.388e-17
+   OK
+
+時間と末尾の桁は, 計算機, コンパイラ, ライブラリに依存する.
+``#`` で始まる行は実行の記録である.
+表の列は :math:`\omega`, :math:`{\rm Re}\,G_{00}`, :math:`{\rm Im}\,G_{00}`,
+:math:`\rho_0`, 厳密な値との差の絶対値である.
+終了ステータスが0になるのは, 積が参照実装と一致し, ソルバーが収束し,
+NaNやInfがなく, 差の最大値が :math:`10^{-8}` 以下の場合だけである.
+これらの検査のいずれかに失敗すると1, 引数が正しくないと2,
+``gpu`` を指定したのに積がデバイス上で実行されない場合は3になる.
+
+ステップ1: 積
+~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/green_square.c
+   :language: c
+   :start-after: [model]
+   :end-before: [model-end]
+
+.. literalinclude:: ../../../example/c/green_square.c
+   :language: c
+   :start-after: [matvec]
+   :end-before: [matvec-end]
+
+行列は保存しない. 4つの隣接サイトはサイトの番号 :math:`i = x + L y` から計算する.
+剰余をとる前に ``L`` を加えているので, 番号が格子の外に出ることはない.
+``main`` は :math:`L \le 46340` だけを受け付ける.
+:math:`L^2` が, ライブラリでの次元の型である ``int`` に収まるようにするためである.
+
+-  ``map(to: ...)`` はループの前に入力ベクトルをデバイスへコピーし,
+   ``map(from: ...)`` はループの後で結果をホストへコピーする.
+   配列はポインタを通してしか分からないので, 長さを明示している.
+-  複素ベクトルは, ``2 n`` 個の実数の配列として参照している.
+   Cでは, 複素数は実部, 虚部の順に格納されることが保証されており,
+   こうするとデバイス上のループは倍精度実数の演算だけで済む.
+   ``target`` 領域での複素数演算がどこまで使えるかはコンパイラによって異なるが,
+   この書き方であればそれに依存しない.
+-  ``if(target: use_gpu)`` により実行時に選択する. ``cpu`` では同じループがホスト上で実行される.
+-  ループの中で, ``i = 0`` のときに1回だけ ``omp_is_initial_device()`` を呼び,
+   その結果をreductionで受け取る. ループがどこで実行されたかを確実に知る方法はこれだけである.
+   デバイスがない場合や使えない場合, OpenMPのプログラムは通常,
+   何のメッセージも出さずにその領域をホスト上で実行するからである.
+
+この模型は実対称(したがってエルミート)なので,
+:math:`{\hat H}^\dagger` との積としても同じ関数をソルバーに渡している.
+非エルミート行列では2つ目のカーネルが必要である( :ref:`tutorialgreen` 参照).
+
+ソルバーを呼ぶ前に, プログラムは選択したデバイス上で積だけを検査する.
+比較の相手は, 座標から書き起こし, 境界を明示的に判定する別の実装である.
+検査に使うベクトルは, 対称性を持たない複素ベクトルと4つの角の単位ベクトルで,
+:math:`L = 2, 3, 4, 5, 8, 9` について行う.
+周期境界での添字の誤りは, Green関数になってからでは見分けにくいので, ここで検出する.
+
+ステップ2: デバイスはあるか, 使われているか
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/green_square.c
+   :language: c
+   :start-after: [device]
+   :end-before: [device-end]
+
+.. literalinclude:: ../../../example/c/green_square.c
+   :language: c
+   :start-after: [refuse]
+   :end-before: [refuse-end]
+
+``gpu`` を指定した場合, ``omp_get_num_devices()`` が正で,
+かつ ``target`` 領域が実際にデバイス上で実行されるのでなければ,
+プログラムは終了ステータス3で止まる.
+実行後にも, ホスト上で実行された積の数(ステップ1で数えている)が0であることを確かめる.
+したがって, ホスト上での実行がGPU上での実行として報告されることはない.
+さらに, 環境変数 ``OMP_TARGET_OFFLOAD=MANDATORY`` を設定すると,
+領域をデバイスで実行できないときにOpenMPのランタイムがプログラムを止める.
+``make run_square_gpu`` はこれを設定する.
+
+ステップ3: ソルバー
+~~~~~~~~~~~~~~~~~~~
+
+.. literalinclude:: ../../../example/c/green_square.c
+   :language: c
+   :start-after: [solve]
+   :end-before: [solve-end]
+
+.. literalinclude:: ../../../example/c/green_square.c
+   :language: c
+   :start-after: [project]
+   :end-before: [project-end]
+
+これは :ref:`tutorialgreen` と同じ呼び出しであり, デバイスに関することは何も含まない.
+右辺ベクトルは原点の単位ベクトルで, 解のうち原点の成分だけを保持する(``nl = 1``).
+41個の周波数は, 1つの積の列で解かれる.
+
+ホスト上で測った反復回数(GCC 13.3, OpenBLAS. しきい値 :math:`10^{-10}`)は次の通りである.
+
+.. list-table::
+   :header-rows: 1
+
+   * - :math:`L`
+     - 8
+     - 9
+     - 64
+     - 256
+     - 1024
+   * - 次元 :math:`L^2`
+     - 64
+     - 81
+     - 4096
+     - 65536
+     - 1048576
+   * - 反復回数
+     - 13
+     - 15
+     - 359
+     - 381
+     - 382
+   * - 積の回数
+     - 26
+     - 30
+     - 718
+     - 762
+     - 764
+
+小さい格子では, Krylov部分空間を使い切ったところで反復が終わる.
+右辺ベクトルが格子の対称性をすべて持ち, スペクトルが強く縮退しているため,
+部分空間は :math:`L^2` よりずっと小さい.
+大きい格子では, 反復回数は :math:`\eta` としきい値で決まり, 大きさに依存しなくなる.
+
+.. _tutorialgpucost:
+
+何が転送され, どれだけのコストがかかるか
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: none
+
+            host (CPU)                                   device (GPU)
+   +-------------------------------+
+   | Komega: vectors of the BiCG   |
+   | iteration, inner products,    |
+   | solutions at the 41 shifts    |
+   +-------------------------------+
+        |  v  (16 N bytes)                         +---------------------+
+        +----------------------------------------> |  out = H v          |
+        <----------------------------------------+ |  (stencil loop)     |
+        |  out (16 N bytes)                        +---------------------+
+        |
+        |  ... the same for H^dagger v: two products per iteration
+        v
+     next iteration
+
+この構成では, 積のたびに入力をデバイスへ, 出力をホストへコピーする.
+倍精度複素数の :math:`N` 次元のベクトルでは約 :math:`32 N` バイト,
+1反復には2回の積が必要なので1反復あたり :math:`64 N` バイトである.
+:math:`L = 1024` では積1回あたり約34 MB, 表の764回の積では計算全体で約26 GBになる.
+これらは配列の大きさからの見積もりであり, 測定値ではない.
+デバイスが役に立つかどうかは, このコピーの時間と,
+ホストが積そのものに要する時間との兼ね合いで決まる.
+この例のように軽い積では速くなることは期待できず, ここでもそれを主張しない.
+実行の記録には, ソルバー全体の時間と, そのうち積(転送を含む)に費やした時間が出力されるので,
+同じ計算機で2つのモードを比較できる.
+
+この例の目的は, 既存のGPUカーネルを接続できることの確認と,
+ベクトルをデバイス上に保持する版のライブラリに対する比較の基準である.
+そのような版はまだ存在しない.
+
+GPU向けのビルド
+~~~~~~~~~~~~~~~
+
+オフロードを有効にするオプションは ``OFFLOAD_FLAGS`` に指定する.
+これは ``green_square.c`` のコンパイルとリンクの両方に使われる.
+NVIDIAのデバイス向けの機能を有効にしてビルドされたGCCでは次のようにする.
+
+.. code-block:: bash
+
+   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas \
+       OFFLOAD_FLAGS="-fopenmp -foffload=nvptx-none" green_square
+   $ make KOMEGA=install_dir run_square_gpu SQUARE_L=1024
+
+コンパイラがそのように設定されていれば, ``gcc -v`` の出力に ``--enable-offload-targets=nvptx-none`` がある.
+オフロード用のコンパイラとランタイムライブラリのプラグインは, 別のパッケージになっていることが多い
+(Ubuntu 24.04では ``gcc-13-offload-nvptx`` と ``libgomp-plugin-nvptx1``).
+Ubuntuでは ``OFFLOAD_FLAGS`` に ``-fcf-protection=none`` を加えること.
+このシステムのコンパイラはデフォルトで ``-fcf-protection`` を有効にしており,
+デバイス向けにはこれが受け付けられないためである.
+
+他のコンパイラについては, それぞれのマニュアルに次のオプションが記載されている. この例では試していない.
+
+-  Clang: ``OFFLOAD_FLAGS="-fopenmp --offload-arch=native"``
+   (または ``-fopenmp -fopenmp-targets=nvptx64-nvidia-cuda``).
+   ``libkomega`` をgfortranでビルドした場合は, Cコンパイラでリンクし,
+   Fortranのランタイムライブラリを指定する: ``SQUARE_LD=clang SQUARE_LIBS="-lgfortran -lgomp"``.
+-  NVIDIA HPCコンパイラ: ``CC=nvc FC=nvfortran FCFLAGS= OFFLOAD_FLAGS=-mp=gpu``.
+   ``libkomega`` は ``nvfortran`` でビルドしておく.
+
+GPU上での実行を報告するときは, 上の記録の行とともに,
+デバイスの機種, ドライバのバージョン, コンパイラとオプションを残すこと.
+
+.. note::
+
+   この例について確認済みのこと:
+   ホスト上での積単体と計算全体(``make check`` で実行),
+   GCC 13.3によるNVIDIAデバイス向け(``nvptx-none``)のコンパイルとリンク,
+   およびデバイスが見えないときに ``gpu`` が拒否されること.
+   GPU上での実行と時間の比較は, まだ行っていない.

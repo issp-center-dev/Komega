@@ -20,6 +20,7 @@ Kω マニュアル
 
       * :ref:`Cのチュートリアル <tutorialgreen>`
       * :ref:`Fortranのチュートリアル <tutorialfortran>`
+      * :ref:`GPU上での積 (OpenMP target) <tutorialgpu>`
       * :ref:`シフト型ソルバーのリファレンス <usage>`
 
    .. grid-item-card:: 円の内側の固有値

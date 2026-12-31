@@ -207,7 +207,7 @@ jobs:
           cp -r "${prefix}/share/komega/example/c" "${RUNNER_TEMP}/ex_c"
           cp -r "${prefix}/share/komega/example/fortran" "${RUNNER_TEMP}/ex_fortran"
           cd "${RUNNER_TEMP}/ex_c"
-          for t in green_chain eigen_ss dos_kpm evolve_chain eigen_block shiftk_green; do
+          for t in green_chain eigen_ss dos_kpm evolve_chain eigen_block shiftk_green green_square; do
             make KOMEGA="${prefix}" BLAS_LIBS=-lopenblas LAPACK_LIBS=-llapack "$t"
             "./$t"
           done
