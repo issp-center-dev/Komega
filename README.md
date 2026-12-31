@@ -150,7 +150,7 @@ $ gfortran myprog.f90 -L install_dir/lib -lkomega_block -lkomega -llapack -lblas
 CMake and pkg-config can write these lines: the installation has a CMake package
 (`find_package(Komega 3.0 CONFIG REQUIRED)`, targets `Komega::komega`, `Komega::block`, `Komega::ss`, `Komega::expm`)
 and pkg-config files (`pkg-config --cflags --libs komega`; also `komega-block`, `komega-ss`, `komega-expm`).
-See the section "Using the installed libraries from another project" of the manual (Installation).
+See the section "Using the installed libraries from another project" of the manual (chapter "Install").
 
 Add the `install_dir/lib` directry to the environment
 variable `LD_LIBRARY_PATH` to execute the file with dynamic link.

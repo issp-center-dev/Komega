@@ -32,13 +32,17 @@
 # The package can be moved together with the installation: the directories are
 # found from the location of this file.
 
-if(CMAKE_VERSION VERSION_LESS 3.5)
+# CMake 3.10: imported targets of FindMPI for each language (3.9) and its
+# COMPONENTS (3.10); older policy versions are deprecated by CMake itself.
+if(CMAKE_VERSION VERSION_LESS 3.10)
   set(Komega_FOUND FALSE)
-  set(Komega_NOT_FOUND_MESSAGE "The CMake package of Komega needs CMake 3.5 or newer.")
+  set(Komega_NOT_FOUND_MESSAGE "The CMake package of Komega needs CMake 3.10 or newer.")
   return()
 endif()
-cmake_policy(PUSH)
-cmake_policy(VERSION 3.5)
+# No cmake_policy(PUSH): find_package gives this file a policy scope of its
+# own, and a return() from here (also the one inside find_dependency when MPI
+# is not found) must not leave an entry on the stack.
+cmake_policy(VERSION 3.10...3.28)
 
 set(Komega_VERSION "@VERSION@")
 set(Komega_WITH_MPI @KOMEGA_CMAKE_WITH_MPI@)
@@ -88,7 +92,6 @@ foreach(_komega_c IN LISTS Komega_FIND_COMPONENTS)
     set(Komega_FOUND FALSE)
     set(Komega_NOT_FOUND_MESSAGE
       "Komega has no component \"${_komega_c}\". The components are: komega (core library, always included), block, ss, expm.")
-    cmake_policy(POP)
     return()
   endif()
 endforeach()
@@ -106,11 +109,8 @@ if(Komega_WITH_MPI)
     endif()
   endforeach()
   if(_komega_mpi_langs)
-    if(CMAKE_VERSION VERSION_LESS 3.10)
-      find_dependency(MPI)
-    else()
-      find_dependency(MPI COMPONENTS ${_komega_mpi_langs})
-    endif()
+    # Returns from this file with Komega_FOUND false when MPI is not found.
+    find_dependency(MPI COMPONENTS ${_komega_mpi_langs})
     foreach(_komega_l IN LISTS _komega_mpi_langs)
       if(TARGET MPI::MPI_${_komega_l})
         list(APPEND _komega_mpi_targets MPI::MPI_${_komega_l})
@@ -210,4 +210,3 @@ foreach(_komega_v c name shared static file type deps i l langs mpi_langs mpi_ta
   unset(_komega_${_komega_v})
 endforeach()
 unset(_komega_v)
-cmake_policy(POP)

@@ -127,7 +127,7 @@ CMake
 
 .. code-block:: cmake
 
-   cmake_minimum_required(VERSION 3.5)
+   cmake_minimum_required(VERSION 3.10)
    project(myapp C)             # Fortran, または両方でもよい
 
    find_package(Komega 3.0 CONFIG REQUIRED)
@@ -146,6 +146,7 @@ CMake
    find_package(Komega 3.0 CONFIG REQUIRED COMPONENTS block ss expm)
    target_link_libraries(myapp PRIVATE Komega::block Komega::ss)
 
+このパッケージにはCMake 3.10以降が必要である(ここに示す ``-S``, ``-B`` を使うコマンドには3.13以降が必要).
 ``Komega::komega`` は常に定義される. コンポーネント
 (``komega``, ``block``, ``ss``, ``expm``) でない名前を指定すると, CMakeはコンポーネントの一覧を示して停止する.
 要求したバージョンは, メジャー番号がインストールされたものと同じで, それより新しくないときに受け付けられる.
@@ -170,6 +171,7 @@ CMake
   (``-DCMAKE_Fortran_COMPILER=...``).
 - :math:`K\omega` がMPIありでビルドされている場合 (``Komega_WITH_MPI``), パッケージはプロジェクトの言語について
   MPIを探し (``find_package(MPI)``), ``Komega::komega`` に追加する.
+  MPIが見つからない場合, :math:`K\omega` は見つからなかったものとして報告される.
   そのようなビルドの静的ライブラリをリンクするCのプロジェクトでは, Fortranも有効にすること
   (``project(myapp C Fortran)``). これによりプログラムがMPIのFortranコンパイラでリンクされ,
   MPIのFortranライブラリが追加される.
@@ -189,7 +191,7 @@ CMake
    $ cd work/cmake
    $ cmake -S . -B build -DCMAKE_PREFIX_PATH=install_dir
    $ cmake --build build
-   $ cd build; ctest
+   $ cd build; ctest --output-on-failure
 
 pkg-config
 ~~~~~~~~~~

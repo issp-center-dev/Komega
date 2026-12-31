@@ -151,7 +151,7 @@ $ gfortran myprog.f90 -L install_dir/lib -lkomega_block -lkomega -llapack -lblas
 これらの指定はCMakeやpkg-configから得ることもできる. CMakeパッケージ
 (`find_package(Komega 3.0 CONFIG REQUIRED)`, ターゲットは `Komega::komega`, `Komega::block`, `Komega::ss`, `Komega::expm`)
 とpkg-configファイル(`pkg-config --cflags --libs komega`. 他に `komega-block`, `komega-ss`, `komega-expm`)がインストールされる.
-マニュアルのインストールの章の「インストールしたライブラリを他のプロジェクトから使う」を参照.
+マニュアルの「インストール方法」の章の「インストールしたライブラリを他のプロジェクトから使う」を参照.
 
 動的リンクを行ったファイルを実行するときには,
 環境変数`LD_LIBRARY_PATH`に`install_dir/lib`ディレクトリを追加しておく必要がある.

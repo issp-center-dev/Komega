@@ -10,7 +10,7 @@
 # The sources are those of ../c and ../fortran (see the tutorials of the
 # manual); every program compares its result with a direct solution and
 # returns a non-zero status on a disagreement.
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.10)
 project(komega_examples C Fortran)
 
 # The core library is always part of the package; block, ss and expm are the

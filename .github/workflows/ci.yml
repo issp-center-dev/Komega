@@ -106,6 +106,7 @@ jobs:
           grep "^PASS consumer: 7. pkg-config: the static program does not load libkomega" check.log
           grep "^PASS consumer: 8. CMake after moving" check.log
           grep "^PASS consumer: 9. CMake: an unknown component" check.log
+          grep "^PASS consumer: 9. CMake: an optional request for an MPI build without MPI" check.log
           grep "^RESULT (consumer tests): PASS" check.log
           if [ "${{ matrix.fc }}" = "mpif90" ]; then
             grep "^PASS test_kpm (${{ matrix.nprocs }} processes)" check.log

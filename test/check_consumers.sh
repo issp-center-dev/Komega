@@ -24,7 +24,8 @@
 #   7. static libraries (Komega_USE_STATIC_LIBS, pkg-config --static)
 #   8. the installation moved to another directory
 #   9. an unknown component and an incompatible version are refused with a
-#      message that says why
+#      message that says why; an optional request for an MPI build is
+#      "not found" without an error when MPI can not be found
 #
 # Steps for which cmake or pkg-config is missing, and the checks of the
 # libraries a program loads when neither readelf nor otool can list them, are
@@ -189,7 +190,7 @@ if [ ${have_cmake} = yes ]; then
   # 1. C, core library
   d="${work}/cmake_c"; mkdir -p "$d/src"; cp "${exc}/green_chain.c" "${exc}/dos_kpm.c" "$d/src"
   cat >"$d/src/CMakeLists.txt" <<'EOF'
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.10)
 project(consumer_c C)
 find_package(Komega 3.0 CONFIG REQUIRED)
 message(STATUS "Komega ${Komega_VERSION}: ${Komega_LIBRARIES}; MPI ${Komega_WITH_MPI}")
@@ -208,7 +209,7 @@ EOF
   # 2. Fortran, core library
   d="${work}/cmake_f"; mkdir -p "$d/src"; cp "${exf}/green_chain.F90" "$d/src"
   cat >"$d/src/CMakeLists.txt" <<'EOF'
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.10)
 project(consumer_f Fortran)
 find_package(Komega CONFIG REQUIRED COMPONENTS komega)
 add_executable(green_chain green_chain.F90)
@@ -221,7 +222,7 @@ EOF
   d="${work}/cmake_more"; mkdir -p "$d/src"
   cp "${exc}/eigen_ss.c" "${exc}/evolve_chain.c" "${exc}/eigen_block.c" "$d/src"
   cat >"$d/src/CMakeLists.txt" <<'EOF'
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.10)
 project(consumer_more C)
 find_package(Komega CONFIG REQUIRED COMPONENTS block ss expm)
 add_executable(eigen_ss eigen_ss.c)
@@ -253,7 +254,7 @@ EOF
     cp "${exc}/green_chain.c" "${exc}/eigen_block.c" "$d/src"
     if [ "${with_mpi}" = yes ]; then langs="C Fortran"; else langs="C"; fi
     cat >"$d/src/CMakeLists.txt" <<EOF
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.10)
 project(consumer_static ${langs})
 set(Komega_USE_STATIC_LIBS ON)
 find_package(Komega CONFIG REQUIRED COMPONENTS block ss)
@@ -266,7 +267,7 @@ EOF
     pass_or_fail $? "7. CMake with Komega_USE_STATIC_LIBS (project in ${langs}: core, block + ss)" "$d/log"
     df="${work}/cmake_static_f"; mkdir -p "$df/src"; cp "${exf}/green_chain.F90" "$df/src"
     cat >"$df/src/CMakeLists.txt" <<'EOF'
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.10)
 project(consumer_static_f Fortran)
 set(Komega_USE_STATIC_LIBS ON)
 find_package(Komega CONFIG REQUIRED)
@@ -286,7 +287,7 @@ EOF
   # 9. requests that must be refused, with the reason
   d="${work}/cmake_bad"; mkdir -p "$d/src"
   cat >"$d/src/CMakeLists.txt" <<'EOF'
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.10)
 project(consumer_bad NONE)
 if(BAD STREQUAL "component")
   find_package(Komega CONFIG REQUIRED COMPONENTS block nosuch)
@@ -310,6 +311,29 @@ EOF
     grep -q -i 'version' "$d/log" || st=1
   done
   pass_or_fail ${st} "9. CMake: versions 2.0 (other major) and 3.99 (newer) are refused" "$d/log"
+
+  # 9. the package of an MPI build where MPI can not be found: an optional
+  # request (QUIET, not REQUIRED) is answered with "not found", and CMake goes
+  # on without an error. A copy of the package marked as an MPI build is used,
+  # so that every build tests this; the file returns before it looks for the
+  # libraries.
+  d="${work}/cmake_nompi"; mkdir -p "$d/src" "$d/pkg"
+  cp "${cmakedir}"/*.cmake "$d/pkg"
+  sed 's/^set(Komega_WITH_MPI .*/set(Komega_WITH_MPI ON)/' "${cmakedir}/KomegaConfig.cmake" >"$d/pkg/KomegaConfig.cmake"
+  cat >"$d/src/CMakeLists.txt" <<'EOF'
+cmake_minimum_required(VERSION 3.10)
+project(consumer_nompi C)
+find_package(Komega CONFIG QUIET)
+if(Komega_FOUND)
+  message(FATAL_ERROR "Komega was found without MPI")
+endif()
+message(STATUS "optional Komega: not found")
+EOF
+  st=0
+  grep -q '^set(Komega_WITH_MPI ON)' "$d/pkg/KomegaConfig.cmake" || st=1
+  cmake_project "$d" -DKomega_DIR="$d/pkg" -DCMAKE_DISABLE_FIND_PACKAGE_MPI=TRUE || st=1
+  grep -q 'optional Komega: not found' "$d/log" || st=1
+  pass_or_fail ${st} "9. CMake: an optional request for an MPI build without MPI gives \"not found\", no error" "$d/log"
 else
   note "SKIP consumer tests with CMake (cmake not found)"
 fi

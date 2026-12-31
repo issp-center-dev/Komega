@@ -129,7 +129,7 @@ CMake
 
 .. code-block:: cmake
 
-   cmake_minimum_required(VERSION 3.5)
+   cmake_minimum_required(VERSION 3.10)
    project(myapp C)             # or Fortran, or both
 
    find_package(Komega 3.0 CONFIG REQUIRED)
@@ -148,6 +148,7 @@ The other libraries are requested as components:
    find_package(Komega 3.0 CONFIG REQUIRED COMPONENTS block ss expm)
    target_link_libraries(myapp PRIVATE Komega::block Komega::ss)
 
+The package needs CMake 3.10 or newer (the commands with ``-S`` and ``-B`` shown here need 3.13).
 ``Komega::komega`` is always defined. A name that is not a component
 (``komega``, ``block``, ``ss``, ``expm``) stops CMake with a message that lists the components.
 A requested version is accepted when it has the same major number as the installed one and is not newer.
@@ -172,6 +173,7 @@ Variables set by the package: ``Komega_VERSION``, ``Komega_INCLUDE_DIRS``, ``Kom
   (``-DCMAKE_Fortran_COMPILER=...``).
 - When :math:`K\omega` was built with MPI (``Komega_WITH_MPI``), the package looks for MPI
   (``find_package(MPI)``) for the languages of the project and adds it to ``Komega::komega``.
+  When MPI is not found, :math:`K\omega` is reported as not found.
   A C project that links the static libraries of such a build must also enable Fortran
   (``project(myapp C Fortran)``): its programs are then linked by the MPI Fortran compiler,
   which adds the MPI libraries of Fortran.
@@ -191,7 +193,7 @@ of :ref:`tutorial` in this way:
    $ cd work/cmake
    $ cmake -S . -B build -DCMAKE_PREFIX_PATH=install_dir
    $ cmake --build build
-   $ cd build; ctest
+   $ cd build; ctest --output-on-failure
 
 pkg-config
 ~~~~~~~~~~
