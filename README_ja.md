@@ -75,6 +75,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
      * `chain_real/`, `chain_complex/`: `make check`で使われる小規模な(12サイト)`from_file`型の例. `python/README.md`を参照
      * `restart/`: 中断した計算, そのリスタート, 別の周波数での再計算の3段階の例
  * `example/c/`, `example/fortran/`: ライブラリを使うプログラムの例(マニュアルのチュートリアルを参照)
+ * `example/cmake/`: インストール済みのKωを使ってこれらの例をビルドするCMakeプロジェクト
  * `python/`: ライブラリを試す, テストするためのPythonの補助スクリプトと, ミニアプリのPythonフロントエンド`shiftk.py`(`python/README.md`を参照)
  * `NEWS.md`: 各リリースの変更点(英語)
  * `doc/`: マニュアル(`doc/README.md`を参照)
@@ -92,12 +93,13 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
    ただし`install_dir`はインストール先のディレクトリの絶対パスとする
    (以後各自のディレクトリ名で読み替えること).
  * `install_dir`で指定したディレクトリに以下のものが作られる.
-   * `install_dir/lib/`内: 共有および静的ライブラリ(ミニアプリのライブラリ`libshiftk`を含む)
+   * `install_dir/lib/`内: 共有および静的ライブラリ(ミニアプリのライブラリ`libshiftk`を含む),
+    CMakeパッケージ(`cmake/Komega/`), pkg-configファイル(`pkgconfig/komega*.pc`)
    * `install_dir/include/`内: C/C++用ヘッダーファイル(`komega.h`, `komega_wrap.h`, `komega_expm_wrap.h`, および`libshiftk`の`shiftk.h`)とFortranのモジュールファイル
    * `install_dir/bin/ShiftK.out`: ミニアプリ
    * `install_dir/share/komega/python/`: ミニアプリのPythonフロントエンド`shiftk.py`と, それが使う`komega.py`
    * `install_dir/share/komega/sample/`: ミニアプリのサンプル入力(`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`, `restart/`)
-   * `install_dir/share/komega/example/`: ライブラリを使うプログラムの例(`c/`, `fortran/`)
+   * `install_dir/share/komega/example/`: ライブラリを使うプログラムの例(`c/`, `fortran/`, `cmake/`)
 
 詳しくはマニュアルを参照のこと.
 
@@ -145,6 +147,11 @@ $ gfortran myprog.f90 -L install_dir/lib -lkomega_expm -lkomega -llapack -lblas 
 $ gfortran myprog.f90 -L install_dir/lib -lkomega_block -lkomega -llapack -lblas -I install_dir/include  # ブロックBiCG
 ```
 (カーネル多項式法は `libkomega` に含まれる).
+
+これらの指定はCMakeやpkg-configから得ることもできる. CMakeパッケージ
+(`find_package(Komega 3.0 CONFIG REQUIRED)`, ターゲットは `Komega::komega`, `Komega::block`, `Komega::ss`, `Komega::expm`)
+とpkg-configファイル(`pkg-config --cflags --libs komega`. 他に `komega-block`, `komega-ss`, `komega-expm`)がインストールされる.
+マニュアルのインストールの章の「インストールしたライブラリを他のプロジェクトから使う」を参照.
 
 動的リンクを行ったファイルを実行するときには,
 環境変数`LD_LIBRARY_PATH`に`install_dir/lib`ディレクトリを追加しておく必要がある.

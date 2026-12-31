@@ -39,6 +39,8 @@ Makefile等が作成される.
 サンプルプログラム, MPI版では複数プロセスでのテスト, さらにPython 3とNumPyがあれば
 Pythonインターフェースとミニアプリ ``ShiftK.out`` を通したテストを実行する
 (失敗した場合は非ゼロのステータスを返す).
+``cmake`` または ``pkg-config`` がある場合には, :ref:`consumer` のCMakeパッケージとpkg-configファイルを使う
+小さなプロジェクトのビルドも行う(この部分だけを実行するには ``make -C test check-consumers`` とする).
 
 ビルドが成功したのちに
 
@@ -152,7 +154,8 @@ CMake
 
 - ``Komega_USE_STATIC_LIBS``: ``ON`` にすると静的ライブラリ (``libkomega.a``) をリンクする.
   デフォルトでは, 共有ライブラリがインストールされていればそれを使う.
-  静的ライブラリの場合にはFortranのランタイムライブラリが追加されるので, CのプログラムをCコンパイラでリンクできる.
+  静的ライブラリの場合にはFortranのランタイムライブラリが追加されるので, CのプログラムをCコンパイラでリンクできる
+  (``FC`` とCコンパイラのベンダーが異なる場合は, この節の最後の注意を参照).
 - ``Komega_BLAS_LIBRARIES``, ``Komega_LAPACK_LIBRARIES``: ビルド時に記録されたBLASとLAPACKの
   リンク指定を置き換える.
   :math:`K\omega` をconfigureしたときのBLASと同じ呼び出し規約のBLASを使うこと
@@ -202,7 +205,8 @@ pkg-config
 (``pkg-config --variable=moddir komega``).
 他のライブラリについてはそのファイル名を指定する. 例えば
 ``pkg-config --libs komega-block komega-ss`` や ``pkg-config --libs komega-expm`` とする.
-``komega-block`` と ``komega-expm`` は ``komega`` も合わせて与える.
+``komega-block`` と ``komega-expm`` は ``komega`` も合わせて与えるが, ``komega-ss`` は与えない
+(シフト型ソルバーも呼ぶプログラムでは両方を指定する: ``pkg-config --libs komega-ss komega``).
 
 - 静的リンク: ``pkg-config --static --libs komega`` はFortranのランタイムライブラリを追加する
   (``Libs.private``). ただし共有ライブラリと静的ライブラリの両方がインストールされている場合, リンカは共有の ``libkomega`` を優先する.
@@ -210,12 +214,17 @@ pkg-config
   プログラムはMPIのコンパイラ (``mpicc``, ``mpif90``) でコンパイル・リンクする.
   静的リンクするCのプログラムは ``mpif90`` でリンクする.
 - ``pkg-config --define-variable=prefix=new_dir ...`` とすると, ``new_dir`` に移動したインストール先を使える.
+- pkg-configは実行時のライブラリ検索パスを書き込まない. 共有ライブラリをリンクしたプログラムを実行するには,
+  上と同様に ``install_dir/lib`` を ``LD_LIBRARY_PATH`` に追加する.
 
 .. note::
 
+   これはCMakeとpkg-configの両方に当てはまる.
    静的リンク用のFortranランタイムライブラリは, ``configure`` が見つけたFortran 77コンパイラ
    (``F77``) のものである. ``FC`` が別のベンダーのコンパイラの場合は, ``F77`` にも同じものを指定するか
    (``./configure FC=ifx F77=ifx``), プログラムをFortranコンパイラでリンクすること.
+   ``FC`` のOpenMPフラグ(例えば ``-fopenmp``)も同じリンク指定に含まれる.
+   別のベンダーのCコンパイラがこれを受け付けない場合も, プログラムをFortranコンパイラでリンクする.
 
 .. _configoption:
 

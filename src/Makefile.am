@@ -61,6 +61,8 @@ CLEANFILES = $(nodist_pkgconfig_DATA) $(nodist_cmakeconfig_DATA)
 # The directories are written relative to ${prefix} / ${exec_prefix} when
 # they are below them, so that "pkg-config --define-variable=prefix=..."
 # and a moved CMake package work.
+# The values are escaped for the sed replacement (\, & and the delimiter |),
+# and the prefix is cut off as a string, not as a regular expression.
 $(nodist_pkgconfig_DATA) $(nodist_cmakeconfig_DATA): Makefile libkomega.la
 	$(AM_V_GEN)ldirs=; for f in $(LDFLAGS) ''; do \
 	  case $$f in -L*) ldirs="$$ldirs $$f";; esac; \
@@ -81,39 +83,50 @@ $(nodist_pkgconfig_DATA) $(nodist_cmakeconfig_DATA): Makefile libkomega.la
 	if test -n "$$library_names"; then always=; else always=$$priv; fi; \
 	pc_exec_prefix='$(exec_prefix)'; pc_libdir='$(libdir)'; pc_includedir='$(includedir)'; \
 	reloc=yes; \
+	p='$(prefix)'; ep='$(exec_prefix)'; \
 	case $$pc_exec_prefix in \
-	  "$(prefix)") pc_exec_prefix='$${prefix}';; \
-	  "$(prefix)"/*) pc_exec_prefix='$${prefix}'`echo "$$pc_exec_prefix" | $(SED) 's|^$(prefix)||'`;; \
+	  "$$p") pc_exec_prefix='$${prefix}';; \
+	  "$$p"/*) pc_exec_prefix='$${prefix}'$${pc_exec_prefix#"$$p"};; \
 	  *) reloc=no;; \
 	esac; \
 	case $$pc_libdir in \
-	  "$(exec_prefix)"/*) pc_libdir='$${exec_prefix}'`echo "$$pc_libdir" | $(SED) 's|^$(exec_prefix)||'`;; \
+	  "$$ep"/*) pc_libdir='$${exec_prefix}'$${pc_libdir#"$$ep"};; \
 	  *) reloc=no;; \
 	esac; \
 	case $$pc_includedir in \
-	  "$(prefix)"/*) pc_includedir='$${prefix}'`echo "$$pc_includedir" | $(SED) 's|^$(prefix)||'`;; \
+	  "$$p"/*) pc_includedir='$${prefix}'$${pc_includedir#"$$p"};; \
 	  *) reloc=no;; \
 	esac; \
 	case $@ in \
 	  *.cmake) v_exec_prefix='$(exec_prefix)'; v_libdir='$(libdir)'; v_includedir='$(includedir)';; \
 	  *) v_exec_prefix=$$pc_exec_prefix; v_libdir=$$pc_libdir; v_includedir=$$pc_includedir;; \
 	esac; \
+	esc='s/[\\&|]/\\&/g'; \
+	s_prefix=`printf '%s\n' "$$p" | $(SED) "$$esc"`; \
+	s_exec_prefix=`printf '%s\n' "$$v_exec_prefix" | $(SED) "$$esc"`; \
+	s_libdir=`printf '%s\n' "$$v_libdir" | $(SED) "$$esc"`; \
+	s_includedir=`printf '%s\n' "$$v_includedir" | $(SED) "$$esc"`; \
+	s_fc=`printf '%s\n' '$(FC)' | $(SED) "$$esc"`; \
+	s_blas=`printf '%s\n' "$$blas" | $(SED) "$$esc"`; \
+	s_lapack=`printf '%s\n' "$$lapack" | $(SED) "$$esc"`; \
+	s_always=`printf '%s\n' "$$always" | $(SED) "$$esc"`; \
+	s_priv=`printf '%s\n' "$$priv" | $(SED) "$$esc"`; \
 	$(SED) \
 	  -e 's|@VERSION[@]|$(VERSION)|g' \
-	  -e 's|@prefix[@]|$(prefix)|g' \
-	  -e "s|@exec_prefix[@]|$$v_exec_prefix|g" \
-	  -e "s|@libdir[@]|$$v_libdir|g" \
-	  -e "s|@includedir[@]|$$v_includedir|g" \
-	  -e 's|@FC[@]|$(FC)|g' \
+	  -e "s|@prefix[@]|$$s_prefix|g" \
+	  -e "s|@exec_prefix[@]|$$s_exec_prefix|g" \
+	  -e "s|@libdir[@]|$$s_libdir|g" \
+	  -e "s|@includedir[@]|$$s_includedir|g" \
+	  -e "s|@FC[@]|$$s_fc|g" \
 	  -e "s|@KOMEGA_WITH_MPI[@]|$$mpi|g" \
 	  -e "s|@KOMEGA_WITH_OPENMP[@]|$$womp|g" \
 	  -e "s|@KOMEGA_CMAKE_WITH_MPI[@]|$$cmpi|g" \
 	  -e "s|@KOMEGA_CMAKE_WITH_OPENMP[@]|$$cwomp|g" \
 	  -e "s|@KOMEGA_RELOCATABLE[@]|$$reloc|g" \
-	  -e "s|@KOMEGA_BLAS_LIBS[@]|$$blas|g" \
-	  -e "s|@KOMEGA_LAPACK_LIBS[@]|$$lapack|g" \
-	  -e "s|@KOMEGA_LIBS_ALWAYS[@]|$$always|g" \
-	  -e "s|@KOMEGA_LIBS_PRIVATE[@]|$$priv|g" \
+	  -e "s|@KOMEGA_BLAS_LIBS[@]|$$s_blas|g" \
+	  -e "s|@KOMEGA_LAPACK_LIBS[@]|$$s_lapack|g" \
+	  -e "s|@KOMEGA_LIBS_ALWAYS[@]|$$s_always|g" \
+	  -e "s|@KOMEGA_LIBS_PRIVATE[@]|$$s_priv|g" \
 	  -e 's|[ 	]*$$||' \
 	  $(srcdir)/$@.in > $@.tmp && mv -f $@.tmp $@
 komega.pc: komega.pc.in

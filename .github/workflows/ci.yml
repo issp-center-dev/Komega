@@ -100,7 +100,10 @@ jobs:
           grep "^PASS consumer: 6. pkg-config komega-ss" check.log
           grep "^PASS consumer: 7. CMake with Komega_USE_STATIC_LIBS (project in C" check.log
           grep "^PASS consumer: 7. CMake with Komega_USE_STATIC_LIBS (Fortran project)" check.log
+          grep "^PASS consumer: 7. CMake: the static C program does not load libkomega" check.log
+          grep "^PASS consumer: 7. CMake: the static Fortran program does not load libkomega" check.log
           grep "^PASS consumer: 7. pkg-config --static" check.log
+          grep "^PASS consumer: 7. pkg-config: the static program does not load libkomega" check.log
           grep "^PASS consumer: 8. CMake after moving" check.log
           grep "^PASS consumer: 9. CMake: an unknown component" check.log
           grep "^RESULT (consumer tests): PASS" check.log

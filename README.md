@@ -73,6 +73,7 @@ How the manual is built and published: [doc/README.md](doc/README.md).
      * `chain_real/`, `chain_complex/`: Small `from_file`-type samples (12 sites) used by `make check`; see `python/README.md`
      * `restart/`: A three-step example of an interrupted run, its restart and a recalculation at other frequencies
  * `example/c/`, `example/fortran/`: Example programs using the library (see the tutorials in the manual)
+ * `example/cmake/`: A CMake project that builds these examples against an installed Kω
  * `python/`: Python helpers to try the library and to test it, and `shiftk.py`, the Python front end of the sample program (see `python/README.md`)
  * `NEWS.md`: Changes of each release
  * `doc/`: The manual (see `doc/README.md`)
@@ -90,12 +91,13 @@ The simplest procedure is as follows:
    where `install_dir` should be replaced with the full path of the directory where
    the library will be stored.
  * The following objects are generated in the directory specified by `install_dir`.
-   * In `install_dir/lib/`: Static and shared libraries (also `libshiftk`, the library of the sample program).
+   * In `install_dir/lib/`: Static and shared libraries (also `libshiftk`, the library of the sample program),
+    the CMake package (`cmake/Komega/`) and the pkg-config files (`pkgconfig/komega*.pc`).
    * In `install_dir/include/`: Header files for C/C++ (`komega.h`, `komega_wrap.h`, `komega_expm_wrap.h`, and `shiftk.h` of `libshiftk`) and Fortran module files.
    * `install_dir/bin/ShiftK.out`: Sample program
    * In `install_dir/share/komega/python/`: `shiftk.py`, the Python front end of the sample program, and `komega.py`, which it uses
    * In `install_dir/share/komega/sample/`: Sample inputs for the sample program (`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`, `restart/`)
-   * In `install_dir/share/komega/example/`: The example programs using the library (`c/`, `fortran/`)
+   * In `install_dir/share/komega/example/`: The example programs using the library (`c/`, `fortran/`, `cmake/`)
 
 For more details, please see the manual.
 
@@ -144,6 +146,11 @@ $ gfortran myprog.f90 -L install_dir/lib -lkomega_expm -lkomega -llapack -lblas 
 $ gfortran myprog.f90 -L install_dir/lib -lkomega_block -lkomega -llapack -lblas -I install_dir/include  # block BiCG
 ```
 (the kernel polynomial method is in `libkomega`).
+
+CMake and pkg-config can write these lines: the installation has a CMake package
+(`find_package(Komega 3.0 CONFIG REQUIRED)`, targets `Komega::komega`, `Komega::block`, `Komega::ss`, `Komega::expm`)
+and pkg-config files (`pkg-config --cflags --libs komega`; also `komega-block`, `komega-ss`, `komega-expm`).
+See the section "Using the installed libraries from another project" of the manual (Installation).
 
 Add the `install_dir/lib` directry to the environment
 variable `LD_LIBRARY_PATH` to execute the file with dynamic link.

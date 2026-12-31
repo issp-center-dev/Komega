@@ -26,8 +26,9 @@
 #   9. an unknown component and an incompatible version are refused with a
 #      message that says why
 #
-# Steps for which cmake or pkg-config is missing are reported as SKIP (the CI
-# does not allow a SKIP line). Environment: srcdir, top_builddir, FC, FCFLAGS,
+# Steps for which cmake or pkg-config is missing, and the checks of the
+# libraries a program loads when neither readelf nor otool can list them, are
+# reported as SKIP (the CI does not allow a SKIP line). Environment: srcdir, top_builddir, FC, FCFLAGS,
 # CC, CFLAGS, LAPACK_LIBS, MAKE (set by test/Makefile.am); CMAKE, PKG_CONFIG
 # choose the commands. KOMEGA_CONSUMER_KEEP=1 keeps the temporary directory.
 #
@@ -121,21 +122,28 @@ export LD_LIBRARY_PATH DYLD_LIBRARY_PATH
 exc="${srcdir}/../example/c"
 exf="${srcdir}/../example/fortran"
 
-# Shared libraries a program is linked with (one name per line), or nothing
-# when no tool is available.
+# Shared libraries a program is linked with (one name per line). Status 2
+# when no tool can read the program: an empty list then says nothing.
 needed() {
   if command -v readelf >/dev/null 2>&1 && readelf -d "$1" >/dev/null 2>&1; then
     readelf -d "$1" | sed -n 's/.*(NEEDED).*\[\(.*\)\].*/\1/p'
-  elif command -v otool >/dev/null 2>&1; then
+  elif command -v otool >/dev/null 2>&1 && otool -L "$1" >/dev/null 2>&1; then
     otool -L "$1" | sed -n '2,$s/^[[:space:]]*\([^ ]*\).*/\1/p'
+  else
+    return 2
   fi
 }
 # core_only PROGRAM LINKLINE NAME: case 5.
 core_only() {
   st=0
-  if needed "$1" | grep -e komega_ss -e komega_expm -e komega_block -e lapack \
-       >"${work}/needed.log" 2>&1; then
-    st=1
+  : >"${work}/needed.log"
+  if needed "$1" >"${work}/needed.all" 2>&1; then
+    if grep -e komega_ss -e komega_expm -e komega_block -e lapack \
+         "${work}/needed.all" >"${work}/needed.log" 2>&1; then
+      st=1
+    fi
+  else
+    note "SKIP consumer: $3: the libraries of the program can not be listed (no readelf or otool); only the link line is checked"
   fi
   for t in ${LAPACK_LIBS}; do
     case " ${BLAS_LIBS} " in *" $t "*) continue;; esac
@@ -147,7 +155,9 @@ core_only() {
 }
 # static_only PROGRAM NAME: the program does not load a shared libkomega.
 static_only() {
-  if needed "$1" | grep komega >"${work}/needed.log" 2>&1; then
+  if ! needed "$1" >"${work}/needed.all" 2>&1; then
+    note "SKIP consumer: $2 (no readelf or otool to list the libraries of the program)"
+  elif grep komega "${work}/needed.all" >"${work}/needed.log" 2>&1; then
     pass_or_fail 1 "$2" "${work}/needed.log"
   else
     pass_or_fail 0 "$2"
@@ -157,19 +167,21 @@ static_only() {
 # --- CMake ------------------------------------------------------------------
 # cmake_project DIR: configure and build the project in DIR/src into
 # DIR/build; further arguments go to cmake. Output in DIR/log.
+# (The functions of a sh script share their variables with the caller: these
+# two do not use the name "d" of the callers.)
 cmake_project() {
-  d=$1; shift
-  mkdir -p "$d/build"
-  (cd "$d/build" &&
-   "${CMAKE}" "$d/src" -DCMAKE_BUILD_TYPE=Release \
+  cp_d=$1; shift
+  mkdir -p "${cp_d}/build"
+  (cd "${cp_d}/build" &&
+   "${CMAKE}" "${cp_d}/src" -DCMAKE_BUILD_TYPE=Release \
      -DCMAKE_C_COMPILER="${CC}" -DCMAKE_Fortran_COMPILER="${FC}" "$@" &&
-   "${CMAKE}" --build .) >"$d/log" 2>&1
+   "${CMAKE}" --build .) >"${cp_d}/log" 2>&1
 }
 # run_all DIR PROGRAM...: run the programs of DIR/build.
 run_all() {
-  d=$1; shift
+  ra_d=$1; shift
   for p in "$@"; do
-    "$d/build/$p" >>"$d/log" 2>&1 || return 1
+    "${ra_d}/build/$p" >>"${ra_d}/log" 2>&1 || return 1
   done
 }
 
@@ -264,7 +276,9 @@ EOF
     cmake_project "$df" -DKomega_DIR="${cmakedir}" && run_all "$df" green_chain
     pass_or_fail $? "7. CMake with Komega_USE_STATIC_LIBS (Fortran project)" "$df/log"
     [ -f "$d/build/green_chain" ] &&
-      static_only "$d/build/green_chain" "7. CMake: the static program does not load libkomega"
+      static_only "$d/build/green_chain" "7. CMake: the static C program does not load libkomega"
+    [ -f "$df/build/green_chain" ] &&
+      static_only "$df/build/green_chain" "7. CMake: the static Fortran program does not load libkomega"
   else
     note "PASS consumer: 7. no static libraries in this build (--disable-static): nothing to test with CMake"
   fi
@@ -376,8 +390,11 @@ else
 fi
 
 # --- 8. the whole installation moved ----------------------------------------
-moved="${work}/moved/opt"
-mkdir -p "${work}/moved"
+# The new directory has a space in its name: the package and the pkg-config
+# files must give such paths as one argument each. (The shell splits the
+# output of pkg-config again, which eval does with its quoting.)
+moved="${work}/moved dir/opt"
+mkdir -p "${work}/moved dir"
 if mv "${root}" "${moved}"; then
   mlib="${moved}${libdir#"${root}"}"
   LD_LIBRARY_PATH="${mlib}:${LD_LIBRARY_PATH}"
@@ -388,15 +405,17 @@ if mv "${root}" "${moved}"; then
     cmake_project "$d" -DCMAKE_PREFIX_PATH="${moved}" -DKomega_DIR="${mlib}/cmake/Komega" &&
       run_all "$d" green_chain &&
       grep -q -F "${mlib}/libkomega" "$d/build/CMakeFiles/green_chain.dir/link.txt"
-    pass_or_fail $? "8. CMake after moving the installation" "$d/log"
+    pass_or_fail $? "8. CMake after moving the installation (directory with a space)" "$d/log"
   fi
   if [ ${have_pc} = yes ] && grep -q '^libdir=\${exec_prefix}' "${mlib}/pkgconfig/komega.pc"; then
     pcdir="${mlib}/pkgconfig"; pc_prefix="${moved}"
     pcw="${work}/pc_moved"; mkdir -p "${pcw}"
+    cp "${exf}/green_chain.F90" "${pcw}"
     (cd "${pcw}" &&
-     ${FC} ${FCFLAGS} $(pc --cflags komega) -o green_chain_f "${exf}/green_chain.F90" $(pc --libs komega) &&
-     ./green_chain_f) >"${pcw}/log" 2>&1
-    pass_or_fail $? "8. pkg-config after moving the installation (--define-variable=prefix)" "${pcw}/log"
+     eval "${FC} ${FCFLAGS} $(pc --cflags komega) -o green_chain_f green_chain.F90 $(pc --libs komega)" &&
+     ./green_chain_f &&
+     pc --libs komega | grep -q -F 'moved\ dir') >"${pcw}/log" 2>&1
+    pass_or_fail $? "8. pkg-config after moving the installation (--define-variable=prefix, directory with a space)" "${pcw}/log"
   fi
 else
   pass_or_fail 1 "8. move the installation"

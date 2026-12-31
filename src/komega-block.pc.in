@@ -11,5 +11,5 @@ Description: Komega: shifted block BiCG solver
 URL: https://github.com/issp-center-dev/Komega
 Version: @VERSION@
 Requires: komega = @VERSION@
-Cflags: -I${includedir}
-Libs: -L${libdir} -lkomega_block @KOMEGA_LAPACK_LIBS@
+Cflags: -I"${includedir}"
+Libs: -L"${libdir}" -lkomega_block @KOMEGA_LAPACK_LIBS@

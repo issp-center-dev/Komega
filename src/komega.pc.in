@@ -22,6 +22,6 @@ Name: komega
 Description: Komega core library: shifted Krylov solvers and kernel polynomial method
 URL: https://github.com/issp-center-dev/Komega
 Version: @VERSION@
-Cflags: -I${includedir}
-Libs: -L${libdir} -lkomega @KOMEGA_BLAS_LIBS@ @KOMEGA_LIBS_ALWAYS@
+Cflags: -I"${includedir}"
+Libs: -L"${libdir}" -lkomega @KOMEGA_BLAS_LIBS@ @KOMEGA_LIBS_ALWAYS@
 Libs.private: @KOMEGA_LIBS_PRIVATE@

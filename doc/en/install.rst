@@ -41,6 +41,8 @@ which runs the test drivers of the four solvers, C tests of every solver and of 
 methods against dense solutions, the example programs, multi-process tests in MPI builds
 and, when Python 3 and NumPy are available, tests through the Python interface and the sample
 program ``ShiftK.out`` (it returns a non-zero status on failure).
+When ``cmake`` or ``pkg-config`` is found, it also builds small projects with the CMake package and the
+pkg-config files of :ref:`consumer` (``make -C test check-consumers`` runs this part alone).
 
 Then please type
 
@@ -154,7 +156,8 @@ Variables that can be set before ``find_package``:
 
 - ``Komega_USE_STATIC_LIBS``: ``ON`` links the static libraries (``libkomega.a``).
   The default is the shared libraries when they are installed.
-  The Fortran run-time libraries are then added, so that a C program can be linked by the C compiler.
+  The Fortran run-time libraries are then added, so that a C program can be linked by the C compiler
+  (see the note at the end of this section when ``FC`` and the C compiler are of different vendors).
 - ``Komega_BLAS_LIBRARIES``, ``Komega_LAPACK_LIBRARIES``: replace the BLAS and LAPACK
   link lines recorded at build time.
   Use a BLAS with the same calling convention as the one :math:`K\omega` was configured with
@@ -204,7 +207,8 @@ pkg-config
 (``pkg-config --variable=moddir komega``).
 For the other libraries name their files, for example
 ``pkg-config --libs komega-block komega-ss`` or ``pkg-config --libs komega-expm``;
-``komega-block`` and ``komega-expm`` bring ``komega`` with them.
+``komega-block`` and ``komega-expm`` bring ``komega`` with them, ``komega-ss`` does not
+(a program that also calls a shifted solver names both: ``pkg-config --libs komega-ss komega``).
 
 - Static linking: ``pkg-config --static --libs komega`` adds the Fortran run-time libraries
   (``Libs.private``). The linker still prefers a shared ``libkomega`` when both are installed.
@@ -212,12 +216,17 @@ For the other libraries name their files, for example
   compile and link the program with the MPI compilers (``mpicc``, ``mpif90``).
   A statically linked C program is then linked with ``mpif90``.
 - ``pkg-config --define-variable=prefix=new_dir ...`` uses an installation that was moved to ``new_dir``.
+- pkg-config does not write a run path: add ``install_dir/lib`` to ``LD_LIBRARY_PATH`` to run a program
+  linked with the shared libraries, as above.
 
 .. note::
 
+   This applies to CMake and to pkg-config.
    The Fortran run-time libraries for static linking are those of the Fortran 77 compiler
    that ``configure`` found (``F77``). When ``FC`` is a compiler of another vendor,
    give the same one as ``F77`` (``./configure FC=ifx F77=ifx``), or link the program with the Fortran compiler.
+   The OpenMP flag of ``FC`` (for example ``-fopenmp``) is on the same link line:
+   a C compiler of another vendor may not accept it, and the program is then linked with the Fortran compiler as well.
 
 .. _configoption:
 

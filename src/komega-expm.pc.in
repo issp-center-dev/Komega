@@ -11,5 +11,5 @@ Description: Komega: Krylov time evolution
 URL: https://github.com/issp-center-dev/Komega
 Version: @VERSION@
 Requires: komega = @VERSION@
-Cflags: -I${includedir}
-Libs: -L${libdir} -lkomega_expm @KOMEGA_LAPACK_LIBS@
+Cflags: -I"${includedir}"
+Libs: -L"${libdir}" -lkomega_expm @KOMEGA_LAPACK_LIBS@
