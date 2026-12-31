@@ -39,6 +39,10 @@ FC=${FC:-gfortran}
 CC=${CC:-cc}
 MAKE=${MAKE:-make}
 CMAKE=${CMAKE:-cmake}
+# CC and FC may be commands with arguments ("gcc -std=c99"): the shell splits
+# them where they are run, and CMake takes them from the environment, where
+# it accepts such a command (not in CMAKE_C_COMPILER).
+export CC FC
 PKG_CONFIG=${PKG_CONFIG:-pkg-config}
 
 fail=0
@@ -116,7 +120,7 @@ grep -q '^exec_prefix=\${prefix}' "${pcfile}" || reloc=no
 grep -q '^libdir=\${exec_prefix}' "${pcfile}" || reloc=no
 grep -q '^includedir=\${prefix}' "${pcfile}" || reloc=no
 if [ ${reloc} = no ]; then
-  note "SKIP consumer tests (libdir or includedir is not below the prefix: the installed files can not be used from the temporary directory)"
+  note "SKIP consumer tests (exec_prefix, libdir or includedir is not below the prefix: the installed files can not be used from the temporary directory)"
   if [ ${fail} -ne 0 ]; then
     note "RESULT (consumer tests): FAIL"
     exit 1
@@ -192,8 +196,7 @@ cmake_project() {
   cp_d=$1; shift
   mkdir -p "${cp_d}/build"
   (cd "${cp_d}/build" &&
-   "${CMAKE}" "${cp_d}/src" -DCMAKE_BUILD_TYPE=Release \
-     -DCMAKE_C_COMPILER="${CC}" -DCMAKE_Fortran_COMPILER="${FC}" "$@" &&
+   "${CMAKE}" "${cp_d}/src" -DCMAKE_BUILD_TYPE=Release "$@" &&
    "${CMAKE}" --build .) >"${cp_d}/log" 2>&1
 }
 # run_all DIR PROGRAM...: run the programs of DIR/build.
@@ -265,7 +268,6 @@ EOF
   cp -R "${srcdir}/../example" "$d/example"
   (cd "$d/build" &&
    "${CMAKE}" "$d/example/cmake" -DCMAKE_BUILD_TYPE=Release \
-     -DCMAKE_C_COMPILER="${CC}" -DCMAKE_Fortran_COMPILER="${FC}" \
      -DKomega_DIR="${cmakedir}" &&
    "${CMAKE}" --build . && ctest --output-on-failure) >"$d/log" 2>&1
   pass_or_fail $? "example/cmake (C and Fortran examples, ctest): $(grep 'tests passed' "$d/log" | tail -n 1)" "$d/log"
@@ -372,7 +374,7 @@ pc() {
 }
 # pc_c NAME SOURCE PACKAGES [--static]: compile with CC, link with LINKER.
 pc_c() {
-  "${CC}" ${CFLAGS} $(pc --cflags $3) -c "$2" -o "${pcw}/$1.o" &&
+  ${CC} ${CFLAGS} $(pc --cflags $3) -c "$2" -o "${pcw}/$1.o" &&
   ${pc_linker} -o "${pcw}/$1" "${pcw}/$1.o" $(pc $4 --libs $3) -lm &&
   "${pcw}/$1"
 }
