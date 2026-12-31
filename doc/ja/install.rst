@@ -190,7 +190,7 @@ SVEを持つ別のaarch64プロセッサ (Neoverse N2) では, 同じパッケ�
 誤った結果で停止し, エラーは報告されない.
 複素ベクトルを扱う他のルーチン
 (``komega_cg_c``, ``komega_bbicg``, ``komega_kpm``, ``komega_expm``,
-およびサンプルプログラム ``ShiftK.out`` とそのライブラリ) も ``ZDOTC`` を呼ぶ.
+およびミニアプリ ``ShiftK.out`` とそのライブラリ) も ``ZDOTC`` を呼ぶ.
 このうち ``komega_cg_c`` のテストは, 不具合のあるカーネルで実行して通った.
 ``komega_cg_r`` はこれらのルーチンを呼ばない.
 元のソースから ``DYNAMIC_ARCH=1`` でビルドした OpenBLAS 0.3.26 と 0.3.27 は
@@ -201,7 +201,8 @@ SVEを持つ別のaarch64プロセッサ (Neoverse N2) では, 同じパッケ�
 ``configure`` が行うこと
    ``--enable-zdot`` / ``--disable-zdot`` を指定しない場合, ``configure`` は
    ``ZDOTC`` と ``ZDOTU`` の値をFortranで書いた和と比較し, 一致しなければ
-   ``DOT_PRODUCT`` / ``SUM`` を使う. この場合, 手作業は不要である.
+   ``DOT_PRODUCT`` / ``SUM`` を使う. この場合, :math:`K\omega` 自身が行う呼び出しについては
+   手作業は不要である (LAPACKについては以下を参照).
    判定の行は次のようになる.
 
    .. code-block:: none
@@ -229,7 +230,9 @@ SVEを持つ別のaarch64プロセッサ (Neoverse N2) では, 同じパッケ�
    8次元のエルミート行列に対して残差 0.3 の固有対を返した
    (``OPENBLAS_CORETYPE=ARMV8`` では :math:`10^{-15}`).
    したがって, :math:`K\omega` のうちLAPACKを呼ぶ部分
-   (ライブラリ ``libkomega_ss``, サンプルプログラム, テスト) は ``--disable-zdot`` では保護されない.
+   (ライブラリ ``libkomega_ss``, ``libkomega_expm``, ``libkomega_block``,
+   ミニアプリ ``ShiftK.out`` とそのライブラリ ``libshiftk``, テスト) は ``--disable-zdot`` でも,
+   ``configure`` の自動的な選択でも保護されない.
    これらには残りの2つの方法のいずれかを使う.
 
 判定の限界

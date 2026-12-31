@@ -204,8 +204,9 @@ did not (the list of changes of 0.3.28 has the entry
 What ``configure`` does
    Without ``--enable-zdot`` / ``--disable-zdot``, ``configure`` compares the
    values of ``ZDOTC`` and ``ZDOTU`` with sums written in Fortran and uses
-   ``DOT_PRODUCT`` / ``SUM`` when they differ. Nothing has to be done by hand
-   in that case. The line of the test is
+   ``DOT_PRODUCT`` / ``SUM`` when they differ. For the calls made by
+   :math:`K\omega` itself nothing has to be done by hand in that case
+   (for LAPACK see below). The line of the test is
 
    .. code-block:: none
 
@@ -218,7 +219,7 @@ What ``configure`` does
    BLAS functions are used.
 
 Doing it by hand
-   Either of the following avoids the problem:
+   Any of the following avoids the problem:
 
    * ``./configure --disable-zdot`` (the library does not call ``ZDOTC`` /
      ``ZDOTU`` at all), or
@@ -235,9 +236,11 @@ Doing it by hand
    with the faulty kernel, ``ZHEEV`` of the same OpenBLAS package returned
    eigenpairs with a residual of 0.3 for a Hermitian matrix of dimension 8
    (:math:`10^{-15}` with ``OPENBLAS_CORETYPE=ARMV8``).
-   The parts of :math:`K\omega` that call LAPACK (the library
-   ``libkomega_ss``, the sample program and the tests) are therefore not
-   protected by ``--disable-zdot``: use one of the other two ways for them.
+   The parts of :math:`K\omega` that call LAPACK (the libraries
+   ``libkomega_ss``, ``libkomega_expm`` and ``libkomega_block``, the sample
+   program ``ShiftK.out`` with its library ``libshiftk``, and the tests) are
+   therefore not protected by ``--disable-zdot``, and neither by the automatic
+   choice of ``configure``: use one of the other two ways for them.
 
 Limit of the test
    The test runs on the machine where ``configure`` runs, with the kernel that

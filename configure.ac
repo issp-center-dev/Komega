@@ -96,7 +96,8 @@ fi
 # comparison only gives a warning. Both tests run the BLAS kernel that is
 # chosen on the machine where configure runs: a library that selects its
 # kernel at run time (OPENBLAS_CORETYPE, another processor on the compute
-# nodes) can still behave differently later; --disable-zdot is always safe.
+# nodes) can still behave differently later; --disable-zdot is always safe for
+# the calls of this library (not for what LAPACK calls internally).
 #
 m4_define([KOMEGA_ZDOT_VALUE_PROGRAM], [AC_LANG_SOURCE([[
       program conftest_zdotv

@@ -42,7 +42,7 @@
 #   * wrongblas        : bare configure reports "BLAS zdotc/zdotu give wrong
 #                        values", defines -D__NO_ZDOT, the build succeeds and
 #                        "make check" passes although the linked zdotc/zdotu
-#                        are wrong (nothing calls them any more).
+#                        are wrong (nothing in Komega calls them any more).
 #   * wrongblas-enable : --enable-zdot is still honoured (-D__NO_ZDOT absent)
 #                        but configure prints the warning (configure only).
 #

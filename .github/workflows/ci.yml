@@ -108,7 +108,10 @@ jobs:
       # check_configure_zdot.sh exports pristine trees via "git archive" (which
       # gives all files a uniform mtime), so no maintainer-rebuild refresh is
       # needed here. OpenBLAS uses the register-return complex ABI, so the bare
-      # autodetect must NOT define -D__NO_ZDOT here.
+      # autodetect must NOT define -D__NO_ZDOT here. The script then also runs
+      # its two modes with a simulated wrong BLAS (test/bad_zdot.f90):
+      # wrongblas (bare configure must define -D__NO_ZDOT) and wrongblas-enable
+      # (--enable-zdot only warns).
       - name: configure --disable-zdot / --enable-zdot / bare smoke test
         run: sh test/check_configure_zdot.sh
         env:
