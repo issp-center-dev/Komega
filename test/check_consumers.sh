@@ -64,6 +64,9 @@ fi
 srcdir=$(cd "${srcdir}" && pwd)
 top_builddir=$(cd "${top_builddir}" && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/komega_consumer.XXXXXX") || exit 1
+# The physical path, without "//" or symbolic links (TMPDIR of macOS has
+# both): the paths below are compared and cut as strings.
+work=$(cd "${work}" && pwd -P)
 cleanup() {
   if [ "${KOMEGA_CONSUMER_KEEP:-0}" = 1 ]; then
     note "consumer tests: files kept in ${work}"
@@ -87,7 +90,7 @@ if [ -z "${config}" ] || [ -z "${pcfile}" ]; then
   exit 1
 fi
 cmakedir=$(dirname "${config}")
-libdir=$(cd "${cmakedir}/../.." && pwd)
+libdir=$(cd "${cmakedir}/../.." && pwd -P)
 pcdir=$(dirname "${pcfile}")
 conf_prefix=$(sed -n 's/^prefix=//p' "${pcfile}")
 root="${stage}${conf_prefix}"
@@ -321,7 +324,7 @@ elif [ ${have_pc} = yes ]; then
 
   st=0
   [ "$(pc --modversion komega)" = "$(pc --modversion komega-block)" ] || st=1
-  [ "$(pc --variable=moddir komega)" = "$(cd "$(pc --variable=includedir komega)" && pwd)" ] || st=1
+  [ "$(pc --variable=moddir komega)" = "$(pc --variable=includedir komega)" ] || st=1
   ls "$(pc --variable=moddir komega)"/komega_bicg.* >/dev/null 2>&1 || st=1
   pass_or_fail ${st} "pkg-config: version $(pc --modversion komega), module directory with the module files"
 
