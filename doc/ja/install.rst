@@ -161,6 +161,8 @@ CMake
   リンク指定を置き換える.
   :math:`K\omega` をconfigureしたときのBLASと同じ呼び出し規約のBLASを使うこと
   (:ref:`configoption` の ``--enable-zdot`` を参照).
+  ``configure`` に変数 ``LIBS`` で与えたライブラリはBLASのリンク指定に記録される.
+  つまり :math:`K\omega` のすべてのライブラリに付く. これはpkg-configファイルでも同じである.
 
 パッケージが設定する変数: ``Komega_VERSION``, ``Komega_INCLUDE_DIRS``, ``Komega_MODULE_DIR``
 (Fortranのモジュールファイル), ``Komega_LIBRARY_DIR``, ``Komega_LIBRARIES`` (要求したコンポーネントのターゲット),

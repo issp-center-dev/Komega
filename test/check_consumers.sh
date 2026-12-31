@@ -313,17 +313,19 @@ EOF
   pass_or_fail ${st} "9. CMake: versions 2.0 (other major) and 3.99 (newer) are refused" "$d/log"
 
   # 9. the package of an MPI build where MPI can not be found: an optional
-  # request (QUIET, not REQUIRED) is answered with "not found", and CMake goes
+  # request (not REQUIRED) is answered with "not found", and CMake goes
   # on without an error. A copy of the package marked as an MPI build is used,
   # so that every build tests this; the file returns before it looks for the
   # libraries.
+  # (Without the libraries the copy would be "not found" in any case: the
+  # reason that CMake prints must name MPI.)
   d="${work}/cmake_nompi"; mkdir -p "$d/src" "$d/pkg"
   cp "${cmakedir}"/*.cmake "$d/pkg"
   sed 's/^set(Komega_WITH_MPI .*/set(Komega_WITH_MPI ON)/' "${cmakedir}/KomegaConfig.cmake" >"$d/pkg/KomegaConfig.cmake"
   cat >"$d/src/CMakeLists.txt" <<'EOF'
 cmake_minimum_required(VERSION 3.10)
 project(consumer_nompi C)
-find_package(Komega CONFIG QUIET)
+find_package(Komega CONFIG)
 if(Komega_FOUND)
   message(FATAL_ERROR "Komega was found without MPI")
 endif()
@@ -333,6 +335,7 @@ EOF
   grep -q '^set(Komega_WITH_MPI ON)' "$d/pkg/KomegaConfig.cmake" || st=1
   cmake_project "$d" -DKomega_DIR="$d/pkg" -DCMAKE_DISABLE_FIND_PACKAGE_MPI=TRUE || st=1
   grep -q 'optional Komega: not found' "$d/log" || st=1
+  grep -q 'dependency MPI could not be found' "$d/log" || st=1
   pass_or_fail ${st} "9. CMake: an optional request for an MPI build without MPI gives \"not found\", no error" "$d/log"
 else
   note "SKIP consumer tests with CMake (cmake not found)"
@@ -351,8 +354,12 @@ pc_c() {
   "${pcw}/$1"
 }
 
-if [ ${have_pc} = yes ] && ! grep -q '^libdir=\${exec_prefix}' "${pcfile}"; then
-  note "PASS consumer: pkg-config files are installed (libdir is not below the prefix: they can not be used from the temporary directory, not tested further)"
+pc_reloc=yes
+grep -q '^libdir=\${exec_prefix}' "${pcfile}" || pc_reloc=no
+grep -q '^includedir=\${prefix}' "${pcfile}" || pc_reloc=no
+grep -q '^exec_prefix=\${prefix}' "${pcfile}" || pc_reloc=no
+if [ ${have_pc} = yes ] && [ ${pc_reloc} = no ]; then
+  note "PASS consumer: pkg-config files are installed (libdir or includedir is not below the prefix: they can not be used from the temporary directory, not tested further)"
 elif [ ${have_pc} = yes ]; then
   pc_prefix="${root}"
   pcw="${work}/pc"; mkdir -p "${pcw}"
@@ -395,7 +402,10 @@ elif [ ${have_pc} = yes ]; then
     mkdir -p "${slib}/pkgconfig"
     cp "${libdir}"/libkomega*.a "${slib}"
     cp "${pcdir}"/komega*.pc "${slib}/pkgconfig"
-    cp -R "$(pc --variable=includedir komega)" "${sroot}/"
+    inc=$(pc --variable=includedir komega)
+    sinc="${sroot}${inc#"${root}"}"
+    mkdir -p "$(dirname "${sinc}")"
+    cp -R "${inc}" "${sinc}"
     pcdir_save="${pcdir}"; pcdir="${slib}/pkgconfig"; pc_prefix="${sroot}"
     pcw="${work}/pc_static"; mkdir -p "${pcw}"
     [ "${with_mpi}" = yes ] && pc_linker="${FC}"
@@ -431,7 +441,7 @@ if mv "${root}" "${moved}"; then
       grep -q -F "${mlib}/libkomega" "$d/build/CMakeFiles/green_chain.dir/link.txt"
     pass_or_fail $? "8. CMake after moving the installation (directory with a space)" "$d/log"
   fi
-  if [ ${have_pc} = yes ] && grep -q '^libdir=\${exec_prefix}' "${mlib}/pkgconfig/komega.pc"; then
+  if [ ${have_pc} = yes ] && [ ${pc_reloc} = yes ]; then
     pcdir="${mlib}/pkgconfig"; pc_prefix="${moved}"
     pcw="${work}/pc_moved"; mkdir -p "${pcw}"
     cp "${exf}/green_chain.F90" "${pcw}"

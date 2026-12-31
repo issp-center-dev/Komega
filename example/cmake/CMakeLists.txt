@@ -3,7 +3,7 @@
 #
 #   cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/install_dir
 #   cmake --build build
-#   ctest --test-dir build        (or: cd build && ctest)
+#   cd build && ctest --output-on-failure
 #
 # Give CMake the compilers that built the library, e.g.
 # -DCMAKE_Fortran_COMPILER=mpif90 for a library built with MPI.

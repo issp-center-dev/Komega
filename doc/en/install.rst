@@ -163,6 +163,8 @@ Variables that can be set before ``find_package``:
   link lines recorded at build time.
   Use a BLAS with the same calling convention as the one :math:`K\omega` was configured with
   (see ``--enable-zdot`` in :ref:`configoption`).
+  Libraries given to ``configure`` in the variable ``LIBS`` are recorded on the BLAS link line,
+  that is, for every library of :math:`K\omega`; this also holds for the pkg-config files.
 
 Variables set by the package: ``Komega_VERSION``, ``Komega_INCLUDE_DIRS``, ``Komega_MODULE_DIR``
 (the Fortran module files), ``Komega_LIBRARY_DIR``, ``Komega_LIBRARIES`` (the targets of the requested components),

@@ -54,7 +54,9 @@ CLEANFILES = $(nodist_pkgconfig_DATA) $(nodist_cmakeconfig_DATA)
 
 # What a program needs besides the libraries themselves:
 #   blas, lapack: BLAS_LIBS / LAPACK_LIBS of configure, with the -L options
-#                 of LDFLAGS (where configure found them);
+#                 of LDFLAGS (where configure found them). LIBS of
+#                 configure is added to blas: BLAS and LAPACK may have
+#                 been found there, with BLAS_LIBS / LAPACK_LIBS empty;
 #   priv:         for a static libkomega only: the Fortran run-time libraries
 #                 (FLIBS) and the OpenMP flag. They go to Libs.private, or to
 #                 Libs when no shared library is built (--disable-shared).
@@ -75,7 +77,7 @@ $(nodist_pkgconfig_DATA) $(nodist_cmakeconfig_DATA): Makefile libkomega.la
 	  esac; \
 	done; \
 	if test -n "$$omp"; then womp=yes; cwomp=ON; else womp=no; cwomp=OFF; fi; \
-	blas=`echo $$ldirs $(BLAS_LIBS)`; \
+	blas=`echo $$ldirs $(BLAS_LIBS) $(LIBS)`; \
 	lapack=`echo $(LAPACK_LIBS)`; \
 	test -z "$$lapack" || lapack=`echo $$ldirs $$lapack`; \
 	priv=`echo $(FLIBS) $$omp`; \
