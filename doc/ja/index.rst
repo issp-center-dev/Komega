@@ -124,6 +124,12 @@ Kω マニュアル
 
 .. toctree::
    :maxdepth: 1
+   :caption: 開発
+
+   development/index
+
+.. toctree::
+   :maxdepth: 1
    :caption: このソフトウェアについて
 
    release_notes
