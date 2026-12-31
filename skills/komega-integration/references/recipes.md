@@ -41,8 +41,10 @@ that was normalized too), or set `threshold = tol * |b|`.
 - `itermax`: the number of iterations grows like (band width) / `eta` and is
   bounded by the dimension in exact arithmetic. Use a generous limit (a few
   thousand, or `min(ndim, ...)` times a small factor) and treat reaching it
-  as an error. It also sizes the restart storage (`itermax * (2 + nl)`
-  complex numbers), so do not set it to millions.
+  as an error. It also sizes the restart storage (about
+  `itermax * (2 + nl + nz)` numbers, complex for BiCG/COCG: the
+  coefficients, the projected residuals and the `pi` of every shift), so do
+  not set it to millions, least of all with many shifts.
 
 ## What is delivered
 

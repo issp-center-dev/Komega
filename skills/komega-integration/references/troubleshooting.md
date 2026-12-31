@@ -68,7 +68,8 @@ Add `isfinite` checks on `r_l` in the host loop there.
 
 - `itermax` too small: the number of iterations grows like
   (band width) / `eta`; print the residual history (the first element of
-  `v12` after `update` is the residual norm of the seed).
+  `v12` after `update` is the residual norm of the seed; it is written
+  only where `ndim > 0`, so not on an MPI process without elements).
 - The threshold is absolute: a right-hand side of norm 1e6 with
   `threshold = 1e-12` asks for a relative 1e-18. Normalize the right-hand
   side and scale `G` back, or scale the threshold.
@@ -102,7 +103,7 @@ Symptoms: `komega_wrap.h: No such file`, `undefined reference to
 komega_bicg_getdiag_` / `komega_kpm_init`, "module file created by a
 different version", a status code 5 that never appears.
 
-1. `scripts/komega_probe.sh PREFIX`: which interface is installed, and
+1. `sh scripts/komega_probe.sh PREFIX`: which interface is installed, and
    which compiler wrote the `.mod` files.
 2. Is the header that is compiled against the one of the library that is
    linked (`-I` and `-L` of the same prefix; `ldd` on the executable)? A

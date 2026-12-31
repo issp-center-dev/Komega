@@ -43,6 +43,7 @@ cp -r skills/komega-integration /path/to/your/app/.claude/skills/
 Komega を `make install` した後なら、インストールされたコピーから:
 
 ```sh
+mkdir -p /path/to/your/app/.claude/skills
 cp -r PREFIX/share/komega/skills/komega-integration /path/to/your/app/.claude/skills/
 ```
 

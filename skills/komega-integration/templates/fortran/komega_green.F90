@@ -167,7 +167,10 @@ PROGRAM komega_green
   COMPLEX(8) :: z(nz), x(nl,nz), r_l(nl)
   COMPLEX(8),ALLOCATABLE :: v2(:), v4(:), v12(:), v14(:)
   REAL(8) :: res(nz), err, diff
-  INTEGER :: status(3), iz, ierr, nalloc
+  INTEGER :: status(3), iz, ierr, nalloc, ifail
+#if defined(USE_MPI)
+  INTEGER :: ifail_all
+#endif
   CHARACTER(32) :: arg
   LOGICAL :: lok
 #if !defined(USE_MPI)
@@ -215,7 +218,25 @@ PROGRAM komega_green
   END IF
 #endif
   nalloc = MAX(nlocal, 1)
-  ALLOCATE(v2(nalloc), v4(nalloc), v12(nalloc), v14(nalloc))
+  ALLOCATE(v2(nalloc), v4(nalloc), v12(nalloc), v14(nalloc), STAT=ierr)
+  !
+  ! An allocation can fail on one process only. All the processes must
+  ! agree on it BEFORE the first reduction (host_project, the library):
+  ! otherwise the others wait there for the one which has left.
+  !
+  ifail = 0
+  IF(ierr /= 0) ifail = 1
+#if defined(USE_MPI)
+  CALL MPI_ALLREDUCE(ifail, ifail_all, 1, MPI_INTEGER, MPI_MAX, comm, ierr)
+  ifail = ifail_all
+#endif
+  IF(ifail /= 0) THEN
+     IF(rank == 0) WRITE(*,'(a)') "FAILED: allocation of the vectors"
+#if defined(USE_MPI)
+     CALL MPI_FINALIZE(ierr)
+#endif
+     STOP 1   ! komega_BICG_init was not called: no finalize here
+  END IF
   v2(1:nalloc) = CMPLX(0d0, 0d0, KIND(0d0))
   IF(first == 1 .AND. nlocal > 0) v2(1) = CMPLX(1d0, 0d0, KIND(0d0))
   v4(1:nalloc) = v2(1:nalloc)
@@ -244,7 +265,11 @@ PROGRAM komega_green
      !
      IF(status(1) < 0) EXIT
   END DO
-  CALL komega_BICG_getresidual(res)   ! before finalize
+  !
+  ! The residuals are meaningful after a converged stop only; ask for them
+  ! before finalize.
+  !
+  IF(status(2) == 0) CALL komega_BICG_getresidual(res)
   CALL komega_BICG_finalize()         ! on every path
   !
   IF(status(2) /= 0) THEN

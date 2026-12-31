@@ -124,12 +124,31 @@ CALL komega_BICG_restart(ndim, nl, nz, x, z, itermax, threshold, status, &
 IF(status(1) > 0) THEN
    ! not yet converged: go on with the usual loop (project, products, update)
 END IF
+! ... after the loop (or at once, for a recalculation):
+CALL komega_BICG_getresidual(res)
+CALL komega_BICG_finalize()          ! also after a restart, on every path
 ```
 
-With `itermax = 0` in `*_restart` nothing is stored and no further iteration
-is possible: `x` is the solution at the (new) shifts from the saved data
-alone, without any product. Check `status(2)` (1 = the saved iterations are
-not enough for these shifts). `komega_CG_*` and `komega_COCG_*` have the
+`itermax` of `*_restart` is the limit of the **total** iteration count,
+`iter_old` included: to go on for `m` more iterations pass
+`iter_old + m`. (A positive value not above `iter_old` stops at once with
+`status(2) = 1` when the saved data are not converged. In `komega_wrap.h`
+it is different: `p->itermax` of `komega_bicg_solve` counts the additional
+iterations.)
+
+**Recalculation** (other shifts from the saved data, without any product):
+call `*_restart` with `itermax = 0` and the new `z`, skip the loop, then
+`*_getresidual` and `*_finalize`. `x` is then the solution at the new
+shifts **only if** `status(1) < 0` and `status(2) == 0`. With `itermax = 0`
+there is no iteration limit, so saved iterations which are not enough for
+the new shifts are reported as `status(1) > 0` with `status(2) = 0`
+("continue"), **not** as `status(2) = 1`: testing `status(2)` alone accepts
+unconverged values. Either treat `status(1) > 0` as a failure of the
+recalculation, or go on with the usual loop (nothing is stored for a later
+restart then). `komega_bicg_recalc` of `komega_wrap.h` does this check
+itself and returns `KOMEGA_ITERMAX`.
+
+`komega_CG_*` and `komega_COCG_*` have the
 same calls without `v4`, `v14`, `r_tilde_old`; `alpha`, `beta`, `z_seed` are
 `REAL(8)` for the CG solvers. Compare with the prototypes in `komega.h`.
 

@@ -11,7 +11,9 @@
 
 ## Requirements
 
-1. The library was built with MPI (`configure --with-mpi=yes FC=mpif90`).
+1. The library was built with MPI (`configure --with-mpi=yes FC=mpif90`;
+   gfortran 10 or later also needs
+   `FCFLAGS="-O2 -fallow-argument-mismatch"` for that build).
    `scripts/komega_probe.sh` prints `built_with_mpi = yes` when the library
    refers to `MPI_Allreduce`. A serial build accepts the communicator
    argument and ignores it: every process then solves with its local part

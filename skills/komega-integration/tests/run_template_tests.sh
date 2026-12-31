@@ -15,7 +15,8 @@
 #   KI_LINK      link command (default: ${FC} ${FCFLAGS})
 #   KI_LIBS      libraries (default: -L${KOMEGA}/lib -lkomega ${BLAS_LIBS} -lm)
 #   KI_RUN       prefix of the run command (e.g. libtool --mode=execute)
-#   KI_PROBE     arguments of komega_probe.sh (default: ${KOMEGA})
+#   KI_PROBE     first argument of komega_probe.sh (default: ${KOMEGA})
+#   KI_PROBE_LIB its second argument (the library directory of a build tree)
 #
 # Exit status 0 if nothing failed. Lines start with PASS / FAIL / SKIP / NOTE.
 
@@ -74,7 +75,26 @@ run_ok() {
 
 # 1. The probe script describes the library under test as a 3.x interface.
 if [ -n "${KI_PROBE:-}" ]; then
-  if out=$(sh "${skill}/scripts/komega_probe.sh" ${KI_PROBE} 2>&1) &&
+  # the same through a path with a space in it
+  mkdir "probe dir" && ln -s "${KI_PROBE}" "probe dir/first arg"
+  if [ -n "${KI_PROBE_LIB:-}" ]; then
+    ln -s "${KI_PROBE_LIB}" "probe dir/second arg"
+    set -- "${KI_PROBE}" "${KI_PROBE_LIB}"
+    out2=$(sh "${skill}/scripts/komega_probe.sh" "probe dir/first arg" "probe dir/second arg" 2>&1)
+  else
+    set -- "${KI_PROBE}"
+    out2=$(sh "${skill}/scripts/komega_probe.sh" "probe dir/first arg" 2>&1)
+  fi
+  if printf '%s\n' "${out2}" | grep -q '^interface = 3\.x' &&
+     printf '%s\n' "${out2}" | grep -q '^lib_dir = probe dir/' &&
+     printf '%s\n' "${out2}" | grep -q '^fortran_modules = komega'; then
+    note "PASS skill: komega_probe.sh with a space in the path"
+  else
+    note "FAIL skill: komega_probe.sh with a space in the path"
+    printf '%s\n' "${out2}" | tail -n 30
+    fail=1
+  fi
+  if out=$(sh "${skill}/scripts/komega_probe.sh" "$@" 2>&1) &&
      printf '%s\n' "${out}" | grep -q '^interface = 3\.x' &&
      printf '%s\n' "${out}" | grep -q '^komega_wrap.h = yes' &&
      printf '%s\n' "${out}" | grep -q '^suggested_link_line = '; then
@@ -241,7 +261,7 @@ if [ -n "${KOMEGA:-}" ]; then
           -DCMAKE_C_COMPILER="${CC}" -DCMAKE_Fortran_COMPILER="${FC}" \
           ${KI_CMAKE_ARGS:-} >cmake.log 2>&1 &&
         cmake --build build >>cmake.log 2>&1 &&
-        out=$(${KI_RUN} ./build/komega_green 2>&1) &&
+        out=$(./build/komega_green 2>&1) &&   # no loader path: BUILD_RPATH must do
         [ "$(printf '%s\n' "${out}" | tail -n 1)" = "OK" ]); then
       note "PASS skill: templates/build/CMakeLists.txt against the installed prefix"
     else

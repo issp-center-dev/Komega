@@ -17,12 +17,14 @@
 
 if [ $# -eq 1 ]; then
   inc="$1/include"
-  libdirs="$1/lib $1/lib64"
-  moddirs=""
+  libdir1="$1/lib"
+  libdir2="$1/lib64"
+  moddir2=""
 elif [ $# -eq 2 ]; then
   inc="$1"
-  libdirs="$2 $2/.libs"
-  moddirs="$2"
+  libdir1="$2"
+  libdir2="$2/.libs"
+  moddir2="$2"
 else
   echo "usage: $0 PREFIX | $0 INCLUDEDIR LIBDIR" >&2
   exit 2
@@ -51,7 +53,10 @@ echo "documents status code 5 (NaN/Inf) = $(has 'NaN or Inf appeared' "${h}")"
 # Fortran module files (they belong to one compiler and one of its versions).
 mods=""
 moddir=""
-for d in "${inc}" ${moddirs}; do
+# (The directories are kept in separate variables and always quoted: a
+# path may contain spaces.)
+for d in "${inc}" "${moddir2}"; do
+  [ -n "${d}" ] || continue
   for m in "${d}"/komega_*.mod "${d}"/KOMEGA_*.mod; do
     [ -f "${m}" ] && mods="${mods} $(basename "${m}")" && moddir="${d}"
   done
@@ -92,7 +97,7 @@ fi
 
 # Libraries.
 libdir=""
-for d in ${libdirs}; do
+for d in "${libdir1}" "${libdir2}"; do
   for f in "${d}"/libkomega.so "${d}"/libkomega.dylib "${d}"/libkomega.a; do
     if [ -f "${f}" ] || [ -L "${f}" ]; then libdir="${d}"; break 2; fi
   done

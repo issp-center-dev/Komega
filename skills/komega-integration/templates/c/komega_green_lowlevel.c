@@ -114,7 +114,6 @@ int main(void) {
     /* status[0] < 0: stop. Its absolute value is the number of iterations. */
     if (status[0] < 0) break;
   }
-  komega_bicg_getresidual(res); /* before finalize */
 
   printf("# stopped after %d iterations, status[1] = %d, status[2] = %d\n",
          abs(status[0]), status[1], status[2]);
@@ -139,6 +138,9 @@ int main(void) {
             nonfinite ? " (NaN/Inf in the projection)" : "");
     return 1;
   }
+  /* The residuals are meaningful after a converged stop only; ask for them
+   * before finalize. */
+  komega_bicg_getresidual(res);
   komega_bicg_finalize();
 
   for (k = 0; k < NZ; k++) {

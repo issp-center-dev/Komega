@@ -171,15 +171,23 @@ int main(int argc, char **argv) {
   prob.z = z2;
   host.nprod = 0;
   code = komega_bicg_recalc(&prob, &state, g2, res2);
-  err = 0.0;
-  for (k = 0; k < NZ2; k++) {
-    double e = cabs(g2[k] - chain_exact_g00(host.nsite, host.hopping, z2[k]));
-    if (e > err) err = e;
-    if (!(e <= tol_check)) ok = 0;
+  /* g2 and res2 are defined only after KOMEGA_CONVERGED: test the code
+   * before anything is read. (KOMEGA_ITERMAX here means that the saved
+   * iterations are not enough for the new shifts.) */
+  if (code != KOMEGA_CONVERGED || host.nprod != 0) {
+    printf("recalc at %d new shifts: %s, %ld products\n", NZ2,
+           komega_status_message(code), host.nprod);
+    ok = 0;
+  } else {
+    err = 0.0;
+    for (k = 0; k < NZ2; k++) {
+      double e = cabs(g2[k] - chain_exact_g00(host.nsite, host.hopping, z2[k]));
+      if (e > err) err = e;
+      if (!(e <= tol_check)) ok = 0;
+    }
+    printf("recalc at %d new shifts: %s, %ld products, max |G - G_exact| = %.2e\n", NZ2,
+           komega_status_message(code), host.nprod, err);
   }
-  printf("recalc at %d new shifts: %s, %ld products, max |G - G_exact| = %.2e\n", NZ2,
-         komega_status_message(code), host.nprod, err);
-  if (code != KOMEGA_CONVERGED || host.nprod != 0) ok = 0;
 
   komega_bicg_state_free(&state);
   free(rhs);

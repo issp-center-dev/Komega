@@ -139,9 +139,20 @@ r_tilde_old)`; keep also the current `v2` and `v4`. To continue:
 `komega_bicg_restart(..., status, &iter_old, v2, v12 = r_old, v4,
 v14 = r_tilde_old, alpha, beta, &z_seed, r_l_save, comm)` instead of
 `init`; note that here `v12`/`v14` are the **previous residuals**, not
-products. If `status[0] > 0` after it, go on with the loop. With
-`itermax = 0` in `restart` and new shifts `z`, `x` is the solution at
-those shifts from the saved data (recalculation).
+products. If `status[0] > 0` after it, go on with the loop; call
+`komega_bicg_finalize()` at the end as after `init`. `itermax` of
+`restart` limits the **total** iteration count (`iter_old` included; pass
+`iter_old + m` for `m` more iterations), unlike `p->itermax` of
+`komega_bicg_solve`, which counts the additional ones.
+
+Recalculation: with `itermax = 0` in `restart` and new shifts `z`, `x` is
+the solution at those shifts from the saved data **only if**
+`status[0] < 0` and `status[1] == 0` after the call. Saved iterations that
+are not enough for the new shifts give `status[0] > 0` with
+`status[1] == 0` (there is no iteration limit with `itermax = 0`), not
+`status[1] == 1`: do not test `status[1]` alone. `komega_bicg_recalc`
+makes this check and returns `KOMEGA_ITERMAX`. Details in
+references/fortran-interface.md, "Restart and recalculation".
 
 ## Other methods
 

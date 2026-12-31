@@ -791,7 +791,7 @@ if CC="${CC}" FC="${FC}" CFLAGS="${CFLAGS}" FCFLAGS="${FCFLAGS}" KI_MPI=${ki_mpi
    KI_LINK="${ki_libtool} --mode=link --tag=FC ${FC} ${FCFLAGS}" \
    KI_LIBS="${ki_bld}/src/libkomega.la ${BLAS_LIBS} -lm" \
    KI_RUN="${ki_libtool} --mode=execute" \
-   KI_PROBE="${ki_src}/src ${ki_bld}/src" \
+   KI_PROBE="${ki_src}/src" KI_PROBE_LIB="${ki_bld}/src" \
    KI_NPROCS="${KOMEGA_SKILL_NPROCS:-1 2 3}" \
    sh "${ki_src}/skills/komega-integration/tests/run_template_tests.sh"; then
   :

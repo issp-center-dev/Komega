@@ -71,7 +71,9 @@ structure and the block above `komega_bicg_solve`, about 60 lines) are the
 specification; for the low-level path the top comment of `komega.h` and
 the prototypes of the solver in use (references/c-interface.md says where). If no Komega is installed, ask the user where it is or
 whether to build it (`./configure --prefix=... && make && make install`;
-add `--with-mpi=yes FC=mpif90` for MPI); do not vendor a copy silently.
+add `--with-mpi=yes FC=mpif90` for MPI, and with gfortran 10 or later also
+`FCFLAGS="-O2 -fallow-argument-mismatch"`, without which the MPI build
+stops with a compile error); do not vendor a copy silently.
 
 `interface = before 3.0.0` means: only the four shifted solvers with the
 low-level routines, no `komega_wrap.h`, no NaN/Inf status code, no KPM,

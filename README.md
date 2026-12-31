@@ -73,6 +73,7 @@ How the manual is built and published: [doc/README.md](doc/README.md).
      * `chain_real/`, `chain_complex/`: Small `from_file`-type samples (12 sites) used by `make check`; see `python/README.md`
      * `restart/`: A three-step example of an interrupted run, its restart and a recalculation at other frequencies
  * `example/c/`, `example/fortran/`: Example programs using the library (see the tutorials in the manual)
+ * `skills/komega-integration/`: A skill for the coding agent Claude Code which guides the integration of the library into an existing application (see its `README.md`)
  * `python/`: Python helpers to try the library and to test it, and `shiftk.py`, the Python front end of the sample program (see `python/README.md`)
  * `NEWS.md`: Changes of each release
  * `doc/`: The manual (see `doc/README.md`)
@@ -96,6 +97,7 @@ The simplest procedure is as follows:
    * In `install_dir/share/komega/python/`: `shiftk.py`, the Python front end of the sample program, and `komega.py`, which it uses
    * In `install_dir/share/komega/sample/`: Sample inputs for the sample program (`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`, `restart/`)
    * In `install_dir/share/komega/example/`: The example programs using the library (`c/`, `fortran/`)
+   * In `install_dir/share/komega/skills/`: The skill `komega-integration` (plain files; nothing is written to the home directory or to any setting of Claude Code. To use it, copy it into the `.claude/skills/` directory of an application)
 
 For more details, please see the manual.
 
