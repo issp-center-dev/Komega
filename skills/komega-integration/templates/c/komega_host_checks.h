@@ -19,6 +19,7 @@
 
 #include <complex.h>
 #include <math.h>
+#include <stdint.h>
 #include <stdlib.h>
 
 /* The same signatures as komega_matvec_fn / komega_project_fn of komega_wrap.h. */
@@ -27,10 +28,12 @@ typedef void (*komega_host_matvec_fn)(const double _Complex *v, double _Complex 
 typedef void (*komega_host_project_fn)(const double _Complex *v, double _Complex *r_l,
                                        void *ctx);
 
-/* Deterministic pseudo-random numbers in (-1, 1) for the probes. */
-static inline double komega_host_rand_(unsigned long *s) {
-  *s = (*s * 6364136223846793005UL + 1442695040888963407UL) & 0xffffffffffffffffUL;
-  return (double)((*s >> 11) & 0x1fffffffffffffUL) / 4503599627370496.0 - 1.0;
+/* Deterministic pseudo-random numbers in (-1, 1) for the probes. The state
+ * needs 64 bits ("unsigned long" has 32 on some platforms, where all the
+ * numbers would come out close to -1). */
+static inline double komega_host_rand_(uint64_t *s) {
+  *s = *s * UINT64_C(6364136223846793005) + UINT64_C(1442695040888963407);
+  return (double)((*s >> 11) & UINT64_C(0x1fffffffffffff)) / 4503599627370496.0 - 1.0;
 }
 
 /*
@@ -53,7 +56,7 @@ static inline int komega_host_probe(long ndim, komega_host_matvec_fn matvec,
   double _Complex *hu = calloc(n, sizeof(*hu)), *hv = calloc(n, sizeof(*hv));
   double _Complex *hdu = calloc(n, sizeof(*hdu));
   double _Complex uhv = 0.0, hduv = 0.0, huv = 0.0, ut_hv = 0.0, vt_hu = 0.0;
-  unsigned long seed = 20240229UL;
+  uint64_t seed = UINT64_C(20240229);
   long i;
   if (!u || !v || !hu || !hv || !hdu) {
     free(u); free(v); free(hu); free(hv); free(hdu);
