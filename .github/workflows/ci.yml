@@ -187,6 +187,13 @@ jobs:
       - name: Skipped tests, if any
         run: grep '^SKIP' check.log || true
 
+      # The second part of "make check" on its own (the step above does not
+      # stop the job, and "make check" does not reach this part when an
+      # earlier test fails): the CMake package and the pkg-config files with
+      # Accelerate and .dylib libraries.
+      - name: Installed libraries from other projects (CMake, pkg-config)
+        run: make -C test check-consumers
+
   # The release tarball: "make distcheck", then build, test and install from
   # the tarball alone, and build the installed examples with their installed
   # Makefiles against the installed libraries.
