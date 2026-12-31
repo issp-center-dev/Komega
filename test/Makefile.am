@@ -30,6 +30,9 @@ EXTRA_DIST = mathlib.F90 make_ham.F90 diagonalize.F90 \
              regression_real.in regression_complex.in \
              real_freq.in complex_freq.in \
              check_configure_zdot.sh
+# Use of the installed libraries from other projects (CMake package and
+# pkg-config files), run by "make check" after run_tests.sh.
+EXTRA_DIST += check_consumers.sh
 
 # Clean up modules (otherwise "make distcheck" finds them after distclean).
 clean-local: clean-modules
@@ -43,3 +46,9 @@ check-local: all-am
 	LAPACK_LIBS='$(LAPACK_LIBS)' BLAS_LIBS='$(BLAS_LIBS)' \
 	LIBTOOL='$(top_builddir)/libtool' \
 	$(SHELL) $(srcdir)/run_tests.sh
+	srcdir='$(srcdir)' top_builddir='$(top_builddir)' \
+	FC='$(FC)' FCFLAGS='$(FCFLAGS)' \
+	CC='$(CC)' CFLAGS='$(CFLAGS)' \
+	LAPACK_LIBS='$(LAPACK_LIBS)' BLAS_LIBS='$(BLAS_LIBS)' \
+	MAKE='$(MAKE)' \
+	$(SHELL) $(srcdir)/check_consumers.sh

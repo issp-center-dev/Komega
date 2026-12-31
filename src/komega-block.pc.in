@@ -1,0 +1,15 @@
+# pkg-config file of libkomega_block of Komega (shifted block BiCG solver).
+# It needs LAPACK, which the core library (komega.pc) does not.
+prefix=@prefix@
+exec_prefix=@exec_prefix@
+libdir=@libdir@
+includedir=@includedir@
+moddir=${includedir}
+
+Name: komega-block
+Description: Komega: shifted block BiCG solver
+URL: https://github.com/issp-center-dev/Komega
+Version: @VERSION@
+Requires: komega = @VERSION@
+Cflags: -I${includedir}
+Libs: -L${libdir} -lkomega_block @KOMEGA_LAPACK_LIBS@

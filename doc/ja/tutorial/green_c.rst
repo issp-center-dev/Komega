@@ -43,6 +43,8 @@ Shifted BiCG法(``komega_wrap.h`` が対象とする解法)にはそれを与え
 (例えばMPI版のライブラリでは ``FC=mpif90``, あるいは ``FC=ifx FCFLAGS=-qopenmp``).
 Cコンパイラは ``CC=...`` で指定する.
 ライブラリのビルドディレクトリで ``make check`` を行った場合にも, このサンプルがビルド・実行される.
+自分のプロジェクトでは, この ``Makefile`` の代わりにCMakeやpkg-configでコンパイルとリンクの指定を得ることもできる
+(:ref:`consumer` を参照. ``install_dir/share/komega/example/cmake`` はサンプルプログラムをCMakeでビルドする).
 
 出力は次のようになる.
 

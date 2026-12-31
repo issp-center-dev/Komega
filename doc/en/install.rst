@@ -81,6 +81,144 @@ The shifted block BiCG method (:ref:`block`) is likewise in its own library, ``l
 which needs LAPACK: link with ``-lkomega_block -lkomega`` followed by LAPACK and BLAS
 (``-lkomega_block -lkomega_ss -lkomega`` when it is used together with ``libkomega_ss``).
 
+.. _consumer:
+
+Using the installed libraries from another project
+--------------------------------------------------
+
+``make install`` also writes the files with which another project finds the libraries,
+so that the link line and the order of the libraries need not be written by hand:
+a CMake package (``install_dir/lib/cmake/Komega``) and pkg-config files
+(``install_dir/lib/pkgconfig``).
+Both give the directory of the header files and of the Fortran module files
+(``install_dir/include``), the libraries, and BLAS and LAPACK as ``configure`` found them
+when :math:`K\omega` was built.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 22 20 20 38
+
+   * - Library
+     - CMake target
+     - pkg-config
+     - Needs
+   * - ``libkomega``
+     - ``Komega::komega``
+     - ``komega``
+     - BLAS
+   * - ``libkomega_block``
+     - ``Komega::block``
+     - ``komega-block``
+     - ``libkomega``, LAPACK, BLAS
+   * - ``libkomega_ss``
+     - ``Komega::ss``
+     - ``komega-ss``
+     - LAPACK, BLAS
+   * - ``libkomega_expm``
+     - ``Komega::expm``
+     - ``komega-expm``
+     - ``libkomega``, LAPACK, BLAS
+
+A program that uses only ``libkomega`` is not linked with LAPACK.
+The library of the sample program (``libshiftk``, :ref:`shiftklib`) is not part of these files.
+
+CMake
+~~~~~
+
+.. code-block:: cmake
+
+   cmake_minimum_required(VERSION 3.5)
+   project(myapp C)             # or Fortran, or both
+
+   find_package(Komega 3.0 CONFIG REQUIRED)
+   add_executable(myapp main.c)
+   target_link_libraries(myapp PRIVATE Komega::komega)
+
+.. code-block:: bash
+
+   $ cmake -S . -B build -DCMAKE_PREFIX_PATH=install_dir
+   $ cmake --build build
+
+The other libraries are requested as components:
+
+.. code-block:: cmake
+
+   find_package(Komega 3.0 CONFIG REQUIRED COMPONENTS block ss expm)
+   target_link_libraries(myapp PRIVATE Komega::block Komega::ss)
+
+``Komega::komega`` is always defined. A name that is not a component
+(``komega``, ``block``, ``ss``, ``expm``) stops CMake with a message that lists the components.
+A requested version is accepted when it has the same major number as the installed one and is not newer.
+
+Variables that can be set before ``find_package``:
+
+- ``Komega_USE_STATIC_LIBS``: ``ON`` links the static libraries (``libkomega.a``).
+  The default is the shared libraries when they are installed.
+  The Fortran run-time libraries are then added, so that a C program can be linked by the C compiler.
+- ``Komega_BLAS_LIBRARIES``, ``Komega_LAPACK_LIBRARIES``: replace the BLAS and LAPACK
+  link lines recorded at build time.
+  Use a BLAS with the same calling convention as the one :math:`K\omega` was configured with
+  (see ``--enable-zdot`` in :ref:`configoption`).
+
+Variables set by the package: ``Komega_VERSION``, ``Komega_INCLUDE_DIRS``, ``Komega_MODULE_DIR``
+(the Fortran module files), ``Komega_LIBRARY_DIR``, ``Komega_LIBRARIES`` (the targets of the requested components),
+``Komega_WITH_MPI``, ``Komega_WITH_OPENMP`` and ``Komega_Fortran_COMPILER``.
+
+- The Fortran module files can only be read by the compiler that wrote them
+  (``Komega_Fortran_COMPILER``); give the same compiler to CMake
+  (``-DCMAKE_Fortran_COMPILER=...``).
+- When :math:`K\omega` was built with MPI (``Komega_WITH_MPI``), the package looks for MPI
+  (``find_package(MPI)``) for the languages of the project and adds it to ``Komega::komega``.
+  A C project that links the static libraries of such a build must also enable Fortran
+  (``project(myapp C Fortran)``): its programs are then linked by the MPI Fortran compiler,
+  which adds the MPI libraries of Fortran.
+- The package finds its directories from its own location:
+  the installation directory can be moved as a whole.
+- CMake looks for the package in ``lib/cmake/Komega`` below the directories of ``CMAKE_PREFIX_PATH``.
+  When the libraries are in another directory (for example ``--libdir=install_dir/lib64`` on a system
+  where CMake does not search ``lib64``), give the directory of the package itself:
+  ``-DKomega_DIR=install_dir/lib64/cmake/Komega``.
+
+``install_dir/share/komega/example/cmake`` is a CMake project that builds the example programs
+of :ref:`tutorial` in this way:
+
+.. code-block:: bash
+
+   $ cp -r install_dir/share/komega/example work
+   $ cd work/cmake
+   $ cmake -S . -B build -DCMAKE_PREFIX_PATH=install_dir
+   $ cmake --build build
+   $ cd build; ctest
+
+pkg-config
+~~~~~~~~~~
+
+.. code-block:: bash
+
+   $ export PKG_CONFIG_PATH=install_dir/lib/pkgconfig:${PKG_CONFIG_PATH}
+   $ cc $(pkg-config --cflags komega) -c main.c
+   $ cc main.o $(pkg-config --libs komega) -lm -o myapp
+   $ gfortran $(pkg-config --cflags komega) main.F90 $(pkg-config --libs komega) -o myapp
+
+``--cflags`` gives ``-Iinstall_dir/include``, which is also where the Fortran compiler finds the module files
+(``pkg-config --variable=moddir komega``).
+For the other libraries name their files, for example
+``pkg-config --libs komega-block komega-ss`` or ``pkg-config --libs komega-expm``;
+``komega-block`` and ``komega-expm`` bring ``komega`` with them.
+
+- Static linking: ``pkg-config --static --libs komega`` adds the Fortran run-time libraries
+  (``Libs.private``). The linker still prefers a shared ``libkomega`` when both are installed.
+- ``pkg-config --variable=with_mpi komega`` is ``yes`` for a library built with MPI:
+  compile and link the program with the MPI compilers (``mpicc``, ``mpif90``).
+  A statically linked C program is then linked with ``mpif90``.
+- ``pkg-config --define-variable=prefix=new_dir ...`` uses an installation that was moved to ``new_dir``.
+
+.. note::
+
+   The Fortran run-time libraries for static linking are those of the Fortran 77 compiler
+   that ``configure`` found (``F77``). When ``FC`` is a compiler of another vendor,
+   give the same one as ``F77`` (``./configure FC=ifx F77=ifx``), or link the program with the Fortran compiler.
+
 .. _configoption:
 
 Options for configure

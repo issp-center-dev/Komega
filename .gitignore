@@ -429,3 +429,7 @@ stamp-h1
 
 # Python byte code (python/ tests run by make check)
 __pycache__/
+# Consumer metadata written by make (src/*.pc.in, src/Komega*.cmake.in)
+src/*.pc
+src/KomegaConfig.cmake
+src/KomegaConfigVersion.cmake

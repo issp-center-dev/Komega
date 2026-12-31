@@ -49,6 +49,12 @@ EXAMPLE_FILES = example/c/green_chain.c example/c/eigen_ss.c example/c/dos_kpm.c
 # Installed by the loop of EXAMPLE_FILES below (relative paths are kept).
 SHIFTK_FILES = python/shiftk.py python/komega.py example/c/shiftk_green.c
 
+# A CMake project that builds the example programs against the installed
+# libraries through the CMake package of Komega (lib/cmake/Komega, written
+# in src/). Installed by the same loop.
+CONSUMER_FILES = example/cmake/CMakeLists.txt
+EXTRA_DIST += $(CONSUMER_FILES)
+
 install-data-local:
 	@for f in $(SAMPLE_FILES); do \
 	  d=`dirname "$$f"`; \
@@ -57,8 +63,9 @@ install-data-local:
 	  $(INSTALL_DATA) "$(srcdir)/app/sample/$$f" "$(DESTDIR)$(sampledir)/$$f" || exit 1; \
 	done
 	@$(MKDIR_P) "$(DESTDIR)$(exampledir)/c" "$(DESTDIR)$(exampledir)/fortran" \
+	  "$(DESTDIR)$(exampledir)/cmake" \
 	  "$(DESTDIR)$(pkgdatadir)/python" || exit 1; \
-	for f in $(EXAMPLE_FILES) $(SHIFTK_FILES); do \
+	for f in $(EXAMPLE_FILES) $(SHIFTK_FILES) $(CONSUMER_FILES); do \
 	  echo " $(INSTALL_DATA) $(srcdir)/$$f $(DESTDIR)$(pkgdatadir)/$$f"; \
 	  $(INSTALL_DATA) "$(srcdir)/$$f" "$(DESTDIR)$(pkgdatadir)/$$f" || exit 1; \
 	done
@@ -71,12 +78,13 @@ uninstall-local:
 	  rmdir "$(DESTDIR)$(sampledir)/$$d" 2>/dev/null || :; \
 	done; \
 	rmdir "$(DESTDIR)$(sampledir)" 2>/dev/null || :; \
-	for f in $(EXAMPLE_FILES) $(SHIFTK_FILES); do \
+	for f in $(EXAMPLE_FILES) $(SHIFTK_FILES) $(CONSUMER_FILES); do \
 	  rm -f "$(DESTDIR)$(pkgdatadir)/$$f"; \
 	done; \
 	rmdir "$(DESTDIR)$(pkgdatadir)/python" 2>/dev/null || :; \
 	rmdir "$(DESTDIR)$(exampledir)/c" 2>/dev/null || :; \
 	rmdir "$(DESTDIR)$(exampledir)/fortran" 2>/dev/null || :; \
+	rmdir "$(DESTDIR)$(exampledir)/cmake" 2>/dev/null || :; \
 	rmdir "$(DESTDIR)$(exampledir)" 2>/dev/null || :; \
 	rmdir "$(DESTDIR)$(pkgdatadir)" 2>/dev/null || :
 

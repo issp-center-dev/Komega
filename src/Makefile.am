@@ -37,6 +37,92 @@ libkomega_ss_la_LDFLAGS = -version-info 0:0:0
 libkomega_expm_la_LDFLAGS = -version-info 0:0:0
 libkomega_block_la_LDFLAGS = -version-info 0:0:0
 
+# Files that let other projects find the installed libraries: pkg-config
+# files (komega.pc for the core library; komega-block.pc, komega-ss.pc and
+# komega-expm.pc add the libraries that need LAPACK) and the CMake package
+# (find_package(Komega CONFIG); targets Komega::komega, Komega::block,
+# Komega::ss, Komega::expm). They are written by make, not by configure, from
+# the *.in files below. Nothing of the build directory goes into them.
+pkgconfigdir = $(libdir)/pkgconfig
+nodist_pkgconfig_DATA = komega.pc komega-block.pc komega-ss.pc komega-expm.pc
+cmakeconfigdir = $(libdir)/cmake/Komega
+nodist_cmakeconfig_DATA = KomegaConfig.cmake KomegaConfigVersion.cmake
+METADATA_IN = komega.pc.in komega-block.pc.in komega-ss.pc.in komega-expm.pc.in \
+              KomegaConfig.cmake.in KomegaConfigVersion.cmake.in
+EXTRA_DIST = $(METADATA_IN)
+CLEANFILES = $(nodist_pkgconfig_DATA) $(nodist_cmakeconfig_DATA)
+
+# What a program needs besides the libraries themselves:
+#   blas, lapack: BLAS_LIBS / LAPACK_LIBS of configure, with the -L options
+#                 of LDFLAGS (where configure found them);
+#   priv:         for a static libkomega only: the Fortran run-time libraries
+#                 (FLIBS) and the OpenMP flag. They go to Libs.private, or to
+#                 Libs when no shared library is built (--disable-shared).
+# The directories are written relative to ${prefix} / ${exec_prefix} when
+# they are below them, so that "pkg-config --define-variable=prefix=..."
+# and a moved CMake package work.
+$(nodist_pkgconfig_DATA) $(nodist_cmakeconfig_DATA): Makefile libkomega.la
+	$(AM_V_GEN)ldirs=; for f in $(LDFLAGS) ''; do \
+	  case $$f in -L*) ldirs="$$ldirs $$f";; esac; \
+	done; \
+	omp=; mpi=no; cmpi=OFF; \
+	for f in $(FCFLAGS) ''; do \
+	  case $$f in \
+	    -D__MPI) mpi=yes; cmpi=ON;; \
+	    -fopenmp|-fopenmp=*|-qopenmp|-openmp|-mp|-mp=*|-xopenmp|-homp|-Kopenmp|-qsmp=omp) omp=$$f;; \
+	  esac; \
+	done; \
+	if test -n "$$omp"; then womp=yes; cwomp=ON; else womp=no; cwomp=OFF; fi; \
+	blas=`echo $$ldirs $(BLAS_LIBS)`; \
+	lapack=`echo $(LAPACK_LIBS)`; \
+	test -z "$$lapack" || lapack=`echo $$ldirs $$lapack`; \
+	priv=`echo $(FLIBS) $$omp`; \
+	library_names=; . ./libkomega.la; \
+	if test -n "$$library_names"; then always=; else always=$$priv; fi; \
+	pc_exec_prefix='$(exec_prefix)'; pc_libdir='$(libdir)'; pc_includedir='$(includedir)'; \
+	reloc=yes; \
+	case $$pc_exec_prefix in \
+	  "$(prefix)") pc_exec_prefix='$${prefix}';; \
+	  "$(prefix)"/*) pc_exec_prefix='$${prefix}'`echo "$$pc_exec_prefix" | $(SED) 's|^$(prefix)||'`;; \
+	  *) reloc=no;; \
+	esac; \
+	case $$pc_libdir in \
+	  "$(exec_prefix)"/*) pc_libdir='$${exec_prefix}'`echo "$$pc_libdir" | $(SED) 's|^$(exec_prefix)||'`;; \
+	  *) reloc=no;; \
+	esac; \
+	case $$pc_includedir in \
+	  "$(prefix)"/*) pc_includedir='$${prefix}'`echo "$$pc_includedir" | $(SED) 's|^$(prefix)||'`;; \
+	  *) reloc=no;; \
+	esac; \
+	case $@ in \
+	  *.cmake) v_exec_prefix='$(exec_prefix)'; v_libdir='$(libdir)'; v_includedir='$(includedir)';; \
+	  *) v_exec_prefix=$$pc_exec_prefix; v_libdir=$$pc_libdir; v_includedir=$$pc_includedir;; \
+	esac; \
+	$(SED) \
+	  -e 's|@VERSION[@]|$(VERSION)|g' \
+	  -e 's|@prefix[@]|$(prefix)|g' \
+	  -e "s|@exec_prefix[@]|$$v_exec_prefix|g" \
+	  -e "s|@libdir[@]|$$v_libdir|g" \
+	  -e "s|@includedir[@]|$$v_includedir|g" \
+	  -e 's|@FC[@]|$(FC)|g' \
+	  -e "s|@KOMEGA_WITH_MPI[@]|$$mpi|g" \
+	  -e "s|@KOMEGA_WITH_OPENMP[@]|$$womp|g" \
+	  -e "s|@KOMEGA_CMAKE_WITH_MPI[@]|$$cmpi|g" \
+	  -e "s|@KOMEGA_CMAKE_WITH_OPENMP[@]|$$cwomp|g" \
+	  -e "s|@KOMEGA_RELOCATABLE[@]|$$reloc|g" \
+	  -e "s|@KOMEGA_BLAS_LIBS[@]|$$blas|g" \
+	  -e "s|@KOMEGA_LAPACK_LIBS[@]|$$lapack|g" \
+	  -e "s|@KOMEGA_LIBS_ALWAYS[@]|$$always|g" \
+	  -e "s|@KOMEGA_LIBS_PRIVATE[@]|$$priv|g" \
+	  -e 's|[ 	]*$$||' \
+	  $(srcdir)/$@.in > $@.tmp && mv -f $@.tmp $@
+komega.pc: komega.pc.in
+komega-block.pc: komega-block.pc.in
+komega-ss.pc: komega-ss.pc.in
+komega-expm.pc: komega-expm.pc.in
+KomegaConfig.cmake: KomegaConfig.cmake.in
+KomegaConfigVersion.cmake: KomegaConfigVersion.cmake.in
+
 # Clean up modules.
 clean-local: clean-modules
 clean-modules:

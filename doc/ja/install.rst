@@ -79,6 +79,144 @@ Shifted block BiCG法( :ref:`block` )も同様に, LAPACKを必要とする別�
 ``-lkomega_block -lkomega`` に続けてLAPACKとBLASをリンクする
 (``libkomega_ss`` と合わせて使う場合は ``-lkomega_block -lkomega_ss -lkomega``).
 
+.. _consumer:
+
+インストールしたライブラリを他のプロジェクトから使う
+----------------------------------------------------
+
+``make install`` は, 他のプロジェクトがライブラリを見つけるためのファイルも書き出す.
+これによりリンクするライブラリやその順序を手で書かずに済む.
+CMakeパッケージ (``install_dir/lib/cmake/Komega``) とpkg-configのファイル
+(``install_dir/lib/pkgconfig``) である.
+どちらも, ヘッダーファイルとFortranのモジュールファイルのディレクトリ
+(``install_dir/include``), ライブラリ, および :math:`K\omega` のビルド時に ``configure`` が見つけた
+BLASとLAPACKを与える.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 22 20 20 38
+
+   * - ライブラリ
+     - CMakeのターゲット
+     - pkg-config
+     - 必要なもの
+   * - ``libkomega``
+     - ``Komega::komega``
+     - ``komega``
+     - BLAS
+   * - ``libkomega_block``
+     - ``Komega::block``
+     - ``komega-block``
+     - ``libkomega``, LAPACK, BLAS
+   * - ``libkomega_ss``
+     - ``Komega::ss``
+     - ``komega-ss``
+     - LAPACK, BLAS
+   * - ``libkomega_expm``
+     - ``Komega::expm``
+     - ``komega-expm``
+     - ``libkomega``, LAPACK, BLAS
+
+``libkomega`` だけを使うプログラムにはLAPACKはリンクされない.
+ミニアプリのライブラリ (``libshiftk``, :ref:`shiftklib`) はこれらのファイルには含まれない.
+
+CMake
+~~~~~
+
+.. code-block:: cmake
+
+   cmake_minimum_required(VERSION 3.5)
+   project(myapp C)             # Fortran, または両方でもよい
+
+   find_package(Komega 3.0 CONFIG REQUIRED)
+   add_executable(myapp main.c)
+   target_link_libraries(myapp PRIVATE Komega::komega)
+
+.. code-block:: bash
+
+   $ cmake -S . -B build -DCMAKE_PREFIX_PATH=install_dir
+   $ cmake --build build
+
+他のライブラリはコンポーネントとして指定する.
+
+.. code-block:: cmake
+
+   find_package(Komega 3.0 CONFIG REQUIRED COMPONENTS block ss expm)
+   target_link_libraries(myapp PRIVATE Komega::block Komega::ss)
+
+``Komega::komega`` は常に定義される. コンポーネント
+(``komega``, ``block``, ``ss``, ``expm``) でない名前を指定すると, CMakeはコンポーネントの一覧を示して停止する.
+要求したバージョンは, メジャー番号がインストールされたものと同じで, それより新しくないときに受け付けられる.
+
+``find_package`` の前に設定できる変数:
+
+- ``Komega_USE_STATIC_LIBS``: ``ON`` にすると静的ライブラリ (``libkomega.a``) をリンクする.
+  デフォルトでは, 共有ライブラリがインストールされていればそれを使う.
+  静的ライブラリの場合にはFortranのランタイムライブラリが追加されるので, CのプログラムをCコンパイラでリンクできる.
+- ``Komega_BLAS_LIBRARIES``, ``Komega_LAPACK_LIBRARIES``: ビルド時に記録されたBLASとLAPACKの
+  リンク指定を置き換える.
+  :math:`K\omega` をconfigureしたときのBLASと同じ呼び出し規約のBLASを使うこと
+  (:ref:`configoption` の ``--enable-zdot`` を参照).
+
+パッケージが設定する変数: ``Komega_VERSION``, ``Komega_INCLUDE_DIRS``, ``Komega_MODULE_DIR``
+(Fortranのモジュールファイル), ``Komega_LIBRARY_DIR``, ``Komega_LIBRARIES`` (要求したコンポーネントのターゲット),
+``Komega_WITH_MPI``, ``Komega_WITH_OPENMP``, ``Komega_Fortran_COMPILER``.
+
+- Fortranのモジュールファイルは, それを書き出したコンパイラ
+  (``Komega_Fortran_COMPILER``) でしか読めない. CMakeにも同じコンパイラを指定する
+  (``-DCMAKE_Fortran_COMPILER=...``).
+- :math:`K\omega` がMPIありでビルドされている場合 (``Komega_WITH_MPI``), パッケージはプロジェクトの言語について
+  MPIを探し (``find_package(MPI)``), ``Komega::komega`` に追加する.
+  そのようなビルドの静的ライブラリをリンクするCのプロジェクトでは, Fortranも有効にすること
+  (``project(myapp C Fortran)``). これによりプログラムがMPIのFortranコンパイラでリンクされ,
+  MPIのFortranライブラリが追加される.
+- パッケージは自身の場所からディレクトリを求めるので,
+  インストール先のディレクトリは全体をまとめて移動できる.
+- CMakeは ``CMAKE_PREFIX_PATH`` のディレクトリの下の ``lib/cmake/Komega`` からパッケージを探す.
+  ライブラリが別のディレクトリにある場合 (例えば ``--libdir=install_dir/lib64`` としたが,
+  CMakeが ``lib64`` を探さないシステムの場合) は, パッケージのディレクトリそのものを指定する:
+  ``-DKomega_DIR=install_dir/lib64/cmake/Komega``.
+
+``install_dir/share/komega/example/cmake`` は, :ref:`tutorial` のサンプルプログラムを
+この方法でビルドするCMakeプロジェクトである.
+
+.. code-block:: bash
+
+   $ cp -r install_dir/share/komega/example work
+   $ cd work/cmake
+   $ cmake -S . -B build -DCMAKE_PREFIX_PATH=install_dir
+   $ cmake --build build
+   $ cd build; ctest
+
+pkg-config
+~~~~~~~~~~
+
+.. code-block:: bash
+
+   $ export PKG_CONFIG_PATH=install_dir/lib/pkgconfig:${PKG_CONFIG_PATH}
+   $ cc $(pkg-config --cflags komega) -c main.c
+   $ cc main.o $(pkg-config --libs komega) -lm -o myapp
+   $ gfortran $(pkg-config --cflags komega) main.F90 $(pkg-config --libs komega) -o myapp
+
+``--cflags`` は ``-Iinstall_dir/include`` を与える. Fortranコンパイラがモジュールファイルを探すのもこのディレクトリである
+(``pkg-config --variable=moddir komega``).
+他のライブラリについてはそのファイル名を指定する. 例えば
+``pkg-config --libs komega-block komega-ss`` や ``pkg-config --libs komega-expm`` とする.
+``komega-block`` と ``komega-expm`` は ``komega`` も合わせて与える.
+
+- 静的リンク: ``pkg-config --static --libs komega`` はFortranのランタイムライブラリを追加する
+  (``Libs.private``). ただし共有ライブラリと静的ライブラリの両方がインストールされている場合, リンカは共有の ``libkomega`` を優先する.
+- MPIありでビルドされたライブラリでは ``pkg-config --variable=with_mpi komega`` が ``yes`` になる.
+  プログラムはMPIのコンパイラ (``mpicc``, ``mpif90``) でコンパイル・リンクする.
+  静的リンクするCのプログラムは ``mpif90`` でリンクする.
+- ``pkg-config --define-variable=prefix=new_dir ...`` とすると, ``new_dir`` に移動したインストール先を使える.
+
+.. note::
+
+   静的リンク用のFortranランタイムライブラリは, ``configure`` が見つけたFortran 77コンパイラ
+   (``F77``) のものである. ``FC`` が別のベンダーのコンパイラの場合は, ``F77`` にも同じものを指定するか
+   (``./configure FC=ifx F77=ifx``), プログラムをFortranコンパイラでリンクすること.
+
 .. _configoption:
 
 configureのオプション
