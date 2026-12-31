@@ -76,7 +76,8 @@ run_ok() {
 if [ -n "${KI_PROBE:-}" ]; then
   if out=$(sh "${skill}/scripts/komega_probe.sh" ${KI_PROBE} 2>&1) &&
      printf '%s\n' "${out}" | grep -q '^interface = 3\.x' &&
-     printf '%s\n' "${out}" | grep -q '^komega_wrap.h = yes'; then
+     printf '%s\n' "${out}" | grep -q '^komega_wrap.h = yes' &&
+     printf '%s\n' "${out}" | grep -q '^suggested_link_line = '; then
     note "PASS skill: komega_probe.sh: $(printf '%s\n' "${out}" | grep '^built_with_mpi')"
   else
     note "FAIL skill: komega_probe.sh"
@@ -102,7 +103,8 @@ else
 fi
 
 # 4. Fortran template (reverse-communication loop).
-if ${KI_LINK} ${KI_FMODFLAGS} -o green_f.x "${tf}/komega_green.F90" ${KI_LIBS} \
+if ${KI_LINK} ${KI_FMODFLAGS} -o green_f.x "${tf}/komega_host_checks.F90" \
+     "${tf}/komega_green.F90" ${KI_LIBS} \
      >green_f.log 2>&1; then
   run_ok green_f "templates/fortran/komega_green.F90 (4 sites)"
   run_ok green_f "templates/fortran/komega_green.F90 (12 sites)" 12
@@ -220,10 +222,14 @@ fi
 # 9. Build files for a consumer project (need an installed prefix).
 if [ -n "${KOMEGA:-}" ]; then
   mkdir consumer && cp "${tc}/komega_green.c" "${tc}/komega_host_checks.h" \
+    "${tf}/komega_green.F90" "${tf}/komega_host_checks.F90" \
     "${skill}/templates/build/Makefile" consumer/
+  # no loader path for libkomega here: the Makefile must have set the rpath
   if (cd consumer && make KOMEGA="${KOMEGA}" CC="${CC}" FC="${FC}" \
-        BLAS_LIBS="${BLAS_LIBS}" >make.log 2>&1 && make KOMEGA="${KOMEGA}" run >run.log 2>&1 &&
-        [ "$(tail -n 1 run.log)" = "OK" ]); then
+        BLAS_LIBS="${BLAS_LIBS}" komega_green komega_green_f >make.log 2>&1 &&
+        make KOMEGA="${KOMEGA}" run >run.log 2>&1 &&
+        [ "$(tail -n 1 run.log)" = "OK" ] &&
+        ./komega_green_f >run_f.log 2>&1 && [ "$(tail -n 1 run_f.log)" = "OK" ]); then
     note "PASS skill: templates/build/Makefile against the installed prefix"
   else
     note "FAIL skill: templates/build/Makefile"; cat consumer/make.log consumer/run.log 2>/dev/null | tail -n 20; fail=1

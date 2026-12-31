@@ -14,7 +14,7 @@ the result against an independent solution.
 | Path | Content |
 |---|---|
 | `SKILL.md` | the procedure Claude follows (the entry point of the skill) |
-| `references/` | solver selection, C and Fortran interface, MPI, validation, troubleshooting; read by Claude when a step needs them |
+| `references/` | solver selection, C and Fortran interface, MPI, validation, recipes, troubleshooting; read by Claude when a step needs them |
 | `templates/c/`, `templates/fortran/` | complete programs (4-site chain, compared with the exact Green's function) whose `HOST:` parts are replaced by the application's product |
 | `templates/build/` | `Makefile` and `CMakeLists.txt` for a consumer of an installed Komega |
 | `scripts/komega_probe.sh` | prints what an installation provides (headers, modules, libraries, MPI, release level) |

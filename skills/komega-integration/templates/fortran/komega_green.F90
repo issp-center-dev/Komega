@@ -18,9 +18,22 @@
 !
 ! Build (the compiler must be the one that built libkomega: komega_bicg.mod
 ! in $KOMEGA/include belongs to it):
-!   gfortran -O2 -fopenmp -I$KOMEGA/include -o komega_green komega_green.F90 &
-!            -L$KOMEGA/lib -lkomega -lblas
-!   mpif90 -DUSE_MPI ... (the same)
+!   gfortran -O2 -fopenmp -I$KOMEGA/include -o komega_green &
+!            komega_host_checks.F90 komega_green.F90 -L$KOMEGA/lib -lkomega -lblas
+!   mpif90 -DUSE_MPI ... (the same; komega_host_checks.F90 is not needed then)
+! komega_host_checks.F90 (same directory) holds the test of the operator and
+! the dense reference solution used in the serial build; it is a test helper.
+!
+! In a host that already has its modules and its Makefile, do not copy the
+! MODULE host below: put the loop of the PROGRAM into a new subroutine (a new
+! file) which USEs the host's own module, add its object to the host's
+! Makefile, -I$KOMEGA/include to the compile line of that file and
+! -L$KOMEGA/lib -lkomega (+ BLAS) to the link line.
+!
+! Kinds: the library uses double precision, REAL(8) / COMPLEX(8) with
+! gfortran and ifort, the same kind as KIND(1d0) or a host parameter
+! dp = KIND(1.0d0); pass the host's arrays as they are. Only options which
+! change the default kinds (-fdefault-real-8, -r8, -i8) need care.
 ! Run:  ./komega_green [nsite]      exit status 0 = the check passed
 !
 ! ------------------------------------------------------------------ HOST: --
@@ -43,6 +56,10 @@ END SUBROUTINE host_setup
 !> out = H v (ldagger = .FALSE.) or H^dagger v (.TRUE.). They are the same
 !! here because this H is Hermitian; for a general H the adjoint (conjugate
 !! transpose) must be programmed.
+!! HOST: "out" must be OVERWRITTEN with the unshifted product. If the host
+!! routine accumulates (out = out + H v), clear first:
+!!    out(1:nlocal) = (0d0, 0d0)
+!!    CALL host_routine_which_adds(v, out)
 SUBROUTINE host_matvec(v, out, ldagger)
   COMPLEX(8),INTENT(IN) :: v(*)
   COMPLEX(8),INTENT(OUT) :: out(*)
@@ -104,6 +121,9 @@ END SUBROUTINE host_matvec
 !> r_l(i) = <l_i|v>; here nl = 1 and l_1 = unit vector of the first site.
 !! For a general l_i: SUM(CONJG(l_i(:)) * v(:)). With MPI the value must be
 !! summed over the processes, so that all of them pass the same r_l.
+!! HOST: for a correlation function <psi|A^dagger (z - H)^{-1} B|psi> the
+!! right-hand side is B|psi> and r_l(1) = DOT_PRODUCT(a_psi, v) with the
+!! vector a_psi = A|psi> computed once and kept in the module.
 SUBROUTINE host_project(v, r_l)
   COMPLEX(8),INTENT(IN) :: v(*)
   COMPLEX(8),INTENT(OUT) :: r_l(1)
@@ -136,6 +156,9 @@ PROGRAM komega_green
   USE komega_bicg, ONLY : komega_BICG_init, komega_BICG_update, &
   &                       komega_BICG_getresidual, komega_BICG_finalize
   USE host
+#if !defined(USE_MPI)
+  USE komega_host_checks, ONLY : komega_host_probe, komega_host_direct
+#endif
   IMPLICIT NONE
   INTEGER,PARAMETER :: nz = 9       !< Number of shifts
   INTEGER,PARAMETER :: nl = 1       !< Number of projected components
@@ -147,6 +170,11 @@ PROGRAM komega_green
   INTEGER :: status(3), iz, ierr, nalloc
   CHARACTER(32) :: arg
   LOGICAL :: lok
+#if !defined(USE_MPI)
+  REAL(8) :: adjoint_err, hermitian_err, symmetric_err, scale, err_direct
+  COMPLEX(8) :: g_direct
+  COMPLEX(8),ALLOCATABLE :: rhs(:)
+#endif
   !
 #if defined(USE_MPI)
   ! The host owns MPI_INIT / MPI_FINALIZE; Komega calls neither.
@@ -172,6 +200,20 @@ PROGRAM komega_green
   ! v2 = right-hand side, v4 = shadow vector (a copy of v2 is the usual
   ! choice). The four vectors have the local dimension.
   !
+#if !defined(USE_MPI)
+  !
+  ! Test the operator before solving: is the dagger product the adjoint?
+  ! (hermitian_err ~ 0: the same product may serve for both; symmetric_err
+  ! ~ 0: komega_cocg would do without the adjoint.)
+  !
+  CALL komega_host_probe(nlocal, host_matvec, adjoint_err, hermitian_err, symmetric_err, scale)
+  WRITE(*,'(a,3e9.1,a,e9.1,a)') "# operator: adjoint, Hermitian, symmetric error = ", &
+  &  adjoint_err, hermitian_err, symmetric_err, " (scale ", scale, ")"
+  IF(.NOT. (adjoint_err <= 1d-10 * scale)) THEN
+     WRITE(*,'(a)') "FAILED: the dagger product is not the adjoint of the product"
+     STOP 1
+  END IF
+#endif
   nalloc = MAX(nlocal, 1)
   ALLOCATE(v2(nalloc), v4(nalloc), v12(nalloc), v14(nalloc))
   v2(1:nalloc) = CMPLX(0d0, 0d0, KIND(0d0))
@@ -223,6 +265,25 @@ PROGRAM komega_green
   !
   err = 0d0
   lok = .TRUE.
+#if !defined(USE_MPI)
+  !
+  ! Reference which does not use Komega: dense solve built from the product.
+  ! HOST: keep this for small dimensions only (memory n**2, time n**3 per
+  ! shift), e.g. behind IF(nlocal <= 2000), or drop it after the validation.
+  !
+  ALLOCATE(rhs(nalloc))
+  rhs(1:nalloc) = CMPLX(0d0, 0d0, KIND(0d0))
+  rhs(1) = CMPLX(1d0, 0d0, KIND(0d0))
+  err_direct = 0d0
+  DO iz = 1, nz
+     ! l = rhs here (G_11); for another projection pass that vector as "l"
+     CALL komega_host_direct(nlocal, z(iz), host_matvec, rhs, rhs, g_direct, ierr)
+     diff = ABS(x(1,iz) - g_direct)
+     IF(ierr /= 0 .OR. .NOT. (diff <= 1d-8)) lok = .FALSE.
+     err_direct = MAX(err_direct, diff)
+  END DO
+  WRITE(*,'(a,e9.2)') "# max |G - G_direct| = ", err_direct
+#endif
   DO iz = 1, nz
      diff = ABS(x(1,iz) - chain_exact_g00(z(iz)))
      IF(.NOT. (diff <= 1d-8)) lok = .FALSE.

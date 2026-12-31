@@ -13,7 +13,7 @@ Claude に案内する [Claude Code スキル](https://code.claude.com/docs/en/s
 | パス | 内容 |
 |---|---|
 | `SKILL.md` | Claude が従う手順 (スキルの入口) |
-| `references/` | ソルバーの選択、C / Fortran インターフェース、MPI、検証、トラブルシューティング。必要な段階で Claude が読みます |
+| `references/` | ソルバーの選択、C / Fortran インターフェース、MPI、検証、レシピ、トラブルシューティング。必要な段階で Claude が読みます |
 | `templates/c/`, `templates/fortran/` | そのまま動くプログラム (4 サイト鎖、厳密な Green 関数と比較)。`HOST:` と書かれた部分をアプリケーションの積に置き換えます |
 | `templates/build/` | インストール済み Komega を使う側の `Makefile` と `CMakeLists.txt` |
 | `scripts/komega_probe.sh` | インストールされているもの (ヘッダー、モジュール、ライブラリ、MPI、リリースの世代) を表示 |

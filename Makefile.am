@@ -59,6 +59,7 @@ SKILL_FILES = skills/komega-integration/README.md \
              skills/komega-integration/references/c-interface.md \
              skills/komega-integration/references/fortran-interface.md \
              skills/komega-integration/references/mpi-integration.md \
+             skills/komega-integration/references/recipes.md \
              skills/komega-integration/references/solver-selection.md \
              skills/komega-integration/references/troubleshooting.md \
              skills/komega-integration/references/validation.md \
@@ -70,6 +71,7 @@ SKILL_FILES = skills/komega-integration/README.md \
              skills/komega-integration/templates/c/komega_green_mpi.c \
              skills/komega-integration/templates/c/komega_host_checks.h \
              skills/komega-integration/templates/fortran/komega_green.F90 \
+             skills/komega-integration/templates/fortran/komega_host_checks.F90 \
              skills/komega-integration/tests/README.md \
              skills/komega-integration/tests/fixtures/README.md \
              skills/komega-integration/tests/fixtures/host_c/Makefile \

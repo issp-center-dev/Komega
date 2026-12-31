@@ -17,8 +17,22 @@ release that is actually linked. What follows is the layout of 3.0.0.
   `int f = (int)MPI_Comm_c2f(comm); ... , &f)`, or `NULL` (no reduction
   over processes).
 - Link with the Fortran compiler that built the library
-  (`gfortran -fopenmp obj.o -lkomega -lblas -lm`), or add its run-time
+  (`gfortran -fopenmp obj.o -lkomega -lblas -lm`; `-fopenmp` is required
+  only when `komega_probe.sh` reports `uses_openmp = yes` and is harmless
+  otherwise; BLAS is not recorded in the library and must be named; the
+  probe prints a suggested line), or add its run-time
   libraries by hand. See `templates/build/`.
+
+## Where the specification is
+
+- Wrapper path: the comments of the installed **`komega_wrap.h`** are
+  enough, about 60 lines in three places: the `enum komega_code`, the
+  comment "Problem description" above `komega_bicg_problem`, and the
+  comment block above `komega_bicg_solve` (and `komega_bicg_recalc`).
+  `komega.h` is then only needed for the meaning of the codes.
+- Low-level path: in `komega.h` the comment block at the top (status,
+  `itermax`, restart) and the prototypes of the one solver that is used;
+  the blocks on KPM, SS, expm and the block solver can be skipped.
 
 ## Two ways to call the shifted BiCG solver
 
@@ -33,7 +47,7 @@ release that is actually linked. What follows is the layout of 3.0.0.
 | `int nl`, `int nz`, `const double _Complex *z` | projections, shifts |
 | `int itermax` | iterations allowed in this call (>= 1) |
 | `double threshold` | on the 2-norm of the residual |
-| `matvec`, `matvec_dagger` | `void f(const double _Complex *v, double _Complex *out, void *ctx)` |
+| `matvec`, `matvec_dagger` | `void f(const double _Complex *v, double _Complex *out, void *ctx)`; `out` is **overwritten** with the unshifted product (a host routine that accumulates, `out += H v`, needs `memset(out, 0, ...)` before it in the callback) |
 | `project` | `void f(const double _Complex *v, double _Complex *r_l, void *ctx)`; `NULL` = first `nl` components (not allowed with a communicator) |
 | `ctx` | passed to the callbacks |
 | `has_comm`, `comm` | set by `komega_bicg_set_comm(&p, MPI_Comm)` |
@@ -82,6 +96,17 @@ The other solvers have the same loop with fewer vectors:
 Check the prototypes in the header before writing the call; in particular
 `komega_cg_c_getcoef` returns real `alpha`, `beta`, `z_seed` and a complex
 `r_l_save`.
+
+In the low-level loop `v12` / `v14` must likewise be overwritten with the
+products at every iteration (the library uses them as work space
+afterwards), and the library has no callbacks: the host's data need no
+`ctx`, but giving the product the callback signature, as the template does,
+lets `komega_host_checks.h` test it.
+
+The header of 2.0.0 has no `extern "C"` guard (C++ callers wrap the
+`#include`), and declares `komega_*_finalize()` without `(void)` (reported
+by `-Wstrict-prototypes`; harmless). It is a different file from the 3.x
+header: compile against the one that belongs to the linked library.
 
 `itermax`: the maximum number of iterations, and the size of the storage
 for restart data. `itermax = 0` means no limit **and** no restart data

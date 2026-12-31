@@ -31,7 +31,9 @@
 
 /* ---------------------------------------------------------------- HOST: --
  * Demonstration: the open chain, sites distributed in contiguous blocks.
- * The product exchanges one boundary value with each neighbour. */
+ * The product exchanges one boundary value with each neighbour.
+ * As in the serial template, "out" must be OVERWRITTEN with H v (clear it
+ * first if the host routine accumulates). */
 typedef struct {
   MPI_Comm comm;
   int rank, nproc;

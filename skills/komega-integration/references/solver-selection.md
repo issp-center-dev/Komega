@@ -15,7 +15,10 @@ solvers).
 | eigenvalues inside a circle of the complex plane and their weights (poles and residues) | Sakurai-Sugiura (`komega_ss_*`), fed by a shifted solver | `-lkomega_ss -lkomega` | LAPACK, BLAS |
 | `exp(c H) v` (real or imaginary time) with an error estimate | Krylov time evolution (`komega_expm_*`) | `-lkomega_expm -lkomega` | LAPACK, BLAS |
 
-Do not add LAPACK to the link line when only `-lkomega` is used.
+Do not add LAPACK to the link line *for Komega* when only `-lkomega` is
+used: it needs BLAS only. A validation program is free to use LAPACK for
+its own reference solution (then LAPACK is a dependency of that check, not
+of the integration; the dense solve of `komega_host_checks` needs none).
 
 ## Shifted solvers: which of the four
 
@@ -75,8 +78,23 @@ to put to the user:
    as `H_0 v` plus the conjugate-transposed second term. This is what
    `example/c/green_chain.c` of Komega does.
 3. The host's routine works for any coefficients: call it with the
-   conjugate-transposed coupling table (swap the two site indices and
-   conjugate the amplitude of every term).
+   parameters of `H^dagger`, i.e. **all** of
+   - every off-diagonal term with its two indices swapped and its amplitude
+     conjugated (the amplitude of `i -> j` becomes the conjugate of the one
+     of `j -> i`), and
+   - every diagonal (on-site) term conjugated as well: an absorbing
+     `-i gamma` becomes `+i gamma`, a complex on-site energy its conjugate.
+
+   Example: a chain with hopping amplitudes `t_right` (from site `i` to
+   `i+1`), `t_left` (from `i+1` to `i`) and a sink `-i gamma` on the last
+   site has the adjoint "`t_right` and `t_left` exchanged (and conjugated
+   if complex), `gamma -> -gamma`". Forgetting the diagonal part gives an
+   `adjoint_err` that is small but not at rounding level.
+
+   Which element is which: do not rely on the names. Apply the product to
+   the unit vector `e_j`; the result is column `j`, so `out[i] = H[i][j]`.
+   An amplitude described as "hopping from `j` to `i`" sits in `H[i][j]`,
+   and `(H^dagger)[i][j] = conj(H[j][i])`.
 4. Otherwise the adjoint has to be implemented in the host code; Komega
    3.0.0 has no solver for a general matrix without it. Report this as a
    blocker; do not approximate.

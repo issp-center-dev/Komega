@@ -42,13 +42,14 @@ The directory ``skills/komega-integration`` of the source tree
    the procedure above in the form Claude Code reads;
 
 ``references/``
-   notes on the choice of the solver, the C and the Fortran interface, MPI, validation
+   notes on the choice of the solver, the C and the Fortran interface, MPI, validation,
+   recipes (correlation functions, choice of the threshold, what the delivered program contains)
    and troubleshooting (status codes, breakdown, NaN, version mismatch);
 
 ``templates/``
    complete C and Fortran programs, serial and MPI, in which the parts to be replaced by
-   the application are marked ``HOST:``, a header with a test of the adjoint product
-   and a dense reference solution, and build files (``Makefile``, ``CMakeLists.txt``);
+   the application are marked ``HOST:``, a C header and a Fortran module with a test of the
+   adjoint product and a dense reference solution, and build files (``Makefile``, ``CMakeLists.txt``);
 
 ``scripts/komega_probe.sh``
    the script of step 2;

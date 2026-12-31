@@ -21,13 +21,16 @@ substitutes it; elsewhere read it as "the directory that contains SKILL.md").
    list and status code must be read from the *installed* `komega.h`,
    `komega_wrap.h` or the reference of the same release. Releases differ
    (step 2). If a routine is not declared in the installed header, it does
-   not exist for this project: say so instead of using it.
+   not exist for this project: say so instead of using it. (Fortran: the
+   `.mod` files cannot be read; the C header lists the same routines with
+   the same arguments, see references/fortran-interface.md.)
 2. **Keep the host's data layout.** Use its basis, its vector type, its
    index order and its MPI distribution as they are. Do not copy vectors
    into a new layout and do not re-implement the Hamiltonian.
-3. **Small diff.** One new source file with the Komega loop, one or two
-   lines in the build system, one call site. Do not reformat or refactor
-   unrelated code.
+3. **Small diff.** One new source file with the Komega loop, a few lines
+   in the build system, at most one call site (none for a standalone
+   program). Do not reformat or refactor unrelated code. The checks helper
+   (`komega_host_checks.*`) is a test aid, see references/recipes.md.
 4. **No silent fallback.** A status that is not "converged" is an error to
    report with its code, not a result. No CPU fallback reported as a GPU
    run, no serial run reported as an MPI run.
@@ -60,10 +63,13 @@ sh "${CLAUDE_SKILL_DIR}/scripts/komega_probe.sh" /path/to/komega/prefix
 ```
 
 It lists the headers, the Fortran module files (and the compiler that wrote
-them), the libraries, the routines the header declares, and whether the
-library was built with MPI. Then **open the installed `komega.h`** (and
-`komega_wrap.h` if present) and read the comments: they are the
-specification. If no Komega is installed, ask the user where it is or
+them, to compare with the host compiler: `FC=<host compiler> sh ...`), the
+libraries and what they need at link time (BLAS, OpenMP, MPI), a suggested
+link line, and the routines the header declares. Then **read the installed
+header**: for the wrapper path the comments of `komega_wrap.h` (the problem
+structure and the block above `komega_bicg_solve`, about 60 lines) are the
+specification; for the low-level path the top comment of `komega.h` and
+the prototypes of the solver in use (references/c-interface.md says where). If no Komega is installed, ask the user where it is or
 whether to build it (`./configure --prefix=... && make && make install`;
 add `--with-mpi=yes FC=mpif90` for MPI); do not vendor a copy silently.
 
@@ -103,7 +109,8 @@ replace the parts marked `HOST:`:
   [templates/c/komega_green_lowlevel.c](templates/c/komega_green_lowlevel.c).
 - C with MPI: [templates/c/komega_green_mpi.c](templates/c/komega_green_mpi.c).
 - Fortran (serial, and MPI with `-DUSE_MPI`):
-  [templates/fortran/komega_green.F90](templates/fortran/komega_green.F90).
+  [templates/fortran/komega_green.F90](templates/fortran/komega_green.F90)
+  with [templates/fortran/komega_host_checks.F90](templates/fortran/komega_host_checks.F90).
 - Build: [templates/build/Makefile](templates/build/Makefile),
   [templates/build/CMakeLists.txt](templates/build/CMakeLists.txt).
 
@@ -118,6 +125,11 @@ Points that go wrong most often:
 
 - The library wants the **unshifted** product `H v`, and solves `(z - H) x = b`
   (not `H - z`). If the host's routine applies `H - E0`, shift `z` instead.
+- The product must **overwrite** its output. A host routine that
+  accumulates (`out += H v`) is wrapped: clear `out`, then call it.
+- A correlation function `<psi|A^dagger (z - H)^{-1} B|psi>` is: right-hand
+  side `B|psi>`, projection onto `A|psi>` kept by the caller
+  ([references/recipes.md](references/recipes.md)).
 - `r_l` is the projection of the **current** `v2`, computed *before* the
   products and the update of that iteration: `r_l(i) = <l_i|v2>`, the
   complex conjugate is on `l_i`.
@@ -151,7 +163,7 @@ A converged status alone is not a validation.
 
 ### 6. Report
 
-Give the user, in this order: the change (files, lines), the build command
+(Example tables: references/recipes.md.) Give the user, in this order: the change (files, lines), the build command
 that was actually run, the comparison with the reference (numbers, not
 "matches"), what was **not** verified (e.g. large sizes, other MPI
 libraries, GPU), and the remaining constraints (single active solve, need
@@ -163,6 +175,9 @@ says about it.
 
 - [references/solver-selection.md](references/solver-selection.md): the
   mathematical preconditions of every method, as implemented.
+- [references/recipes.md](references/recipes.md): correlation functions,
+  threshold and `itermax`, what the delivered code contains (checks,
+  output, parameters), example tables for the survey and the report.
 - [references/c-interface.md](references/c-interface.md): C and C++.
 - [references/fortran-interface.md](references/fortran-interface.md).
 - [references/mpi-integration.md](references/mpi-integration.md).

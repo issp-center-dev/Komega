@@ -28,7 +28,11 @@
  * The operator of the host code. Komega needs
  *   matvec        : out = H v        (the unshifted product, not (z - H) v)
  *   matvec_dagger : out = H^dagger v (conjugate transpose)
- * with v and out of the dimension ndim, 0-based, not overlapping. The same
+ * with v and out of the dimension ndim, 0-based, not overlapping. "out" must
+ * be OVERWRITTEN: if the host routine accumulates (out += H v), the callback
+ * is a small adapter,
+ *     memset(out, 0, (size_t)n * sizeof *out);  host_routine(..., v, out);
+ * The same
  * function may be given for both ONLY if H is Hermitian; komega_host_probe()
  * of komega_host_checks.h tests this with random vectors before anything is solved.
  * "ctx" is passed through unchanged: put the host's data there (no globals
@@ -56,7 +60,10 @@ static void host_matvec(const double _Complex *v, double _Complex *out, void *ct
 
 /* HOST: the projection r_l[i] = <l_i|v>, i = 0 .. nl-1. Here nl = 1 and
  * l_0 = unit vector of site 0, so <l_0|v> = v[0]. For a general l_i this is
- * the sum over conj(l_i[k]) * v[k]: the complex conjugate is on l. */
+ * the sum over conj(l_i[k]) * v[k]: the complex conjugate is on l.
+ * For a correlation function <psi|A^dagger (z - H)^{-1} B|psi>: the
+ * right-hand side is B|psi>, and l_0 = A|psi> is computed once, kept in ctx
+ * and used here (references/recipes.md). */
 static void host_project(const double _Complex *v, double _Complex *r_l, void *ctx) {
   (void)ctx;
   r_l[0] = v[0];

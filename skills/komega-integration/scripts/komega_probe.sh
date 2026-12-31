@@ -7,8 +7,12 @@
 #                                         directory of a build tree; module
 #                                         files are looked for in both)
 #
+# Set FC to the Fortran compiler of the host project to have its module
+# format compared with the installed .mod files (default: gfortran).
+#
 # Output: "key = value" lines on stdout. Exit status: 0 if komega.h and
-# libkomega were found, 1 otherwise. Nothing is written or changed.
+# libkomega were found, 1 otherwise. Nothing is changed (one empty module is
+# compiled in a temporary directory, which is removed).
 # Public domain (CC0).
 
 if [ $# -eq 1 ]; then
@@ -60,6 +64,30 @@ if [ -n "${first_mod}" ]; then
   stamp=$( (gzip -dc "${moddir}/${first_mod}" 2>/dev/null || cat "${moddir}/${first_mod}") \
            | head -c 200 | tr -d '\000' | head -n 1 | cut -c1-70)
   echo "module_stamp = ${stamp:-unknown}"
+  # The stamp is the FORMAT of the module file, not the compiler release:
+  # several gfortran releases share one number (e.g. gfortran 13 writes
+  # '15'). What matters is whether the host compiler writes the same one, so
+  # compile an empty module with it (FC, default gfortran) and compare.
+  hostfc=${FC:-gfortran}
+  if command -v "${hostfc}" >/dev/null 2>&1 &&
+     tmp=$(mktemp -d "${TMPDIR:-/tmp}/komega_probe.XXXXXX" 2>/dev/null); then
+    printf 'module komega_probe_m\nend module komega_probe_m\n' >"${tmp}/p.f90"
+    if (cd "${tmp}" && "${hostfc}" -c p.f90 >/dev/null 2>&1) && [ -f "${tmp}/komega_probe_m.mod" ]; then
+      hstamp=$( (gzip -dc "${tmp}/komega_probe_m.mod" 2>/dev/null || cat "${tmp}/komega_probe_m.mod") \
+                | head -c 200 | tr -d '\000' | head -n 1 | sed 's/ created from.*//' | cut -c1-70)
+      echo "host_compiler = ${hostfc} ($("${hostfc}" --version 2>/dev/null | head -n 1))"
+      echo "host_compiler_module_stamp = ${hstamp:-unknown}"
+      a=$(printf '%s' "${stamp}" | sed 's/ created from.*//')
+      b=$(printf '%s' "${hstamp}" | sed 's/ created from.*//')
+      if [ -n "${a}" ] && [ "${a}" = "${b}" ]; then
+        echo "modules_usable_by_host_compiler = yes (same module format)"
+      else
+        echo "modules_usable_by_host_compiler = no (different format: rebuild Komega with ${hostfc}, or see references/fortran-interface.md)"
+      fi
+    fi
+    rm -f "${tmp}/p.f90" "${tmp}/p.o" "${tmp}/komega_probe_m.mod"
+    rmdir "${tmp}" 2>/dev/null
+  fi
 fi
 
 # Libraries.
@@ -91,12 +119,28 @@ if [ -n "${libdir}" ]; then
   echo "cmake package = ${cm}"
 fi
 
-# Was the library built with MPI? It then refers to MPI_Allreduce.
+# The file behind the shared library. Its numbers are the libtool interface
+# version, not the release (2.0.0: libkomega.so.0.0.0, 3.0.0: .so.0.1.0);
+# no release number is stored in the installed files.
+if [ -n "${libdir}" ]; then
+  for f in "${libdir}"/libkomega.so.*.*.* "${libdir}"/libkomega.*.dylib; do
+    [ -f "${f}" ] && [ ! -L "${f}" ] && echo "shared_library_file = $(basename "${f}")"
+  done
+fi
+
+# What the library needs at link time, from its symbols: MPI (it then refers
+# to MPI_Allreduce), OpenMP (GOMP_* / omp_* / __kmpc_*), BLAS (zdotc, ...).
+# BLAS is NOT recorded as a dependency of libkomega: the consumer must name it.
 mpi=unknown
+omp=unknown
 if [ -n "${core}" ] && command -v nm >/dev/null 2>&1; then
   syms=$(nm -D "${core}" 2>/dev/null; nm "${core}" 2>/dev/null)
   if [ -n "${syms}" ]; then
     if printf '%s\n' "${syms}" | grep -qi 'mpi_allreduce'; then mpi=yes; else mpi=no; fi
+    if printf '%s\n' "${syms}" | grep -q 'GOMP_\|omp_get_\|__kmpc_'; then omp=yes; else omp=no; fi
+    blas=$(printf '%s\n' "${syms}" | awk '$1 == "U" { print $2 }' | sed 's/^_//' \
+           | grep -i '^[sdcz]\(dot[cu]*\|axpy\|scal\|copy\|nrm2\|gemv\|gemm\)_*$' | sort -u | tr '\n' ' ')
+    echo "undefined_blas_symbols = ${blas:-none found}"
     if printf '%s\n' "${syms}" | grep -q ' [TtW] _*komega_bicg_getdiag'; then
       echo "library defines komega_bicg_getdiag = yes"
     else
@@ -105,6 +149,36 @@ if [ -n "${core}" ] && command -v nm >/dev/null 2>&1; then
   fi
 fi
 echo "built_with_mpi = ${mpi}"
+echo "uses_openmp = ${omp}"
+# Libraries recorded in the shared library (run-time of the Fortran compiler,
+# OpenMP, MPI): they tell which compiler built it.
+shared=""
+for f in "${libdir}"/libkomega.so "${libdir}"/libkomega.dylib; do
+  [ -n "${libdir}" ] && [ -e "${f}" ] && { shared="${f}"; break; }
+done
+if [ -n "${shared}" ]; then
+  deps=""
+  if command -v objdump >/dev/null 2>&1 && objdump -p "${shared}" 2>/dev/null | grep -q NEEDED; then
+    # direct dependencies only
+    deps=$(objdump -p "${shared}" 2>/dev/null | awk '$1 == "NEEDED" { print $2 }' | tr '\n' ' ')
+  elif command -v ldd >/dev/null 2>&1; then
+    deps=$(ldd "${shared}" 2>/dev/null | awk '{ print $1 }' | grep -v 'linux-vdso\|ld-linux\|^/' | tr '\n' ' ')
+  elif command -v otool >/dev/null 2>&1; then
+    deps=$(otool -L "${shared}" 2>/dev/null | awk 'NR > 2 { n = split($1, a, "/"); print a[n] }' | tr '\n' ' ')
+  fi
+  echo "shared_library_needs = ${deps:-unknown}"
+fi
+if [ -n "${libdir}" ]; then
+  fcw="FC"
+  [ "${mpi}" = yes ] && fcw="MPIFC (e.g. mpif90)"
+  flag=""
+  # gfortran spelling. Needed only when the library calls the OpenMP
+  # run-time library itself (3.0.0 and 2.0.0 built with gfortran do not).
+  [ "${omp}" = yes ] && flag=" -fopenmp"
+  echo "suggested_link_line = ${fcw}${flag} objects -L${libdir} -lkomega BLAS -lm -Wl,-rpath,${libdir}"
+  echo "  (FC = the Fortran compiler that built the library; BLAS = the BLAS of this machine,"
+  echo "   e.g. -lblas, -lopenblas or -L/dir -lopenblas; add LAPACK only for -lkomega_ss/_expm/_block)"
+fi
 
 # Summary: which interface generation is this?
 if [ "$(found "${inc}/komega_wrap.h")" = yes ] && [ "$(has komega_bicg_getdiag "${h}")" = yes ]; then

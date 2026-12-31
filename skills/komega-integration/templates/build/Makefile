@@ -3,11 +3,27 @@
 #
 #   make KOMEGA=/path/to/prefix          builds ./komega_green
 #   make KOMEGA=/path/to/prefix run
+#   make KOMEGA=/path/to/prefix BLAS_LIBS="-L/opt/OpenBLAS/lib -lopenblas"
+#
+# "sh scripts/komega_probe.sh PREFIX" prints a suggested link line for the
+# installation (MPI or not, OpenMP or not, which symbols of BLAS it needs).
 #
 # Rules that matter:
 #   - C objects are LINKED WITH THE FORTRAN COMPILER that built libkomega:
 #     it adds the Fortran run-time library (and, for an MPI build, use
 #     FC=mpif90 so that the MPI libraries are added as well).
+#   - BLAS is not recorded in libkomega: BLAS_LIBS must name the BLAS of
+#     this machine (-lblas, -lopenblas, "-L/dir -lopenblas", MKL, ...),
+#     preferably the one the library was built and tested with.
+#   - FCFLAGS = -fopenmp at link time is a precaution: Komega is configured
+#     with the OpenMP flag by default, and a library which calls the OpenMP
+#     run-time needs it at link time. The probe tells ("uses_openmp"): a
+#     libkomega 2.0.0 or 3.0.0 built with gfortran reports "no", and the
+#     flag can then be dropped; with "yes" it is required. Other compilers
+#     spell it differently (-qopenmp, -mp).
+#   - The executable records where libkomega is (rpath), so that it runs
+#     without LD_LIBRARY_PATH. Remove RPATH_FLAGS for a static libkomega.a
+#     or when the loader path is managed otherwise.
 #   - -lkomega needs BLAS only. Add, before -lkomega, only what is used:
 #       -lkomega_ss     (Sakurai-Sugiura)   + LAPACK
 #       -lkomega_expm   (time evolution)    + LAPACK
@@ -21,11 +37,13 @@ CC = cc
 CFLAGS = -O2
 FC = gfortran
 FCFLAGS = -fopenmp
+# e.g. -lopenblas, or "-L/opt/OpenBLAS/lib -lopenblas"
 BLAS_LIBS = -lblas
 LAPACK_LIBS =
 
 KOMEGA_LIBDIR = $(KOMEGA)/lib
-KOMEGA_LIBS = -L$(KOMEGA_LIBDIR) -lkomega $(LAPACK_LIBS) $(BLAS_LIBS) -lm
+RPATH_FLAGS = -Wl,-rpath,$(KOMEGA_LIBDIR)
+KOMEGA_LIBS = -L$(KOMEGA_LIBDIR) -lkomega $(LAPACK_LIBS) $(BLAS_LIBS) -lm $(RPATH_FLAGS)
 
 komega_green: komega_green.o
 	$(FC) $(FCFLAGS) -o $@ komega_green.o $(KOMEGA_LIBS)
@@ -34,15 +52,15 @@ komega_green.o: komega_green.c komega_host_checks.h
 	$(CC) $(CFLAGS) -I$(KOMEGA)/include -c komega_green.c
 
 # Fortran: "make komega_green_f"
-komega_green_f: komega_green.F90
-	$(FC) $(FCFLAGS) -I$(KOMEGA)/include -o $@ komega_green.F90 $(KOMEGA_LIBS)
+komega_green_f: komega_host_checks.F90 komega_green.F90
+	$(FC) $(FCFLAGS) -I$(KOMEGA)/include -o $@ komega_host_checks.F90 komega_green.F90 $(KOMEGA_LIBS)
 
-# The shared library is found at run time through the loader path (or link
-# with -Wl,-rpath,$(KOMEGA_LIBDIR)).
+# libkomega is found through the rpath; a BLAS outside the default loader
+# path still needs LD_LIBRARY_PATH (or its own -Wl,-rpath in BLAS_LIBS).
 run: komega_green
-	LD_LIBRARY_PATH=$(KOMEGA_LIBDIR):$$LD_LIBRARY_PATH DYLD_LIBRARY_PATH=$(KOMEGA_LIBDIR):$$DYLD_LIBRARY_PATH ./komega_green
+	./komega_green
 
 clean:
-	rm -f komega_green komega_green.o komega_green_f host.mod
+	rm -f komega_green komega_green.o komega_green_f host.mod komega_host_checks.mod
 
 .PHONY: run clean

@@ -9,14 +9,16 @@ says that the recurrences reached the threshold.
 Take the host's own model at a size where `(z - H)` can be solved
 directly (dimension up to a few thousand), with the host's own product.
 
-- `komega_host_direct()` in `templates/c/komega_host_checks.h` builds the
-  dense matrix column by column **from the product itself** and solves by
-  Gaussian elimination. It tests the Komega loop, the projection, the
+- `komega_host_direct()` in `templates/c/komega_host_checks.h` (Fortran:
+  `komega_host_direct` of `templates/fortran/komega_host_checks.F90`) builds
+  the dense matrix column by column **from the product itself** and solves
+  by Gaussian elimination, without LAPACK. It tests the Komega loop, the projection, the
   shifts and the sign conventions, but it inherits an error in the
   product.
 - A reference that does not use the product at all is stronger: a closed
-  form (the chain in the templates), LAPACK on a matrix assembled by
-  independent code, an exact diagonalization the host already has, or
+  form (the chain in the templates), LAPACK (`zgesv`) on a matrix assembled
+  by independent code (LAPACK is then needed by the check only, not by
+  `-lkomega`), an exact diagonalization the host already has, or
   published numbers.
 
 Compare `G` at **every** shift, real and imaginary part, and print the
@@ -50,6 +52,17 @@ For a Hermitian `H` and `G(z) = <b|(z - H)^{-1}|b>`:
 
 These catch a wrong normalization or sign that a self-consistent
 comparison might not.
+
+The frequency grid the user asked for is usually too narrow or too coarse
+for the integral (it needs a spacing well below `eta` and a window beyond
+the band edges by many `eta`). Do not judge the sum rule on that grid:
+
+- evaluate `G` on a separate wide, fine grid for the check only. With
+  restart data this costs no products (`komega_bicg_recalc`, or `*_restart`
+  with `itermax = 0`), or simply add the extra shifts to the same solve;
+- or use the large-`|z|` form, which needs one shift: at `z = i R` with `R`
+  much larger than the band width, `z G(z)` equals `<b|b>` up to
+  `O(|H| / R)`.
 
 ## 4. MPI
 
