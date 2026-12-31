@@ -86,9 +86,10 @@ fi
 #
 # The convention is not all: a BLAS can return through registers and still
 # return wrong numbers. OpenBLAS 0.3.26 as packaged for Ubuntu 24.04 on
-# aarch64 does so with its kernel for SVE processors (the real part of zdotc
-# and zdotu is wrong for every length; the test of the convention passes
-# because its data are too simple), and the solvers with complex shifts then do not converge or
+# aarch64 does so with its kernel "armv8sve", which it selects at run time on
+# some processors with SVE (the real part of zdotc and zdotu is wrong for
+# every length; the test of the convention passes because its data are too
+# simple), and the solvers with complex shifts then do not converge or
 # give wrong results without any error. So the values of zdotc and zdotu are
 # compared with sums written in Fortran for the lengths 1 to 67, and
 # -D__NO_ZDOT is defined when they differ. With --enable-zdot the same
@@ -155,9 +156,10 @@ if test x"$zdot_explicit" = xyes; then
       AC_MSG_RESULT([no])
       AC_MSG_WARN([the test program for BLAS zdotc/zdotu failed (wrong values,
                    or it could not be built or run), but --enable-zdot was
-                   given: the BLAS routines are used as requested. The solvers
-                   for complex vectors will give wrong results if the same
-                   BLAS kernel is used at run time. Omit --enable-zdot, or
+                   given: the BLAS routines are used as requested. If the
+                   values are wrong, the solvers for complex vectors do not
+                   converge or give wrong results with the same BLAS kernel
+                   at run time. Omit --enable-zdot, or
                    pass --disable-zdot, to use DOT_PRODUCT instead.])
     fi
   fi

@@ -21,7 +21,7 @@
 ! NOT part of the library and never built by make. check_configure_zdot.sh
 ! puts these two routines in front of the BLAS to imitate a library whose
 ! zdotc and zdotu return through registers but with a wrong real part (as
-! OpenBLAS 0.3.26 of Ubuntu 24.04 does on aarch64 processors with SVE), and
+! OpenBLAS 0.3.26 of Ubuntu 24.04 does on aarch64 with its kernel armv8sve), and
 ! checks that configure then selects -D__NO_ZDOT. The imaginary part and the
 ! result for purely real first elements are correct, so the test of the
 ! calling convention in configure still passes.

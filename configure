@@ -21538,7 +21538,7 @@ fi
 # convention as zdotc, so probing zdotc alone is sufficient.
 # The convention is not all: a BLAS can return through registers and still
 # return wrong numbers (OpenBLAS 0.3.26 of Ubuntu 24.04 on aarch64 with its
-# kernel for SVE processors). So the values of zdotc and zdotu are compared
+# kernel "armv8sve"). So the values of zdotc and zdotu are compared
 # with sums written in Fortran for the lengths 1 to 67: -D__NO_ZDOT when they
 # differ, only a warning with --enable-zdot. See configure.ac.
 # Check whether --enable-zdot was given.
@@ -21585,11 +21585,11 @@ $as_echo_n "checking whether BLAS zdotc and zdotu return correct values... " >&6
       end program conftest_zdotv
 _KOMEGAEOF
   zdot_value_ok=no
-  if { echo "$as_me:${as_lineno-$LINENO}: $FC $FCFLAGS $LDFLAGS -o conftestzdot$ac_exeext conftestzdot.f90 $LAPACK_LIBS $BLAS_LIBS $LIBS" >&5
+  if test "$cross_compiling" = yes; then
+    zdot_value_ok=cross
+  elif { echo "$as_me:${as_lineno-$LINENO}: $FC $FCFLAGS $LDFLAGS -o conftestzdot$ac_exeext conftestzdot.f90 $LAPACK_LIBS $BLAS_LIBS $LIBS" >&5
        $FC $FCFLAGS $LDFLAGS -o conftestzdot$ac_exeext conftestzdot.f90 $LAPACK_LIBS $BLAS_LIBS $LIBS >&5 2>&5; }; then
-    if test "$cross_compiling" = yes; then
-      zdot_value_ok=cross
-    elif sh -c "./conftestzdot$ac_exeext; exit \$?" >&5 2>&5; then
+    if sh -c "./conftestzdot$ac_exeext; exit \$?" >&5 2>&5; then
       zdot_value_ok=yes
     else
       zdot_value_ok=no
@@ -21607,8 +21607,8 @@ $as_echo "not checked (cross-compiling)" >&6; }
   else
     { $as_echo "$as_me:${as_lineno-$LINENO}: result: no" >&5
 $as_echo "no" >&6; }
-    { $as_echo "$as_me:${as_lineno-$LINENO}: WARNING: the test program for BLAS zdotc/zdotu failed (wrong values, or it could not be built or run), but --enable-zdot was given: the BLAS routines are used as requested. The solvers for complex vectors will give wrong results if the same BLAS kernel is used at run time. Omit --enable-zdot, or pass --disable-zdot, to use DOT_PRODUCT instead." >&5
-$as_echo "$as_me: WARNING: the test program for BLAS zdotc/zdotu failed (wrong values, or it could not be built or run), but --enable-zdot was given: the BLAS routines are used as requested. The solvers for complex vectors will give wrong results if the same BLAS kernel is used at run time. Omit --enable-zdot, or pass --disable-zdot, to use DOT_PRODUCT instead." >&2;}
+    { $as_echo "$as_me:${as_lineno-$LINENO}: WARNING: the test program for BLAS zdotc/zdotu failed (wrong values, or it could not be built or run), but --enable-zdot was given: the BLAS routines are used as requested. If the values are wrong, the solvers for complex vectors do not converge or give wrong results with the same BLAS kernel at run time. Omit --enable-zdot, or pass --disable-zdot, to use DOT_PRODUCT instead." >&5
+$as_echo "$as_me: WARNING: the test program for BLAS zdotc/zdotu failed (wrong values, or it could not be built or run), but --enable-zdot was given: the BLAS routines are used as requested. If the values are wrong, the solvers for complex vectors do not converge or give wrong results with the same BLAS kernel at run time. Omit --enable-zdot, or pass --disable-zdot, to use DOT_PRODUCT instead." >&2;}
   fi
   fi
 else

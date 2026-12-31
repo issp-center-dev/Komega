@@ -3,16 +3,20 @@
 # ISSP Math Library - A library for solving linear systems in materials science
 # Copyright (C) 2016 Mitsuaki Kawamura
 #
-# Smoke test for the configure-time zdot (BLAS complex-return ABI) handling.
+# Smoke test for the configure-time zdot handling (BLAS complex-return ABI and
+# values of zdotc/zdotu).
 #
-# It exports a pristine copy of the repository (git archive) into a temporary
-# directory and runs ./configure three times, asserting:
+# It exports a pristine copy of the repository (git archive HEAD: the last
+# commit, not uncommitted changes) into a temporary directory and runs
+# ./configure three times (and twice more with a wrong BLAS, see below),
+# asserting:
 #
 #   * --disable-zdot  : autodetection is skipped, -D__NO_ZDOT IS defined, the
 #                       build succeeds, and "make check" passes (the Fortran
 #                       intrinsic fallback works with any BLAS, so this gives
 #                       runtime coverage of the -D__NO_ZDOT path).
-#   * --enable-zdot   : autodetection is skipped, -D__NO_ZDOT is NOT defined,
+#   * --enable-zdot   : no automatic choice (the values are still compared,
+#                       for a warning only), -D__NO_ZDOT is NOT defined,
 #                       and the build succeeds.  The complex-dot drivers are
 #                       only valid where the BLAS uses the register-return ABI,
 #                       so "make check" is additionally run for this mode only
@@ -153,7 +157,7 @@ run_wrong_blas() {
   ldflags=$(sed -n 's/^LDFLAGS = //p' "${work}/bare/src/Makefile")
   shim="${work}/shim"
   mkdir -p "${shim}"
-  if ! ( cd "${shim}" && ${FC} -O2 -fPIC -c "${srcroot}/test/bad_zdot.f90" -o bad_zdot.o \
+  if ! ( cd "${shim}" && ${FC} -O2 -fPIC -c "${work}/bare/test/bad_zdot.f90" -o bad_zdot.o \
          && ar rc libbad_zdot.a bad_zdot.o ) >"${shim}/build.log" 2>&1; then
     echo "FAIL wrongblas: the wrong zdotc/zdotu could not be built"; cat "${shim}/build.log"; fail=1; return
   fi

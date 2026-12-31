@@ -141,9 +141,11 @@ configureには多数のオプションと変数があり, それらを組み合
    :ref:`zdot_wrong_values` を参照.
    ``--enable-zdot`` を指定するとBLASの関数の使用を強制し,
    ``--disable-zdot`` を指定すると組込み関数へのフォールバックを強制する
-   (いずれも自動判定を行わない).
-   ``--enable-zdot`` のときも値の比較は行うが, 一致しなくても警告を出すだけである.
-   クロスコンパイル時 (テストプログラムを実行できない場合) には,
+   (いずれの場合も, 自動的な選択の代わりに指定したものが使われる).
+   ``--disable-zdot`` のときはテストプログラムを実行しない.
+   ``--enable-zdot`` のときも値の比較は行うが, 一致しなくても警告を出すだけで,
+   BLASの関数が使われる.
+   どちらも指定しない場合, クロスコンパイル時 (テストプログラムを実行できない場合) には,
    安全側のフォールバック (``--disable-zdot`` 相当) が自動的に選択される.
 
 ``--enable-threadsafe``
@@ -173,17 +175,24 @@ ZDOTC / ZDOTU が誤った値を返すBLASライブラリ
 
 BLASライブラリが :math:`K\omega` の期待する呼出規約に従っていても,
 誤った数値を返すことがある.
-これは, SVEを持つaarch64プロセッサ上の, Ubuntu 24.04 のパッケージの OpenBLAS 0.3.26
-(このライブラリがそのようなプロセッサで自動的に選ぶ ``armv8sve`` という名前のカーネル) で見つかった.
-乱数のベクトルでは, 試した長さ1から260のすべてで ``ZDOTC`` と ``ZDOTU`` の実部が誤っており,
+これは, aarch64の計算機で Ubuntu 24.04 のパッケージである OpenBLAS 0.3.26 を使い,
+``armv8sve`` という名前のカーネルが選ばれたときに見つかった.
+OpenBLAS は実行時にカーネルを選ぶ. SVEを持ち, かつ OpenBLAS が専用のカーネルを持たないプロセッサでは
+``armv8sve`` が自動的に選ばれ, 不具合はこのカーネルでのみ見られた.
+SVEを持つ別のaarch64プロセッサ (Neoverse N2) では, 同じパッケージが ``neoversen2`` というカーネルを選び,
+値は正しかった.
+``armv8sve`` のカーネルで乱数のベクトルを使うと, 試した長さ1から260のすべてで ``ZDOTC`` と ``ZDOTU`` の実部が誤っており,
 虚部, ``DDOT``, ``DZNRM2`` は正しかった.
 要素が1つの場合, :math:`2+3i` と :math:`5+7i` の共役付きの積が
 :math:`31-i` ではなく :math:`29-i` になる.
 このようなライブラリでは, 複素シフトのソルバー
 (``komega_cocg``, ``komega_bicg`` およびそれらを使うすべての機能) が収束しないか,
 誤った結果で停止し, エラーは報告されない.
-``komega_cg_r`` はこれらのルーチンを呼ばない. ``komega_cg_c`` のテストは通ったが,
-``komega_cg_c`` も ``ZDOTC`` を呼ぶ.
+複素ベクトルを扱う他のルーチン
+(``komega_cg_c``, ``komega_bbicg``, ``komega_kpm``, ``komega_expm``,
+およびサンプルプログラム ``ShiftK.out`` とそのライブラリ) も ``ZDOTC`` を呼ぶ.
+このうち ``komega_cg_c`` のテストは, 不具合のあるカーネルで実行して通った.
+``komega_cg_r`` はこれらのルーチンを呼ばない.
 元のソースから ``DYNAMIC_ARCH=1`` でビルドした OpenBLAS 0.3.26 と 0.3.27 は
 このプロセッサで同じ不具合を示し, 0.3.28 と 0.3.34 は示さなかった
 (0.3.28 の変更点の一覧に
@@ -193,24 +202,45 @@ BLASライブラリが :math:`K\omega` の期待する呼出規約に従って�
    ``--enable-zdot`` / ``--disable-zdot`` を指定しない場合, ``configure`` は
    ``ZDOTC`` と ``ZDOTU`` の値をFortranで書いた和と比較し, 一致しなければ
    ``DOT_PRODUCT`` / ``SUM`` を使う. この場合, 手作業は不要である.
-   このとき ``configure`` の最後に表示される ``FCFLAGS`` に ``-D__NO_ZDOT`` が含まれる.
+   判定の行は次のようになる.
+
+   .. code-block:: none
+
+      checking whether BLAS zdotc and zdotu return correct values... no
+
+   続いて ``BLAS zdotc/zdotu give wrong values; using DOT_PRODUCT instead (-D__NO_ZDOT)``
+   という警告が表示され,
+   ``configure`` の最後に表示される ``FCFLAGS`` に ``-D__NO_ZDOT`` が含まれる.
+   ``FCFLAGS`` に ``-D__NO_ZDOT`` が含まれないときは, BLASの関数が使われる.
 
 手動で回避する場合
    次のいずれかで問題を回避できる.
 
    * ``./configure --disable-zdot`` (ライブラリは ``ZDOTC`` / ``ZDOTU`` をまったく呼ばなくなる).
-   * OpenBLAS の場合, **実行時に** 環境変数 ``OPENBLAS_CORETYPE=ARMV8`` を設定し,
+   * aarch64上の OpenBLAS の場合, **実行時に** 環境変数 ``OPENBLAS_CORETYPE=ARMV8`` を設定し,
      不具合のないカーネルを選ばせる.
      すべてのジョブで設定する必要があり, 他のBLASルーチンも汎用プロセッサ向けのカーネルを使うようになる.
+   * 不具合のないバージョンのBLASライブラリを使う
+     (上記のとおり, OpenBLAS 0.3.28 と 0.3.34 を確認した).
+
+   ``--disable-zdot`` が変えるのは, :math:`K\omega` 自身が行う呼び出しだけである.
+   LAPACKのルーチンは, そのBLASライブラリの内積を内部で呼ぶ.
+   不具合のあるカーネルでは, 同じ OpenBLAS のパッケージの ``ZHEEV`` が,
+   8次元のエルミート行列に対して残差 0.3 の固有対を返した
+   (``OPENBLAS_CORETYPE=ARMV8`` では :math:`10^{-15}`).
+   したがって, :math:`K\omega` のうちLAPACKを呼ぶ部分
+   (ライブラリ ``libkomega_ss``, サンプルプログラム, テスト) は ``--disable-zdot`` では保護されない.
+   これらには残りの2つの方法のいずれかを使う.
 
 判定の限界
    判定は ``configure`` を実行した計算機上で, BLASライブラリがそこで選んだカーネルに対して行われる.
    実行時にカーネルを選ぶライブラリ (ディストリビューションのパッケージのように
    ``DYNAMIC_ARCH`` でビルドされた OpenBLAS) は, 後で別のカーネルを選ぶことがある.
-   ログインノードと異なるプロセッサの計算ノード, ``OPENBLAS_CORETYPE`` の設定が異なる場合,
+   ログインノードと異なるプロセッサの計算ノードで実行する場合, ``OPENBLAS_CORETYPE`` の設定が異なる場合,
    ライブラリが別のバージョンに置き換えられた場合などである.
    :math:`K\omega` は実行時にこの判定を繰り返さない.
    計算機が異なる場合は, プログラムを実行する計算機で ``configure`` (少なくとも ``make check``) を実行するか,
-   どのBLASライブラリでも正しく動作する ``--disable-zdot`` を指定する.
+   ``--disable-zdot`` を指定する. このとき, BLASライブラリが何であっても,
+   :math:`K\omega` 自身は ``ZDOTC`` も ``ZDOTU`` も呼ばない.
    その代償は複素ベクトルの内積の速度であり, 内積はBLASライブラリではなく
    Fortranコンパイラが生成したコードで計算される.

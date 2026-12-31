@@ -302,8 +302,9 @@ jobs:
   # the distribution. What it is not: a regression test of the wrong zdotc /
   # zdotu values. Whether the fault shows here depends on the CPU of the
   # runner and on the kernel OpenBLAS selects for it at run time, which the
-  # first steps print; the path "BLAS gives wrong values" is tested on every
-  # architecture with a simulated BLAS in the configure-zdot job.
+  # first steps print; the path "BLAS gives wrong values" is tested with a
+  # simulated BLAS (test/bad_zdot.f90), which does not depend on the CPU, in
+  # the job configure-zdot-smoke (x86_64).
   aarch64:
     name: aarch64 (gfortran, OpenBLAS)
     runs-on: ubuntu-24.04-arm
@@ -324,7 +325,7 @@ jobs:
         run: |
           uname -m
           grep -m1 -i 'model name\|CPU part' /proc/cpuinfo || true
-          if grep -m1 Features /proc/cpuinfo | tr ' ' '\n' | grep -qx sve; then
+          if grep -m1 Features /proc/cpuinfo | grep -qw sve; then
             echo "CPU: SVE available"
           else
             echo "CPU: no SVE"
@@ -362,8 +363,11 @@ jobs:
                  maxval(abs(r)), '   (about 1e-15 when correct)'
           end program diag
           EOT
-          gfortran -O1 -o diag diag.f90 -llapack -lblas
-          OPENBLAS_VERBOSE=2 ./diag || true
+          if gfortran -O1 -o diag diag.f90 -llapack -lblas; then
+            OPENBLAS_VERBOSE=2 ./diag || true
+          else
+            echo "the diagnostic program could not be built"
+          fi
 
       - name: Refresh generated build files
         run: |
