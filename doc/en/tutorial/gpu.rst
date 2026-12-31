@@ -207,6 +207,9 @@ the right-hand side has the full symmetry of the lattice and the spectrum is hig
 so that the subspace is much smaller than :math:`L^2`.
 For the large ones the number of iterations is set by :math:`\eta` and the threshold
 and no longer depends on the size.
+The last digit of these counts depends on the rounding of the machine:
+on the machine of :ref:`tutorialgpurun` (another processor and another build of OpenBLAS)
+:math:`L = 64` needs 358 iterations (716 products) and the other sizes the numbers of the table.
 
 .. _tutorialgpucost:
 
@@ -238,7 +241,8 @@ about 26 GB in the whole run.
 These numbers are estimates from the sizes of the arrays, not measurements.
 Whether the device helps depends on how the time of these copies compares
 with the time the host needs for the product itself;
-for a product as cheap as this one a gain is not to be expected, and none is claimed.
+for a product as cheap as this one a large gain is not to be expected.
+:ref:`tutorialgpurun` gives the times measured on one machine.
 The record gives the time of the solver and the part of it spent in the products
 (transfers included), so that the two modes can be compared on one machine.
 
@@ -262,26 +266,188 @@ With GCC built with support for NVIDIA devices:
 ``gcc -v`` shows ``--enable-offload-targets=nvptx-none`` if the compiler was configured for it;
 the offloading compiler and the plug-in of the run-time library are often separate packages
 (``gcc-13-offload-nvptx`` and ``libgomp-plugin-nvptx1`` on Ubuntu 24.04).
-On Ubuntu add ``-fcf-protection=none`` to ``OFFLOAD_FLAGS``:
+On Ubuntu for x86-64 add ``-fcf-protection=none`` to ``OFFLOAD_FLAGS``:
 the compiler of that system enables ``-fcf-protection`` by default,
 which is not accepted for the device.
+With these options the example has been compiled and linked on x86-64; it has not been run on a GPU.
+On an aarch64 host the offloading compiler of the Ubuntu 24.04 packages (GCC 13.3 and 14.2)
+ended with an internal error while compiling the ``target`` region
+(offloading to NVIDIA devices from this host is reported as not working in GCC bug 96265),
+and Clang was used there instead.
 
-For other compilers the manuals give the following options; they have not been tried with this example.
+With Clang, and ``libkomega`` built with gfortran:
 
--  Clang: ``OFFLOAD_FLAGS="-fopenmp --offload-arch=native"``
-   (or ``-fopenmp -fopenmp-targets=nvptx64-nvidia-cuda``).
-   If ``libkomega`` was built with gfortran, link with the C compiler and name the Fortran
-   run-time library: ``SQUARE_LD=clang SQUARE_LIBS="-lgfortran -lgomp"``.
--  NVIDIA HPC compilers: ``CC=nvc FC=nvfortran FCFLAGS= OFFLOAD_FLAGS=-mp=gpu``,
-   with ``libkomega`` built by ``nvfortran``.
+.. code-block:: bash
+
+   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas CC=clang \
+       OFFLOAD_FLAGS="-fopenmp --offload-arch=native --cuda-path=/usr/local/cuda-13.0" \
+       SQUARE_LD=clang SQUARE_LIBS="-lgfortran -lgomp" green_square
+   $ make KOMEGA=install_dir run_square_gpu SQUARE_L=1024
+
+These are the commands of the run in :ref:`tutorialgpurun`. Three remarks on them:
+
+-  ``--cuda-path`` names the CUDA toolkit, whose ``ptxas`` and ``nvlink`` Clang calls.
+   ``--offload-arch=native`` asks for the architecture of the GPU of the machine
+   on which the program is compiled.
+-  The program is linked with ``clang``, and the Fortran run-time library of ``libkomega``
+   is named in ``SQUARE_LIBS``. The directory of ``libgfortran.so`` must be in ``LIBRARY_PATH``
+   if the linker does not find it.
+   The directory of the LLVM libraries came before those of GCC in ``LIBRARY_PATH`` and ``LD_LIBRARY_PATH``;
+   ``libgomp`` in that directory is another name of the OpenMP library of LLVM,
+   so that the program and ``libkomega`` use one OpenMP run-time library.
+-  Clang needs the OpenMP library for the device (``libompdevice.a``, ``libomptarget-nvptx.bc``)
+   of exactly its own version. It was not part of the binary packages used here
+   (LLVM 22.1.8 for arm64 from apt.llvm.org)
+   and was compiled from ``openmp/device`` in the sources of the same release.
+   Clang 20.1 of Ubuntu 24.04, which has this library, compiled a small test program,
+   but its run-time library did not accept the result for this device with CUDA 13.
+
+For the NVIDIA HPC compilers the manual gives the following options; they have not been tried with this example:
+``CC=nvc FC=nvfortran FCFLAGS= OFFLOAD_FLAGS=-mp=gpu``, with ``libkomega`` built by ``nvfortran``.
 
 When reporting a run on a GPU, record the model of the device, the version of its driver,
 the compiler and the options, together with the lines of the record above.
 
+.. _tutorialgpurun:
+
+A run on a GPU
+~~~~~~~~~~~~~~
+
+The example was run on 2026-12-31 on an NVIDIA DGX Spark:
+aarch64 processor with 20 cores, one NVIDIA GB10 GPU (driver 580.178.04, CUDA 13.0)
+which shares its memory with the host, Ubuntu 24.04.
+The program was built with Clang 22.1.8 and the commands above;
+``libkomega`` with gfortran 13.3 (``-O2``) and OpenBLAS 0.3.26 of Ubuntu, on one thread
+and with ``OPENBLAS_CORETYPE=ARMV8``.
+(With the kernels which this OpenBLAS selects by itself on this processor, ``armv8sve``,
+the solvers for complex shifts did not converge and ``make check`` of the library failed;
+with ``ARMV8`` all tests which were run pass; the Python tests were not run.)
+With ``gpu`` and ``OMP_TARGET_OFFLOAD=MANDATORY``, for :math:`L = 8, 9, 64, 256, 1024` and 2048,
+the record shows ``gpu (OpenMP target)`` and ``0 on the host`` in the line of the products,
+the status is ``converged`` and the exit status 0;
+``nvidia-smi`` lists ``green_square`` as a process of the GPU during the run.
+The numbers of iterations are those of the ``cpu`` mode on the same machine,
+and the table of :math:`G_{00}` is identical to it in all printed digits.
+
+.. list-table::
+   :header-rows: 1
+
+   * - :math:`L`
+     - 8
+     - 9
+     - 64
+     - 256
+     - 1024
+     - 2048
+   * - iterations
+     - 13
+     - 15
+     - 358
+     - 381
+     - 382
+     - 382
+   * - products on the device
+     - 26
+     - 30
+     - 716
+     - 762
+     - 764
+     - 764
+   * - max :math:`|G - G_{\rm exact}|`
+     - :math:`1.1 \times 10^{-14}`
+     - :math:`4.2 \times 10^{-12}`
+     - :math:`2.3 \times 10^{-12}`
+     - :math:`1.5 \times 10^{-14}`
+     - :math:`5.5 \times 10^{-14}`
+     - :math:`9.1 \times 10^{-14}`
+
+The times below are those of the record, in seconds:
+the median of three runs, with the smallest and the largest one in parentheses.
+All three columns are the same executable;
+"host" is the ``cpu`` mode, in which the loop of the product runs on the host
+with the number of threads given by ``OMP_NUM_THREADS``.
+OpenBLAS ran on one thread in all cases.
+
+Time of the solver:
+
+.. list-table::
+   :header-rows: 1
+
+   * - :math:`L`
+     - host, 1 thread
+     - host, 4 threads
+     - GPU
+   * - 64
+     - 0.028 (0.028 -- 0.028)
+     - 0.021 (0.021 -- 0.021)
+     - 0.23 (0.22 -- 0.28)
+   * - 256
+     - 0.46 (0.46 -- 0.46)
+     - 0.27 (0.27 -- 0.27)
+     - 1.57 (1.41 -- 2.04)
+   * - 1024
+     - 8.56 (8.55 -- 8.56)
+     - 4.66 (4.57 -- 5.11)
+     - 7.22 (7.19 -- 7.34)
+   * - 2048
+     - 35.8 (35.7 -- 35.9)
+     - 20.2 (20.2 -- 20.3)
+     - 25.0 (25.0 -- 25.1)
+
+Part of it spent in the products (for the GPU: transfers included):
+
+.. list-table::
+   :header-rows: 1
+
+   * - :math:`L`
+     - host, 1 thread
+     - host, 4 threads
+     - GPU
+   * - 64
+     - 0.020 (0.020 -- 0.020)
+     - 0.0095 (0.0095 -- 0.0096)
+     - 0.21 (0.20 -- 0.26)
+   * - 256
+     - 0.33 (0.33 -- 0.33)
+     - 0.089 (0.089 -- 0.090)
+     - 1.41 (1.25 -- 1.88)
+   * - 1024
+     - 5.22 (5.22 -- 5.22)
+     - 1.32 (1.32 -- 1.32)
+     - 3.47 (3.31 -- 3.70)
+   * - 2048
+     - 20.9 (20.9 -- 20.9)
+     - 5.22 (5.22 -- 5.22)
+     - 9.91 (9.91 -- 9.92)
+
+On this machine the products on the GPU took less time than on one thread of the host
+for :math:`L = 1024` and 2048 (factors 1.5 and 2.1), and more for the smaller lattices.
+They took more time than on four threads of the host for all sizes.
+The time of the whole solver follows only in part,
+because the rest of the iteration (3.3 s of the 8.6 s for :math:`L = 1024`) stays on the host.
+
+Where the time of the products on the GPU goes was measured with the profile
+of the OpenMP library of LLVM (``LIBOMPTARGET_PROFILE=file.json``), in one run for each size:
+for :math:`L = 1024`, of 3.9 s inside the ``target`` regions,
+1.8 s were the copy to the device, 1.4 s the copy back and 0.6 s the wait for the loop itself;
+for :math:`L = 2048`, of 10.2 s, 5.7 s, 3.0 s and 1.4 s.
+More than four fifths of the time of a product are thus the transfers of :ref:`tutorialgpucost`,
+although the device and the host of this machine share one memory:
+the mapped arrays are copied all the same.
+
+The same runs on a second machine of the same model gave
+the same iterations, the same table of :math:`G_{00}` and times of the products
+within 1 % on the host and within 20 % on the GPU (4.1 s for :math:`L = 1024`, 10.1 s for :math:`L = 2048`).
+
+These are measurements of one model of machine, one compiler and one very cheap product.
+They do not say what another GPU, another compiler or a heavier product would give.
+
 .. note::
 
    What has been checked for this example:
-   the product alone and the whole calculation on the host (in ``make check``),
-   and compiling and linking for NVIDIA devices with GCC 13.3 (``nvptx-none``),
-   including the refusal of ``gpu`` when no device is visible.
-   A run on a GPU and a comparison of the times have not been made yet.
+   the product alone and the whole calculation on the host (in ``make check``);
+   compiling and linking for NVIDIA devices with GCC 13.3 (``nvptx-none``) on x86-64,
+   including the refusal of ``gpu`` when no device is visible;
+   and the run on a GPU described above, with Clang 22.1.8 on aarch64.
+   Not checked: a run of the GCC build on a GPU, the NVIDIA HPC compilers,
+   devices of other vendors, and more than one device.
