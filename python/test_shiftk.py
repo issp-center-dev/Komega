@@ -725,7 +725,12 @@ shiftk.init("log")
 shiftk.set_ham_chain(nsite=3)
 shiftk.green                                        # everything is loaded
 shiftk.finalize()
-resource.setrlimit(resource.RLIMIT_AS, (3 << 30, 3 << 30))
+try:
+    resource.setrlimit(resource.RLIMIT_AS, (3 << 30, 3 << 30))
+except (ValueError, OSError) as e:
+    # macOS does not let a process lower this limit.
+    print("NOLIMIT", e)
+    sys.exit(0)
 
 def code(func, *args, **kwargs):
     try:
@@ -769,6 +774,8 @@ print("RESULT", out)
             r = subprocess.run([sys.executable, "-c", code], cwd=tmp, text=True, env=env,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             self.assertEqual(r.returncode, 0, r.stdout[-1500:])
+            if "NOLIMIT" in r.stdout:
+                self.skipTest("the address space of a process can not be limited here")
             self.assertIn("RESULT [9, 9, 9, 9, 9, True, 9]", r.stdout, r.stdout[-1500:])
 
     def test_failed_allocation_of_the_restart_variables(self):

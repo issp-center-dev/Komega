@@ -60,7 +60,12 @@ jobs:
         run: make
 
       - name: Run regression tests (make check)
-        run: make check 2>&1 | tee check.log
+        # bash with pipefail: the exit status of make must not be lost in the
+        # pipe to tee.
+        shell: bash
+        run: |
+          set -o pipefail
+          make check 2>&1 | tee check.log
         env:
           # Do not let the Python tests (C interface via ctypes, ShiftK.out
           # samples) be skipped silently.
@@ -158,7 +163,12 @@ jobs:
       # skipped when libshiftk.dylib cannot be loaded. The library itself and
       # its C example (example/c/shiftk_green) are built and run in any case.
       - name: Run regression tests (make check)
-        run: make check 2>&1 | tee check.log
+        # bash with pipefail: the exit status of make must not be lost in the
+        # pipe to tee.
+        shell: bash
+        run: |
+          set -o pipefail
+          make check 2>&1 | tee check.log
 
       - name: Skipped tests, if any
         run: grep '^SKIP' check.log || true
