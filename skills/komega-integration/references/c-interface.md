@@ -140,7 +140,9 @@ for restart data. `itermax = 0` means no limit **and** no restart data
 
 ## Restart with the low-level routines
 
-After the loop (requires `itermax > 0`): `iter_old = abs(status[0])`;
+After the loop (requires `itermax > 0`), and only when `status[1]` is 0 or
+1 (after a breakdown or NaN/Inf the stored data are not to be continued
+from; `finalize` is still called): `iter_old = abs(status[0])`;
 `komega_bicg_getcoef(alpha, beta, &z_seed, r_l_save)` with arrays of
 `iter_old` (and `nl*iter_old`) elements; `komega_bicg_getvec(r_old,
 r_tilde_old)`; keep also the current `v2` and `v4`. To continue:

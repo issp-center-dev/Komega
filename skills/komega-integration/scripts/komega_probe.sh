@@ -188,7 +188,7 @@ if [ -n "${libdir}" ]; then
   # gfortran spelling. Needed only when the library calls the OpenMP
   # run-time library itself (3.0.0 and 2.0.0 built with gfortran do not).
   [ "${omp}" = yes ] && flag=" -fopenmp"
-  echo "suggested_link_line = ${fcw}${flag} objects -L${libdir} -lkomega BLAS -lm -Wl,-rpath,${libdir}"
+  echo "suggested_link_line = ${fcw}${flag} objects -L\"${libdir}\" -lkomega BLAS -lm -Wl,-rpath,\"${libdir}\""
   echo "  (FC = the Fortran compiler that built the library; BLAS = the BLAS of this machine,"
   echo "   e.g. -lblas, -lopenblas or -L/dir -lopenblas; add LAPACK only for -lkomega_ss/_expm/_block)"
 fi

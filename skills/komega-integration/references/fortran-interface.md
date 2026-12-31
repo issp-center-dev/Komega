@@ -106,9 +106,14 @@ Types (double precision only):
 ## Restart and recalculation
 
 Needs `itermax > 0` in `*_init` (the library then stores the coefficients).
+Save the data only after a stop with `status(2) = 0` (converged) or `1`
+(`itermax` reached): after a breakdown or NaN/Inf (2 to 5) the last stored
+iteration is not a valid one and must not be continued from (the wrapper
+`komega_bicg_solve` keeps no restart data then either). `*_finalize` is
+called in every case.
 
 ```fortran
-! after the loop, before finalize
+! after the loop, before finalize; only IF(status(2) == 0 .OR. status(2) == 1)
 iter_old = ABS(status(1))
 ALLOCATE(alpha(iter_old), beta(iter_old), r_l_save(nl,iter_old), r_old(ndim), r_tilde_old(ndim))
 CALL komega_BICG_getcoef(alpha, beta, z_seed, r_l_save)

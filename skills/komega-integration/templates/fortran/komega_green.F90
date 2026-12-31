@@ -18,8 +18,9 @@
 !
 ! Build (the compiler must be the one that built libkomega: komega_bicg.mod
 ! in $KOMEGA/include belongs to it):
-!   gfortran -O2 -fopenmp -I$KOMEGA/include -o komega_green &
-!            komega_host_checks.F90 komega_green.F90 -L$KOMEGA/lib -lkomega -lblas
+!   gfortran -O2 -fopenmp -I$KOMEGA/include -o komega_green \
+!            komega_host_checks.F90 komega_green.F90 -L$KOMEGA/lib -lkomega -lblas \
+!            -Wl,-rpath,$KOMEGA/lib
 !   mpif90 -DUSE_MPI ... (the same; komega_host_checks.F90 is not needed then)
 ! komega_host_checks.F90 (same directory) holds the test of the operator and
 ! the dense reference solution used in the serial build; it is a test helper.

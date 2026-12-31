@@ -92,7 +92,7 @@ if [ -n "${KI_PROBE:-}" ]; then
   fi
   if printf '%s\n' "${out2}" | grep -q '^interface = 3\.x' &&
      printf '%s\n' "${out2}" | grep -q '^lib_dir = probe dir/' &&
-     printf '%s\n' "${out2}" | grep -q '^fortran_modules = komega'; then
+     printf '%s\n' "${out2}" | grep -qi '^fortran_modules = komega'; then
     note "PASS skill: komega_probe.sh with a space in the path"
   else
     note "FAIL skill: komega_probe.sh with a space in the path"

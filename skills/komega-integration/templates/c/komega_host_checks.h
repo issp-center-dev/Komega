@@ -9,6 +9,8 @@
  *                          from the product itself, for small dimensions
  *                          (the independent reference of the validation)
  *
+ * C99 (complex.h): include it from a C file; a C++ host writes the same
+ * inner products with std::complex<double>.
  * Serial vectors only (with MPI: run the checks on one process, or write the
  * inner products with a reduction). Public domain (CC0).
  */
