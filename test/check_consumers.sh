@@ -107,6 +107,24 @@ else
   pass_or_fail 0 "no path of the build tree in the installed files"
 fi
 
+# The installed files are used from the temporary directory, which needs
+# libdir and includedir below the prefix (the configure default; the files
+# then have no absolute directory). With another layout the files name the
+# configured directories, where nothing is installed yet.
+reloc=yes
+grep -q '^exec_prefix=\${prefix}' "${pcfile}" || reloc=no
+grep -q '^libdir=\${exec_prefix}' "${pcfile}" || reloc=no
+grep -q '^includedir=\${prefix}' "${pcfile}" || reloc=no
+if [ ${reloc} = no ]; then
+  note "SKIP consumer tests (libdir or includedir is not below the prefix: the installed files can not be used from the temporary directory)"
+  if [ ${fail} -ne 0 ]; then
+    note "RESULT (consumer tests): FAIL"
+    exit 1
+  fi
+  note "RESULT (consumer tests): PASS"
+  exit 0
+fi
+
 have_static=no
 [ -f "${libdir}/libkomega.a" ] && have_static=yes
 have_shared=no
@@ -186,12 +204,18 @@ run_all() {
   done
 }
 
+# The languages of the C projects: with the static libraries of an MPI build
+# the project also enables Fortran, as the manual says (the MPI libraries of
+# Fortran are then found and the Fortran compiler links).
+clangs="C"
+if [ "${with_mpi}" = yes ] && [ ${have_shared} = no ]; then clangs="C Fortran"; fi
+
 if [ ${have_cmake} = yes ]; then
   # 1. C, core library
   d="${work}/cmake_c"; mkdir -p "$d/src"; cp "${exc}/green_chain.c" "${exc}/dos_kpm.c" "$d/src"
-  cat >"$d/src/CMakeLists.txt" <<'EOF'
+  sed "s/@LANGS@/${clangs}/" >"$d/src/CMakeLists.txt" <<'EOF'
 cmake_minimum_required(VERSION 3.10)
-project(consumer_c C)
+project(consumer_c @LANGS@)
 find_package(Komega 3.0 CONFIG REQUIRED)
 message(STATUS "Komega ${Komega_VERSION}: ${Komega_LIBRARIES}; MPI ${Komega_WITH_MPI}")
 add_executable(green_chain green_chain.c)
@@ -221,9 +245,9 @@ EOF
   # 6. the libraries that need LAPACK
   d="${work}/cmake_more"; mkdir -p "$d/src"
   cp "${exc}/eigen_ss.c" "${exc}/evolve_chain.c" "${exc}/eigen_block.c" "$d/src"
-  cat >"$d/src/CMakeLists.txt" <<'EOF'
+  sed "s/@LANGS@/${clangs}/" >"$d/src/CMakeLists.txt" <<'EOF'
 cmake_minimum_required(VERSION 3.10)
-project(consumer_more C)
+project(consumer_more @LANGS@)
 find_package(Komega CONFIG REQUIRED COMPONENTS block ss expm)
 add_executable(eigen_ss eigen_ss.c)
 target_link_libraries(eigen_ss PRIVATE Komega::ss Komega::komega m)
@@ -342,8 +366,7 @@ else
 fi
 
 # --- pkg-config -------------------------------------------------------------
-# The files are relocated with --define-variable=prefix=..., which works when
-# libdir and includedir are below the prefix (the configure default).
+# The files are relocated with --define-variable=prefix=...
 pc() {
   PKG_CONFIG_PATH="${pcdir}" "${PKG_CONFIG}" --define-variable=prefix="${pc_prefix}" "$@"
 }
@@ -354,13 +377,7 @@ pc_c() {
   "${pcw}/$1"
 }
 
-pc_reloc=yes
-grep -q '^libdir=\${exec_prefix}' "${pcfile}" || pc_reloc=no
-grep -q '^includedir=\${prefix}' "${pcfile}" || pc_reloc=no
-grep -q '^exec_prefix=\${prefix}' "${pcfile}" || pc_reloc=no
-if [ ${have_pc} = yes ] && [ ${pc_reloc} = no ]; then
-  note "PASS consumer: pkg-config files are installed (libdir or includedir is not below the prefix: they can not be used from the temporary directory, not tested further)"
-elif [ ${have_pc} = yes ]; then
+if [ ${have_pc} = yes ]; then
   pc_prefix="${root}"
   pcw="${work}/pc"; mkdir -p "${pcw}"
   # The C compiler links the programs; the shared libkomega brings the
@@ -441,7 +458,7 @@ if mv "${root}" "${moved}"; then
       grep -q -F "${mlib}/libkomega" "$d/build/CMakeFiles/green_chain.dir/link.txt"
     pass_or_fail $? "8. CMake after moving the installation (directory with a space)" "$d/log"
   fi
-  if [ ${have_pc} = yes ] && [ ${pc_reloc} = yes ]; then
+  if [ ${have_pc} = yes ]; then
     pcdir="${mlib}/pkgconfig"; pc_prefix="${moved}"
     pcw="${work}/pc_moved"; mkdir -p "${pcw}"
     cp "${exf}/green_chain.F90" "${pcw}"

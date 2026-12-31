@@ -193,7 +193,7 @@ CMake
    $ cd work/cmake
    $ cmake -S . -B build -DCMAKE_PREFIX_PATH=install_dir
    $ cmake --build build
-   $ cd build; ctest --output-on-failure
+   $ cd build && ctest --output-on-failure
 
 pkg-config
 ~~~~~~~~~~
