@@ -629,6 +629,8 @@ MPI
   (as today). Calls of *different* objects may be interleaved freely on one thread.
 - A serial library asked for a communicator keeps accepting it in layer 2 (compatibility);
   in layers 1 and 3 it is an argument error, since the reductions would silently be local.
+  For the same reason an MPI library refuses, in layers 1 and 3, an object without a communicator while MPI is initialized,
+  unless the caller states that the calculation is local to the process. The only MPI routine needed for this is ``MPI_Initialized``.
 - The C interface keeps the Fortran handle (``int``, from ``MPI_Comm_c2f``) so that ``komega.h`` does not need ``mpi.h``;
   the inline helper which takes an ``MPI_Comm`` stays in the wrapper header.
 
@@ -697,6 +699,9 @@ Rules for the location and the synchronization:
    ``getvec`` and the restart copy vectors to the host on request; this is the only transfer of a whole vector.
 4. A failure of a device allocation is reported by ``create`` like a failed host allocation, and ``destroy`` releases device buffers
    in every state.
+5. An object with the device back end verifies at ``create`` that its operations really run on the device
+   (for OpenMP: ``omp_is_initial_device()`` evaluated inside a ``target`` region), and returns an error otherwise.
+   A silent execution on the host is never reported as a device run.
 
 Facts taken from the documentation, on which the device part relies:
 
@@ -883,14 +888,103 @@ Regression tests planned
      - Python: several solver objects alive, an exception raised in a callback, objects released in any order
      - 5
    * - T12
-     - Device back end: same physical quantity and tolerance as the host back end; count of transfers of whole vectors (zero per iteration)
+     - Device back end: same physical quantity and tolerance as the host back end and as the example of #45 (product on the device, vectors on the host);
+       count of transfers of whole vectors (zero per iteration); a run which falls back to the host is reported as an error
      - 7
 
 Findings of the integration trials
 ----------------------------------
 
-The trials of `Issue #36 <https://github.com/issp-center-dev/Komega/issues/36>`_ (integration of the library into small external C and Fortran
-projects with the help of a skill) are reflected here before this design is submitted for review.
+Two pieces of work done in parallel with this note used the released interface from outside and reported what was hard.
+`Issue #36 <https://github.com/issp-center-dev/Komega/issues/36>`_ wrote a skill and templates which integrate the library
+into small external C and Fortran projects (serial and MPI), against versions 3.0.0 and 2.0.0.
+`Issue #45 <https://github.com/issp-center-dev/Komega/issues/45>`_ wrote an example whose matrix-vector product runs on a GPU with OpenMP ``target``.
+"Measured" means that the finding was observed in a run there; "source" that it was read from the code.
+The last column says how this design answers it.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 34 12 54
+
+   * - Finding
+     - Evidence
+     - Answer of this design
+   * - The installed files carry no version: no macro in ``komega.h``, no routine.
+       The soname is the same in 2.0.0 and 3.0.0 (``libkomega.so.0``), so that a program built with the headers of 3.0.0
+       can meet a library of 2.0.0 at run time, whose ``status`` has other meanings
+     - Measured (both releases built)
+     - Version macros in the header and a version routine in the library (step 1), compared by the new layers at ``create``:
+       a header and a library of different versions are an error there.
+       The soname rule itself is unchanged (additions do not change it); point 13 of the review asks whether that is enough
+   * - Whether the library was built with MPI cannot be asked.
+       A serial library given a communicator ignores it; an MPI library called without one sums locally. Both are silent
+     - Source for the code path; measured that correct use gives the same result on 1 to 4 processes
+     - A query routine (step 1). In layers 1 and 3: a communicator given to a serial library is an argument error,
+       and so is a missing communicator in an MPI library when MPI is initialized and the caller did not state that the calculation is local
+       (point 7 of the review). Layer 2 is unchanged
+   * - The convenience wrapper exists for BiCG only, and ``komega_bicg_solve`` hides what the loop knows:
+       ``status[2]`` (the seed, or the shift which caused the stop) is not returned, and ``komega_bicg_getdiag`` cannot be used because the wrapper calls ``finalize``
+     - Source
+     - An object with an explicit life (layer 1) keeps the status and the diagnostics until ``destroy``.
+       Layer 3 is for all the methods, and a query returns the code, the shift concerned and the seed separately
+   * - The shadow vector of the wrapper is fixed to the right-hand side; the usual remedy of the breakdown code 4 needs the low-level loop
+     - Source
+     - The operator description of layer 3 takes an optional shadow vector
+   * - ``status`` means something different in each family (shifted solvers, block solver, KPM, time evolution, Sakurai-Sugiura):
+       the code 2 is "alpha diverged" in one and "singular block" in another. ``status[2]`` is the seed or the shift at fault, depending on the code
+     - Source
+     - The existing routines keep their codes (compatibility). Whether the new layers use one enumeration for all the families,
+       with the seed and the shift at fault as separate values, is point 14 of the review; the proposal is to do so in layer 3
+   * - A second ``init`` before ``finalize`` ends the program; the state is shared by the four shifted solvers and the block solver,
+       so that a library which uses :math:`K\omega` internally cannot be combined with an application which does too
+     - Source there; run here (:ref:`solverstate_experiments`)
+     - The subject of this note: separate objects (layers 1 and 3). The old routines keep one calculation per solver module
+   * - Memory exhaustion inside the library is not reported
+     - Source
+     - ``create`` allocates with ``STAT`` and returns a code agreed by all the processes
+   * - BiCG needs :math:`H^\dagger v` and nothing checks it: with the product of a non-Hermitian :math:`H` given twice,
+       the wrapper returned "not converged" after 200 iterations on a chain of 6 sites, with values wrong by :math:`4.7\times10^{-2}`.
+       COCG for a complex Hermitian matrix uses the wrong inner product without any sign
+     - Measured
+     - Layer 3 offers an optional test of the operator before the solve (:math:`\langle u|Hv\rangle` against :math:`\langle H^\dagger u|v\rangle`,
+       and the symmetry which the chosen method assumes), two products each. A method without the adjoint is outside this design (point 15)
+   * - The local dimension is ``int``; the wrapper takes ``long`` and refuses values above ``INT_MAX``
+     - Source
+     - 64-bit local dimension in the new signatures (:ref:`solverstate_vectors`, point 8)
+   * - A callback must overwrite its output, while many host routines add into it (``out += H v``).
+       The adapter then needs one more pass over the vector to clear it
+     - Measured (C fixture of that kind)
+     - The operator description of layer 3 states the convention of each product: "overwrites" or "adds".
+       For "adds" the library clears the output before the call (point 16)
+   * - The projection ``r_l`` is the caller's task at every iteration, before the update; a missing conjugate gives wrong values with a normal status
+     - Source
+     - Layer 3 takes the projection as a callback or as the vectors themselves, and can verify it once against the right-hand side.
+       Layer 1 keeps the present rule
+   * - The threshold is absolute for the shifted solvers and relative for the block solver
+     - Source
+     - Kept in the existing routines. Layer 3 names the convention explicitly in the description of the calculation (point 14)
+   * - Local decisions to stop must be reduced by the caller before it leaves its loop
+     - Measured (MPI template)
+     - The public agreement routine (see "Errors")
+   * - Scalars by address, indices in ``status`` starting at 1, ``x`` in column-major order
+     - Source
+     - The new C routines take scalars by value and document the layout; the indices returned by the query of layer 3 are stated to start at 0 in C (point 14)
+   * - The ``.mod`` files depend on the compiler and its version, and a C program must be linked with the Fortran compiler
+     - Measured
+     - Not a matter of the state. `#38 <https://github.com/issp-center-dev/Komega/issues/38>`_ records the compilers and the link line.
+       The handles of layers 1 and 3 are ``BIND(C)`` and can be used from any Fortran compiler through ``ISO_C_BINDING`` without the ``.mod`` files
+   * - The present callback hands host pointers only (``const double _Complex *v``, ``double _Complex *out``).
+       With the product on a GPU every call transfers the input and the output (about :math:`32N` bytes for the dimension :math:`N`, estimated from the sizes of the arrays);
+       vectors resident on the device need an extension of the interface
+     - Source (interface and the transfers of the example of #45)
+     - The location of the vectors is a declared property of an object, and the device back end passes device buffers to the product
+       (:ref:`solverstate_vectors`). The example of #45 is the baseline of T12
+   * - A ``target`` region can run on the host without any message. A test of ``omp_is_initial_device()`` inside the region detects it
+     - Measured in the example of #45
+     - Rule 5 of :ref:`solverstate_vectors`: the device back end checks this at ``create`` and reports a fallback as an error
+
+Two findings concern the build of the library rather than its interface (generated files of autotools edited by hand, ``EXTRA_DIST`` for the tests)
+and are not treated here.
 
 .. _solverstate_decisions:
 
@@ -906,7 +1000,8 @@ Points to be decided in the review
 5. **Block solver during a shifted solve:** keep returning the code 7, or allow it once the states are separate.
 6. **Communicator:** borrowed (proposal) or duplicated by the library at ``create`` (isolation from the caller's use of the communicator,
    at the price of MPI calls in ``create`` / ``destroy`` and an order constraint with ``MPI_Finalize``).
-7. **A serial library given a communicator:** argument error in the new layers (proposal) or silently ignored as in layer 2.
+7. **A serial library given a communicator, and an MPI library given none while MPI is initialized:**
+   argument errors in the new layers (proposal) or silently accepted as in layer 2.
 8. **64-bit local dimension** in the new signatures, with a 32-bit limit enforced at first.
 9. ``--enable-threadsafe``: keep it for layer 2 only and say so, or retire it once layer 1 exists.
 10. **Mixing libraries of different releases** (``libkomega_block`` 3.0.0 with a newer ``libkomega``) is declared unsupported;
@@ -914,6 +1009,14 @@ Points to be decided in the review
 11. **Device back end as a separate library** and the rule that the library never transfers a large vector implicitly.
 12. **Where the time evolution stands:** its state stays in the arrays of the caller (it already satisfies the goals),
     with an optional object in layer 3 for uniformity.
+13. **Version and soname.** Version macros, a version routine and the check at ``create`` are proposed.
+    Is a rule needed beyond the present one for the soname, given that 2.0.0 and 3.0.0 share ``libkomega.so.0`` while the meaning of ``status[2]`` differs?
+14. **One set of status codes for all the families in layer 3** (with the seed and the shift at fault returned separately, indices from 0 in C,
+    and the convention of the threshold named), while the existing routines keep theirs.
+15. **Checks of the operator.** An optional test of the adjoint and of the assumed symmetry in layer 3.
+    A method which does not need :math:`H^\dagger v` is a separate subject and would need its own issue.
+16. **Products which add into the output:** a declared convention with the clearing done by the library (proposal),
+    or left to the adapter of the caller as today.
 
 References
 ----------
