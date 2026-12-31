@@ -347,7 +347,7 @@ EXTRA_DIST = doc app/sample README.md README_ja.md NEWS.md \
              python/komega.py python/test_komega.py \
              python/shiftk_tool.py python/README.md \
              python/test_shiftk.py $(SHIFTK_FILES) \
-             $(EXAMPLE_FILES)
+             $(EXAMPLE_FILES) $(SKILL_FILES)
 SUBDIRS = src app/src test
 all: config.h
 	$(MAKE) $(AM_MAKEFLAGS) all-recursive
@@ -878,6 +878,52 @@ EXAMPLE_FILES = example/c/green_chain.c example/c/eigen_ss.c example/c/dos_kpm.c
 # Installed by the loop of EXAMPLE_FILES below (relative paths are kept).
 SHIFTK_FILES = python/shiftk.py python/komega.py example/c/shiftk_green.c
 
+# The Claude Code skill for integrating Komega into another application
+# (skills/komega-integration/README.md). It is installed as plain data to
+# $(pkgdatadir)/skills; nothing is written to a home directory or to the
+# settings of Claude Code: users copy it into their own project.
+SKILL_FILES = skills/komega-integration/README.md \
+             skills/komega-integration/README_ja.md \
+             skills/komega-integration/SKILL.md \
+             skills/komega-integration/references/c-interface.md \
+             skills/komega-integration/references/fortran-interface.md \
+             skills/komega-integration/references/mpi-integration.md \
+             skills/komega-integration/references/solver-selection.md \
+             skills/komega-integration/references/troubleshooting.md \
+             skills/komega-integration/references/validation.md \
+             skills/komega-integration/scripts/komega_probe.sh \
+             skills/komega-integration/templates/build/CMakeLists.txt \
+             skills/komega-integration/templates/build/Makefile \
+             skills/komega-integration/templates/c/komega_green.c \
+             skills/komega-integration/templates/c/komega_green_lowlevel.c \
+             skills/komega-integration/templates/c/komega_green_mpi.c \
+             skills/komega-integration/templates/c/komega_host_checks.h \
+             skills/komega-integration/templates/fortran/komega_green.F90 \
+             skills/komega-integration/tests/README.md \
+             skills/komega-integration/tests/fixtures/README.md \
+             skills/komega-integration/tests/fixtures/host_c/Makefile \
+             skills/komega-integration/tests/fixtures/host_c/hamiltonian.c \
+             skills/komega-integration/tests/fixtures/host_c/hamiltonian.h \
+             skills/komega-integration/tests/fixtures/host_c/main.c \
+             skills/komega-integration/tests/fixtures/host_fortran/Makefile \
+             skills/komega-integration/tests/fixtures/host_fortran/main.f90 \
+             skills/komega-integration/tests/fixtures/host_fortran/ring_ham.f90 \
+             skills/komega-integration/tests/fixtures/komega-2.0.0-include/komega.h \
+             skills/komega-integration/tests/nonhermitian_check.c \
+             skills/komega-integration/tests/run_template_tests.sh
+# Directories of SKILL_FILES, deepest first (for uninstall)
+SKILL_DIRS = skills/komega-integration/tests/fixtures/komega-2.0.0-include \
+             skills/komega-integration/tests/fixtures/host_c \
+             skills/komega-integration/tests/fixtures/host_fortran \
+             skills/komega-integration/templates/c \
+             skills/komega-integration/templates/fortran \
+             skills/komega-integration/templates/build \
+             skills/komega-integration/tests/fixtures \
+             skills/komega-integration/references \
+             skills/komega-integration/templates \
+             skills/komega-integration/scripts skills/komega-integration/tests \
+             skills/komega-integration skills
+
 install-data-local:
 	@for f in $(SAMPLE_FILES); do \
 	  d=`dirname "$$f"`; \
@@ -888,6 +934,12 @@ install-data-local:
 	@$(MKDIR_P) "$(DESTDIR)$(exampledir)/c" "$(DESTDIR)$(exampledir)/fortran" \
 	  "$(DESTDIR)$(pkgdatadir)/python" || exit 1; \
 	for f in $(EXAMPLE_FILES) $(SHIFTK_FILES); do \
+	  echo " $(INSTALL_DATA) $(srcdir)/$$f $(DESTDIR)$(pkgdatadir)/$$f"; \
+	  $(INSTALL_DATA) "$(srcdir)/$$f" "$(DESTDIR)$(pkgdatadir)/$$f" || exit 1; \
+	done
+	@for f in $(SKILL_FILES); do \
+	  d=`dirname "$$f"`; \
+	  $(MKDIR_P) "$(DESTDIR)$(pkgdatadir)/$$d" || exit 1; \
 	  echo " $(INSTALL_DATA) $(srcdir)/$$f $(DESTDIR)$(pkgdatadir)/$$f"; \
 	  $(INSTALL_DATA) "$(srcdir)/$$f" "$(DESTDIR)$(pkgdatadir)/$$f" || exit 1; \
 	done
@@ -902,6 +954,12 @@ uninstall-local:
 	rmdir "$(DESTDIR)$(sampledir)" 2>/dev/null || :; \
 	for f in $(EXAMPLE_FILES) $(SHIFTK_FILES); do \
 	  rm -f "$(DESTDIR)$(pkgdatadir)/$$f"; \
+	done; \
+	for f in $(SKILL_FILES); do \
+	  rm -f "$(DESTDIR)$(pkgdatadir)/$$f"; \
+	done; \
+	for d in $(SKILL_DIRS); do \
+	  rmdir "$(DESTDIR)$(pkgdatadir)/$$d" 2>/dev/null || :; \
 	done; \
 	rmdir "$(DESTDIR)$(pkgdatadir)/python" 2>/dev/null || :; \
 	rmdir "$(DESTDIR)$(exampledir)/c" 2>/dev/null || :; \

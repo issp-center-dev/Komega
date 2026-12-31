@@ -7,7 +7,8 @@ Each page walks through one complete example program.
 The first one is a C program which uses the library
 through ``komega_wrap.h`` (:ref:`cwrapper`), and the second one does the same calculation in Fortran,
 which calls the routines of the library directly.
-The following pages take one method each, and the last one shows how to try the library from Python.
+The following pages take one method each; then one shows how to try the library from Python,
+and the last one how to connect the library to an existing program (:ref:`tutorialintegration`).
 
 .. toctree::
    :maxdepth: 1
@@ -20,6 +21,7 @@ The following pages take one method each, and the last one shows how to try the 
    expm
    block
    python
+   integration
 
 The sample program ShiftK (:ref:`shiftk`) has its own walk-throughs.
 

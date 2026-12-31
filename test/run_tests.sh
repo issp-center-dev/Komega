@@ -772,6 +772,33 @@ if [ -n "${WRAP_DEFS}" ]; then
   fi
 fi
 
+# The templates of the Claude Code skill (skills/komega-integration): each is
+# a complete program which compares its Green's function with an independent
+# solution; the script also runs the failure cases (no adjoint product, header
+# of an older release) and, in an MPI build, the MPI templates on several
+# process counts. It tests the templates, not how an agent uses the skill.
+note "----- skill komega-integration (templates) -----"
+ki_src=$(cd "${srcdir}/.." && pwd)
+ki_bld=$(cd "${top_builddir}" && pwd)
+case "${LIBTOOL}" in
+  /*) ki_libtool=${LIBTOOL} ;;
+  *)  ki_libtool="$(pwd)/${LIBTOOL}" ;;
+esac
+ki_mpi=0
+case " ${FCFLAGS} " in *" -D__MPI "*) ki_mpi=1 ;; esac
+if CC="${CC}" FC="${FC}" CFLAGS="${CFLAGS}" FCFLAGS="${FCFLAGS}" KI_MPI=${ki_mpi} \
+   KI_CPPFLAGS="-I${ki_src}/src" KI_FMODFLAGS="-I${ki_bld}/src" \
+   KI_LINK="${ki_libtool} --mode=link --tag=FC ${FC} ${FCFLAGS}" \
+   KI_LIBS="${ki_bld}/src/libkomega.la ${BLAS_LIBS} -lm" \
+   KI_RUN="${ki_libtool} --mode=execute" \
+   KI_PROBE="${ki_src}/src ${ki_bld}/src" \
+   KI_NPROCS="${KOMEGA_SKILL_NPROCS:-1 2 3}" \
+   sh "${ki_src}/skills/komega-integration/tests/run_template_tests.sh"; then
+  :
+else
+  fail=1
+fi
+
 # 4. Python tests (optional): the C interface driven through ctypes and compared
 # with dense direct solves (python/test_komega.py), and the ShiftK.out sample
 # program run on the small "chain" samples (python/shiftk_tool.py check).

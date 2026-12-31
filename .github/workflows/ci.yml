@@ -214,6 +214,19 @@ jobs:
           cd "${RUNNER_TEMP}/ex_fortran"
           make KOMEGA="${prefix}" BLAS_LIBS=-lopenblas run
 
+      # The installed copy of the Claude Code skill: its templates, its probe
+      # script and its build files (Makefile, CMakeLists.txt) against the
+      # installed library. Nothing may be skipped here.
+      - name: Installed skill templates against the installed libraries
+        run: |
+          prefix="${RUNNER_TEMP}/prefix"
+          KOMEGA="${prefix}" BLAS_LIBS=-lopenblas \
+            sh "${prefix}/share/komega/skills/komega-integration/tests/run_template_tests.sh" \
+            > skill.log 2>&1 || { cat skill.log; exit 1; }
+          cat skill.log
+          if grep '^SKIP' skill.log; then exit 1; fi
+          grep "^PASS skill: templates/build/CMakeLists.txt" skill.log
+
       # The installed Python front end of the sample program finds the
       # installed libshiftk and libkomega by itself (no SHIFTK_LIB /
       # KOMEGA_LIB, and no LD_LIBRARY_PATH: it is not set in this step; BLAS

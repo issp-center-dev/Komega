@@ -6,7 +6,8 @@
 各ページでは, 1つのサンプルプログラムの全体を順に説明する.
 最初のページは ``komega_wrap.h`` (:ref:`cwrapper`)を通して本ライブラリを使うCプログラム,
 次のページは同じ計算をライブラリのルーチンを直接呼び出して行うFortranプログラムである.
-その後のページでは手法を1つずつ扱い, 最後にPythonからライブラリを試す方法を示す.
+その後のページでは手法を1つずつ扱い, 続いてPythonからライブラリを試す方法,
+最後に既存のプログラムへライブラリを接続する方法(:ref:`tutorialintegration`)を示す.
 
 .. toctree::
    :maxdepth: 1
@@ -19,6 +20,7 @@
    expm
    block
    python
+   integration
 
 ミニアプリ ShiftK (:ref:`shiftk`)には別のチュートリアルがある.
 

@@ -1,0 +1,131 @@
+# C and C++ interface
+
+Read the installed `komega.h`: its comments are the specification of the
+release that is actually linked. What follows is the layout of 3.0.0.
+
+## Conventions of `komega.h`
+
+- Fortran routines with `BIND(C)`: **every scalar is passed by address**
+  (`int *ndim`, `double *threshold`), arrays as pointers, no return value.
+- Complex numbers are C99 `double _Complex`. In C++ use the compiler
+  extension (GCC, Clang) and pass `std::complex<double>` arrays with
+  `reinterpret_cast<double _Complex *>` (same layout).
+- Array layout is column-major: `x[i + nl*k]` is component `i` at shift
+  `k`; `r_l_save[i + nl*(it-1)]`.
+- Indices *returned* by the library are 1-based (`status[2]`, the seed).
+- `comm`: pointer to the **Fortran** communicator handle,
+  `int f = (int)MPI_Comm_c2f(comm); ... , &f)`, or `NULL` (no reduction
+  over processes).
+- Link with the Fortran compiler that built the library
+  (`gfortran -fopenmp obj.o -lkomega -lblas -lm`), or add its run-time
+  libraries by hand. See `templates/build/`.
+
+## Two ways to call the shifted BiCG solver
+
+### `komega_wrap.h` (3.x): callbacks
+
+`templates/c/komega_green.c`. Fill a `komega_bicg_problem` (initialize with
+`= {0}`):
+
+| member | meaning |
+|---|---|
+| `long ndim` | (local) dimension; must fit in `int` |
+| `int nl`, `int nz`, `const double _Complex *z` | projections, shifts |
+| `int itermax` | iterations allowed in this call (>= 1) |
+| `double threshold` | on the 2-norm of the residual |
+| `matvec`, `matvec_dagger` | `void f(const double _Complex *v, double _Complex *out, void *ctx)` |
+| `project` | `void f(const double _Complex *v, double _Complex *r_l, void *ctx)`; `NULL` = first `nl` components (not allowed with a communicator) |
+| `ctx` | passed to the callbacks |
+| `has_comm`, `comm` | set by `komega_bicg_set_comm(&p, MPI_Comm)` |
+
+`int code = komega_bicg_solve(&p, rhs, x, &state_or_NULL, residual_or_NULL, &iter_or_NULL);`
+
+- Returns `enum komega_code`: 0 converged, 1 itermax, 2-4 breakdown,
+  5 NaN/Inf, -1 invalid argument, -2 no memory;
+  `komega_status_message(code)` gives the text.
+- It calls `init`, loops, and calls `finalize` itself, on every path.
+- With a `komega_bicg_state` (`= {0}`): on return with code 0 or 1 it holds
+  the restart data; calling again with it continues the run (`itermax` =
+  additional iterations); `komega_bicg_recalc(&p, &state, x, residual)`
+  gives the solution at other shifts without any product. Free it with
+  `komega_bicg_state_free`.
+- **Limits of the wrapper** (use the low-level loop when they matter): it
+  exists for BiCG only; it returns the code but not `status[2]` (which
+  shift) and, because it finalizes, `komega_bicg_getdiag` can no longer be
+  called afterwards; the callbacks must not call any `komega_*` routine.
+
+### Low-level loop (all releases, all four solvers)
+
+`templates/c/komega_green_lowlevel.c`:
+
+```c
+komega_bicg_init(&ndim, &nl, &nz, x, z, &itermax, &threshold, NULL);
+/* v2 = rhs; v4 = shadow vector (copy of rhs) */
+for (;;) {
+  /* r_l[i] = <l_i|v2> of the current v2 */
+  /* v12 = H v2; v14 = H^dagger v4 */
+  komega_bicg_update(v12, v2, v14, v4, x, r_l, status);
+  if (status[0] < 0) break;
+}
+komega_bicg_getresidual(res);   /* optional, before finalize */
+komega_bicg_finalize();         /* on every path */
+```
+
+The other solvers have the same loop with fewer vectors:
+
+| | `init` (x, z types) | `update` |
+|---|---|---|
+| `komega_cocg` | `double _Complex *x, *z` | `(v12, v2, x, r_l, status)`, all complex |
+| `komega_cg_c` | `double _Complex *x`, `double *z` | `(v12, v2, x, r_l, status)`, complex vectors |
+| `komega_cg_r` | `double *x`, `double *z` | `(v12, v2, x, r_l, status)`, all `double` |
+
+Check the prototypes in the header before writing the call; in particular
+`komega_cg_c_getcoef` returns real `alpha`, `beta`, `z_seed` and a complex
+`r_l_save`.
+
+`itermax`: the maximum number of iterations, and the size of the storage
+for restart data. `itermax = 0` means no limit **and** no restart data
+(`getcoef` / `getvec` must not be called then).
+
+## `status[3]` of the four shifted solvers (3.0.0)
+
+- `status[0]`: iteration count; negative = stop (converged or failed).
+- `status[1]`: 0 converged / continuing, 1 itermax reached, 2 alpha
+  diverged, 3 `pi_seed` became zero, 4 residual orthogonal to the shadow
+  residual (COCG, BiCG), 5 NaN or Inf appeared.
+- `status[2]`: index of the seed shift (1-based). When the stop was caused
+  by one particular shift (a breakdown or NaN/Inf found for that shift) it
+  is the index of *that* shift instead. So after a failure do not read it
+  as "the seed" without looking at `status[1]`; for BiCG the seed is in
+  `komega_bicg_getdiag` (`seed`), which only BiCG has.
+- Releases before 3.0.0: codes 0-4 only (no NaN/Inf detection: add your own
+  check of `r_l` / the residual), and `status[2]` is the seed. A code bundled
+  inside another program (e.g. HPhi's copy) may differ again: read its
+  source.
+- `komega_bbicg_*`, `komega_kpm_*`, `komega_expm_*` and `komega_ss_eig`
+  each define their own `status`; none of the meanings above carries over.
+
+## Restart with the low-level routines
+
+After the loop (requires `itermax > 0`): `iter_old = abs(status[0])`;
+`komega_bicg_getcoef(alpha, beta, &z_seed, r_l_save)` with arrays of
+`iter_old` (and `nl*iter_old`) elements; `komega_bicg_getvec(r_old,
+r_tilde_old)`; keep also the current `v2` and `v4`. To continue:
+`komega_bicg_restart(..., status, &iter_old, v2, v12 = r_old, v4,
+v14 = r_tilde_old, alpha, beta, &z_seed, r_l_save, comm)` instead of
+`init`; note that here `v12`/`v14` are the **previous residuals**, not
+products. If `status[0] > 0` after it, go on with the loop. With
+`itermax = 0` in `restart` and new shifts `z`, `x` is the solution at
+those shifts from the saved data (recalculation).
+
+## Other methods
+
+Use the installed example of the method as the starting point and the
+comment block of `komega.h` as the specification:
+
+| method | example in `PREFIX/share/komega/example/c/` |
+|---|---|
+| Sakurai-Sugiura | `eigen_ss.c` |
+| KPM | `dos_kpm.c` |
+| time evolution | `evolve_chain.c` (`komega_expm_wrap.h`) |
+| block BiCG (+ SS) | `eigen_block.c` |
