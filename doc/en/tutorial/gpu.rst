@@ -49,6 +49,8 @@ Building and running on the host
    $ cd work
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas run_square
 
+``BLAS_LIBS`` names the BLAS library (``-lblas`` if it is not given), and ``FC`` the Fortran compiler
+which links the program (``FC=mpif90`` for an MPI build of the library), as in :ref:`tutorialgreen`.
 This compiles the program without any OpenMP option, so that the directives are ignored,
 and runs ``./green_square cpu 64``.
 No GPU and no particular compiler is needed;
@@ -78,7 +80,7 @@ to the standard output otherwise. The output is
    -5.00,-2.513112955093909e-01,-2.213884094432165e-02,7.047011941228068e-03,8.328e-16
    -4.75,-2.753435898316406e-01,-2.900377041770072e-02,9.232186860559110e-03,1.222e-15
    ...
-   5.00,1.110254433307633e-01,-3.084040092521202e-03,9.816804508366711e-04,1.388e-17
+   5.00,2.513112955093910e-01,-2.213884094432162e-02,7.047011941228061e-03,7.241e-16
    OK
 
 The times and the last digits depend on the machine, the compiler and the libraries.
@@ -106,8 +108,9 @@ Step 1: the product
 The matrix is not stored; the four neighbours are computed from the site index
 :math:`i = x + L y`, and the index never leaves the lattice
 because ``L`` is added before the remainder is taken.
-``main`` accepts only :math:`L \le 46340`, so that :math:`L^2` fits in an ``int``,
-which is the type of the dimension in the library.
+``main`` accepts only :math:`L \le 32767`, so that :math:`2 L^2` fits in an ``int`` of 32 bits:
+the dimension :math:`L^2` is an ``int`` in the library,
+and the loop below addresses the vectors as arrays of :math:`2 L^2` real numbers with ``int`` indices.
 
 -  ``map(to: ...)`` copies the input vector to the device before the loop
    and ``map(from: ...)`` copies the result back after it.
@@ -255,10 +258,14 @@ Building for a GPU
 
 The options which enable offloading are given in ``OFFLOAD_FLAGS``;
 they are used for compiling ``green_square.c`` and for linking.
+``make`` does not notice that the options have changed:
+remove the program built for the host first, as in the first line below
+(and again when changing the compiler).
 With GCC built with support for NVIDIA devices:
 
 .. code-block:: bash
 
+   $ rm -f green_square green_square.o
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas \
        OFFLOAD_FLAGS="-fopenmp -foffload=nvptx-none" green_square
    $ make KOMEGA=install_dir run_square_gpu SQUARE_L=1024
@@ -279,12 +286,16 @@ With Clang, and ``libkomega`` built with gfortran:
 
 .. code-block:: bash
 
+   $ rm -f green_square green_square.o
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas CC=clang \
        OFFLOAD_FLAGS="-fopenmp --offload-arch=native --cuda-path=/usr/local/cuda-13.0" \
        SQUARE_LD=clang SQUARE_LIBS="-lgfortran -lgomp" green_square
    $ make KOMEGA=install_dir run_square_gpu SQUARE_L=1024
 
-These are the commands of the run in :ref:`tutorialgpurun`. Three remarks on them:
+These are the commands of the run in :ref:`tutorialgpurun`.
+The compiler of that run was not an installation from one package, but was put together by hand
+from parts of two LLVM releases, as the second and the third remark below describe.
+Three remarks on the commands:
 
 -  ``--cuda-path`` names the CUDA toolkit, whose ``ptxas`` and ``nvlink`` Clang calls.
    ``--offload-arch=native`` asks for the architecture of the GPU of the machine
@@ -295,6 +306,9 @@ These are the commands of the run in :ref:`tutorialgpurun`. Three remarks on the
    The directory of the LLVM libraries came before those of GCC in ``LIBRARY_PATH`` and ``LD_LIBRARY_PATH``;
    ``libgomp`` in that directory is another name of the OpenMP library of LLVM,
    so that the program and ``libkomega`` use one OpenMP run-time library.
+   In the run described below this library for the host (``libomp.so.5``) was the one of LLVM 20.1.2
+   (package ``libomp5-20`` of Ubuntu 24.04), because the packages of LLVM 22.1.8 which were used
+   did not contain it; Clang and the libraries for offloading were those of 22.1.8.
 -  Clang needs the OpenMP library for the device (``libompdevice.a``, ``libomptarget-nvptx.bc``)
    of exactly its own version. It was not part of the binary packages used here
    (LLVM 22.1.8 for arm64 from apt.llvm.org)
@@ -316,12 +330,18 @@ A run on a GPU
 The example was run on 2026-12-31 on an NVIDIA DGX Spark:
 aarch64 processor with 20 cores, one NVIDIA GB10 GPU (driver 580.178.04, CUDA 13.0)
 which shares its memory with the host, Ubuntu 24.04.
-The program was built with Clang 22.1.8 and the commands above;
-``libkomega`` with gfortran 13.3 (``-O2``) and OpenBLAS 0.3.26 of Ubuntu, on one thread
-and with ``OPENBLAS_CORETYPE=ARMV8``.
-(With the kernels which this OpenBLAS selects by itself on this processor, ``armv8sve``,
-the solvers for complex shifts did not converge and ``make check`` of the library failed;
-with ``ARMV8`` all tests which were run pass; the Python tests were not run.)
+The program was built with Clang 22.1.8 and the commands above.
+This is not a standard installation: the OpenMP library for the device was compiled
+from the sources of LLVM 22.1.8 and the one for the host was taken from LLVM 20.1.2
+(see the remarks in the previous section).
+``libkomega`` was built with gfortran 13.3 (``-O2``) and linked with OpenBLAS 0.3.26 of Ubuntu.
+All runs were made with the environment variables ``OPENBLAS_NUM_THREADS=1``
+and ``OPENBLAS_CORETYPE=ARMV8``.
+The second one is needed on this processor: by itself this OpenBLAS selects its ``armv8sve`` kernels,
+whose ``zdotc`` and ``zdotu`` return a wrong real part in OpenBLAS 0.3.26 and 0.3.27
+(corrected in 0.3.28; `Issue #54 <https://github.com/issp-center-dev/Komega/issues/54>`_).
+With them the solvers for complex shifts did not converge and ``make check`` of the library failed;
+with ``ARMV8`` all tests which were run pass (the Python tests were not run).
 With ``gpu`` and ``OMP_TARGET_OFFLOAD=MANDATORY``, for :math:`L = 8, 9, 64, 256, 1024` and 2048,
 the record shows ``gpu (OpenMP target)`` and ``0 on the host`` in the line of the products,
 the status is ``converged`` and the exit status 0;
@@ -431,6 +451,7 @@ of the OpenMP library of LLVM (``LIBOMPTARGET_PROFILE=file.json``), in one run f
 for :math:`L = 1024`, of 3.9 s inside the ``target`` regions,
 1.8 s were the copy to the device, 1.4 s the copy back and 0.6 s the wait for the loop itself;
 for :math:`L = 2048`, of 10.2 s, 5.7 s, 3.0 s and 1.4 s.
+(These single runs with the profile switched on took somewhat longer than the runs of the table.)
 More than four fifths of the time of a product are thus the transfers of :ref:`tutorialgpucost`,
 although the device and the host of this machine share one memory:
 the mapped arrays are copied all the same.
@@ -448,6 +469,7 @@ They do not say what another GPU, another compiler or a heavier product would gi
    the product alone and the whole calculation on the host (in ``make check``);
    compiling and linking for NVIDIA devices with GCC 13.3 (``nvptx-none``) on x86-64,
    including the refusal of ``gpu`` when no device is visible;
-   and the run on a GPU described above, with Clang 22.1.8 on aarch64.
+   and the run on a GPU described above, with Clang 22.1.8 on aarch64
+   (a compiler put together by hand, with the OpenMP library for the host from LLVM 20.1.2).
    Not checked: a run of the GCC build on a GPU, the NVIDIA HPC compilers,
    devices of other vendors, and more than one device.

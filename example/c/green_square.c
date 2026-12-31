@@ -67,7 +67,7 @@ static void square_matvec(const double complex *v, double complex *out, void *ct
   const double *vr = (const double *)v;
   double *outr = (double *)out;
   const int L = lat->L;
-  const int n = L * L;             /* main() has checked that this fits */
+  const int n = L * L;             /* main() has checked that 2 n fits */
   const int use_gpu = lat->use_gpu;
   int on_host = 0;
   double t0 = wall_time();
@@ -216,12 +216,16 @@ static int device_available(const char **why) {
 #define THRESHOLD 1e-10
 #define ITERMAX 5000
 #define TOLERANCE 1e-8
+/* Largest linear size: the product addresses the vectors as arrays of
+ * 2 L^2 doubles with int indices (and the dimension L^2 is an int in the
+ * library), so 2 L^2 must not exceed INT_MAX: 32767 for a 32-bit int. */
+#define L_MAX ((long)sqrt((double)(INT_MAX / 2)))
 
 static int usage(const char *prog) {
   fprintf(stderr, "usage: %s [cpu|gpu [L [file.csv]]]\n"
                   "  L: linear size of the lattice (default 64, 1 <= L <= %d)\n"
                   "  file.csv: the table is written there instead of the standard output\n",
-          prog, (int)sqrt((double)INT_MAX));
+          prog, (int)L_MAX);
   return 2;
 }
 
@@ -242,8 +246,7 @@ int main(int argc, char **argv) {
   if (argc > 2) {
     char *end;
     long l = strtol(argv[2], &end, 10);
-    /* n = L * L is an int in the library and in the loop of the product */
-    if (*end != '\0' || l < 1 || l > (long)sqrt((double)INT_MAX)) return usage(argv[0]);
+    if (*end != '\0' || l < 1 || l > L_MAX) return usage(argv[0]);
     lat.L = (int)l;
   }
   n = lat.L * lat.L;
@@ -374,5 +377,11 @@ int main(int argc, char **argv) {
     return 1;
   }
   printf("OK\n");
+  /* the record and the verdict are part of the result: a run whose standard
+   * output could not be written is not a success */
+  if (fflush(stdout) != 0 || ferror(stdout)) {
+    fprintf(stderr, "ERROR: can not write to the standard output\n");
+    return 1;
+  }
   return 0;
 }

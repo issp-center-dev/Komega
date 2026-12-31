@@ -51,6 +51,8 @@ Shifted BiCG法の1回の実行により計算する.
    $ cd work
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas run_square
 
+:ref:`tutorialgreen` と同じく, ``BLAS_LIBS`` にはBLASライブラリ(指定しなければ ``-lblas``)を,
+``FC`` にはプログラムをリンクするFortranコンパイラ(MPI版のライブラリでは ``FC=mpif90``)を指定する.
 これはOpenMPのオプションなしでプログラムをコンパイルし(指示文は無視される),
 ``./green_square cpu 64`` を実行する.
 GPUも特定のコンパイラも必要ない.
@@ -81,7 +83,7 @@ GPUも特定のコンパイラも必要ない.
    -5.00,-2.513112955093909e-01,-2.213884094432165e-02,7.047011941228068e-03,8.328e-16
    -4.75,-2.753435898316406e-01,-2.900377041770072e-02,9.232186860559110e-03,1.222e-15
    ...
-   5.00,1.110254433307633e-01,-3.084040092521202e-03,9.816804508366711e-04,1.388e-17
+   5.00,2.513112955093910e-01,-2.213884094432162e-02,7.047011941228061e-03,7.241e-16
    OK
 
 時間と末尾の桁は, 計算機, コンパイラ, ライブラリに依存する.
@@ -108,8 +110,10 @@ NaNやInfがなく, 差の最大値が :math:`10^{-8}` 以下の場合だけで�
 
 行列は保存しない. 4つの隣接サイトはサイトの番号 :math:`i = x + L y` から計算する.
 剰余をとる前に ``L`` を加えているので, 番号が格子の外に出ることはない.
-``main`` は :math:`L \le 46340` だけを受け付ける.
-:math:`L^2` が, ライブラリでの次元の型である ``int`` に収まるようにするためである.
+``main`` は :math:`L \le 32767` だけを受け付ける.
+:math:`2 L^2` が32ビットの ``int`` に収まるようにするためである.
+ライブラリでは次元 :math:`L^2` の型が ``int`` であり,
+下のループはベクトルを :math:`2 L^2` 個の実数の配列として ``int`` の添字で参照する.
 
 -  ``map(to: ...)`` はループの前に入力ベクトルをデバイスへコピーし,
    ``map(from: ...)`` はループの後で結果をホストへコピーする.
@@ -255,10 +259,14 @@ GPU向けのビルド
 
 オフロードを有効にするオプションは ``OFFLOAD_FLAGS`` に指定する.
 これは ``green_square.c`` のコンパイルとリンクの両方に使われる.
+``make`` はオプションが変わったことを検出しないので,
+下の1行目のように, ホスト向けにビルドしたプログラムを先に削除すること
+(コンパイラを変えるときも同様である).
 NVIDIAのデバイス向けの機能を有効にしてビルドされたGCCでは次のようにする.
 
 .. code-block:: bash
 
+   $ rm -f green_square green_square.o
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas \
        OFFLOAD_FLAGS="-fopenmp -foffload=nvptx-none" green_square
    $ make KOMEGA=install_dir run_square_gpu SQUARE_L=1024
@@ -279,12 +287,16 @@ Clangを使い, ``libkomega`` をgfortranでビルドした場合は次のよう
 
 .. code-block:: bash
 
+   $ rm -f green_square green_square.o
    $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas CC=clang \
        OFFLOAD_FLAGS="-fopenmp --offload-arch=native --cuda-path=/usr/local/cuda-13.0" \
        SQUARE_LD=clang SQUARE_LIBS="-lgfortran -lgomp" green_square
    $ make KOMEGA=install_dir run_square_gpu SQUARE_L=1024
 
-これは :ref:`tutorialgpurun` の実行に用いたコマンドである. これについて3点を補足する.
+これは :ref:`tutorialgpurun` の実行に用いたコマンドである.
+この実行に用いたコンパイラは, 1つのパッケージからインストールしたものではなく,
+以下の補足の2点目と3点目の通り, LLVMの2つのリリースの部品を手作業で組み合わせたものである.
+コマンドについて3点を補足する.
 
 -  ``--cuda-path`` にはCUDAツールキットの場所を指定する. Clangはその ``ptxas`` と ``nvlink`` を呼び出す.
    ``--offload-arch=native`` は, コンパイルを行う計算機のGPUのアーキテクチャを指定する.
@@ -294,6 +306,10 @@ Clangを使い, ``libkomega`` をgfortranでビルドした場合は次のよう
    ``LIBRARY_PATH`` と ``LD_LIBRARY_PATH`` では, LLVMのライブラリのディレクトリをGCCのものより前に置いた.
    このディレクトリの ``libgomp`` はLLVMのOpenMPライブラリの別名であり,
    プログラムと ``libkomega`` は1つのOpenMPランタイムライブラリを使うことになる.
+   以下の実行では, このホスト用のライブラリ(``libomp.so.5``)はLLVM 20.1.2のもの
+   (Ubuntu 24.04のパッケージ ``libomp5-20``)であった.
+   用いたLLVM 22.1.8のパッケージにこれが含まれていなかったためである.
+   Clangとオフロード用のライブラリは22.1.8のものである.
 -  Clangは, 自身と完全に同じバージョンのデバイス用OpenMPライブラリ
    (``libompdevice.a``, ``libomptarget-nvptx.bc``)を必要とする.
    ここで用いたバイナリパッケージ(apt.llvm.orgのarm64向けLLVM 22.1.8)にはこれが含まれておらず,
@@ -316,11 +332,15 @@ GPU上での実行
 20コアのaarch64プロセッサと, ホストとメモリを共有するNVIDIA GB10 GPU 1基
 (ドライバ 580.178.04, CUDA 13.0)を持つ計算機で, OSはUbuntu 24.04である.
 プログラムはClang 22.1.8と上のコマンドでビルドした.
-``libkomega`` はgfortran 13.3 (``-O2``)とUbuntuのOpenBLAS 0.3.26でビルドし,
-OpenBLASは1スレッド, ``OPENBLAS_CORETYPE=ARMV8`` で用いた.
-(このOpenBLASがこのプロセッサで自動的に選ぶカーネル ``armv8sve`` では,
-複素数のシフトに対するソルバーが収束せず, ライブラリの ``make check`` が失敗した.
-``ARMV8`` では実行したすべてのテストが成功する. Pythonのテストは実行していない.)
+これは標準的なインストールではない. デバイス用のOpenMPライブラリはLLVM 22.1.8のソースからコンパイルし,
+ホスト用のものはLLVM 20.1.2から取った(前節の補足を参照).
+``libkomega`` はgfortran 13.3 (``-O2``)でビルドし, UbuntuのOpenBLAS 0.3.26とリンクした.
+すべての実行で, 環境変数 ``OPENBLAS_NUM_THREADS=1`` と ``OPENBLAS_CORETYPE=ARMV8`` を指定した.
+後者はこのプロセッサで必要である. このOpenBLASは自動的に ``armv8sve`` のカーネルを選ぶが,
+OpenBLAS 0.3.26と0.3.27ではその ``zdotc`` と ``zdotu`` が誤った実部を返す
+(0.3.28で修正されている. `Issue #54 <https://github.com/issp-center-dev/Komega/issues/54>`_).
+このカーネルでは複素数のシフトに対するソルバーが収束せず, ライブラリの ``make check`` が失敗した.
+``ARMV8`` では実行したすべてのテストが成功する(Pythonのテストは実行していない).
 ``gpu`` と ``OMP_TARGET_OFFLOAD=MANDATORY`` を指定した :math:`L = 8, 9, 64, 256, 1024, 2048` の実行で,
 記録には ``gpu (OpenMP target)`` と, 積の行に ``0 on the host`` が出力され,
 状態は ``converged``, 終了ステータスは0であった.
@@ -419,7 +439,7 @@ OpenBLASはいずれの場合も1スレッドである.
      - 9.91 (9.91 -- 9.92)
 
 この計算機では, :math:`L = 1024` と2048でGPU上の積がホストの1スレッドより短い時間で済み
-(それぞれ1.5倍, 2.1倍), それより小さい格子では長くかかった.
+(ホストの1スレッドの時間はGPUのそれぞれ1.5倍, 2.1倍), それより小さい格子では長くかかった.
 ホストの4スレッドと比べると, すべての大きさでGPUの方が長くかかった.
 反復の残りの部分(:math:`L = 1024` では8.6秒のうち3.3秒)はホストに残るため,
 ソルバー全体の時間には積の時間の差の一部しか現れない.
@@ -429,6 +449,7 @@ GPU上の積の時間の内訳を, LLVMのOpenMPライブラリのプロファ�
 :math:`L = 1024` では, ``target`` 領域内の3.9秒のうち,
 デバイスへのコピーが1.8秒, ホストへのコピーが1.4秒, ループ自体の完了待ちが0.6秒であった.
 :math:`L = 2048` では10.2秒のうち, それぞれ5.7秒, 3.0秒, 1.4秒であった.
+(プロファイルを有効にしたこの1回ずつの実行は, 表の実行よりいくらか長くかかっている.)
 すなわち積の時間の5分の4以上が :ref:`tutorialgpucost` の転送である.
 この計算機ではデバイスとホストが1つのメモリを共有しているが,
 それでも ``map`` した配列はコピーされる.
@@ -446,6 +467,7 @@ GPUで20 %以内の差であった(:math:`L = 1024` で4.1秒, :math:`L = 2048` 
    ホスト上での積単体と計算全体(``make check`` で実行),
    x86-64上でのGCC 13.3によるNVIDIAデバイス向け(``nvptx-none``)のコンパイルとリンク,
    およびデバイスが見えないときに ``gpu`` が拒否されること,
-   aarch64上のClang 22.1.8による上記のGPU上での実行.
+   aarch64上のClang 22.1.8による上記のGPU上での実行
+   (手作業で組み合わせたコンパイラで, ホスト用のOpenMPライブラリはLLVM 20.1.2のもの).
    確認していないこと: GCCでビルドしたプログラムのGPU上での実行, NVIDIA HPCコンパイラ,
    他社のデバイス, 複数のデバイス.

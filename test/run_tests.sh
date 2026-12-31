@@ -620,6 +620,16 @@ if ${CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/green_square.c" \
       fail=1
     fi
   done
+  # 2 L^2 must fit in an int (the product indexes arrays of 2 L^2 doubles):
+  # a larger L is refused as a wrong argument, before anything is allocated.
+  out=$("${LIBTOOL}" --mode=execute ./green_square.x cpu 32768 2>&1) && gs_status=0 || gs_status=$?
+  if [ "${gs_status}" -eq 2 ]; then
+    note "PASS example/c/green_square refuses L = 32768 (exit status 2)"
+  else
+    note "FAIL example/c/green_square cpu 32768: exit status ${gs_status} (2 expected)"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
   out=$("${LIBTOOL}" --mode=execute ./green_square.x gpu 8 2>&1) && gs_status=0 || gs_status=$?
   if [ "${gs_status}" -eq 3 ]; then
     note "PASS example/c/green_square gpu is refused without a device (exit status 3)"

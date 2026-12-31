@@ -26,8 +26,11 @@ LAPACK_LIBS = -llapack
 # enable OpenMP offloading to a GPU.  Empty: the product H v runs on the host
 # and "green_square gpu" is refused.  Examples (see the tutorial):
 #   GCC          OFFLOAD_FLAGS="-fopenmp -foffload=nvptx-none"
-#   Clang        OFFLOAD_FLAGS="-fopenmp --offload-arch=native"   and SQUARE_LD below
-#   NVIDIA HPC   CC=nvc FC=nvfortran FCFLAGS= OFFLOAD_FLAGS=-mp=gpu
+#   Clang        CC=clang OFFLOAD_FLAGS="-fopenmp --offload-arch=native"   and
+#                SQUARE_LD below
+#   NVIDIA HPC   CC=nvc FC=nvfortran FCFLAGS= OFFLOAD_FLAGS=-mp=gpu   (not tried)
+# make does not rebuild when only these variables change: remove green_square
+# and green_square.o first.
 OFFLOAD_FLAGS =
 # Link command of green_square.  With a C compiler of another family than the
 # Fortran compiler which built libkomega, link with the C compiler and name the
