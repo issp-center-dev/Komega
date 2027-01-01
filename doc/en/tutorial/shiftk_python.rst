@@ -162,5 +162,7 @@ Remarks:
 * The accuracy falls with the number of eigenvalues inside the circle
   (see the remarks of ``komega_ss_eig`` in :ref:`ss`):
   use small circles. If the printed rank reaches ``nmom``, a warning is
-  written; if the linear equations did not converge, the exit status is 3.
+  written; if the linear equations did not converge, the exit status is 3
+  (``output/ss_eig.dat`` is still written then, with ``NOT converged`` in its
+  second line: do not use these eigenvalues).
 

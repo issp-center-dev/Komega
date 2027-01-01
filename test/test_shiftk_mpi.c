@@ -79,7 +79,7 @@ int main(int argc, char **argv) {
   int nsite = 6, ntot = 64;
   double Jx = 1.0, Jy = 1.0, Jz = 0.8, Dz = 0.3;
   /* maxloops is given: its default is the dimension of a process */
-  int maxloops = 300, convfactor = 10, few = 3;
+  int maxloops = 300, convfactor = 10, few = 3, more = 4;
   int ndim, lbicg, nomega, maxl, nz = NZ, mode, outrestart, status[3], conv;
   double threshold, emin, emax, res, err, maxerr = 0.0, d;
   double complex z[NZ], g[NZ], g2[NZ], gref, *b, *bg, *e, *col, *colg, *h, *a, *x;
@@ -170,6 +170,26 @@ int main(int argc, char **argv) {
   mode = SHIFTK_NORMAL; outrestart = 1;
   check(shiftk_green(&nz, z, &mode, &outrestart, g2, status) == SHIFTK_OK, "shiftk_green (cut)");
   check(status[1] == 1, "the interrupted calculation is not converged");
+  /* the limit is "not converged" without the restart files too, and it
+   * counts the saved iterations of a restart (one more here, not few + 1) */
+  mode = SHIFTK_NORMAL; outrestart = 0;
+  check(shiftk_green(&nz, z, &mode, &outrestart, g2, status) == SHIFTK_OK,
+        "shiftk_green (cut, no files)");
+  check(status[0] == -few && status[1] == 1, "the limit without the restart files");
+  /* a restart at the limit of the saved run: no iteration on any process */
+  for (outrestart = 0; outrestart < 2; outrestart++) {
+    mode = SHIFTK_RESTART;
+    check(shiftk_green(&nz, z, &mode, &outrestart, g2, status) == SHIFTK_OK,
+          "shiftk_green (restart at the limit)");
+    check(status[0] == -few && status[1] == 1, "a restart at the limit does no iteration");
+    check(spread(nz, g2) == 0.0, "the processes have the same G after it");
+  }
+  check(shiftk_set_cg(&more, &convfactor) == SHIFTK_OK, "shiftk_set_cg");
+  mode = SHIFTK_RESTART; outrestart = 0;
+  check(shiftk_green(&nz, z, &mode, &outrestart, g2, status) == SHIFTK_OK,
+        "shiftk_green (restart, one iteration)");
+  check(status[0] == -more && status[1] == 1, "the limit of a restart counts the saved run");
+  check(spread(nz, g2) == 0.0, "the processes have the same G at the limit");
   check(shiftk_set_cg(&maxloops, &convfactor) == SHIFTK_OK, "shiftk_set_cg");
   mode = SHIFTK_RESTART; outrestart = 0;
   check(shiftk_green(&nz, z, &mode, &outrestart, g2, status) == SHIFTK_OK,

@@ -311,6 +311,11 @@ SUBROUTINE input_parameter_cg()
   END IF
 #endif
   !
+  ! As in shiftk_set_cg: maxloops <= 0 is the dimension (zero iterations
+  ! would leave G = 0).
+  !
+  IF(maxloops <= 0) maxloops = ndim
+  !
   CALL setup_parameter_cg(convfactor)
   !
   return

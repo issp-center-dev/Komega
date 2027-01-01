@@ -296,8 +296,11 @@ def green(z, mode="normal", outrestart=False):
 
     Returns `GreenResult` (g, status, iterations, converged). ``status`` is
     that of the library Komega. A run that did not converge is not an
-    error: check ``converged`` (None for "recalc", which does not iterate:
-    the accuracy is that of the saved iterations).
+    error: check ``converged`` (False also when ``maxloops`` was reached;
+    None for "recalc", which does not iterate: the accuracy is that of the
+    saved iterations). ``maxloops`` counts the iterations of the saved run
+    too: a "restart" of a run that had converged, or had done ``maxloops``
+    iterations or more, does none and leaves the restart files as they are.
     """
     if mode not in MODES:
         raise ValueError("mode must be one of %s" % sorted(MODES))
@@ -309,7 +312,7 @@ def green(z, mode="normal", outrestart=False):
     _call("shiftk_green", _i(nz), _p(z1), _i(MODES[mode]),
           _i(1 if outrestart else 0), _p(g), status)
     st = tuple(status)
-    conv = None if mode == "recalc" else st[1] == 0
+    conv = None if mode == "recalc" else (st[0] < 0 and st[1] == 0)
     return GreenResult(g.reshape(zin.shape), st, abs(st[0]), conv)
 
 

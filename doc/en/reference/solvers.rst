@@ -784,12 +784,17 @@ As a typical example, the usage of shifted BiCG library is shown below.
        !
        DEALLOCATE(alpha, beta, r_l_save)
        !
-       IF(status(1) /= 0) GOTO 10
+       ! The library has stopped at the restart (the saved run had
+       ! converged or reached itermax, or its data are broken):
+       ! no iteration, only the report below.
+       !
+       IF(status(1) < 0) GOTO 5
        !
      ELSE
         !
         ! Generate Right Hand Side Vector
         !
+        iter_old = 0
         v2(1:ndim) = rhs(1:ndim)
         v4(1:ndim) = v2(1:ndim)
         !
@@ -807,7 +812,7 @@ As a typical example, the usage of shifted BiCG library is shown below.
      WRITE(*,*) "#####  CG Iteration  #####"
      WRITE(*,*)
      !
-     DO iter = 1, itermax
+     DO iter = iter_old + 1, itermax
         !
         ! Projection of Residual vector into the space
         ! spaned by left vectors
@@ -832,6 +837,14 @@ As a typical example, the usage of shifted BiCG library is shown below.
         !
      END DO
      !
+   5 CONTINUE
+     !
+     ! Without the storage for the restart (itermax = 0 was given) the
+     ! library does not know the limit: the loop has ended while the
+     ! library asks for the next iteration. This is not a convergence.
+     !
+     IF(status(1) > 0) status(1:2) = (/ - status(1), 1 /)
+     !
      IF(status(2) == 0) THEN
         WRITE(*,*) "  Converged in iteration ", ABS(status(1))
      ELSE IF(status(2) == 1) THEN
@@ -843,6 +856,8 @@ As a typical example, the usage of shifted BiCG library is shown below.
      ELSE IF(status(2) == 4) THEN
      WRITE(*,*) "  Residual & Shadow residual are orthogonal", &
      &          ABS(status(1))
+     ELSE IF(status(2) == 5) THEN
+        WRITE(*,*) "  NaN or Inf appeared", ABS(status(1))
      END IF
      !
      ! Total number of iteration
