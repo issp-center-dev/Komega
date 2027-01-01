@@ -6,6 +6,8 @@
 #   make KOMEGA=/path/to/install_dir evolve_chain   (needs LAPACK as well)
 #   make KOMEGA=/path/to/install_dir eigen_block    (needs LAPACK as well)
 #   make KOMEGA=/path/to/install_dir shiftk_green   (libshiftk; needs LAPACK as well)
+#   make KOMEGA=/path/to/install_dir green_square   (product H v with OpenMP target;
+#                                                    for a GPU see OFFLOAD_FLAGS below)
 #
 # The object is compiled with the C compiler and linked with the Fortran
 # compiler that built libkomega, which adds the Fortran run-time libraries.
@@ -20,6 +22,23 @@ BLAS_LIBS = -lblas
 # eigen_ss, evolve_chain, eigen_block and shiftk_green only (libkomega_ss,
 # libkomega_expm, libkomega_block and libshiftk need LAPACK)
 LAPACK_LIBS = -llapack
+# green_square only: options of the C compiler and of the link step which
+# enable OpenMP offloading to a GPU.  Empty: the product H v runs on the host
+# and "green_square gpu" is refused.  Examples (see the tutorial):
+#   GCC          OFFLOAD_FLAGS="-fopenmp -foffload=nvptx-none"
+#   Clang        CC=clang OFFLOAD_FLAGS="-fopenmp --offload-arch=native"   and
+#                SQUARE_LD, SQUARE_LIBS below
+#   NVIDIA HPC   CC=nvc FC=nvfortran FCFLAGS= OFFLOAD_FLAGS=-mp=gpu   (not tried)
+# make does not rebuild when only these variables change: remove green_square
+# and green_square.o first.
+OFFLOAD_FLAGS =
+# Link command of green_square.  With a C compiler of another family than the
+# Fortran compiler which built libkomega, link with the C compiler and name the
+# Fortran run-time libraries, e.g. SQUARE_LD="clang" SQUARE_LIBS="-lgfortran -lgomp".
+SQUARE_LD = $(FC) $(FCFLAGS)
+SQUARE_LIBS =
+# Linear size of the lattice in "make run_square" / "make run_square_gpu"
+SQUARE_L = 64
 
 green_chain: green_chain.o
 	$(FC) $(FCFLAGS) -o $@ green_chain.o -L$(KOMEGA)/lib -lkomega $(BLAS_LIBS) -lm
@@ -85,9 +104,27 @@ shiftk_green.o: shiftk_green.c
 run_shiftk: shiftk_green
 	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH ./shiftk_green
 
+# Product H v with OpenMP target, the solver on the host: "make green_square" /
+# "make run_square" (host) / "make run_square_gpu" (needs OFFLOAD_FLAGS)
+green_square: green_square.o
+	$(SQUARE_LD) $(OFFLOAD_FLAGS) -o $@ green_square.o -L$(KOMEGA)/lib -lkomega \
+	  $(BLAS_LIBS) $(SQUARE_LIBS) -lm
+
+green_square.o: green_square.c
+	$(CC) $(CFLAGS) $(OFFLOAD_FLAGS) -I$(KOMEGA)/include -c green_square.c
+
+run_square: green_square
+	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH ./green_square cpu $(SQUARE_L)
+
+# OMP_TARGET_OFFLOAD=MANDATORY: the OpenMP run time stops the program instead
+# of running a target region on the host.
+run_square_gpu: green_square
+	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH OMP_TARGET_OFFLOAD=MANDATORY \
+	  ./green_square gpu $(SQUARE_L)
+
 clean:
 	rm -f green_chain green_chain.o eigen_ss eigen_ss.o dos_kpm dos_kpm.o \
 	  evolve_chain evolve_chain.o eigen_block eigen_block.o \
-	  shiftk_green shiftk_green.o shiftk_green.log
+	  shiftk_green shiftk_green.o shiftk_green.log green_square green_square.o
 
-.PHONY: run run_ss run_kpm run_expm run_block run_shiftk clean
+.PHONY: run run_ss run_kpm run_expm run_block run_shiftk run_square run_square_gpu clean
