@@ -5,8 +5,9 @@
 #
 # An installation made after 3.0.0 has a CMake package (lib/cmake/Komega;
 # scripts/komega_probe.sh prints "cmake package = yes"): it is used when it is
-# found below KOMEGA_ROOT, and gives the BLAS link line, the OpenMP flag and,
-# for an MPI build, MPI. Komega 2.0.0 and 3.0.0 install no such file: the
+# found below KOMEGA_ROOT, and gives the BLAS link line (for the static
+# libraries also the Fortran run-time libraries and the OpenMP flag) and, for
+# an MPI build, MPI. Komega 2.0.0 and 3.0.0 install no such file: the
 # library and the header are then searched by hand.  Public domain (CC0).
 cmake_minimum_required(VERSION 3.13)
 # Fortran is enabled so that the executable is linked with the Fortran

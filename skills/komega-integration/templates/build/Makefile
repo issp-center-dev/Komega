@@ -62,7 +62,9 @@ komega_green.o: komega_green.c komega_host_checks.h
 # The same program through pkg-config (see the top of this file). eval lets
 # the shell read the quotes pkg-config writes around directories with spaces.
 # For an MPI build ("pkg-config --variable=with_mpi komega" is yes) use
-# CC=mpicc FC=mpif90.
+# CC=mpicc FC=mpif90. This rule writes its own -Wl,-rpath (RPATH_FLAGS is
+# not used: its quotes are for the shell of the other rules); remove it
+# there for a static libkomega.a.
 PKG_CONFIG = pkg-config
 KOMEGA_PC = PKG_CONFIG_PATH="$(KOMEGA_LIBDIR)/pkgconfig:$$PKG_CONFIG_PATH" $(PKG_CONFIG) \
             --define-variable=prefix="$(KOMEGA)"

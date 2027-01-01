@@ -317,11 +317,15 @@ if [ -n "${KOMEGA:-}" ]; then
     # The search by hand (Komega 2.0.0 / 3.0.0) must keep working: the same
     # project with the package file of the installation hidden.
     if grep -q "CMake package in" consumer_cmake/cmake.log 2>/dev/null; then
-      mkdir hidden_prefix && ln -s "${KOMEGA}/include" hidden_prefix/include &&
-        mkdir hidden_prefix/lib && for f in "${KOMEGA}"/lib/libkomega*; do ln -s "${f}" hidden_prefix/lib/; done
+      hidden_ok=yes
+      mkdir hidden_prefix hidden_prefix/lib && ln -s "${KOMEGA}/include" hidden_prefix/include || hidden_ok=no
+      for f in "${libdir}"/libkomega*; do
+        [ -e "${f}" ] && ln -s "${f}" hidden_prefix/lib/ || hidden_ok=no
+      done
       mkdir consumer_cmake_hand && cp "${tc}/komega_green.c" "${tc}/komega_host_checks.h" \
         "${skill}/templates/build/CMakeLists.txt" consumer_cmake_hand/
-      if (cd consumer_cmake_hand && cmake -S . -B build -DKOMEGA_ROOT="${work}/hidden_prefix" \
+      if [ "${hidden_ok}" = yes ] &&
+         (cd consumer_cmake_hand && cmake -S . -B build -DKOMEGA_ROOT="${work}/hidden_prefix" \
             -DCMAKE_C_COMPILER="${CC}" -DCMAKE_Fortran_COMPILER="${FC}" \
             ${KI_CMAKE_ARGS:-} >cmake.log 2>&1 &&
           cmake --build build >>cmake.log 2>&1 &&

@@ -28,17 +28,28 @@
 #       kernel OpenBLAS would select: a fresh copy of the source tree is
 #       configured (bare), built and checked (Fortran and C tests) with
 #       OPENBLAS_CORETYPE=${KOMEGA_FORCE_CORE:-ARMV8SVE}.  Asserted: when one
-#       complex inner product of that kernel is wrong, configure says so and
-#       defines -D__NO_ZDOT; the tests pass in either case.
-#       It is skipped (exit status 0, a line "SKIP forced: ...") when the
-#       processor has no SVE or when the BLAS does not report the forced
-#       kernel (not OpenBLAS, or built without it); KOMEGA_REQUIRE_FORCED=1
-#       makes that an error.
+#       complex inner product of that kernel is wrong, configure defines
+#       -D__NO_ZDOT; the tests pass in either case.  (With a library in which
+#       that kernel is right, e.g. OpenBLAS 0.3.28 or later, this is an
+#       ordinary build and test with the forced kernel.)
+#       It is skipped (exit status 0, a line "SKIP forced: ...") when
+#         - the processor has no SVE (ARMV8SVE only: for another value of
+#           KOMEGA_FORCE_CORE the caller must know that the processor can
+#           run that kernel; a program that dies is reported as a failure),
+#         - the BLAS does not return complex values in registers (Komega
+#           does not call its zdotc then), or
+#         - the BLAS does not report the forced kernel (not OpenBLAS, or
+#           built without that kernel);
+#       KOMEGA_REQUIRE_FORCED=1 makes a skip an error.
 #       The copy is "git archive HEAD" inside a git work tree (the last
 #       commit, not uncommitted changes), else a copy of the current
-#       directory, which must then be an unconfigured source tree.
+#       directory, which must then be an unconfigured source tree (and
+#       TMPDIR must not be inside it).
 #
-# Environment: FC (gfortran), MAKE (make), PYTHON is passed on to make check.
+# Environment: FC (gfortran), MAKE (make). "selected": PYTHON is used by the
+# whole-suite run (make check). "forced": KOMEGA_CONFIGURE_ARGS is added to
+# the configure line, LDFLAGS to the link line of the small program that
+# calls zdotc.
 #
 set -u
 
@@ -129,7 +140,15 @@ forced)
     top=$(git rev-parse --show-toplevel)
     ( cd "${top}" && git archive HEAD ) | ( cd "${dir}" && tar xf - ) || exit 2
   elif [ -f configure ] && [ ! -f Makefile ]; then
-    tar cf - . | ( cd "${dir}" && tar xf - ) || exit 2
+    # The copy must not contain its own destination.
+    here=$(pwd -P)
+    case "$(cd "${work}" && pwd -P)/" in
+      "${here}"/*)
+        echo "check_blas_kernel forced: TMPDIR is inside the source tree" >&2
+        exit 2 ;;
+    esac
+    tar cf "${work}/src.tar" . && ( cd "${dir}" && tar xf "${work}/src.tar" ) &&
+      rm -f "${work}/src.tar" || exit 2
   else
     echo "check_blas_kernel forced: run it in a git work tree or at the top of an unconfigured source tree" >&2
     exit 2
@@ -181,7 +200,14 @@ EOT
   # ${libs} is a list of linker arguments of configure (no quoting possible).
   if ( cd "${work}" && ${FC} -O1 -o diag diag.f90 ${LDFLAGS:-} ${libs} ) >"${work}/diag.log" 2>&1; then
     ( cd "${work}" && OPENBLAS_VERBOSE=2 ./diag ) >"${work}/diag.out" 2>&1
+    diag_status=$?
     cat "${work}/diag.out"
+    if [ "${diag_status}" != 0 ]; then
+      # Not a reason to skip: the program did not run to its end (loader
+      # error, signal, ...).
+      echo "FAIL forced: the program that calls zdotc ended with the status ${diag_status}"
+      echo "RESULT (forced kernel): FAIL"; exit 1
+    fi
     if ! grep -i "^Core: *${core}\$" "${work}/diag.out" >/dev/null 2>&1; then
       skip_forced "the BLAS does not report the kernel ${core}"
     fi
@@ -230,7 +256,7 @@ EOT
   ;;
 
 *)
-  echo "usage: sh test/check_blas_kernel.sh selected|forced" >&2
+  echo "usage: sh test/check_blas_kernel.sh [selected|forced]   (default: selected)" >&2
   exit 2
   ;;
 esac

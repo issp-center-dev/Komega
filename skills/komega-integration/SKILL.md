@@ -115,8 +115,9 @@ replace the parts marked `HOST:`:
   with [templates/fortran/komega_host_checks.F90](templates/fortran/komega_host_checks.F90).
 - Build: [templates/build/Makefile](templates/build/Makefile),
   [templates/build/CMakeLists.txt](templates/build/CMakeLists.txt). Both work
-  with 2.0.0 and 3.0.0 (paths by hand) and use the pkg-config file / CMake
-  package of a later installation when the probe reports one.
+  with 2.0.0 and 3.0.0 (paths by hand). With a later installation for which
+  the probe reports them, `CMakeLists.txt` uses the CMake package by itself,
+  and the `Makefile` has a separate target `komega_green_pc` for pkg-config.
 
 Details: [references/c-interface.md](references/c-interface.md),
 [references/fortran-interface.md](references/fortran-interface.md),

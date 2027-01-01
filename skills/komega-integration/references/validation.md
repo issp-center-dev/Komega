@@ -35,7 +35,9 @@ that is not a power of two, a non-zero real part of every shift.
 - `status[1] == 0` (or `KOMEGA_CONVERGED`) on **every** process.
 - `*_getresidual`: one number per shift (2-norm of the residual from the
   recurrences). Print the maximum. A shift that converged early keeps the
-  value at which it was frozen.
+  value at which it was frozen. Read it after a converged stop only: after a
+  failure in the first iteration it is 0 or stale in 2.0.0 / 3.0.0, and
+  `DBL_MAX` / `HUGE(1d0)` in later versions.
 - Number of iterations: for a Hermitian `H` of dimension `n` it cannot
   exceed about `n` in exact arithmetic; many more for a tiny problem is a
   sign of a wrong product or projection.

@@ -28,10 +28,10 @@
   (what 3.0.0 keeps in module variables, and a proposal for solver objects). No code follows from
   it in this version.
 - `*_getresidual` of the four shifted solvers returns the largest number of the type
-  (`HUGE(1d0)`, `DBL_MAX`) when no iteration has finished since `*_init`, in particular after a first
-  iteration which ended with an error. Until now it returned 0 or the residual of an earlier
-  calculation of the process then, which looked like a converged result
-  (also through `komega_bicg_solve` of `komega_wrap.h`).
+  (`HUGE(1d0)`, `DBL_MAX`) as long as no residual vector has been computed since `*_init`, in
+  particular after a first iteration which ended with an error before it computed one. Until now
+  it returned 0 or the residual of an earlier calculation of the process then, which looked like a
+  converged result (also through `komega_bicg_solve` of `komega_wrap.h`).
 - `make check` keeps a `PYTHONPATH` of the caller for the Python tests (it was replaced).
 
 ## 3.0.0 (2026-12-28)

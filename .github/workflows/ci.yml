@@ -421,9 +421,12 @@ jobs:
   #     for the processor of the runner at run time. The runners of this label
   #     do not all have the same processor (seen so far: kernel neoversen2,
   #     values of zdotc / zdotu right; kernel armv8sve, values wrong);
-  #   - the wrong values themselves, on every run: the kernel armv8sve is
-  #     forced with OPENBLAS_CORETYPE (step "Forced armv8sve kernel"). That
-  #     step skips itself on a processor without SVE.
+  #   - the kernel armv8sve, forced with OPENBLAS_CORETYPE on every run (step
+  #     "Forced armv8sve kernel"): when its zdotc / zdotu are wrong (OpenBLAS
+  #     0.3.26 of this distribution), configure must define -D__NO_ZDOT. The
+  #     step skips itself on a processor without SVE or with a BLAS that does
+  #     not report that kernel; with a later OpenBLAS in which the kernel is
+  #     right it is an ordinary build and test.
   # Independent of the processor, the path "BLAS gives wrong values" is also
   # tested with a simulated BLAS (test/bad_zdot.f90) in the job
   # configure-zdot-smoke (x86_64).
@@ -441,7 +444,10 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev python3-numpy
+          # cmake and pkg-config: for the consumer tests of "make check"
+          # (a skipped test fails this job)
+          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev python3-numpy \
+                                  cmake pkg-config
 
       - name: CPU and BLAS of the runner
         run: |

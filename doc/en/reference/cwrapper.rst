@@ -53,7 +53,9 @@ the user supplies the matrix-vector products as callback functions.
 
 -  Arguments: ``z`` is ``double _Complex[nz]``, ``rhs`` is ``double _Complex[ndim]``,
    ``x`` is ``double _Complex[nl * nz]`` and ``residual`` is ``double[nz]``
-   (the 2-norm of the residual vector at each shift).
+   (the 2-norm of the residual vector at each shift;
+   ``DBL_MAX`` of ``<float.h>`` for every shift when a new run failed in its first iteration
+   before a residual vector was computed, see :ref:`getresidual`).
    ``komega_bicg_solve`` returns the projected solutions in
    ``x[i + nl * k]`` (``i``: component, ``k``: shift).
    ``state``, ``residual`` and ``iter`` can be ``NULL`` when they are not needed
