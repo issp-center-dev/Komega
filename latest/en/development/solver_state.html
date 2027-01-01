@@ -1,0 +1,1755 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Release notes" href="../release_notes.html"><link rel="prev" title="Development notes" href="index.html">
+        <link rel="prefetch" href="../_static/komega.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/komega.svg"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
+        <title>State of the solvers: design for separate states, MPI, memory and compatibility - Kω 3.0.0 (development) manual</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/komega.css?v=4b33e36c" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f8f8f8;
+  --color-code-foreground: black;
+  --color-brand-primary: #1b6b1f;
+  --color-brand-content: #17641b;
+  --color-brand-visited: #5b4a8a;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">Kω 3.0.0 (development) manual</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo" src="../_static/komega.svg" alt="Logo"/>
+  </div>
+  
+  <span class="sidebar-brand-text">Kω 3.0.0 (development) manual</span>
+  
+</a><nav class="sidebar-language" aria-label="Language">
+  <a href="../../ja/development/solver_state.html"
+     hreflang="ja" lang="ja">日本語</a>
+</nav>
+<nav class="sidebar-language sidebar-version" aria-label="Version"
+     data-komega-versions data-lang="en" data-page="development/solver_state">
+  <a href="../../../index.html">All versions</a>
+</nav>
+<script defer src="../../../versions.js"></script><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tutorial/index.html">Tutorial</a><input aria-label="Toggle navigation of Tutorial" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_c.html">Green’s function of a chain (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_fortran.html">The same Green’s function from Fortran</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">Density of states by the kernel polynomial method (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/expm.html">Time evolution (C, Krylov-subspace method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/block.html">Degenerate eigenvalues with the block solver (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/python.html">Trying the library from Python</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_python.html">ShiftK from Python (shiftk.py)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_restart.html">ShiftK: example of restart and recalculation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_c.html">ShiftK: calling the library from C</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../reference/index.html">Library reference</a><input aria-label="Toggle navigation of Library reference" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../reference/solvers.html">Shifted solvers (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/workflow.html">Schematic workflow of this library</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/cwrapper.html">Convenience layer for C/C++ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/ss.html">Sakurai-Sugiura method (libkomega_ss)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/kpm.html">Kernel polynomial method (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/expm.html">Krylov-subspace time evolution (libkomega_expm)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/block.html">Shifted block BiCG method (libkomega_block)</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../app/index.html">Sample program ShiftK</a><input aria-label="Toggle navigation of Sample program ShiftK" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../app/prerequisite.html">Prerequisite</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/flow.html">Overall procedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/library.html">Library and Python front end</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/format.html">Format of files</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Development</span></p>
+<ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">Development notes</a><input aria-label="Toggle navigation of Development notes" checked="" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">State of the solvers: design for separate states, MPI, memory and compatibility</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">Release notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../license.html">Re-distribution of this library</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../contact.html">Contact</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">References</a></li>
+</ul>
+
+</div></div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          
+
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="state-of-the-solvers-design-for-separate-states-mpi-memory-and-compatibility">
+<span id="solverstate"></span><h1>State of the solvers: design for separate states, MPI, memory and compatibility<a class="headerlink" href="#state-of-the-solvers-design-for-separate-states-mpi-memory-and-compatibility" title="Link to this heading">¶</a></h1>
+<div class="important admonition">
+<p class="admonition-title">Status of this page</p>
+<p>This is a design proposal (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/37">Issue #37</a>),
+written against version 3.0.0. No solver is changed by it.
+The routines and types of <a class="reference internal" href="#solverstate-proposal"><span class="std std-ref">Recommended architecture</span></a> and later sections are <strong>proposals</strong>
+and are not part of the library; their names are placeholders to be decided in the review
+(<a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">Points to be decided in the review</span></a>).
+The sections <a class="reference internal" href="#solverstate-current"><span class="std std-ref">Current architecture (version 3.0.0)</span></a> and <a class="reference internal" href="#solverstate-problems"><span class="std std-ref">Constraints of the present design</span></a> describe the released code.</p>
+</div>
+<p>The aim is that an application can hold several calculations at the same time
+(two operators, two right-hand sides, an inner solve inside a matrix-vector product, one solve per thread,
+several objects in a Python session), that a failure of one of them leaves the others intact,
+and that the same design carries the block solver, Python and device (GPU) memory,
+while every program written for version 3.0.0 keeps working.</p>
+<p>A reader with little time can read three parts:
+<a class="reference internal" href="#solverstate-problems"><span class="std std-ref">Constraints of the present design</span></a> (what is wrong today, with the evidence),
+<a class="reference internal" href="#solverstate-proposal"><span class="std std-ref">Recommended architecture</span></a> (what is recommended and why), and
+<a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">Points to be decided in the review</span></a> (what the review has to decide).
+The other sections are the material behind them.</p>
+<nav class="contents local" id="contents">
+<ul class="simple">
+<li><p><a class="reference internal" href="#current-architecture-version-3-0-0" id="id29">Current architecture (version 3.0.0)</a></p></li>
+<li><p><a class="reference internal" href="#constraints-of-the-present-design" id="id30">Constraints of the present design</a></p></li>
+<li><p><a class="reference internal" href="#options" id="id31">Options</a></p></li>
+<li><p><a class="reference internal" href="#recommended-architecture" id="id32">Recommended architecture</a></p></li>
+<li><p><a class="reference internal" href="#states-of-an-object-proposal" id="id33">States of an object (proposal)</a></p></li>
+<li><p><a class="reference internal" href="#mpi-proposal" id="id34">MPI (proposal)</a></p></li>
+<li><p><a class="reference internal" href="#threads-proposal" id="id35">Threads (proposal)</a></p></li>
+<li><p><a class="reference internal" href="#vectors-blocks-and-device-memory" id="id36">Vectors, blocks and device memory</a></p></li>
+<li><p><a class="reference internal" href="#compatibility-with-version-3-0-0" id="id37">Compatibility with version 3.0.0</a></p></li>
+<li><p><a class="reference internal" href="#migration-in-steps" id="id38">Migration in steps</a></p></li>
+<li><p><a class="reference internal" href="#regression-tests-planned" id="id39">Regression tests planned</a></p></li>
+<li><p><a class="reference internal" href="#findings-of-the-integration-trials" id="id40">Findings of the integration trials</a></p></li>
+<li><p><a class="reference internal" href="#points-to-be-decided-in-the-review" id="id41">Points to be decided in the review</a></p></li>
+<li><p><a class="reference internal" href="#references" id="id42">References</a></p></li>
+</ul>
+</nav>
+<section id="current-architecture-version-3-0-0">
+<span id="solverstate-current"></span><h2><a class="toc-backref" href="#id29" role="doc-backlink">Current architecture (version 3.0.0)</a><a class="headerlink" href="#current-architecture-version-3-0-0" title="Link to this heading">¶</a></h2>
+<p>The statements of this section were read from the source files named in each table; those marked “source” rest on the reading alone.
+Those marked “run” were also checked by the experiments of <a class="reference internal" href="#solverstate-experiments"><span class="std std-ref">Experiments</span></a>.</p>
+<section id="libraries-and-entry-points">
+<h3>Libraries and entry points<a class="headerlink" href="#libraries-and-entry-points" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 18.0%" />
+<col style="width: 34.0%" />
+<col style="width: 48.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Library</p></th>
+<th class="head"><p>Routines (<code class="docutils literal notranslate"><span class="pre">BIND(C)</span></code>)</p></th>
+<th class="head"><p>Where the state of a calculation is</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">libkomega</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_{cg_r,cg_c,cocg}_{init,restart,update,getcoef,getvec,getresidual,finalize}</span></code>,
+the same for <code class="docutils literal notranslate"><span class="pre">bicg</span></code> plus <code class="docutils literal notranslate"><span class="pre">komega_bicg_getdiag</span></code> (29 routines)</p></td>
+<td><p>Module variables of <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_vals_{r,c}</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_vecs_{r,c}</span></code>
+(<code class="docutils literal notranslate"><span class="pre">komega_vals.F90</span></code>) and of each solver module</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">libkomega</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_kpm_{init,update,finalize,dos,green}</span></code></p></td>
+<td><p>Module variables of <code class="docutils literal notranslate"><span class="pre">komega_kpm</span></code> (<code class="docutils literal notranslate"><span class="pre">init</span></code>/<code class="docutils literal notranslate"><span class="pre">update</span></code>/<code class="docutils literal notranslate"><span class="pre">finalize</span></code>);
+<code class="docutils literal notranslate"><span class="pre">dos</span></code> and <code class="docutils literal notranslate"><span class="pre">green</span></code> have no state</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">libkomega_block</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_bbicg_{init,update,getresidual,finalize}</span></code></p></td>
+<td><p>Module variables of <code class="docutils literal notranslate"><span class="pre">komega_bbicg_vals</span></code>, and <code class="docutils literal notranslate"><span class="pre">comm</span></code>, <code class="docutils literal notranslate"><span class="pre">lmpi</span></code>, <code class="docutils literal notranslate"><span class="pre">lz_conv</span></code> of <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">libkomega_expm</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_expm_{init,update}</span></code></p></td>
+<td><p>Arrays of the caller (<code class="docutils literal notranslate"><span class="pre">basis</span></code>, <code class="docutils literal notranslate"><span class="pre">rwork</span></code>, <code class="docutils literal notranslate"><span class="pre">iwork</span></code>); no module variable</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">libkomega_ss</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_ss_{points,eig}</span></code></p></td>
+<td><p>None (pure post-processing)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The four libraries export 42 C symbols in total.
+<code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> and <code class="docutils literal notranslate"><span class="pre">komega_expm_wrap.h</span></code> contain only <code class="docutils literal notranslate"><span class="pre">static</span> <span class="pre">inline</span></code> functions and types:
+they have no static variable, and all their data are in structures and arrays of the caller.</p>
+</section>
+<section id="inventory-of-the-state">
+<span id="solverstate-inventory"></span><h3>Inventory of the state<a class="headerlink" href="#inventory-of-the-state" title="Link to this heading">¶</a></h3>
+<p>Every module variable of <code class="docutils literal notranslate"><span class="pre">src/*.F90</span></code> is in the following table.
+All of them have the <code class="docutils literal notranslate"><span class="pre">SAVE</span></code> attribute (explicitly, or through an initial value), and with
+<code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> all of them are <code class="docutils literal notranslate"><span class="pre">!$OMP</span> <span class="pre">THREADPRIVATE</span></code>, except <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> of <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code>,
+which is missing from the directive and stays shared by the threads.
+“Life” is the interval in which the value is meaningful.
+The last column is where the variable goes in the design proposed below.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 21.0%" />
+<col style="width: 23.0%" />
+<col style="width: 16.0%" />
+<col style="width: 20.0%" />
+<col style="width: 20.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Variables (module)</p></th>
+<th class="head"><p>Role</p></th>
+<th class="head"><p>Life</p></th>
+<th class="head"><p>Shared by</p></th>
+<th class="head"><p>Destination</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">comm</span></code>, <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code>)</p></td>
+<td><p>Fortran handle of the communicator, and whether it is used.
+Read by the reductions of <code class="docutils literal notranslate"><span class="pre">komega_math</span></code>
+(<code class="docutils literal notranslate"><span class="pre">ddotMPI</span></code>, <code class="docutils literal notranslate"><span class="pre">zdotcMPI</span></code>, <code class="docutils literal notranslate"><span class="pre">zdotuMPI</span></code>, <code class="docutils literal notranslate"><span class="pre">zgramMPI</span></code>, <code class="docutils literal notranslate"><span class="pre">dabsmax</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_finite_all</span></code>)</p></td>
+<td><p>Set by <code class="docutils literal notranslate"><span class="pre">*_init</span></code>; never reset</p></td>
+<td><p>Four shifted solvers and the block solver</p></td>
+<td><p>Member of each state; the reductions take it as an argument</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ndim</span></code>, <code class="docutils literal notranslate"><span class="pre">nl</span></code>, <code class="docutils literal notranslate"><span class="pre">nz</span></code>, <code class="docutils literal notranslate"><span class="pre">itermax</span></code>, <code class="docutils literal notranslate"><span class="pre">iter</span></code>, <code class="docutils literal notranslate"><span class="pre">iz_seed</span></code>, <code class="docutils literal notranslate"><span class="pre">threshold</span></code>, <code class="docutils literal notranslate"><span class="pre">resnorm</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code>)</p></td>
+<td><p>Sizes, counter, seed index, convergence threshold, residual norm of the seed</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*_init</span></code> to <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code></p></td>
+<td><p>Four shifted solvers</p></td>
+<td><p>Members of the state of a shifted solver</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">lz_conv(nz)</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code>)</p></td>
+<td><p>Shifts already converged.
+Its allocation status also serves as the mark “a solve is active”</p></td>
+<td><p>Allocated by <code class="docutils literal notranslate"><span class="pre">*_init</span></code>, released by <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code></p></td>
+<td><p>Four shifted solvers; allocated by the block solver as the mark only</p></td>
+<td><p>Member of the state; the mark is no longer needed</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">z_seed</span></code>, <code class="docutils literal notranslate"><span class="pre">rho</span></code>, <code class="docutils literal notranslate"><span class="pre">alpha</span></code>, <code class="docutils literal notranslate"><span class="pre">alpha_old</span></code>, <code class="docutils literal notranslate"><span class="pre">beta</span></code>, <code class="docutils literal notranslate"><span class="pre">z</span></code>, <code class="docutils literal notranslate"><span class="pre">pi</span></code>, <code class="docutils literal notranslate"><span class="pre">pi_old</span></code>, <code class="docutils literal notranslate"><span class="pre">pi_save</span></code>,
+<code class="docutils literal notranslate"><span class="pre">alpha_save</span></code>, <code class="docutils literal notranslate"><span class="pre">beta_save</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_vals_r</span></code>)</p></td>
+<td><p>Scalars of the recurrence, shifts, and the history kept for the restart (real)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*_init</span></code> to <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code>; the history only if <code class="docutils literal notranslate"><span class="pre">itermax</span> <span class="pre">&gt;</span> <span class="pre">0</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code> and <code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code></p></td>
+<td><p>Members of the state (real variant)</p></td>
+</tr>
+<tr class="row-even"><td><p>The same names (<code class="docutils literal notranslate"><span class="pre">komega_vals_c</span></code>)</p></td>
+<td><p>The same, complex</p></td>
+<td><p>The same</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code> and <code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code></p></td>
+<td><p>Members of the state (complex variant)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">v3</span></code>, <code class="docutils literal notranslate"><span class="pre">p</span></code>, <code class="docutils literal notranslate"><span class="pre">r_l_save</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_vecs_r</span></code>)</p></td>
+<td><p>Previous residual (<code class="docutils literal notranslate"><span class="pre">ndim</span></code>), search directions projected (<code class="docutils literal notranslate"><span class="pre">nl</span> <span class="pre">*</span> <span class="pre">nz</span></code>),
+history of the projected residual (<code class="docutils literal notranslate"><span class="pre">nl</span> <span class="pre">*</span> <span class="pre">itermax</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*_init</span></code> to <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code></p></td>
+<td><p>Members of the state; <code class="docutils literal notranslate"><span class="pre">v3</span></code> is a large vector (see <a class="reference internal" href="#solverstate-vectors"><span class="std std-ref">Vectors, blocks and device memory</span></a>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">v3</span></code>, <code class="docutils literal notranslate"><span class="pre">v5</span></code>, <code class="docutils literal notranslate"><span class="pre">p</span></code>, <code class="docutils literal notranslate"><span class="pre">r_l_save</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_vecs_c</span></code>)</p></td>
+<td><p>The same, complex; <code class="docutils literal notranslate"><span class="pre">v5</span></code> is the previous shadow residual of BiCG</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*_init</span></code> to <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code></p></td>
+<td><p>Members of the state; <code class="docutils literal notranslate"><span class="pre">v3</span></code>, <code class="docutils literal notranslate"><span class="pre">v5</span></code> are large vectors</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">res_conv(nz)</span></code> (each of the four solver modules)</p></td>
+<td><p>Residual norm of each converged shift at the iteration where it was frozen</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*_init</span></code> to <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code></p></td>
+<td><p>Not shared</p></td>
+<td><p>Member of the state</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bicg_diag_stage</span></code>, <code class="docutils literal notranslate"><span class="pre">bicg_diag_iter</span></code>, <code class="docutils literal notranslate"><span class="pre">bicg_diag_seed</span></code>, <code class="docutils literal notranslate"><span class="pre">bicg_diag_values(14)</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code>)</p></td>
+<td><p>Diagnostics of the last update, returned by <code class="docutils literal notranslate"><span class="pre">komega_bicg_getdiag</span></code></p></td>
+<td><p>From <code class="docutils literal notranslate"><span class="pre">komega_bicg_init</span></code> on; kept after <code class="docutils literal notranslate"><span class="pre">finalize</span></code></p></td>
+<td><p>Not shared</p></td>
+<td><p>Members of the state</p></td>
+</tr>
+<tr class="row-odd"><td><p>30 variables of <code class="docutils literal notranslate"><span class="pre">komega_bbicg_vals</span></code>
+(<code class="docutils literal notranslate"><span class="pre">nd</span></code>, <code class="docutils literal notranslate"><span class="pre">ns</span></code>, <code class="docutils literal notranslate"><span class="pre">nlb</span></code>, <code class="docutils literal notranslate"><span class="pre">nzb</span></code>, <code class="docutils literal notranslate"><span class="pre">itermaxb</span></code>, <code class="docutils literal notranslate"><span class="pre">iterb</span></code>, <code class="docutils literal notranslate"><span class="pre">ifail</span></code>, <code class="docutils literal notranslate"><span class="pre">linit</span></code>, <code class="docutils literal notranslate"><span class="pre">thresholdb</span></code>, <code class="docutils literal notranslate"><span class="pre">bnorm</span></code>,
+the previous blocks <code class="docutils literal notranslate"><span class="pre">v3</span></code>, <code class="docutils literal notranslate"><span class="pre">v5</span></code>, the small matrices and the work arrays)</p></td>
+<td><p>State of the shifted block BiCG method. <code class="docutils literal notranslate"><span class="pre">linit</span></code> marks an active solve, <code class="docutils literal notranslate"><span class="pre">ifail</span></code> is a sticky failure code</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> to <code class="docutils literal notranslate"><span class="pre">komega_bbicg_finalize</span></code></p></td>
+<td><p>Not shared (but see <code class="docutils literal notranslate"><span class="pre">comm</span></code>, <code class="docutils literal notranslate"><span class="pre">lmpi</span></code>, <code class="docutils literal notranslate"><span class="pre">lz_conv</span></code>)</p></td>
+<td><p>Members of the state of the block solver</p></td>
+</tr>
+<tr class="row-even"><td><p>17 variables of <code class="docutils literal notranslate"><span class="pre">komega_kpm</span></code>
+(<code class="docutils literal notranslate"><span class="pre">kpm_comm</span></code>, <code class="docutils literal notranslate"><span class="pre">kpm_lmpi</span></code>, sizes, counters, <code class="docutils literal notranslate"><span class="pre">kpm_linit</span></code>, <code class="docutils literal notranslate"><span class="pre">kpm_ldone</span></code>, scaling,
+<code class="docutils literal notranslate"><span class="pre">kpm_mu0</span></code>, <code class="docutils literal notranslate"><span class="pre">kpm_mu1</span></code>, the previous vector <code class="docutils literal notranslate"><span class="pre">kpm_vold</span></code>)</p></td>
+<td><p>State of the Chebyshev recurrence, with a communicator of its own</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code> to <code class="docutils literal notranslate"><span class="pre">komega_kpm_finalize</span></code></p></td>
+<td><p>Not shared</p></td>
+<td><p>Members of the state of the KPM</p></td>
+</tr>
+<tr class="row-odd"><td><p>None (<code class="docutils literal notranslate"><span class="pre">komega_expm</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_ss</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_math</span></code>)</p></td>
+<td><p>—</p></td>
+<td><p>—</p></td>
+<td><p>—</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_expm</span></code> already has the proposed property: its state is an object of the caller</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>For comparison, the sample application keeps its own state in the module <code class="docutils literal notranslate"><span class="pre">shiftk_vals</span></code>
+(the Hamiltonian, the right-hand side, the namelist values and the error code of <code class="docutils literal notranslate"><span class="pre">libshiftk</span></code>).
+It is a state of the application and is outside the scope of this design;
+<code class="docutils literal notranslate"><span class="pre">libshiftk</span></code> is one of the callers that a state object must serve.</p>
+</section>
+<section id="which-calculations-can-be-active-at-the-same-time">
+<h3>Which calculations can be active at the same time<a class="headerlink" href="#which-calculations-can-be-active-at-the-same-time" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 40.0%" />
+<col style="width: 60.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Combination</p></th>
+<th class="head"><p>Result in 3.0.0</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Two solves of the same shifted solver</p></td>
+<td><p>The second <code class="docutils literal notranslate"><span class="pre">*_init</span></code> ends the program: run-time error of <code class="docutils literal notranslate"><span class="pre">ALLOCATE</span></code> (run)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code> and <code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code>; <code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code> and <code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code></p></td>
+<td><p>The same: they share <code class="docutils literal notranslate"><span class="pre">komega_vals_c</span></code> / <code class="docutils literal notranslate"><span class="pre">komega_vals_r</span></code> (run for the first pair)</p></td>
+</tr>
+<tr class="row-even"><td><p>A real and a complex shifted solver (e.g. <code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code> and <code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code>)</p></td>
+<td><p>The same: both allocate <code class="docutils literal notranslate"><span class="pre">lz_conv</span></code> of <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> (run)</p></td>
+</tr>
+<tr class="row-odd"><td><p>A shifted solver active, then <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code></p></td>
+<td><p>Refused cleanly with the status code 7, nothing is changed (run)</p></td>
+</tr>
+<tr class="row-even"><td><p>The block solver active, then <code class="docutils literal notranslate"><span class="pre">*_init</span></code> of a shifted solver</p></td>
+<td><p>The program ends: <code class="docutils literal notranslate"><span class="pre">lz_conv</span></code> is already allocated (run)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Two block solves</p></td>
+<td><p>The second <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> returns the status code 7 (source)</p></td>
+</tr>
+<tr class="row-even"><td><p>Two KPM runs</p></td>
+<td><p>The second <code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code> returns the status code 4, on all processes (source)</p></td>
+</tr>
+<tr class="row-odd"><td><p>KPM or the time evolution, during a solve of a shifted solver</p></td>
+<td><p>Works; the result of the shifted solve is unchanged to the last bit (run)</p></td>
+</tr>
+<tr class="row-even"><td><p>Several time evolutions</p></td>
+<td><p>Work: each has its own <code class="docutils literal notranslate"><span class="pre">basis</span></code>, <code class="docutils literal notranslate"><span class="pre">rwork</span></code>, <code class="docutils literal notranslate"><span class="pre">iwork</span></code> (source; <code class="docutils literal notranslate"><span class="pre">komega.h</span></code> states it)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>In short, at most one solve of the five solvers which use <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> can exist in a process
+(in a thread, with <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code>).
+Of these five, only the block solver reports the conflict with a status; the four shifted solvers end the program.
+The KPM, which is independent of them, also reports a second KPM calculation with a status.</p>
+</section>
+<section id="memory-who-owns-what">
+<h3>Memory: who owns what<a class="headerlink" href="#memory-who-owns-what" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 30.0%" />
+<col style="width: 35.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Data</p></th>
+<th class="head"><p>Owner</p></th>
+<th class="head"><p>Remark</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Residual vectors <code class="docutils literal notranslate"><span class="pre">v2</span></code> (and <code class="docutils literal notranslate"><span class="pre">v4</span></code>), products <code class="docutils literal notranslate"><span class="pre">v12</span></code> (and <code class="docutils literal notranslate"><span class="pre">v14</span></code>), of length <code class="docutils literal notranslate"><span class="pre">ndim</span></code></p></td>
+<td><p>Caller</p></td>
+<td><p>Passed to every <code class="docutils literal notranslate"><span class="pre">*_update</span></code>; the library keeps no pointer to them between the calls.
+<code class="docutils literal notranslate"><span class="pre">*_update</span></code> overwrites <code class="docutils literal notranslate"><span class="pre">v12</span></code> (<code class="docutils literal notranslate"><span class="pre">v14</span></code>) as work space</p></td>
+</tr>
+<tr class="row-odd"><td><p>Projected solutions <code class="docutils literal notranslate"><span class="pre">x(nl,</span> <span class="pre">nz)</span></code> and projected residual <code class="docutils literal notranslate"><span class="pre">r_l(nl)</span></code></p></td>
+<td><p>Caller</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">x</span></code> is accumulated by the library in the array of the caller; <code class="docutils literal notranslate"><span class="pre">r_l</span></code> is filled by the caller</p></td>
+</tr>
+<tr class="row-even"><td><p>Previous residuals <code class="docutils literal notranslate"><span class="pre">v3</span></code> (<code class="docutils literal notranslate"><span class="pre">v5</span></code>), <code class="docutils literal notranslate"><span class="pre">p</span></code>, <code class="docutils literal notranslate"><span class="pre">pi</span></code>, the history for the restart</p></td>
+<td><p>Library</p></td>
+<td><p>Allocated in <code class="docutils literal notranslate"><span class="pre">*_init</span></code> without <code class="docutils literal notranslate"><span class="pre">STAT</span></code>: an allocation failure ends the program.
+The block solver allocates with <code class="docutils literal notranslate"><span class="pre">STAT</span></code> and returns the status code 7</p></td>
+</tr>
+<tr class="row-odd"><td><p>Restart data on the side of the caller (<code class="docutils literal notranslate"><span class="pre">alpha_save</span></code>, <code class="docutils literal notranslate"><span class="pre">beta_save</span></code>, <code class="docutils literal notranslate"><span class="pre">r_l_save</span></code>, <code class="docutils literal notranslate"><span class="pre">z_seed</span></code>, <code class="docutils literal notranslate"><span class="pre">v12</span></code>, <code class="docutils literal notranslate"><span class="pre">v14</span></code>)</p></td>
+<td><p>Caller</p></td>
+<td><p>Copied out by <code class="docutils literal notranslate"><span class="pre">*_getcoef</span></code> / <code class="docutils literal notranslate"><span class="pre">*_getvec</span></code> into arrays of the caller, and copied in again by <code class="docutils literal notranslate"><span class="pre">*_restart</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">basis</span></code>, <code class="docutils literal notranslate"><span class="pre">rwork</span></code>, <code class="docutils literal notranslate"><span class="pre">iwork</span></code> of the time evolution</p></td>
+<td><p>Caller</p></td>
+<td><p>They are the whole state; the layout is documented in <code class="docutils literal notranslate"><span class="pre">komega_expm.F90</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Vectors and restart data of <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code>)</p></td>
+<td><p>The wrapper (<code class="docutils literal notranslate"><span class="pre">malloc</span></code> / <code class="docutils literal notranslate"><span class="pre">free</span></code>); the structure <code class="docutils literal notranslate"><span class="pre">komega_bicg_state</span></code> belongs to the caller
+and is released with <code class="docutils literal notranslate"><span class="pre">komega_bicg_state_free</span></code></p></td>
+<td><p>The structure is replaced only when all the processes have allocated the new one</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="mpi">
+<h3>MPI<a class="headerlink" href="#mpi" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>The library never calls <code class="docutils literal notranslate"><span class="pre">MPI_Init</span></code>, <code class="docutils literal notranslate"><span class="pre">MPI_Finalize</span></code>, <code class="docutils literal notranslate"><span class="pre">MPI_Comm_dup</span></code>, <code class="docutils literal notranslate"><span class="pre">MPI_Comm_free</span></code> or <code class="docutils literal notranslate"><span class="pre">MPI_Abort</span></code>.
+It only calls <code class="docutils literal notranslate"><span class="pre">MPI_Allreduce</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_math.F90</span></code>, with <code class="docutils literal notranslate"><span class="pre">USE</span> <span class="pre">mpi</span></code>).</p></li>
+<li><p>The communicator is an optional argument of <code class="docutils literal notranslate"><span class="pre">*_init</span></code> / <code class="docutils literal notranslate"><span class="pre">*_restart</span></code>: a Fortran handle
+(<code class="docutils literal notranslate"><span class="pre">INTEGER</span></code>; from C a pointer to <code class="docutils literal notranslate"><span class="pre">int</span></code> holding <code class="docutils literal notranslate"><span class="pre">MPI_Comm_c2f(comm)</span></code>, or <code class="docutils literal notranslate"><span class="pre">NULL</span></code>).
+The shifted solvers and the block solver store it in <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code>; the KPM in <code class="docutils literal notranslate"><span class="pre">kpm_comm</span></code>;
+the time evolution in <code class="docutils literal notranslate"><span class="pre">iwork(9)</span></code>.
+The library borrows it: the caller must keep it valid until <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code>.</p></li>
+<li><p>In a library built without <code class="docutils literal notranslate"><span class="pre">--with-mpi</span></code> the communicator argument is accepted and ignored.
+The library has no routine which tells how it was built, nor its version.</p></li>
+<li><p>The vectors are distributed by the caller; only scalars are reduced.
+Where a routine stops on data of one process, the decision is reduced before any process leaves the routine, in these places:
+non-finite values in <code class="docutils literal notranslate"><span class="pre">*_update</span></code> of the shifted and block solvers (<code class="docutils literal notranslate"><span class="pre">komega_finite_all</span></code>);
+the arguments and the allocation in <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code>; the arguments in <code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code> and in the routines of the time evolution;
+sizes and allocations in <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_agree_</span></code>).
+The allocations without <code class="docutils literal notranslate"><span class="pre">STAT</span></code> are not covered (<code class="docutils literal notranslate"><span class="pre">*_init</span></code> of the shifted solvers, also when it is called by <code class="docutils literal notranslate"><span class="pre">*_restart</span></code>; <code class="docutils literal notranslate"><span class="pre">kpm_vold</span></code> in <code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code>):
+a failure there ends one process while the others go on.</p></li>
+</ul>
+</section>
+<section id="threads">
+<h3>Threads<a class="headerlink" href="#threads" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>Default build: the module variables are shared by all the threads.
+Calls of the five solvers of <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> from two threads are a data race (source).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> (experimental, not built in CI): the module variables are <code class="docutils literal notranslate"><span class="pre">THREADPRIVATE</span></code>,
+except <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> of <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> (<a class="reference internal" href="#solverstate-inventory"><span class="std std-ref">the list above</span></a>), which stays shared (source).
+One solve per thread is then possible as long as all the threads make the same choice about the communicator:
+every <code class="docutils literal notranslate"><span class="pre">*_init</span></code> writes <code class="docutils literal notranslate"><span class="pre">lmpi</span></code>, so that a solve with a communicator and one without on two threads disturb the reductions of each other,
+and two <code class="docutils literal notranslate"><span class="pre">*_init</span></code> at the same moment are formally a data race on it.
+The state is bound to the thread: <code class="docutils literal notranslate"><span class="pre">init</span></code>, <code class="docutils literal notranslate"><span class="pre">update</span></code> and <code class="docutils literal notranslate"><span class="pre">finalize</span></code> of a solve must run on the same thread.
+Two solves on one thread remain impossible.</p></li>
+</ul>
+</section>
+<section id="restart-data">
+<h3>Restart data<a class="headerlink" href="#restart-data" title="Link to this heading">¶</a></h3>
+<p>The library defines no file format. The restart data of a shifted solver are arrays of the caller:
+the number of iterations done, <code class="docutils literal notranslate"><span class="pre">alpha_save</span></code> and <code class="docutils literal notranslate"><span class="pre">beta_save</span></code> (one value per iteration),
+<code class="docutils literal notranslate"><span class="pre">r_l_save(nl,</span> <span class="pre">iter)</span></code>, <code class="docutils literal notranslate"><span class="pre">z_seed</span></code>, and the vectors <code class="docutils literal notranslate"><span class="pre">v2</span></code>, <code class="docutils literal notranslate"><span class="pre">v12</span></code> (and <code class="docutils literal notranslate"><span class="pre">v4</span></code>, <code class="docutils literal notranslate"><span class="pre">v14</span></code> for BiCG).
+<code class="docutils literal notranslate"><span class="pre">*_restart</span></code> replays the scalars, which also gives the solution at new shifts without matrix-vector products.
+Formats on disk belong to the callers: the structure <code class="docutils literal notranslate"><span class="pre">komega_bicg_state</span></code> of <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code>,
+<code class="docutils literal notranslate"><span class="pre">TriDiagComp.dat</span></code> and <code class="docutils literal notranslate"><span class="pre">ResVec.dat</span></code> of ShiftK, and the files of <span class="math notranslate nohighlight">\({\mathcal H}\Phi\)</span>.
+The block solver, the KPM and the time evolution have no restart.</p>
+</section>
+<section id="what-the-released-interface-fixes">
+<h3>What the released interface fixes<a class="headerlink" href="#what-the-released-interface-fixes" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>The 42 C symbols, their arguments (everything by reference, <code class="docutils literal notranslate"><span class="pre">int</span></code> sizes, the optional communicator)
+and the meaning of <code class="docutils literal notranslate"><span class="pre">status</span></code>.</p></li>
+<li><p>The eight installed Fortran modules
+(<code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_kpm</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_ss</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_expm</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_bbicg</span></code>)
+with their public routines.</p></li>
+<li><p>The types and functions of <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> and <code class="docutils literal notranslate"><span class="pre">komega_expm_wrap.h</span></code>.</p></li>
+<li><p><strong>Not</strong> fixed: the modules <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_vals_*</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_vecs_*</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_math</span></code> and <code class="docutils literal notranslate"><span class="pre">komega_bbicg_vals</span></code>.
+Their <code class="docutils literal notranslate"><span class="pre">.mod</span></code> files are not installed, so that no Fortran program can use them.
+Their variables are however exported symbols of <code class="docutils literal notranslate"><span class="pre">libkomega.so</span></code> (40 symbols of the form <code class="docutils literal notranslate"><span class="pre">__komega_*_MOD_*</span></code> with gfortran),
+and <code class="docutils literal notranslate"><span class="pre">libkomega_block.so</span></code> refers to three of them (<code class="docutils literal notranslate"><span class="pre">comm</span></code>, <code class="docutils literal notranslate"><span class="pre">lmpi</span></code>, <code class="docutils literal notranslate"><span class="pre">lz_conv</span></code>) and to routines of <code class="docutils literal notranslate"><span class="pre">komega_math</span></code>:
+the four libraries of one installation must come from the same release.</p></li>
+<li><p>The shared-library versions: <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> 1:0:1 (<code class="docutils literal notranslate"><span class="pre">libkomega.so.0</span></code>), the three other libraries 0:0:0.</p></li>
+<li><p>The sizes are <code class="docutils literal notranslate"><span class="pre">int</span></code> (32 bits): the local dimension of a vector is limited to <span class="math notranslate nohighlight">\(2^{31}-1\)</span>.</p></li>
+</ul>
+</section>
+<section id="experiments">
+<span id="solverstate-experiments"></span><h3>Experiments<a class="headerlink" href="#experiments" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">doc/design/state_exp.c</span></code> calls the library in the ways listed above, one case per process, and
+<code class="docutils literal notranslate"><span class="pre">doc/design/run_experiments.sh</span></code> builds and runs it against an installed library.
+Result with version 3.0.0 (serial build, gfortran 13.3.0, OpenBLAS):</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 22.0%" />
+<col style="width: 78.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>Observation</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">twice</span></code></p></td>
+<td><p>Second <code class="docutils literal notranslate"><span class="pre">komega_bicg_init</span></code>: “Attempting to allocate already allocated variable ‘z’”, exit status 2</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bicg_cocg</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_cocg_init</span></code> during a BiCG solve: the same error in <code class="docutils literal notranslate"><span class="pre">komega_cocg.F90</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cgr_bicg</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_bicg_init</span></code> during a solve of <code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code>: the same error for <code class="docutils literal notranslate"><span class="pre">lz_conv</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bicg_block</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> during a BiCG solve returns the status (-1, 7, 0) and succeeds after <code class="docutils literal notranslate"><span class="pre">komega_bicg_finalize</span></code>;
+<code class="docutils literal notranslate"><span class="pre">komega_bicg_init</span></code> during the block solve ends the program</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">finalize_only</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_bicg_finalize</span></code> without <code class="docutils literal notranslate"><span class="pre">init</span></code>: “Attempt to DEALLOCATE unallocated ‘z’”, exit status 2</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">nested</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> called from the matrix-vector product of another <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code>:
+the inner <code class="docutils literal notranslate"><span class="pre">init</span></code> ends the program</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fail_lowlevel</span></code></p></td>
+<td><p>After an update which stopped with the code 5 (NaN), <code class="docutils literal notranslate"><span class="pre">init</span></code> without <code class="docutils literal notranslate"><span class="pre">finalize</span></code> ends the program:
+a failed solve leaves the state allocated</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fail_then_solve</span></code></p></td>
+<td><p>With <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code>, which always calls <code class="docutils literal notranslate"><span class="pre">finalize</span></code>: a solve stopped with the code 5 is followed by
+a solve of another matrix which agrees with the direct solution within <span class="math notranslate nohighlight">\(1.7\times10^{-16}\)</span></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">with_kpm_expm</span></code></p></td>
+<td><p>A KPM run and a time evolution in the middle of a BiCG solve: both end normally, and the BiCG result
+is identical to that of the same solve alone (difference 0) and agrees with the direct solution within <span class="math notranslate nohighlight">\(4.9\times10^{-16}\)</span></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">handle_roundtrip</span></code></p></td>
+<td><p>See <a class="reference internal" href="#solverstate-handle"><span class="std std-ref">How the handle is made</span></a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>sh<span class="w"> </span>doc/design/run_experiments.sh<span class="w"> </span>install_dir<span class="w"> </span><span class="s2">"-llapack -lblas"</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">install_dir</span></code> is the installation prefix of a serial build (a relative path is taken from the directory of the call).
+The script also builds and runs <code class="docutils literal notranslate"><span class="pre">handle_roundtrip</span></code> (last row).</p>
+</section>
+</section>
+<section id="constraints-of-the-present-design">
+<span id="solverstate-problems"></span><h2><a class="toc-backref" href="#id30" role="doc-backlink">Constraints of the present design</a><a class="headerlink" href="#constraints-of-the-present-design" title="Link to this heading">¶</a></h2>
+<ol class="arabic simple">
+<li><p><strong>One solve per process.</strong> An application cannot keep the Green’s functions of two operators
+(or of two right-hand sides) in progress, and it cannot use a shifted solver inside the matrix-vector product
+of another solve (case <code class="docutils literal notranslate"><span class="pre">nested</span></code>).
+The limit is not visible in the interface: the program ends in the run-time library of the compiler.</p></li>
+<li><p><strong>A failure must be followed by</strong> <code class="docutils literal notranslate"><span class="pre">finalize</span></code>. After a breakdown or a non-finite value the state stays allocated;
+a caller which leaves its loop through an error path of its own (an exception in Python or C++, an early <code class="docutils literal notranslate"><span class="pre">return</span></code>)
+without calling <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code> makes the next <code class="docutils literal notranslate"><span class="pre">*_init</span></code> end the program (case <code class="docutils literal notranslate"><span class="pre">fail_lowlevel</span></code>).
+<code class="docutils literal notranslate"><span class="pre">*_finalize</span></code> without <code class="docutils literal notranslate"><span class="pre">*_init</span></code> also ends it (case <code class="docutils literal notranslate"><span class="pre">finalize_only</span></code>), so that an unconditional clean-up is not possible either.</p></li>
+<li><p><strong>Allocation failures of the shifted solvers and the KPM are not reported</strong> (<code class="docutils literal notranslate"><span class="pre">ALLOCATE</span></code> without <code class="docutils literal notranslate"><span class="pre">STAT</span></code>);
+<code class="docutils literal notranslate"><span class="pre">*_init</span></code> of the shifted solvers has no status argument through which to report them.</p></li>
+<li><p><strong>The communicator is a property of the process</strong>, not of a calculation: the last <code class="docutils literal notranslate"><span class="pre">*_init</span></code> decides
+which communicator the reductions of the shifted and block solvers use.</p></li>
+<li><p><strong>Threads.</strong> The default build cannot be called from two threads; the thread-safe build binds each solve to a thread
+and is not tested.</p></li>
+<li><p><strong>Callbacks cannot report an error.</strong> <code class="docutils literal notranslate"><span class="pre">komega_matvec_fn</span></code> and <code class="docutils literal notranslate"><span class="pre">komega_project_fn</span></code> return <code class="docutils literal notranslate"><span class="pre">void</span></code>;
+an application whose product fails can only produce NaN on purpose, or end the program.</p></li>
+<li><p><strong>A handle alone would not help.</strong> If an object were added which only points to the module variables,
+two objects would still share them: the state itself has to move.</p></li>
+<li><p><strong>The location of the vectors is implicit.</strong> All vectors are host arrays, and the library applies BLAS to them;
+nothing in the interface says where a vector is, which a device back end needs (<a class="reference internal" href="#solverstate-vectors"><span class="std std-ref">Vectors, blocks and device memory</span></a>).</p></li>
+<li><p><strong>Sizes.</strong> <code class="docutils literal notranslate"><span class="pre">int</span></code> dimensions, and no routine to ask the library for its version or for the MPI support.</p></li>
+</ol>
+</section>
+<section id="options">
+<span id="solverstate-options"></span><h2><a class="toc-backref" href="#id31" role="doc-backlink">Options</a><a class="headerlink" href="#options" title="Link to this heading">¶</a></h2>
+<ol class="upperalpha simple">
+<li><p><strong>Keep the module variables.</strong> Document the limit; make <code class="docutils literal notranslate"><span class="pre">init</span></code> return an error instead of ending the program.</p></li>
+<li><p><strong>A Fortran derived type holds the state.</strong> One type per solver, with allocatable components;
+every routine takes the object as its first argument. No module variable is left.</p></li>
+<li><p><strong>An opaque handle for C over the derived type of B.</strong> C receives a pointer which only the library can interpret;
+Fortran programs use the type directly.</p></li>
+<li><p><strong>The state in work arrays of the caller</strong>, as <code class="docutils literal notranslate"><span class="pre">komega_expm</span></code> does today (<code class="docutils literal notranslate"><span class="pre">rwork</span></code>, <code class="docutils literal notranslate"><span class="pre">iwork</span></code>, <code class="docutils literal notranslate"><span class="pre">basis</span></code>).</p></li>
+</ol>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 22.0%" />
+<col style="width: 18.0%" />
+<col style="width: 20.0%" />
+<col style="width: 20.0%" />
+<col style="width: 20.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Item</p></th>
+<th class="head"><p>A (module variables)</p></th>
+<th class="head"><p>B (derived type)</p></th>
+<th class="head"><p>C (handle over B)</p></th>
+<th class="head"><p>D (caller’s arrays)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Independent calculations, alternation on one thread</p></td>
+<td><p>No</p></td>
+<td><p>Yes</p></td>
+<td><p>Yes</p></td>
+<td><p>Yes</p></td>
+</tr>
+<tr class="row-odd"><td><p>One calculation per thread</p></td>
+<td><p>Only with <code class="docutils literal notranslate"><span class="pre">THREADPRIVATE</span></code>, bound to the thread</p></td>
+<td><p>Yes, objects are independent</p></td>
+<td><p>Yes</p></td>
+<td><p>Yes</p></td>
+</tr>
+<tr class="row-even"><td><p>C and Fortran interoperation</p></td>
+<td><p>As today</p></td>
+<td><p>Fortran only: a type with allocatable components is not interoperable</p></td>
+<td><p>C through the handle, Fortran through the type</p></td>
+<td><p>As today (plain arrays)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Who allocates and releases</p></td>
+<td><p>Library, at <code class="docutils literal notranslate"><span class="pre">init</span></code> / <code class="docutils literal notranslate"><span class="pre">finalize</span></code></p></td>
+<td><p>Library; released by a routine, and automatically when a local object goes out of scope</p></td>
+<td><p>Library: <code class="docutils literal notranslate"><span class="pre">create</span></code> / <code class="docutils literal notranslate"><span class="pre">destroy</span></code></p></td>
+<td><p>Caller; sizes must be computed by the caller</p></td>
+</tr>
+<tr class="row-even"><td><p>Report of an allocation failure</p></td>
+<td><p>Needs a new argument</p></td>
+<td><p>Status of the creating routine</p></td>
+<td><p>Status of <code class="docutils literal notranslate"><span class="pre">create</span></code></p></td>
+<td><p>Not needed in the library</p></td>
+</tr>
+<tr class="row-odd"><td><p>Communicator</p></td>
+<td><p>One per process</p></td>
+<td><p>One per object</p></td>
+<td><p>One per object</p></td>
+<td><p>One per object (in <code class="docutils literal notranslate"><span class="pre">iwork</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p>Block solver, variable number of columns (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/41">#41</a>)</p></td>
+<td><p>Possible</p></td>
+<td><p>Natural (components change size)</p></td>
+<td><p>Natural</p></td>
+<td><p>Awkward: the sizes change during the run</p></td>
+</tr>
+<tr class="row-odd"><td><p>Device memory (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/46">#46</a>)</p></td>
+<td><p>One device state per process</p></td>
+<td><p>A component describes the location; buffers kept as separate pointers</p></td>
+<td><p>The same, hidden from C</p></td>
+<td><p>The caller would have to allocate device buffers with a layout private to the library</p></td>
+</tr>
+<tr class="row-even"><td><p>Python (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/40">#40</a>)</p></td>
+<td><p>One active object per process (as <code class="docutils literal notranslate"><span class="pre">python/komega.py</span></code> enforces today)</p></td>
+<td><p>Not callable through <code class="docutils literal notranslate"><span class="pre">ctypes</span></code></p></td>
+<td><p>A <code class="docutils literal notranslate"><span class="pre">void</span> <span class="pre">*</span></code> per object; released in <code class="docutils literal notranslate"><span class="pre">__del__</span></code> / a context manager</p></td>
+<td><p>Possible, with NumPy arrays as work space</p></td>
+</tr>
+<tr class="row-odd"><td><p>Compatibility with 3.0.0</p></td>
+<td><p>Full</p></td>
+<td><p>Old routines kept as a layer (below)</p></td>
+<td><p>The same</p></td>
+<td><p>Old routines kept as a layer</p></td>
+</tr>
+<tr class="row-even"><td><p>Internal layout can change later without breaking callers</p></td>
+<td><p>Yes</p></td>
+<td><p>Yes, if the components are <code class="docutils literal notranslate"><span class="pre">PRIVATE</span></code></p></td>
+<td><p>Yes</p></td>
+<td><p>No: sizes and layout become part of the interface</p></td>
+</tr>
+<tr class="row-odd"><td><p>Amount of change in the solvers</p></td>
+<td><p>Small</p></td>
+<td><p>Every reference to a module variable becomes a component reference</p></td>
+<td><p>B plus a thin layer</p></td>
+<td><p>As B</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="recommended-architecture">
+<span id="solverstate-proposal"></span><h2><a class="toc-backref" href="#id32" role="doc-backlink">Recommended architecture</a><a class="headerlink" href="#recommended-architecture" title="Link to this heading">¶</a></h2>
+<p><strong>B and C together</strong>: the state of each solver is a Fortran derived type; Fortran callers use the type,
+C callers an opaque handle made from it; and the routines of 3.0.0 remain, as a thin layer over one object
+which the library keeps for them.</p>
+<p>Reasons:</p>
+<ul class="simple">
+<li><p>It is the only option in which the state really moves (constraint 7), which every other item needs.</p></li>
+<li><p>D is attractive for its simplicity and is kept where it exists (<code class="docutils literal notranslate"><span class="pre">komega_expm</span></code>), but the shifted solvers
+hold a history whose size grows with <code class="docutils literal notranslate"><span class="pre">itermax</span></code>, and the block solver will change its width
+(<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/41">#41</a>): making their layout public would freeze it.</p></li>
+<li><p>A handle without B, or a registry of integer handles pointing to module variables, would leave the global state in place.</p></li>
+<li><p>The opaque handle works with the compilers in use: see <a class="reference internal" href="#solverstate-handle"><span class="std std-ref">How the handle is made</span></a>.</p></li>
+</ul>
+<section id="layers">
+<h3>Layers<a class="headerlink" href="#layers" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 6.0%" />
+<col style="width: 30.0%" />
+<col style="width: 64.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Layer</p></th>
+<th class="head"><p>Name</p></th>
+<th class="head"><p>Content</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0</p></td>
+<td><p>Kernels</p></td>
+<td><p>The recurrences, written on a state object passed as an argument. No module variable.
+The reductions take the communicator of the object
+(<code class="docutils literal notranslate"><span class="pre">komega_math</span></code> already has such routines: <code class="docutils literal notranslate"><span class="pre">komega_zdotc_comm</span></code> and the others used by the KPM and the time evolution)</p></td>
+</tr>
+<tr class="row-odd"><td><p>1</p></td>
+<td><p>State-explicit reverse communication (new)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">create</span></code> / <code class="docutils literal notranslate"><span class="pre">restart</span></code> / <code class="docutils literal notranslate"><span class="pre">step</span></code> / queries / <code class="docutils literal notranslate"><span class="pre">destroy</span></code> on an object: the present routines with one more argument, and a status everywhere</p></td>
+</tr>
+<tr class="row-even"><td><p>2</p></td>
+<td><p>Routines of 3.0.0 (kept)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_bicg_init</span></code> and the others, unchanged in name, arguments and status.
+Each solver module keeps one object (“the default state”) for them; they call layer 1 on it</p></td>
+</tr>
+<tr class="row-odd"><td><p>3</p></td>
+<td><p>Callback-driven interface (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/39">#39</a>)</p></td>
+<td><p>One description of the operator (products, projection, context, communicator) used by several methods;
+<code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> remains and is re-expressed on layer 1</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The default state of layer 2 is the only module variable which holds a state after the migration.
+It is the state of the calculation started through the old routines, which by their signature can only have one;
+no object of layers 1 and 3 refers to it. With <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> it is <code class="docutils literal notranslate"><span class="pre">THREADPRIVATE</span></code> as today.</p>
+</section>
+<section id="sketch-for-fortran-proposal-not-an-existing-interface">
+<h3>Sketch for Fortran (proposal, not an existing interface)<a class="headerlink" href="#sketch-for-fortran-proposal-not-an-existing-interface" title="Link to this heading">¶</a></h3>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="c">! PROPOSAL - these names do not exist in Komega 3.0.0</span>
+<span class="k">USE </span><span class="n">komega_bicg_solver_mod</span><span class="p">,</span><span class="w"> </span><span class="k">ONLY</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">komega_bicg_solver</span><span class="p">,</span><span class="w"> </span><span class="n">komega_bicg_create</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="p">&amp;</span><span class="w">                                  </span><span class="n">komega_bicg_step</span><span class="p">,</span><span class="w"> </span><span class="n">komega_bicg_destroy</span>
+<span class="k">TYPE</span><span class="p">(</span><span class="n">komega_bicg_solver</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">s1</span><span class="p">,</span><span class="w"> </span><span class="n">s2</span><span class="w">      </span><span class="c">! components are PRIVATE</span>
+<span class="kt">INTEGER</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">st1</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span><span class="w"> </span><span class="n">st2</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span><span class="w"> </span><span class="n">info</span>
+<span class="c">!</span>
+<span class="c">! comm is OPTIONAL as in the routines of 3.0.0: it is omitted in both calls in a serial program</span>
+<span class="k">CALL </span><span class="n">komega_bicg_create</span><span class="p">(</span><span class="n">s1</span><span class="p">,</span><span class="w"> </span><span class="n">ndim1</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x1</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">info</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+<span class="k">IF</span><span class="p">(</span><span class="n">info</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">STOP </span><span class="mi">1</span><span class="w">                    </span><span class="c">! e.g. no memory; nothing is left allocated</span>
+<span class="k">CALL </span><span class="n">komega_bicg_create</span><span class="p">(</span><span class="n">s2</span><span class="p">,</span><span class="w"> </span><span class="n">ndim2</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x2</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">info</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+<span class="k">IF</span><span class="p">(</span><span class="n">info</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">STOP </span><span class="mi">1</span><span class="w">                    </span><span class="c">! (a routine which returns instead destroys s1 first)</span>
+<span class="c">!</span>
+<span class="n">st1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">st2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<span class="k">DO WHILE</span><span class="w"> </span><span class="p">(</span><span class="n">st1</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">.</span><span class="nb">OR</span><span class="p">.</span><span class="w"> </span><span class="n">st2</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">   </span><span class="k">IF</span><span class="p">(</span><span class="n">st1</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">THEN</span><span class="w">                 </span><span class="c">! one iteration of the first problem</span>
+<span class="w">      </span><span class="c">! (the caller fills r_l1, v12a = H1 v2a and v14a = H1^dagger v4a here)</span>
+<span class="w">      </span><span class="k">CALL </span><span class="n">komega_bicg_step</span><span class="p">(</span><span class="n">s1</span><span class="p">,</span><span class="w"> </span><span class="n">v12a</span><span class="p">,</span><span class="w"> </span><span class="n">v2a</span><span class="p">,</span><span class="w"> </span><span class="n">v14a</span><span class="p">,</span><span class="w"> </span><span class="n">v4a</span><span class="p">,</span><span class="w"> </span><span class="n">x1</span><span class="p">,</span><span class="w"> </span><span class="n">r_l1</span><span class="p">,</span><span class="w"> </span><span class="n">st1</span><span class="p">)</span>
+<span class="w">   </span><span class="k">END IF</span>
+<span class="k">   IF</span><span class="p">(</span><span class="n">st2</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">THEN</span><span class="w">                 </span><span class="c">! one iteration of the second problem</span>
+<span class="w">      </span><span class="c">! (the same with H2 for r_l2, v12b and v14b)</span>
+<span class="w">      </span><span class="k">CALL </span><span class="n">komega_bicg_step</span><span class="p">(</span><span class="n">s2</span><span class="p">,</span><span class="w"> </span><span class="n">v12b</span><span class="p">,</span><span class="w"> </span><span class="n">v2b</span><span class="p">,</span><span class="w"> </span><span class="n">v14b</span><span class="p">,</span><span class="w"> </span><span class="n">v4b</span><span class="p">,</span><span class="w"> </span><span class="n">x2</span><span class="p">,</span><span class="w"> </span><span class="n">r_l2</span><span class="p">,</span><span class="w"> </span><span class="n">st2</span><span class="p">)</span>
+<span class="w">   </span><span class="k">END IF</span>
+<span class="k">END DO</span>
+<span class="k">CALL </span><span class="n">komega_bicg_destroy</span><span class="p">(</span><span class="n">s1</span><span class="p">)</span><span class="w">            </span><span class="c">! allowed in every state, also twice</span>
+<span class="k">CALL </span><span class="n">komega_bicg_destroy</span><span class="p">(</span><span class="n">s2</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The type has no pointer component and a finalizer is not required for correctness:
+allocatable components of a local object are released by the language when the object goes out of scope.</p>
+</section>
+<section id="sketch-for-c-proposal-not-an-existing-interface">
+<h3>Sketch for C (proposal, not an existing interface)<a class="headerlink" href="#sketch-for-c-proposal-not-an-existing-interface" title="Link to this heading">¶</a></h3>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cm">/* PROPOSAL - these names do not exist in Komega 3.0.0 */</span>
+<span class="k">typedef</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">komega_bicg_solver</span><span class="w"> </span><span class="n">komega_bicg_solver</span><span class="p">;</span><span class="w">   </span><span class="cm">/* opaque */</span>
+
+<span class="n">komega_bicg_solver</span><span class="w"> </span><span class="o">*</span><span class="n">s1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">s2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">st1</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mi">0</span><span class="p">},</span><span class="w"> </span><span class="n">st2</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mi">0</span><span class="p">};</span>
+
+<span class="cm">/* returns 0, or a negative code (argument, memory); *s stays NULL on failure.</span>
+<span class="cm">   comm_or_NULL: pointer to the Fortran handle of the communicator; NULL in a serial program */</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">komega_bicg_create</span><span class="p">(</span><span class="o">&amp;</span><span class="n">s1</span><span class="p">,</span><span class="w"> </span><span class="n">ndim1</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x1</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">comm_or_NULL</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">komega_bicg_create</span><span class="p">(</span><span class="o">&amp;</span><span class="n">s2</span><span class="p">,</span><span class="w"> </span><span class="n">ndim2</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x2</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">comm_or_NULL</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">komega_bicg_destroy</span><span class="p">(</span><span class="o">&amp;</span><span class="n">s1</span><span class="p">);</span><span class="w">   </span><span class="cm">/* the only clean-up needed on an error path */</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">st1</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">st2</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">st1</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* r_l, H v, H^dagger v of problem 1 */</span>
+<span class="w">    </span><span class="n">komega_bicg_step</span><span class="p">(</span><span class="n">s1</span><span class="p">,</span><span class="w"> </span><span class="n">v12a</span><span class="p">,</span><span class="w"> </span><span class="n">v2a</span><span class="p">,</span><span class="w"> </span><span class="n">v14a</span><span class="p">,</span><span class="w"> </span><span class="n">v4a</span><span class="p">,</span><span class="w"> </span><span class="n">x1</span><span class="p">,</span><span class="w"> </span><span class="n">r_l1</span><span class="p">,</span><span class="w"> </span><span class="n">st1</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">st2</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* the same for problem 2 */</span>
+<span class="w">    </span><span class="n">komega_bicg_step</span><span class="p">(</span><span class="n">s2</span><span class="p">,</span><span class="w"> </span><span class="n">v12b</span><span class="p">,</span><span class="w"> </span><span class="n">v2b</span><span class="p">,</span><span class="w"> </span><span class="n">v14b</span><span class="p">,</span><span class="w"> </span><span class="n">v4b</span><span class="p">,</span><span class="w"> </span><span class="n">x2</span><span class="p">,</span><span class="w"> </span><span class="n">r_l2</span><span class="p">,</span><span class="w"> </span><span class="n">st2</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="p">}</span>
+<span class="n">komega_bicg_destroy</span><span class="p">(</span><span class="o">&amp;</span><span class="n">s1</span><span class="p">);</span><span class="w">   </span><span class="cm">/* sets s1 = NULL; a NULL handle is ignored */</span>
+<span class="n">komega_bicg_destroy</span><span class="p">(</span><span class="o">&amp;</span><span class="n">s2</span><span class="p">);</span>
+</pre></div>
+</div>
+<p>The generic form <code class="docutils literal notranslate"><span class="pre">komega_create</span></code> / <code class="docutils literal notranslate"><span class="pre">komega_solve</span></code> / <code class="docutils literal notranslate"><span class="pre">komega_destroy</span></code> on one handle type
+<code class="docutils literal notranslate"><span class="pre">komega_solver</span></code> belongs to layer 3: there the handle holds the description of the operator and the method,
+and is implemented with the per-solver objects of layer 1.
+Whether layer 1 is public in C or only layer 3 is a point for the review (item 2 of <a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">Points to be decided in the review</span></a>).</p>
+<p>Note that <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> already defines a structure named <code class="docutils literal notranslate"><span class="pre">komega_bicg_state</span></code> (the restart data of the caller).
+The new objects therefore need another word; “solver” is used here.</p>
+</section>
+<section id="how-the-handle-is-made">
+<span id="solverstate-handle"></span><h3>How the handle is made<a class="headerlink" href="#how-the-handle-is-made" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">create</span></code> allocates a pointer to the derived type (<code class="docutils literal notranslate"><span class="pre">ALLOCATE</span></code> with <code class="docutils literal notranslate"><span class="pre">STAT</span></code>), and returns <code class="docutils literal notranslate"><span class="pre">C_LOC</span></code> of it;
+every other routine receives the <code class="docutils literal notranslate"><span class="pre">TYPE(C_PTR)</span></code> by value and obtains the object with <code class="docutils literal notranslate"><span class="pre">C_F_POINTER</span></code>;
+<code class="docutils literal notranslate"><span class="pre">destroy</span></code> releases it with <code class="docutils literal notranslate"><span class="pre">DEALLOCATE</span></code> of that pointer.
+No table of handles is kept in the library, which would be a new global state needing a lock.</p>
+<p><code class="docutils literal notranslate"><span class="pre">doc/design/handle_roundtrip.F90</span></code> and <code class="docutils literal notranslate"><span class="pre">handle_roundtrip.c</span></code> do this for a type with an allocatable component.
+With gfortran 13.3.0 and <code class="docutils literal notranslate"><span class="pre">-fcheck=all</span></code>: two objects are independent, the second one is intact after the first is destroyed,
+and 100000 cycles of creation and destruction run without an error or a leak reported by valgrind.
+The gfortran manual describes the use of <code class="docutils literal notranslate"><span class="pre">C_LOC</span></code> and <code class="docutils literal notranslate"><span class="pre">C_F_POINTER</span></code> for this purpose <a class="reference internal" href="#gfortran-cptr" id="id6"><span>[gfortran-cptr]</span></a>.
+A report on the gfortran mailing list warns that releasing an object through the pointer obtained from
+<code class="docutils literal notranslate"><span class="pre">C_F_POINTER</span></code> did not work with every compiler <a class="reference internal" href="#gfortran-roundtrip" id="id7"><span>[gfortran-roundtrip]</span></a>: the pattern has to be part of the tests
+on each compiler supported (gfortran, Intel, and the compilers of the target machines); it was run here with gfortran only.</p>
+</section>
+</section>
+<section id="states-of-an-object-proposal">
+<span id="solverstate-states"></span><h2><a class="toc-backref" href="#id33" role="doc-backlink">States of an object (proposal)</a><a class="headerlink" href="#states-of-an-object-proposal" title="Link to this heading">¶</a></h2>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 16.0%" />
+<col style="width: 44.0%" />
+<col style="width: 40.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>State</p></th>
+<th class="head"><p>Entered by</p></th>
+<th class="head"><p>Allowed next</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>(none)</p></td>
+<td><p>Declaration (Fortran), <code class="docutils literal notranslate"><span class="pre">NULL</span></code> handle (C); <code class="docutils literal notranslate"><span class="pre">destroy</span></code>; a <code class="docutils literal notranslate"><span class="pre">create</span></code> or <code class="docutils literal notranslate"><span class="pre">restart</span></code> which failed</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">create</span></code>, <code class="docutils literal notranslate"><span class="pre">restart</span></code>; <code class="docutils literal notranslate"><span class="pre">destroy</span></code> (no effect)</p></td>
+</tr>
+<tr class="row-odd"><td><p>READY</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">create</span></code>, or <code class="docutils literal notranslate"><span class="pre">restart</span></code> when the replayed state is not converged</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">step</span></code>, queries, <code class="docutils literal notranslate"><span class="pre">destroy</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>RUNNING</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">step</span></code> which returned <code class="docutils literal notranslate"><span class="pre">status(1)</span> <span class="pre">&gt;</span> <span class="pre">0</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">step</span></code>, queries, <code class="docutils literal notranslate"><span class="pre">destroy</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>STOPPED</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">step</span></code> or <code class="docutils literal notranslate"><span class="pre">restart</span></code> which returned <code class="docutils literal notranslate"><span class="pre">status(1)</span> <span class="pre">&lt;</span> <span class="pre">0</span></code> with the code 0 (converged) or 1 (<code class="docutils literal notranslate"><span class="pre">itermax</span></code>)</p></td>
+<td><p>Queries (<code class="docutils literal notranslate"><span class="pre">getcoef</span></code>, <code class="docutils literal notranslate"><span class="pre">getvec</span></code>, <code class="docutils literal notranslate"><span class="pre">getresidual</span></code>), <code class="docutils literal notranslate"><span class="pre">destroy</span></code>; <code class="docutils literal notranslate"><span class="pre">step</span></code> returns the same status again</p></td>
+</tr>
+<tr class="row-even"><td><p>FAILED</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">step</span></code> or <code class="docutils literal notranslate"><span class="pre">restart</span></code> with a code <span class="math notranslate nohighlight">\(\geq 2\)</span> (breakdown, non-finite value, later: linear dependence in a block),
+or an error reported by a callback (layer 3)</p></td>
+<td><p>Queries of what was stored before the failure, <code class="docutils literal notranslate"><span class="pre">destroy</span></code>; <code class="docutils literal notranslate"><span class="pre">step</span></code> returns the same status again</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Rules:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">create</span></code> and <code class="docutils literal notranslate"><span class="pre">restart</span></code> start from the state (none). Each either succeeds completely, or
+(invalid argument, no memory) returns a status and leaves nothing allocated and the object in the state (none).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">destroy</span></code> is valid in every state and is the only clean-up a caller needs on its error paths.
+After it the object is in the state (none) and the same variable can be given to <code class="docutils literal notranslate"><span class="pre">create</span></code> again.</p></li>
+<li><p>A call which is not allowed in the present state returns a status (argument error) and changes nothing:
+in particular <code class="docutils literal notranslate"><span class="pre">create</span></code> or <code class="docutils literal notranslate"><span class="pre">restart</span></code> on an object which is not in the state (none) leaves that object as it is.
+No call ends the program.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">x</span></code> is the array of the caller and is treated as in 3.0.0: a failure detected before the update of an iteration leaves it
+at the values of the last completed iteration.</p></li>
+<li><p>The layer 2 routines keep their present behaviour, including the two run-time errors
+(second <code class="docutils literal notranslate"><span class="pre">init</span></code>, <code class="docutils literal notranslate"><span class="pre">finalize</span></code> without <code class="docutils literal notranslate"><span class="pre">init</span></code>), unless the review decides to make them harmless
+(the second <code class="docutils literal notranslate"><span class="pre">init</span></code> releases the previous state, the lone <code class="docutils literal notranslate"><span class="pre">finalize</span></code> does nothing: item 4 of <a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">Points to be decided in the review</span></a>).</p></li>
+</ul>
+<section id="errors">
+<span id="solverstate-errors"></span><h3>Errors<a class="headerlink" href="#errors" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>The meaning of <code class="docutils literal notranslate"><span class="pre">status(1:3)</span></code> and of the codes 0 to 7 is kept in layers 1 and 2
+(for layer 3 see item 14 of <a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">Points to be decided in the review</span></a>). New conditions get new codes; the codes of
+<code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> (-1 argument, -2 memory) are used for what the library could not report before.</p></li>
+<li><p>Layer 3 callbacks return <code class="docutils literal notranslate"><span class="pre">int</span></code> (0 for success). A non-zero value from any process is reduced over the communicator
+before any process leaves the solve, the object goes to FAILED, and the value is returned to the caller together with a code
+“callback failed”. The <code class="docutils literal notranslate"><span class="pre">void</span></code> callbacks of <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> remain as they are.</p></li>
+<li><p>In layer 1 the loop belongs to the caller. For a failure on one process only, a small collective routine
+(the present <code class="docutils literal notranslate"><span class="pre">komega_agree_</span></code> of <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code>, made public) lets all the processes take the same decision before they leave their loops.</p></li>
+<li><p>Routines to ask for the version of the library and whether it was built with MPI are added, so that a caller can
+detect a mismatch before the first solve.</p></li>
+</ul>
+</section>
+</section>
+<section id="mpi-proposal">
+<h2><a class="toc-backref" href="#id34" role="doc-backlink">MPI (proposal)</a><a class="headerlink" href="#mpi-proposal" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p>The library does not initialize or finalize MPI and does not duplicate communicators: this is unchanged.</p></li>
+<li><p>The communicator is a property of an object. It is borrowed: the caller keeps it valid until <code class="docutils literal notranslate"><span class="pre">destroy</span></code>,
+and <code class="docutils literal notranslate"><span class="pre">destroy</span></code> makes no MPI call, so that an object may also be destroyed after <code class="docutils literal notranslate"><span class="pre">MPI_Finalize</span></code>.</p></li>
+<li><p>Different objects may use different communicators, for instance two halves of <code class="docutils literal notranslate"><span class="pre">MPI_COMM_WORLD</span></code> solving two problems.</p></li>
+<li><p>All the processes of the communicator of an object call the same routine of that object in the same order
+(as today). Calls of <em>different</em> objects may be interleaved on one thread;
+when two objects use the same communicator, all its processes interleave them in the same way,
+because the reductions on one communicator are matched by their order (item 6 of <a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">Points to be decided in the review</span></a>).
+Objects whose communicators have no process in common are not tied to each other.
+When two different communicators share processes, these processes also call the two objects in the same order:
+a blocking reduction may not complete before the other processes of its communicator take part in it, so that opposite orders can block for ever.</p></li>
+<li><p>A serial library asked for a communicator keeps accepting it in layer 2 (compatibility);
+in layers 1 and 3 it is an argument error, since the reductions would silently be local.
+For the same reason an MPI library refuses, in layers 1 and 3, an object without a communicator while MPI is initialized,
+unless the caller states that the calculation is local to the process. The only MPI routine needed for this is <code class="docutils literal notranslate"><span class="pre">MPI_Initialized</span></code>.</p></li>
+<li><p>The C interface keeps the Fortran handle (<code class="docutils literal notranslate"><span class="pre">int</span></code>, from <code class="docutils literal notranslate"><span class="pre">MPI_Comm_c2f</span></code>) so that <code class="docutils literal notranslate"><span class="pre">komega.h</span></code> does not need <code class="docutils literal notranslate"><span class="pre">mpi.h</span></code>;
+the inline helper which takes an <code class="docutils literal notranslate"><span class="pre">MPI_Comm</span></code> stays in the wrapper header.</p></li>
+</ul>
+</section>
+<section id="threads-proposal">
+<h2><a class="toc-backref" href="#id35" role="doc-backlink">Threads (proposal)</a><a class="headerlink" href="#threads-proposal" title="Link to this heading">¶</a></h2>
+<p>The following situations are distinguished.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 66.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Situation</p></th>
+<th class="head"><p>Rule</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Several objects used in turn by one thread</p></td>
+<td><p>Always allowed. This is the acceptance test of the first implementation step</p></td>
+</tr>
+<tr class="row-odd"><td><p>Different objects used by different threads at the same time</p></td>
+<td><p>Allowed in any build (no <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> needed), provided that the callbacks and the BLAS are thread-safe.
+With MPI, the MPI library must be initialized with <code class="docutils literal notranslate"><span class="pre">MPI_THREAD_MULTIPLE</span></code> and the objects must have
+different communicators: collective operations on one communicator must not run concurrently</p></td>
+</tr>
+<tr class="row-even"><td><p>One object used by two threads at the same time</p></td>
+<td><p>Not allowed; the caller serializes. The library may use OpenMP inside a routine as it does today</p></td>
+</tr>
+<tr class="row-odd"><td><p>Routines of 3.0.0 (layer 2)</p></td>
+<td><p>One solve per solver module in a process, or in a thread with <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code>
+(today: one solve of the five solvers of <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> together; see <a class="reference internal" href="#solverstate-compat"><span class="std std-ref">Compatibility with version 3.0.0</span></a>)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="vectors-blocks-and-device-memory">
+<span id="solverstate-vectors"></span><h2><a class="toc-backref" href="#id36" role="doc-backlink">Vectors, blocks and device memory</a><a class="headerlink" href="#vectors-blocks-and-device-memory" title="Link to this heading">¶</a></h2>
+<section id="sizes-and-columns">
+<h3>Sizes and columns<a class="headerlink" href="#sizes-and-columns" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>New routines take the local dimension as a 64-bit integer. The first implementation may still reject values above
+<span class="math notranslate nohighlight">\(2^{31}-1\)</span> (the BLAS in use takes 32-bit sizes), but the signature will not have to change.</p></li>
+<li><p>A block of vectors is described by the local dimension, the leading dimension, and the <em>current</em> number of columns,
+which may become smaller than the initial one (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/41">#41</a>).
+The object keeps the map from the current columns to the original right-hand sides.</p></li>
+<li><p>The products for several columns at once and the column-by-column fallback
+(<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/44">#44</a>) are callbacks of layer 3 and need nothing more from the object.</p></li>
+<li><p>Projection: the caller supplies <code class="docutils literal notranslate"><span class="pre">r_l</span></code> (layer 1) or a projection callback (layer 3), as today.
+The projected quantities (<code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">r_l</span></code>, <code class="docutils literal notranslate"><span class="pre">p</span></code>, the scalars of the recurrence and the restart history) are small and always in host memory.</p></li>
+</ul>
+</section>
+<section id="large-vectors-and-where-they-are">
+<h3>Large vectors and where they are<a class="headerlink" href="#large-vectors-and-where-they-are" title="Link to this heading">¶</a></h3>
+<p>The large vectors are <code class="docutils literal notranslate"><span class="pre">v2</span></code>, <code class="docutils literal notranslate"><span class="pre">v12</span></code> (<code class="docutils literal notranslate"><span class="pre">v4</span></code>, <code class="docutils literal notranslate"><span class="pre">v14</span></code>) of the caller and <code class="docutils literal notranslate"><span class="pre">v3</span></code> (<code class="docutils literal notranslate"><span class="pre">v5</span></code>) of the object.
+On them the solvers only do: copy, scaling, <code class="docutils literal notranslate"><span class="pre">axpy</span></code>-type updates, inner products (with the reduction over the processes),
+norms and non-finite tests, and for the block solver Gram matrices and products with small matrices.
+The proposal is to collect these operations behind one internal interface (“vector back end”), chosen per object:</p>
+<ul class="simple">
+<li><p><strong>Host back end</strong> (default, the only one in a CPU build): BLAS on host arrays, exactly the present code.</p></li>
+<li><p><strong>Device back end</strong> (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/46">#46</a>): the same operations on buffers in device memory.
+It is built into a separate library, as <code class="docutils literal notranslate"><span class="pre">libkomega_ss</span></code>, <code class="docutils literal notranslate"><span class="pre">libkomega_expm</span></code> and <code class="docutils literal notranslate"><span class="pre">libkomega_block</span></code> are,
+so that <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> keeps depending on BLAS only and a CPU installation has no GPU dependency.</p></li>
+</ul>
+<p>Rules for the location and the synchronization:</p>
+<ol class="arabic simple">
+<li><p>Every large vector has one declared location for the whole life of an object: host, or one device.
+It is fixed at <code class="docutils literal notranslate"><span class="pre">create</span></code> and can be asked for.</p></li>
+<li><p>The library never copies a large vector between the host and a device implicitly.
+With the host back end and a product computed on a device (the example of <a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/45">#45</a>),
+the transfers are those of the caller’s product, and the caller is responsible for them.</p></li>
+<li><p>With the device back end the vectors passed to <code class="docutils literal notranslate"><span class="pre">step</span></code> are device buffers, and the product writes its result on the device.
+The library returns only the small quantities to the host (inner products, <code class="docutils literal notranslate"><span class="pre">status</span></code>, <code class="docutils literal notranslate"><span class="pre">x</span></code>).
+<code class="docutils literal notranslate"><span class="pre">getvec</span></code> and the restart copy vectors to the host on request; this is the only transfer of a whole vector.</p></li>
+<li><p>A failure of a device allocation is reported by <code class="docutils literal notranslate"><span class="pre">create</span></code> like a failed host allocation, and <code class="docutils literal notranslate"><span class="pre">destroy</span></code> releases device buffers
+in every state.</p></li>
+<li><p>An object with the device back end verifies at <code class="docutils literal notranslate"><span class="pre">create</span></code> that its operations really run on the device
+(for OpenMP: <code class="docutils literal notranslate"><span class="pre">omp_is_initial_device()</span></code> evaluated inside a <code class="docutils literal notranslate"><span class="pre">target</span></code> region), and returns an error otherwise.
+A silent execution on the host is never reported as a device run.</p></li>
+</ol>
+<p>Facts taken from the documentation, on which the device part relies:</p>
+<ul class="simple">
+<li><p>OpenMP provides routines to allocate memory on a device and to associate it with host storage
+(<code class="docutils literal notranslate"><span class="pre">omp_target_alloc</span></code>, <code class="docutils literal notranslate"><span class="pre">omp_target_associate_ptr</span></code>, <code class="docutils literal notranslate"><span class="pre">omp_target_is_present</span></code>, <code class="docutils literal notranslate"><span class="pre">omp_target_memcpy</span></code>) <a class="reference internal" href="#libgomp-devmem" id="id12"><span>[libgomp-devmem]</span></a>.
+Buffers of an object can therefore be kept as explicit pointers.</p></li>
+<li><p>Mapping a Fortran object whose derived type has allocatable components was not supported by GCC before version 15
+according to the implementation status of the GOMP project <a class="reference internal" href="#gomp-status" id="id13"><span>[gomp-status]</span></a>.
+The design therefore does <strong>not</strong> map the state object: the object stays on the host and holds the device buffers as separate members.</p></li>
+</ul>
+<p>None of the device part has been run; it is a policy for <a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/46">#46</a> to test.</p>
+</section>
+</section>
+<section id="compatibility-with-version-3-0-0">
+<span id="solverstate-compat"></span><h2><a class="toc-backref" href="#id37" role="doc-backlink">Compatibility with version 3.0.0</a><a class="headerlink" href="#compatibility-with-version-3-0-0" title="Link to this heading">¶</a></h2>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 30.0%" />
+<col style="width: 70.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Item</p></th>
+<th class="head"><p>Commitment</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>C symbols and arguments</p></td>
+<td><p>The 42 symbols stay, with the same arguments. Nothing is removed in the 3.x series</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">status</span></code></p></td>
+<td><p>Same values in the same situations. New codes only for situations which could not be reported before</p></td>
+</tr>
+<tr class="row-even"><td><p>Fortran sources</p></td>
+<td><p>Programs using the eight installed modules compile without change. The module names and the public routines stay</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_expm_wrap.h</span></code></p></td>
+<td><p>Types, functions and codes stay. <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> is re-expressed on layer 1 (step 2), so that each call of
+<code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> has its own object; the time evolution already keeps its state in the arrays of the caller.
+What <code class="docutils literal notranslate"><span class="pre">komega_bicg_getdiag</span></code> returns after the wrapper is then to be decided (item 2 of <a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">Points to be decided in the review</span></a>)</p></td>
+</tr>
+<tr class="row-even"><td><p>Numerical results</p></td>
+<td><p>The kernels do the same operations in the same order: results of layer 2 are expected to be identical to 3.0.0 to the last bit
+for the same build options. This is tested (below), not assumed</p></td>
+</tr>
+<tr class="row-odd"><td><p>Restart data</p></td>
+<td><p>The arrays of <code class="docutils literal notranslate"><span class="pre">*_getcoef</span></code> / <code class="docutils literal notranslate"><span class="pre">*_getvec</span></code> / <code class="docutils literal notranslate"><span class="pre">*_restart</span></code> keep their content and meaning in layers 1 and 2:
+data saved by a program of 3.0.0 (ShiftK, <span class="math notranslate nohighlight">\({\mathcal H}\Phi\)</span>, <code class="docutils literal notranslate"><span class="pre">komega_bicg_state</span></code>) can be used by the new routines and conversely.
+Versioned restart files for the block solver are the subject of <a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/43">#43</a></p></td>
+</tr>
+<tr class="row-even"><td><p>Shared-library versions</p></td>
+<td><p>Adding routines gives <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> 2:0:2 by the rule in <code class="docutils literal notranslate"><span class="pre">src/Makefile.am</span></code>: the soname stays <code class="docutils literal notranslate"><span class="pre">libkomega.so.0</span></code>
+and programs linked with 2.0.0 or 3.0.0 keep running. The same for the other libraries (1:0:1)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Internal symbols</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">__komega_parameter_MOD_*</span></code> and the other module-variable symbols disappear or change.
+They were never usable from Fortran (no <code class="docutils literal notranslate"><span class="pre">.mod</span></code> installed), but <code class="docutils literal notranslate"><span class="pre">libkomega_block.so</span></code> of 3.0.0 refers to three of them:
+a <code class="docutils literal notranslate"><span class="pre">libkomega_block</span></code> of 3.0.0 does not work with a newer <code class="docutils literal notranslate"><span class="pre">libkomega</span></code>. The four libraries must be installed from one release, which is stated in the manual</p></td>
+</tr>
+<tr class="row-even"><td><p>What becomes possible in layer 2 as a side effect</p></td>
+<td><p>Each solver module has its own default state, so that e.g. a BiCG and a COCG solve through the old routines no longer collide,
+and <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> no longer returns the code 7 because a shifted solver is active.
+<code class="docutils literal notranslate"><span class="pre">komega.h</span></code> documents that code 7; whether to keep the refusal is a point for the review (item 5 of <a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">Points to be decided in the review</span></a>)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<section id="how-to-test-that-existing-programs-are-unaffected">
+<h3>How to test that existing programs are unaffected<a class="headerlink" href="#how-to-test-that-existing-programs-are-unaffected" title="Link to this heading">¶</a></h3>
+<p>The tests, examples and Python scripts of the tag <code class="docutils literal notranslate"><span class="pre">v3.0.0</span></code> are taken unchanged and run against the new library.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># 1. Sources of 3.0.0 against the new library (source compatibility, results)</span>
+$<span class="w"> </span>git<span class="w"> </span>worktree<span class="w"> </span>add<span class="w"> </span>../compat<span class="w"> </span>&lt;new-branch&gt;
+$<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>../compat
+$<span class="w"> </span>git<span class="w"> </span>checkout<span class="w"> </span>v3.0.0<span class="w"> </span>--<span class="w"> </span><span class="nb">test</span><span class="w"> </span>example<span class="w"> </span>python<span class="w"> </span>app
+$<span class="w"> </span>./configure<span class="w"> </span>...<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>make<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nv">KOMEGA_REQUIRE_PYTHON</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>make<span class="w"> </span>check
+
+<span class="c1"># 2. Programs linked with 3.0.0 run with the new shared libraries (binary compatibility)</span>
+$<span class="w"> </span><span class="nv">OLD</span><span class="o">=</span>/absolute/path/of/prefix300<span class="w">     </span><span class="c1"># v3.0.0 built and installed here</span>
+$<span class="w"> </span><span class="nv">NEW</span><span class="o">=</span>/absolute/path/of/prefix_new<span class="w">    </span><span class="c1"># the new version built and installed here</span>
+$<span class="w"> </span>cp<span class="w"> </span>-r<span class="w"> </span><span class="nv">$OLD</span>/share/komega/example/c<span class="w"> </span>work<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>work
+$<span class="w"> </span>make<span class="w"> </span><span class="nv">KOMEGA</span><span class="o">=</span><span class="nv">$OLD</span><span class="w"> </span><span class="nv">BLAS_LIBS</span><span class="o">=</span>...<span class="w"> </span>green_chain<span class="w"> </span>eigen_ss<span class="w"> </span>dos_kpm<span class="w"> </span>evolve_chain<span class="w"> </span>eigen_block
+$<span class="w"> </span><span class="k">for</span><span class="w"> </span>p<span class="w"> </span><span class="k">in</span><span class="w"> </span>green_chain<span class="w"> </span>eigen_ss<span class="w"> </span>dos_kpm<span class="w"> </span>evolve_chain<span class="w"> </span>eigen_block<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+&gt;<span class="w">   </span><span class="nv">LD_LIBRARY_PATH</span><span class="o">=</span><span class="nv">$NEW</span>/lib<span class="w"> </span>./<span class="nv">$p</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"FAILED: </span><span class="nv">$p</span><span class="s2">"</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
+
+<span class="c1"># 3. No exported routine was lost</span>
+$<span class="w"> </span>nm<span class="w"> </span>-D<span class="w"> </span>--defined-only<span class="w"> </span><span class="nv">$OLD</span>/lib/libkomega*.so<span class="w"> </span><span class="p">|</span><span class="w"> </span>awk<span class="w"> </span><span class="s1">'$2 == "T" &amp;&amp; $3 !~ /_MOD_/ {print $3}'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sort<span class="w"> </span>&gt;<span class="w"> </span>old
+$<span class="w"> </span>nm<span class="w"> </span>-D<span class="w"> </span>--defined-only<span class="w"> </span><span class="nv">$NEW</span>/lib/libkomega*.so<span class="w"> </span><span class="p">|</span><span class="w"> </span>awk<span class="w"> </span><span class="s1">'$2 == "T" &amp;&amp; $3 !~ /_MOD_/ {print $3}'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sort<span class="w"> </span>&gt;<span class="w"> </span>new
+$<span class="w"> </span>comm<span class="w"> </span>-23<span class="w"> </span>old<span class="w"> </span>new<span class="w">        </span><span class="c1"># must print nothing</span>
+</pre></div>
+</div>
+<p>These three steps are expected to pass without any change to the sources of 3.0.0.
+The experiments of <code class="docutils literal notranslate"><span class="pre">doc/design/state_exp.c</span></code> are not part of them, and their outcome does change:
+the conflicts between two different solvers (<code class="docutils literal notranslate"><span class="pre">bicg_cocg</span></code>, <code class="docutils literal notranslate"><span class="pre">cgr_bicg</span></code>, <code class="docutils literal notranslate"><span class="pre">bicg_block</span></code>) disappear as described in the last row of the table above,
+while three cases within one solver (<code class="docutils literal notranslate"><span class="pre">twice</span></code>, <code class="docutils literal notranslate"><span class="pre">finalize_only</span></code>, <code class="docutils literal notranslate"><span class="pre">fail_lowlevel</span></code>) keep ending the program in layer 2,
+unless the review makes them harmless (item 4 of <a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">Points to be decided in the review</span></a>).
+<code class="docutils literal notranslate"><span class="pre">nested</span></code> calls <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> inside the product of another <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code>: item 4 cannot make it work,
+since the inner solve would take the state of the outer one. It works once <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> stands on layer 1 (step 2; test T3).</p>
+</section>
+</section>
+<section id="migration-in-steps">
+<span id="solverstate-plan"></span><h2><a class="toc-backref" href="#id38" role="doc-backlink">Migration in steps</a><a class="headerlink" href="#migration-in-steps" title="Link to this heading">¶</a></h2>
+<p>Each step is a pull request which keeps <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> and the compatibility tests above passing.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 6.0%" />
+<col style="width: 44.0%" />
+<col style="width: 22.0%" />
+<col style="width: 28.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Step</p></th>
+<th class="head"><p>Change</p></th>
+<th class="head"><p>Issue</p></th>
+<th class="head"><p>Visible to users</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0</p></td>
+<td><p>This design</p></td>
+<td><p><a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/37">#37</a></p></td>
+<td><p>No</p></td>
+</tr>
+<tr class="row-odd"><td><p>1</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_math</span></code>: the reductions used by the shifted and block solvers take the communicator as an argument
+(the routines with <code class="docutils literal notranslate"><span class="pre">_comm</span></code> exist already). Version and build queries</p></td>
+<td><p><a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/39">#39</a></p></td>
+<td><p>Two query routines</p></td>
+</tr>
+<tr class="row-even"><td><p>2</p></td>
+<td><p>BiCG: derived type, layer 1 in Fortran and C, layer 2 on the default state, <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> on layer 1. Acceptance test “two problems in turn”</p></td>
+<td><p><a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/39">#39</a></p></td>
+<td><p>New routines; old ones unchanged</p></td>
+</tr>
+<tr class="row-odd"><td><p>3</p></td>
+<td><p>The same for <code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code> (one text with type variants), for the block solver
+(its state is already private to one module) and for the KPM. <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_vals_*</span></code> and <code class="docutils literal notranslate"><span class="pre">komega_vecs_*</span></code> are removed</p></td>
+<td><p><a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/39">#39</a></p></td>
+<td><p>New routines</p></td>
+</tr>
+<tr class="row-even"><td><p>4</p></td>
+<td><p>Layer 3: operator description, callbacks returning a code, the same operator for BiCG, KPM, time evolution and the block solver;
+the collective agreement routine becomes public</p></td>
+<td><p><a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/39">#39</a></p></td>
+<td><p>New header / module</p></td>
+</tr>
+<tr class="row-odd"><td><p>5</p></td>
+<td><p>Python interface on the handles: several solver objects per process, released by the garbage collector or a context manager</p></td>
+<td><p><a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/40">#40</a></p></td>
+<td><p>Python package</p></td>
+</tr>
+<tr class="row-even"><td><p>6</p></td>
+<td><p>Block solver: variable number of columns in the object, compression of dependent right-hand sides; restart and recalculation with a versioned container;
+callbacks for several columns</p></td>
+<td><p><a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/41">#41</a>,
+<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/43">#43</a>,
+<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/44">#44</a></p></td>
+<td><p>New status codes and routines</p></td>
+</tr>
+<tr class="row-odd"><td><p>7</p></td>
+<td><p>Vector back end; device back end in a library of its own, for one solver and one device first</p></td>
+<td><p><a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/46">#46</a></p></td>
+<td><p>New library</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Steps 5 to 7 do not depend on each other. The example of <a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/45">#45</a>
+uses the routines of 3.0.0 and needs none of the steps.</p>
+</section>
+<section id="regression-tests-planned">
+<span id="solverstate-tests"></span><h2><a class="toc-backref" href="#id39" role="doc-backlink">Regression tests planned</a><a class="headerlink" href="#regression-tests-planned" title="Link to this heading">¶</a></h2>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 8.0%" />
+<col style="width: 62.0%" />
+<col style="width: 30.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>No.</p></th>
+<th class="head"><p>Test</p></th>
+<th class="head"><p>From step</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>T1</p></td>
+<td><p><strong>Acceptance condition.</strong> Two different problems (different matrices, dimensions and shifts) solved in turn, one iteration each,
+in C and in Fortran: both results agree with the direct solutions within the tolerance of the existing tests,
+and are identical to the last bit to the results of the same solves done one after the other</p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-odd"><td><p>T2</p></td>
+<td><p><strong>Acceptance condition.</strong> As T1, but a NaN is injected into one problem in the middle: that object ends with the code 5,
+the other one converges to the same bits as without the failure; the failed object can be destroyed and created again</p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-even"><td><p>T3</p></td>
+<td><p>A solve started inside the matrix-vector product of another solve (case <code class="docutils literal notranslate"><span class="pre">nested</span></code>) gives both results correctly</p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-odd"><td><p>T4</p></td>
+<td><p>Life cycle: <code class="docutils literal notranslate"><span class="pre">destroy</span></code> in every state, twice, and of a never created object; <code class="docutils literal notranslate"><span class="pre">step</span></code> after a stop; <code class="docutils literal notranslate"><span class="pre">create</span></code> with invalid arguments;
+simulated allocation failure (as the <code class="docutils literal notranslate"><span class="pre">malloc</span></code> shim of <code class="docutils literal notranslate"><span class="pre">python/test_shiftk.py</span></code>): status returned, nothing leaked (valgrind or sanitizer run)</p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-even"><td><p>T5</p></td>
+<td><p>Compatibility: the three procedures of <a class="reference internal" href="#solverstate-compat"><span class="std std-ref">Compatibility with version 3.0.0</span></a> in CI, including the unchanged tests of 3.0.0</p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-odd"><td><p>T6</p></td>
+<td><p>Restart across the layers: data saved with the routines of 3.0.0 are continued with layer 1 and conversely; recalculation at new shifts</p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-even"><td><p>T7</p></td>
+<td><p>MPI (2 and 4 processes, under <code class="docutils literal notranslate"><span class="pre">timeout</span></code>): two objects on the same communicator in turn; two objects on two halves of
+<code class="docutils literal notranslate"><span class="pre">MPI_COMM_WORLD</span></code>; a failure on one process only (non-finite value, allocation, callback error in step 4) ends on all processes
+with the same code and without a hang</p></td>
+<td><p>2 (callback error: 4)</p></td>
+</tr>
+<tr class="row-odd"><td><p>T8</p></td>
+<td><p>Threads: two objects driven by two OpenMP threads in the default build, results equal to the serial ones (run with a thread sanitizer where available)</p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-even"><td><p>T9</p></td>
+<td><p>Handle round trip (<code class="docutils literal notranslate"><span class="pre">doc/design/handle_roundtrip</span></code>) with every compiler of the CI</p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-odd"><td><p>T10</p></td>
+<td><p>Block solver, KPM: T1 and T2 for two block solves and for two KPM runs, with the code of each family for the non-finite value
+(5 in the block solver, 3 in the KPM); a block solve and a shifted solve in turn</p></td>
+<td><p>3</p></td>
+</tr>
+<tr class="row-even"><td><p>T11</p></td>
+<td><p>Python: several solver objects alive, an exception raised in a callback, objects released in any order</p></td>
+<td><p>5</p></td>
+</tr>
+<tr class="row-odd"><td><p>T12</p></td>
+<td><p>Device back end: same physical quantity and tolerance as the host back end and as the example of #45 (product on the device, vectors on the host);
+count of transfers of whole vectors (zero per iteration); a run which falls back to the host is reported as an error</p></td>
+<td><p>7</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="findings-of-the-integration-trials">
+<h2><a class="toc-backref" href="#id40" role="doc-backlink">Findings of the integration trials</a><a class="headerlink" href="#findings-of-the-integration-trials" title="Link to this heading">¶</a></h2>
+<p>Two pieces of work done in parallel with this note used the released interface from outside and reported what was hard.
+<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/36">Issue #36</a> wrote a skill and templates which integrate the library
+into small external C and Fortran projects (serial and MPI), against versions 3.0.0 and 2.0.0.
+<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/45">Issue #45</a> wrote an example whose matrix-vector product runs on a GPU with OpenMP <code class="docutils literal notranslate"><span class="pre">target</span></code>.
+In addition, four agents without any knowledge of the library applied the skill to four small projects
+(a spin chain in C, a ring in Fortran, a non-Hermitian chain, and a spin chain in C against 2.0.0).
+All four integrations succeeded, with differences of <span class="math notranslate nohighlight">\(3\times10^{-15}\)</span> to <span class="math notranslate nohighlight">\(3\times10^{-13}\)</span> from independent references computed with numpy.
+The column “Evidence” uses three words:
+“measured” means that the finding was observed in a run there; “source” that it was read from the code; “trial” that one of these agents reported it.
+Since all four integrations succeeded, the findings marked “trial” are points of friction, not obstacles.
+<a class="reference external" href="https://github.com/issp-center-dev/Komega/pull/49">#49</a> is the pull request of <a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/38">#38</a> (CMake package and pkg-config files).
+The last column says how this design answers it.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 32.0%" />
+<col style="width: 16.0%" />
+<col style="width: 52.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Finding</p></th>
+<th class="head"><p>Evidence</p></th>
+<th class="head"><p>Answer of this design</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>The installed files carry no version: no macro in <code class="docutils literal notranslate"><span class="pre">komega.h</span></code>, no routine.
+The soname is the same in 2.0.0 and 3.0.0 (<code class="docutils literal notranslate"><span class="pre">libkomega.so.0</span></code>), so that a program built with the headers of 3.0.0
+can meet a library of 2.0.0 at run time, whose <code class="docutils literal notranslate"><span class="pre">status</span></code> has other meanings</p></td>
+<td><p>Measured (both releases built)</p></td>
+<td><p>Version macros in the header and a version routine in the library (step 1), compared by the new layers at <code class="docutils literal notranslate"><span class="pre">create</span></code>:
+a header and a library of different versions are an error there.
+The soname rule itself is unchanged (additions do not change it); point 13 of the review asks whether that is enough</p></td>
+</tr>
+<tr class="row-odd"><td><p>Whether the library was built with MPI cannot be asked.
+A serial library given a communicator ignores it; an MPI library called without one sums locally. Both are silent</p></td>
+<td><p>Source for the code path; measured that correct use gives the same result on 1 to 4 processes</p></td>
+<td><p>A query routine (step 1). In layers 1 and 3: a communicator given to a serial library is an argument error,
+and so is a missing communicator in an MPI library when MPI is initialized and the caller did not state that the calculation is local
+(point 7 of the review). Layer 2 is unchanged</p></td>
+</tr>
+<tr class="row-even"><td><p>The convenience wrapper exists for BiCG only, and <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> hides what the loop knows:
+<code class="docutils literal notranslate"><span class="pre">status[2]</span></code> (the seed, or the shift which caused the stop) is not returned, and the diagnostics are not returned either: they can only be read by a separate call of <code class="docutils literal notranslate"><span class="pre">komega_bicg_getdiag</span></code>
+after the wrapper has returned (they are kept after <code class="docutils literal notranslate"><span class="pre">finalize</span></code>, until the next <code class="docutils literal notranslate"><span class="pre">komega_bicg_init</span></code>)</p></td>
+<td><p>Source</p></td>
+<td><p>An object with an explicit life (layer 1) keeps the status and the diagnostics until <code class="docutils literal notranslate"><span class="pre">destroy</span></code>.
+Layer 3 is for all the methods, and a query returns the code, the shift concerned and the seed separately</p></td>
+</tr>
+<tr class="row-odd"><td><p>The shadow vector of the wrapper is fixed to the right-hand side; the usual remedy of the breakdown code 4 needs the low-level loop</p></td>
+<td><p>Source</p></td>
+<td><p>The operator description of layer 3 takes an optional shadow vector</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">status</span></code> means something different in each family (shifted solvers, block solver, KPM, time evolution, Sakurai-Sugiura):
+the code 2 is “alpha diverged” in one and “singular block” in another. <code class="docutils literal notranslate"><span class="pre">status[2]</span></code> is the seed or the shift at fault, depending on the code</p></td>
+<td><p>Source</p></td>
+<td><p>The existing routines keep their codes (compatibility). Whether the new layers use one enumeration for all the families,
+with the seed and the shift at fault as separate values, is point 14 of the review; the proposal is to do so in layer 3</p></td>
+</tr>
+<tr class="row-odd"><td><p>A second <code class="docutils literal notranslate"><span class="pre">init</span></code> before <code class="docutils literal notranslate"><span class="pre">finalize</span></code> ends the program; the state is shared by the four shifted solvers and the block solver,
+so that a library which uses <span class="math notranslate nohighlight">\(K\omega\)</span> internally cannot be combined with an application which does too</p></td>
+<td><p>Source there; measured here (<a class="reference internal" href="#solverstate-experiments"><span class="std std-ref">Experiments</span></a>)</p></td>
+<td><p>The subject of this note: separate objects (layers 1 and 3). The old routines are limited to one calculation per solver module (today: one for the five solvers together)</p></td>
+</tr>
+<tr class="row-even"><td><p>Memory exhaustion inside the library is not reported</p></td>
+<td><p>Source</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">create</span></code> allocates with <code class="docutils literal notranslate"><span class="pre">STAT</span></code> and returns a code agreed by all the processes</p></td>
+</tr>
+<tr class="row-odd"><td><p>BiCG needs <span class="math notranslate nohighlight">\(H^\dagger v\)</span> and nothing checks it: with the product of a non-Hermitian <span class="math notranslate nohighlight">\(H\)</span> given twice,
+the wrapper returned “not converged” after 200 iterations on a chain of 6 sites, with values wrong by <span class="math notranslate nohighlight">\(4.7\times10^{-2}\)</span>.
+COCG for a complex Hermitian matrix uses the wrong inner product without any sign</p></td>
+<td><p>Measured</p></td>
+<td><p>Layer 3 offers an optional test of the operator before the solve (<span class="math notranslate nohighlight">\(\langle u|Hv\rangle\)</span> against <span class="math notranslate nohighlight">\(\langle H^\dagger u|v\rangle\)</span>,
+and the symmetry which the chosen method assumes), two products each. A method without the adjoint is outside this design (point 15)</p></td>
+</tr>
+<tr class="row-even"><td><p>The local dimension is <code class="docutils literal notranslate"><span class="pre">int</span></code>; the wrapper takes <code class="docutils literal notranslate"><span class="pre">long</span></code> and refuses values above <code class="docutils literal notranslate"><span class="pre">INT_MAX</span></code></p></td>
+<td><p>Source</p></td>
+<td><p>64-bit local dimension in the new signatures (<a class="reference internal" href="#solverstate-vectors"><span class="std std-ref">Vectors, blocks and device memory</span></a>, point 8)</p></td>
+</tr>
+<tr class="row-odd"><td><p>A callback must overwrite its output, while many host routines add into it (<code class="docutils literal notranslate"><span class="pre">out</span> <span class="pre">+=</span> <span class="pre">H</span> <span class="pre">v</span></code>).
+The adapter then needs one more pass over the vector to clear it</p></td>
+<td><p>Measured (C fixture of that kind)</p></td>
+<td><p>The operator description of layer 3 states the convention of each product: “overwrites” or “adds”.
+For “adds” the library clears the output before the call (point 16)</p></td>
+</tr>
+<tr class="row-even"><td><p>The projection <code class="docutils literal notranslate"><span class="pre">r_l</span></code> is the caller’s task at every iteration, before the update; a missing conjugate gives wrong values with a normal status</p></td>
+<td><p>Source</p></td>
+<td><p>Layer 3 takes the projection as a callback or as the vectors themselves, and can verify it once against the right-hand side.
+Layer 1 keeps the present rule</p></td>
+</tr>
+<tr class="row-odd"><td><p>The threshold is absolute for the shifted solvers and relative for the block solver</p></td>
+<td><p>Source</p></td>
+<td><p>Kept in the existing routines. Layer 3 names the convention explicitly in the description of the calculation (point 14)</p></td>
+</tr>
+<tr class="row-even"><td><p>Local decisions to stop must be reduced by the caller before it leaves its loop</p></td>
+<td><p>Measured (MPI template)</p></td>
+<td><p>The public agreement routine (<a class="reference internal" href="#solverstate-errors"><span class="std std-ref">Errors</span></a>)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Scalars by address, indices in <code class="docutils literal notranslate"><span class="pre">status</span></code> starting at 1, <code class="docutils literal notranslate"><span class="pre">x</span></code> in column-major order</p></td>
+<td><p>Source</p></td>
+<td><p>The new C routines take scalars by value and document the layout; the indices returned by the query of layer 3 are stated to start at 0 in C (point 14)</p></td>
+</tr>
+<tr class="row-even"><td><p>The <code class="docutils literal notranslate"><span class="pre">.mod</span></code> files depend on the compiler and its version, and a C program must be linked with the Fortran compiler.
+The stamp in a module file is a format number, not a compiler version, so that compatibility is found only by compiling something</p></td>
+<td><p>Measured; trial</p></td>
+<td><p>Not a matter of the state. #49 records the Fortran compiler and the link line, but does not compare the compiler of the consumer with the module files (point 17).
+The handles of layers 1 and 3 are <code class="docutils literal notranslate"><span class="pre">BIND(C)</span></code> and can be used from any Fortran compiler through <code class="docutils literal notranslate"><span class="pre">ISO_C_BINDING</span></code> without the <code class="docutils literal notranslate"><span class="pre">.mod</span></code> files</p></td>
+</tr>
+<tr class="row-odd"><td><p>Nothing installed says which BLAS the library needs: BLAS is not a recorded dependency of <code class="docutils literal notranslate"><span class="pre">libkomega.so</span></code>, and the consumer must guess the link line</p></td>
+<td><p>Measured; trial</p></td>
+<td><p>Answered by #49 (link lines of BLAS and LAPACK in the CMake package and the <code class="docutils literal notranslate"><span class="pre">.pc</span></code> files). Not a matter of this design</p></td>
+</tr>
+<tr class="row-even"><td><p>Whether the OpenMP flag is needed at link time cannot be learned from the installation:
+<code class="docutils literal notranslate"><span class="pre">configure</span></code> adds it by default, yet <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> built with gfortran has no reference to the OpenMP run-time</p></td>
+<td><p>Measured; trial</p></td>
+<td><p>Belongs to the files of #49. The build query of step 1 reports the options which change the compiled code
+(MPI, <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code>, <code class="docutils literal notranslate"><span class="pre">zdot</span></code>), which #49 records only in part (MPI; point 17)</p></td>
+</tr>
+<tr class="row-odd"><td><p>No release number anywhere in an installation: with a prefix of 2.0.0 an agent could only establish “before 3.0.0”.
+The number in the file name of the shared library is the interface version of libtool</p></td>
+<td><p>Measured; trial</p></td>
+<td><p>Version macros and version routine (step 1; first row of this table). #49 gives the number to CMake and pkg-config</p></td>
+</tr>
+<tr class="row-even"><td><p>A Fortran user cannot read the interface: the <code class="docutils literal notranslate"><span class="pre">.mod</span></code> files are binary, and <code class="docutils literal notranslate"><span class="pre">komega.h</span></code> does not say which arguments are <code class="docutils literal notranslate"><span class="pre">OPTIONAL</span></code></p></td>
+<td><p>Trial</p></td>
+<td><p>The interface of layers 1 and 3 is installed as text (the <code class="docutils literal notranslate"><span class="pre">BIND(C)</span></code> interface blocks as a source file) in addition to the modules (proposal, point 17).
+For the existing routines this is a matter of the manual</p></td>
+</tr>
+<tr class="row-odd"><td><p>Neither <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> nor the manual states that a callback must overwrite its output; the agent whose host product adds had to infer it</p></td>
+<td><p>Trial</p></td>
+<td><p>The convention is part of the operator description of layer 3 (point 16). A sentence in the present header can be added independently of this design</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">komega_*_finalize()</span></code> is declared without <code class="docutils literal notranslate"><span class="pre">(void)</span></code> (warnings with <code class="docutils literal notranslate"><span class="pre">-Wstrict-prototypes</span></code>); the header of 2.0.0 has no <code class="docutils literal notranslate"><span class="pre">extern</span> <span class="pre">&quot;C&quot;</span></code></p></td>
+<td><p>Trial; source</p></td>
+<td><p>The new prototypes are written with <code class="docutils literal notranslate"><span class="pre">(void)</span></code> and inside <code class="docutils literal notranslate"><span class="pre">extern</span> <span class="pre">&quot;C&quot;</span></code>, and the headers are compiled with strict warnings as C and as C++ in the tests of step 2.
+Correcting the present declarations does not change the binary interface</p></td>
+</tr>
+<tr class="row-odd"><td><p>No example of a correlation function <span class="math notranslate nohighlight">\(\langle\psi|A^\dagger (z-H)^{-1} B|\psi\rangle\)</span>: every example uses unit vectors as right-hand side and projection</p></td>
+<td><p>Trial</p></td>
+<td><p>Layer 3 takes the projection vectors themselves (see the row on <code class="docutils literal notranslate"><span class="pre">r_l</span></code>), and its tutorial uses a general projection vector.
+An example for the present interface is documentation work outside this design</p></td>
+</tr>
+<tr class="row-even"><td><p>No C example of the low-level restart, and no wrapper for COCG and CG; on 2.0.0 there is no template with a context pointer or a check of non-finite values</p></td>
+<td><p>Trial</p></td>
+<td><p>Layer 3 covers all the methods with <code class="docutils literal notranslate"><span class="pre">restart</span></code> on the same handle (rows above). 2.0.0 is not changed</p></td>
+</tr>
+<tr class="row-odd"><td><p>The present callback hands host pointers only (<code class="docutils literal notranslate"><span class="pre">const</span> <span class="pre">double</span> <span class="pre">_Complex</span> <span class="pre">*v</span></code>, <code class="docutils literal notranslate"><span class="pre">double</span> <span class="pre">_Complex</span> <span class="pre">*out</span></code>).
+With the product on a GPU every call transfers the input and the output (about <span class="math notranslate nohighlight">\(32N\)</span> bytes for the dimension <span class="math notranslate nohighlight">\(N\)</span>, estimated from the sizes of the arrays);
+vectors resident on the device need an extension of the interface</p></td>
+<td><p>Source (interface and the transfers of the example of #45)</p></td>
+<td><p>The location of the vectors is a declared property of an object, and the device back end passes device buffers to the product
+(<a class="reference internal" href="#solverstate-vectors"><span class="std std-ref">Vectors, blocks and device memory</span></a>). The example of #45 is the baseline of T12</p></td>
+</tr>
+<tr class="row-even"><td><p>A <code class="docutils literal notranslate"><span class="pre">target</span></code> region can run on the host without any message. A test of <code class="docutils literal notranslate"><span class="pre">omp_is_initial_device()</span></code> inside the region detects it</p></td>
+<td><p>Measured in the example of #45</p></td>
+<td><p>Rule 5 of <a class="reference internal" href="#solverstate-vectors"><span class="std std-ref">Vectors, blocks and device memory</span></a>: the device back end checks this at <code class="docutils literal notranslate"><span class="pre">create</span></code> and reports a fallback as an error</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Two findings concern the build of the library rather than its interface (generated files of autotools edited by hand, <code class="docutils literal notranslate"><span class="pre">EXTRA_DIST</span></code> for the tests)
+and are not treated here.</p>
+</section>
+<section id="points-to-be-decided-in-the-review">
+<span id="solverstate-decisions"></span><h2><a class="toc-backref" href="#id41" role="doc-backlink">Points to be decided in the review</a><a class="headerlink" href="#points-to-be-decided-in-the-review" title="Link to this heading">¶</a></h2>
+<ol class="arabic simple">
+<li><p><strong>Names.</strong> “solver” for the objects (<code class="docutils literal notranslate"><span class="pre">komega_bicg_solver</span></code>), <code class="docutils literal notranslate"><span class="pre">create</span></code> / <code class="docutils literal notranslate"><span class="pre">step</span></code> / <code class="docutils literal notranslate"><span class="pre">destroy</span></code> for layer 1, and the module names.
+<code class="docutils literal notranslate"><span class="pre">komega_bicg_state</span></code> is already taken by <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code>.</p></li>
+<li><p><strong>Is layer 1 public in C</strong>, or only layer 3 (callbacks)? Reverse communication is what <span class="math notranslate nohighlight">\({\mathcal H}\Phi\)</span> and the Fortran callers use; a public layer 1 roughly doubles the number of reverse-communication symbols.
+<code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> is planned to stand on layer 1 (step 2); being <code class="docutils literal notranslate"><span class="pre">static</span> <span class="pre">inline</span></code>, it needs symbols of layer 1 which a C program can reach:
+if layer 1 is not public in C, it either uses internal symbols or waits for layer 3 (step 4).
+Connected with this: today <code class="docutils literal notranslate"><span class="pre">komega_bicg_getdiag</span></code> returns the diagnostics of the last <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> after the wrapper has returned.
+With an object of its own in the wrapper, either the wrapper copies them to the default object before it destroys its object
+(the behaviour of 3.0.0 is kept), or the change is stated as an exception to the compatibility.</p></li>
+<li><p><strong>One type per solver or one generic type.</strong> The proposal is one type per solver in layer 1 (real and complex arguments differ) and a generic handle in layer 3.</p></li>
+<li><p><strong>Second</strong> <code class="docutils literal notranslate"><span class="pre">init</span></code> <strong>and</strong> <code class="docutils literal notranslate"><span class="pre">finalize</span></code> <strong>without</strong> <code class="docutils literal notranslate"><span class="pre">init</span></code> <strong>in the old routines:</strong> keep the run-time errors (strictly the behaviour of 3.0.0),
+or make the second <code class="docutils literal notranslate"><span class="pre">init</span></code> release the previous state and the lone <code class="docutils literal notranslate"><span class="pre">finalize</span></code> do nothing.</p></li>
+<li><p><strong>Block solver during a shifted solve:</strong> keep returning the code 7, or allow it once the states are separate.</p></li>
+<li><p><strong>Communicator:</strong> borrowed (proposal) or duplicated by the library at <code class="docutils literal notranslate"><span class="pre">create</span></code> (isolation from the caller’s use of the communicator,
+at the price of MPI calls in <code class="docutils literal notranslate"><span class="pre">create</span></code> / <code class="docutils literal notranslate"><span class="pre">destroy</span></code> and an order constraint with <code class="docutils literal notranslate"><span class="pre">MPI_Finalize</span></code>).</p></li>
+<li><p><strong>A serial library given a communicator, and an MPI library given none while MPI is initialized:</strong>
+argument errors in the new layers (proposal) or silently accepted as in layer 2.</p></li>
+<li><p><strong>64-bit local dimension</strong> in the new signatures, with a 32-bit limit enforced at first.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code>: keep it for layer 2 only and say so, or retire it once layer 1 exists.</p></li>
+<li><p><strong>Mixing libraries of different releases</strong> (<code class="docutils literal notranslate"><span class="pre">libkomega_block</span></code> 3.0.0 with a newer <code class="docutils literal notranslate"><span class="pre">libkomega</span></code>) is declared unsupported;
+alternatively the three symbols are kept for one more release.</p></li>
+<li><p><strong>Device back end as a separate library</strong> and the rule that the library never transfers a large vector implicitly.</p></li>
+<li><p><strong>Where the time evolution stands:</strong> its state stays in the arrays of the caller (it already satisfies the goals),
+with an optional object in layer 3 for uniformity.</p></li>
+<li><p><strong>Version and soname.</strong> Version macros, a version routine and the check at <code class="docutils literal notranslate"><span class="pre">create</span></code> are proposed.
+Is a rule needed beyond the present one for the soname, given that 2.0.0 and 3.0.0 share <code class="docutils literal notranslate"><span class="pre">libkomega.so.0</span></code> while the meaning of <code class="docutils literal notranslate"><span class="pre">status[2]</span></code> differs?</p></li>
+<li><p><strong>One set of status codes for all the families in layer 3</strong> (with the seed and the shift at fault returned separately, indices from 0 in C,
+and the convention of the threshold named), while the existing routines keep theirs.</p></li>
+<li><p><strong>Checks of the operator.</strong> An optional test of the adjoint and of the assumed symmetry in layer 3.
+A method which does not need <span class="math notranslate nohighlight">\(H^\dagger v\)</span> is a separate subject and would need its own issue.</p></li>
+<li><p><strong>Products which add into the output:</strong> a declared convention with the clearing done by the library (proposal),
+or left to the adapter of the caller as today.</p></li>
+<li><p><strong>What an installation says about itself.</strong> The build query of step 1 would report every option which changes the compiled code
+(MPI, <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code>, <code class="docutils literal notranslate"><span class="pre">zdot</span></code>); #49 records the link lines, the MPI state and the Fortran compiler, but not the other options,
+and does not compare the compiler of the consumer with the module files.
+Should the files of #49 carry the same list, and should the interface of the new layers be installed as text?</p></li>
+</ol>
+</section>
+<section id="references">
+<h2><a class="toc-backref" href="#id42" role="doc-backlink">References</a><a class="headerlink" href="#references" title="Link to this heading">¶</a></h2>
+<div role="list" class="citation-list">
+<div class="citation" id="gfortran-cptr" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id6">gfortran-cptr</a><span class="fn-bracket">]</span></span>
+<p>The GNU Fortran Compiler, “Working with C Pointers”,
+<a class="reference external" href="https://gcc.gnu.org/onlinedocs/gfortran/Working-with-C-Pointers.html">https://gcc.gnu.org/onlinedocs/gfortran/Working-with-C-Pointers.html</a></p>
+</div>
+<div class="citation" id="gfortran-roundtrip" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id7">gfortran-roundtrip</a><span class="fn-bracket">]</span></span>
+<p>“c_loc -&gt; c_ptr -&gt; c_f_pointer round trip”, gfortran mailing list, April 2017,
+<a class="reference external" href="https://gcc.gnu.org/pipermail/fortran/2017-April/048455.html">https://gcc.gnu.org/pipermail/fortran/2017-April/048455.html</a></p>
+</div>
+<div class="citation" id="libgomp-devmem" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id12">libgomp-devmem</a><span class="fn-bracket">]</span></span>
+<p>GNU libgomp, “Device Memory Routines”,
+<a class="reference external" href="https://gcc.gnu.org/onlinedocs/libgomp/Device-Memory-Routines.html">https://gcc.gnu.org/onlinedocs/libgomp/Device-Memory-Routines.html</a></p>
+</div>
+<div class="citation" id="gomp-status" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id13">gomp-status</a><span class="fn-bracket">]</span></span>
+<p>The GOMP project, implementation status of OpenMP in GCC,
+<a class="reference external" href="https://gcc.gnu.org/projects/gomp/">https://gcc.gnu.org/projects/gomp/</a></p>
+</div>
+</div>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="../release_notes.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Release notes</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="index.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Development notes</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2016- The University of Tokyo
+            </div>
+            Made with 
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">State of the solvers: design for separate states, MPI, memory and compatibility</a><ul>
+<li><a class="reference internal" href="#current-architecture-version-3-0-0">Current architecture (version 3.0.0)</a><ul>
+<li><a class="reference internal" href="#libraries-and-entry-points">Libraries and entry points</a></li>
+<li><a class="reference internal" href="#inventory-of-the-state">Inventory of the state</a></li>
+<li><a class="reference internal" href="#which-calculations-can-be-active-at-the-same-time">Which calculations can be active at the same time</a></li>
+<li><a class="reference internal" href="#memory-who-owns-what">Memory: who owns what</a></li>
+<li><a class="reference internal" href="#mpi">MPI</a></li>
+<li><a class="reference internal" href="#threads">Threads</a></li>
+<li><a class="reference internal" href="#restart-data">Restart data</a></li>
+<li><a class="reference internal" href="#what-the-released-interface-fixes">What the released interface fixes</a></li>
+<li><a class="reference internal" href="#experiments">Experiments</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#constraints-of-the-present-design">Constraints of the present design</a></li>
+<li><a class="reference internal" href="#options">Options</a></li>
+<li><a class="reference internal" href="#recommended-architecture">Recommended architecture</a><ul>
+<li><a class="reference internal" href="#layers">Layers</a></li>
+<li><a class="reference internal" href="#sketch-for-fortran-proposal-not-an-existing-interface">Sketch for Fortran (proposal, not an existing interface)</a></li>
+<li><a class="reference internal" href="#sketch-for-c-proposal-not-an-existing-interface">Sketch for C (proposal, not an existing interface)</a></li>
+<li><a class="reference internal" href="#how-the-handle-is-made">How the handle is made</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#states-of-an-object-proposal">States of an object (proposal)</a><ul>
+<li><a class="reference internal" href="#errors">Errors</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#mpi-proposal">MPI (proposal)</a></li>
+<li><a class="reference internal" href="#threads-proposal">Threads (proposal)</a></li>
+<li><a class="reference internal" href="#vectors-blocks-and-device-memory">Vectors, blocks and device memory</a><ul>
+<li><a class="reference internal" href="#sizes-and-columns">Sizes and columns</a></li>
+<li><a class="reference internal" href="#large-vectors-and-where-they-are">Large vectors and where they are</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#compatibility-with-version-3-0-0">Compatibility with version 3.0.0</a><ul>
+<li><a class="reference internal" href="#how-to-test-that-existing-programs-are-unaffected">How to test that existing programs are unaffected</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#migration-in-steps">Migration in steps</a></li>
+<li><a class="reference internal" href="#regression-tests-planned">Regression tests planned</a></li>
+<li><a class="reference internal" href="#findings-of-the-integration-trials">Findings of the integration trials</a></li>
+<li><a class="reference internal" href="#points-to-be-decided-in-the-review">Points to be decided in the review</a></li>
+<li><a class="reference internal" href="#references">References</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=ceb27d55"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=b8bcef97"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    </body>
+</html>

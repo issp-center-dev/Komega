@@ -1,0 +1,1760 @@
+<!doctype html>
+<html class="no-js" lang="ja" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="索引" href="../genindex.html"><link rel="search" title="検索" href="../search.html"><link rel="next" title="リリースノート" href="../release_notes.html"><link rel="prev" title="開発ノート" href="index.html">
+        <link rel="prefetch" href="../_static/komega.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/komega.svg"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
+        <title>ソルバーの計算状態: 状態の分離, MPI, メモリ, 互換性の設計 - Kω 3.0.0 (開発版) マニュアル</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/komega.css?v=4b33e36c" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f8f8f8;
+  --color-code-foreground: black;
+  --color-brand-primary: #1b6b1f;
+  --color-brand-content: #17641b;
+  --color-brand-visited: #5b4a8a;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">Kω 3.0.0 (開発版) マニュアル</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo" src="../_static/komega.svg" alt="Logo"/>
+  </div>
+  
+  <span class="sidebar-brand-text">Kω 3.0.0 (開発版) マニュアル</span>
+  
+</a><nav class="sidebar-language" aria-label="言語">
+  <a href="../../en/development/solver_state.html"
+     hreflang="en" lang="en">English</a>
+</nav>
+<nav class="sidebar-language sidebar-version" aria-label="バージョン"
+     data-komega-versions data-lang="ja" data-page="development/solver_state">
+  <a href="../../../index.html">すべてのバージョン</a>
+</nav>
+<script defer src="../../../versions.js"></script><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="検索" name="q" aria-label="検索">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">はじめに</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../overview.html">概要</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">インストール方法</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tutorial/index.html">チュートリアル</a><input aria-label="Toggle navigation of チュートリアル" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_c.html">鎖模型のグリーン関数 (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_fortran.html">同じグリーン関数をFortranから計算する</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/ss.html">円の内側の固有値 (C, 櫻井・杉浦法)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">カーネル多項式法による状態密度 (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/expm.html">時間発展 (C, クリロフ部分空間法)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/block.html">ブロックソルバーによる縮退した固有値 (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/python.html">Pythonからライブラリを試す</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_python.html">PythonからShiftKを使う (shiftk.py)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_restart.html">ShiftK: リスタートと再計算の例</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_c.html">ShiftK: Cからライブラリを呼び出す</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">リファレンス</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../reference/index.html">ライブラリリファレンス</a><input aria-label="Toggle navigation of ライブラリリファレンス" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../reference/solvers.html">シフト型ソルバー (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/workflow.html">プログラム内でのライブラリの動作イメージ</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/cwrapper.html">C/C++向けの補助ヘッダ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/ss.html">櫻井・杉浦法 (libkomega_ss)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/kpm.html">カーネル多項式法 (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/expm.html">クリロフ部分空間法による時間発展 (libkomega_expm)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/block.html">Shifted block BiCG法 (libkomega_block)</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../algorithm.html">アルゴリズム</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../app/index.html">ミニアプリ ShiftK</a><input aria-label="Toggle navigation of ミニアプリ ShiftK" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../app/prerequisite.html">要件</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/flow.html">計算の流れ</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/library.html">ライブラリとPythonフロントエンド</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/format.html">ファイルフォーマット</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">開発</span></p>
+<ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">開発ノート</a><input aria-label="Toggle navigation of 開発ノート" checked="" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">ソルバーの計算状態: 状態の分離, MPI, メモリ, 互換性の設計</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">このソフトウェアについて</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">リリースノート</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../license.html">プログラムの再配布</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../contact.html">問い合わせ先</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">参考文献</a></li>
+</ul>
+
+</div></div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          
+
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="mpi">
+<span id="solverstate"></span><h1>ソルバーの計算状態: 状態の分離, MPI, メモリ, 互換性の設計<a class="headerlink" href="#mpi" title="Link to this heading">¶</a></h1>
+<div class="important admonition">
+<p class="admonition-title">このページの位置づけ</p>
+<p>これは設計の提案 (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/37">Issue #37</a>) であり,
+バージョン3.0.0を基準に書かれている. この提案によってソルバーが変更されることはない.
+<a class="reference internal" href="#solverstate-proposal"><span class="std std-ref">推奨する構成</span></a> 以降の節に現れるルーチンと型は <strong>提案</strong> であって, ライブラリには含まれていない.
+名前は仮のもので, レビューで決める (<a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">レビューで決める点</span></a>).
+<a class="reference internal" href="#solverstate-current"><span class="std std-ref">現在の構成 (バージョン3.0.0)</span></a> と <a class="reference internal" href="#solverstate-problems"><span class="std std-ref">現在の設計の制約</span></a> の節は, リリースされているコードの説明である.</p>
+</div>
+<p>目標は, アプリケーションが複数の計算を同時に保持できるようにすることである
+(2つの演算子, 2つの右辺, 行列ベクトル積の中での内側の求解, スレッドごとの求解, Pythonのセッション内の複数のオブジェクト).
+そのうち1つが失敗しても他の計算は壊れず,
+同じ設計がブロックソルバー, Python, デバイス(GPU)のメモリにも使え,
+しかもバージョン3.0.0向けに書かれたプログラムはすべてそのまま動くことを目指す.</p>
+<p>時間のない読者は, 次の3つを読めばよい.
+<a class="reference internal" href="#solverstate-problems"><span class="std std-ref">現在の設計の制約</span></a> (現在の問題とその根拠),
+<a class="reference internal" href="#solverstate-proposal"><span class="std std-ref">推奨する構成</span></a> (推奨する設計とその理由),
+<a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">レビューで決める点</span></a> (レビューで決めること).
+他の節は, これらの裏付けとなる資料である.</p>
+<nav class="contents local" id="id1">
+<ul class="simple">
+<li><p><a class="reference internal" href="#solverstate-current" id="id59">現在の構成 (バージョン3.0.0)</a></p></li>
+<li><p><a class="reference internal" href="#solverstate-problems" id="id60">現在の設計の制約</a></p></li>
+<li><p><a class="reference internal" href="#solverstate-options" id="id61">設計案</a></p></li>
+<li><p><a class="reference internal" href="#solverstate-proposal" id="id62">推奨する構成</a></p></li>
+<li><p><a class="reference internal" href="#solverstate-states" id="id63">オブジェクトの状態 (提案)</a></p></li>
+<li><p><a class="reference internal" href="#id26" id="id64">MPI (提案)</a></p></li>
+<li><p><a class="reference internal" href="#id27" id="id65">スレッド (提案)</a></p></li>
+<li><p><a class="reference internal" href="#solverstate-vectors" id="id66">ベクトル, ブロック, デバイスメモリ</a></p></li>
+<li><p><a class="reference internal" href="#solverstate-compat" id="id67">バージョン3.0.0との互換性</a></p></li>
+<li><p><a class="reference internal" href="#solverstate-plan" id="id68">段階的な移行</a></p></li>
+<li><p><a class="reference internal" href="#solverstate-tests" id="id69">予定する回帰テスト</a></p></li>
+<li><p><a class="reference internal" href="#id54" id="id70">組み込み試験で得られた知見</a></p></li>
+<li><p><a class="reference internal" href="#solverstate-decisions" id="id71">レビューで決める点</a></p></li>
+<li><p><a class="reference internal" href="#id58" id="id72">参考文献</a></p></li>
+</ul>
+</nav>
+<section id="solverstate-current">
+<span id="id2"></span><h2><a class="toc-backref" href="#id59" role="doc-backlink">現在の構成 (バージョン3.0.0)</a><a class="headerlink" href="#solverstate-current" title="Link to this heading">¶</a></h2>
+<p>この節の内容は, 各表に挙げたソースファイルを読んで確認したものである. 「ソース」と書いたものは, 読んだだけのものである.
+「実行」と書いたものは, <a class="reference internal" href="#solverstate-experiments"><span class="std std-ref">実験</span></a> の実験でも確かめた.</p>
+<section id="id3">
+<h3>ライブラリと入口<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 18.0%" />
+<col style="width: 34.0%" />
+<col style="width: 48.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>ライブラリ</p></th>
+<th class="head"><p>ルーチン (<code class="docutils literal notranslate"><span class="pre">BIND(C)</span></code>)</p></th>
+<th class="head"><p>計算状態の置き場所</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">libkomega</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_{cg_r,cg_c,cocg}_{init,restart,update,getcoef,getvec,getresidual,finalize}</span></code>,
+<code class="docutils literal notranslate"><span class="pre">bicg</span></code> は同じものに加えて <code class="docutils literal notranslate"><span class="pre">komega_bicg_getdiag</span></code> (計29ルーチン)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_vals_{r,c}</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_vecs_{r,c}</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_vals.F90</span></code>)
+と各ソルバーのモジュールのモジュール変数</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">libkomega</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_kpm_{init,update,finalize,dos,green}</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_kpm</span></code> のモジュール変数 (<code class="docutils literal notranslate"><span class="pre">init</span></code>/<code class="docutils literal notranslate"><span class="pre">update</span></code>/<code class="docutils literal notranslate"><span class="pre">finalize</span></code>).
+<code class="docutils literal notranslate"><span class="pre">dos</span></code> と <code class="docutils literal notranslate"><span class="pre">green</span></code> は状態を持たない</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">libkomega_block</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_bbicg_{init,update,getresidual,finalize}</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_bbicg_vals</span></code> のモジュール変数と, <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> の <code class="docutils literal notranslate"><span class="pre">comm</span></code>, <code class="docutils literal notranslate"><span class="pre">lmpi</span></code>, <code class="docutils literal notranslate"><span class="pre">lz_conv</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">libkomega_expm</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_expm_{init,update}</span></code></p></td>
+<td><p>呼び出し側の配列 (<code class="docutils literal notranslate"><span class="pre">basis</span></code>, <code class="docutils literal notranslate"><span class="pre">rwork</span></code>, <code class="docutils literal notranslate"><span class="pre">iwork</span></code>). モジュール変数はない</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">libkomega_ss</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_ss_{points,eig}</span></code></p></td>
+<td><p>なし (後処理のみ)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>4つのライブラリが公開しているCのシンボルは合わせて42個である.
+<code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> と <code class="docutils literal notranslate"><span class="pre">komega_expm_wrap.h</span></code> は <code class="docutils literal notranslate"><span class="pre">static</span> <span class="pre">inline</span></code> 関数と型だけからなり,
+静的変数を持たない. データはすべて呼び出し側の構造体と配列にある.</p>
+</section>
+<section id="solverstate-inventory">
+<span id="id4"></span><h3>状態の一覧<a class="headerlink" href="#solverstate-inventory" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">src/*.F90</span></code> のモジュール変数はすべて次の表に含まれる.
+どれも <code class="docutils literal notranslate"><span class="pre">SAVE</span></code> 属性を持つ(明示的に, もしくは初期値によって).
+<code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> を付けると, <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> の <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> を除くすべてが <code class="docutils literal notranslate"><span class="pre">!$OMP</span> <span class="pre">THREADPRIVATE</span></code> になる.
+<code class="docutils literal notranslate"><span class="pre">lmpi</span></code> は指示行から漏れており, スレッド間で共有されたままになる.
+「寿命」は値が意味を持つ区間である.
+最後の列は, 以下で提案する設計での移行先である.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 21.0%" />
+<col style="width: 23.0%" />
+<col style="width: 16.0%" />
+<col style="width: 20.0%" />
+<col style="width: 20.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>変数 (モジュール)</p></th>
+<th class="head"><p>役割</p></th>
+<th class="head"><p>寿命</p></th>
+<th class="head"><p>共有するもの</p></th>
+<th class="head"><p>移行先</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">comm</span></code>, <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code>)</p></td>
+<td><p>コミュニケーターのFortranハンドルと, それを使うかどうか.
+<code class="docutils literal notranslate"><span class="pre">komega_math</span></code> の縮約
+(<code class="docutils literal notranslate"><span class="pre">ddotMPI</span></code>, <code class="docutils literal notranslate"><span class="pre">zdotcMPI</span></code>, <code class="docutils literal notranslate"><span class="pre">zdotuMPI</span></code>, <code class="docutils literal notranslate"><span class="pre">zgramMPI</span></code>, <code class="docutils literal notranslate"><span class="pre">dabsmax</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_finite_all</span></code>) が参照する</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*_init</span></code> で設定され, 以後リセットされない</p></td>
+<td><p>4つのシフトソルバーとブロックソルバー</p></td>
+<td><p>各状態のメンバー. 縮約は引数として受け取る</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ndim</span></code>, <code class="docutils literal notranslate"><span class="pre">nl</span></code>, <code class="docutils literal notranslate"><span class="pre">nz</span></code>, <code class="docutils literal notranslate"><span class="pre">itermax</span></code>, <code class="docutils literal notranslate"><span class="pre">iter</span></code>, <code class="docutils literal notranslate"><span class="pre">iz_seed</span></code>, <code class="docutils literal notranslate"><span class="pre">threshold</span></code>, <code class="docutils literal notranslate"><span class="pre">resnorm</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code>)</p></td>
+<td><p>大きさ, 反復回数, シードの番号, 収束判定のしきい値, シード方程式の残差ノルム</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*_init</span></code> から <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code> まで</p></td>
+<td><p>4つのシフトソルバー</p></td>
+<td><p>シフトソルバーの状態のメンバー</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">lz_conv(nz)</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code>)</p></td>
+<td><p>すでに収束したシフト.
+割り付けられているかどうかが「求解が進行中」の印も兼ねる</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*_init</span></code> で割り付け, <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code> で解放</p></td>
+<td><p>4つのシフトソルバー. ブロックソルバーは印としてだけ割り付ける</p></td>
+<td><p>状態のメンバー. 印は不要になる</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">z_seed</span></code>, <code class="docutils literal notranslate"><span class="pre">rho</span></code>, <code class="docutils literal notranslate"><span class="pre">alpha</span></code>, <code class="docutils literal notranslate"><span class="pre">alpha_old</span></code>, <code class="docutils literal notranslate"><span class="pre">beta</span></code>, <code class="docutils literal notranslate"><span class="pre">z</span></code>, <code class="docutils literal notranslate"><span class="pre">pi</span></code>, <code class="docutils literal notranslate"><span class="pre">pi_old</span></code>, <code class="docutils literal notranslate"><span class="pre">pi_save</span></code>,
+<code class="docutils literal notranslate"><span class="pre">alpha_save</span></code>, <code class="docutils literal notranslate"><span class="pre">beta_save</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_vals_r</span></code>)</p></td>
+<td><p>漸化式のスカラー, シフト, リスタート用に保存する履歴 (実数)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*_init</span></code> から <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code> まで. 履歴は <code class="docutils literal notranslate"><span class="pre">itermax</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> のときだけ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code> と <code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code></p></td>
+<td><p>状態のメンバー (実数版)</p></td>
+</tr>
+<tr class="row-even"><td><p>同じ名前 (<code class="docutils literal notranslate"><span class="pre">komega_vals_c</span></code>)</p></td>
+<td><p>同じ, 複素数</p></td>
+<td><p>同じ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code> と <code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code></p></td>
+<td><p>状態のメンバー (複素数版)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">v3</span></code>, <code class="docutils literal notranslate"><span class="pre">p</span></code>, <code class="docutils literal notranslate"><span class="pre">r_l_save</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_vecs_r</span></code>)</p></td>
+<td><p>1つ前の残差 (<code class="docutils literal notranslate"><span class="pre">ndim</span></code>), 射影した探索方向 (<code class="docutils literal notranslate"><span class="pre">nl</span> <span class="pre">*</span> <span class="pre">nz</span></code>),
+射影した残差の履歴 (<code class="docutils literal notranslate"><span class="pre">nl</span> <span class="pre">*</span> <span class="pre">itermax</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*_init</span></code> から <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code> まで</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code></p></td>
+<td><p>状態のメンバー. <code class="docutils literal notranslate"><span class="pre">v3</span></code> は大きなベクトル (<a class="reference internal" href="#solverstate-vectors"><span class="std std-ref">ベクトル, ブロック, デバイスメモリ</span></a> 参照)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">v3</span></code>, <code class="docutils literal notranslate"><span class="pre">v5</span></code>, <code class="docutils literal notranslate"><span class="pre">p</span></code>, <code class="docutils literal notranslate"><span class="pre">r_l_save</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_vecs_c</span></code>)</p></td>
+<td><p>同じ, 複素数. <code class="docutils literal notranslate"><span class="pre">v5</span></code> はBiCGの1つ前の影の残差</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*_init</span></code> から <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code> まで</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code></p></td>
+<td><p>状態のメンバー. <code class="docutils literal notranslate"><span class="pre">v3</span></code>, <code class="docutils literal notranslate"><span class="pre">v5</span></code> は大きなベクトル</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">res_conv(nz)</span></code> (4つのソルバーモジュールそれぞれ)</p></td>
+<td><p>収束したシフトの, 凍結した反復での残差ノルム</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*_init</span></code> から <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code> まで</p></td>
+<td><p>共有しない</p></td>
+<td><p>状態のメンバー</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bicg_diag_stage</span></code>, <code class="docutils literal notranslate"><span class="pre">bicg_diag_iter</span></code>, <code class="docutils literal notranslate"><span class="pre">bicg_diag_seed</span></code>, <code class="docutils literal notranslate"><span class="pre">bicg_diag_values(14)</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code>)</p></td>
+<td><p>最後の更新の診断情報. <code class="docutils literal notranslate"><span class="pre">komega_bicg_getdiag</span></code> が返す</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_bicg_init</span></code> 以降. <code class="docutils literal notranslate"><span class="pre">finalize</span></code> の後も残る</p></td>
+<td><p>共有しない</p></td>
+<td><p>状態のメンバー</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">komega_bbicg_vals</span></code> の30個の変数
+(<code class="docutils literal notranslate"><span class="pre">nd</span></code>, <code class="docutils literal notranslate"><span class="pre">ns</span></code>, <code class="docutils literal notranslate"><span class="pre">nlb</span></code>, <code class="docutils literal notranslate"><span class="pre">nzb</span></code>, <code class="docutils literal notranslate"><span class="pre">itermaxb</span></code>, <code class="docutils literal notranslate"><span class="pre">iterb</span></code>, <code class="docutils literal notranslate"><span class="pre">ifail</span></code>, <code class="docutils literal notranslate"><span class="pre">linit</span></code>, <code class="docutils literal notranslate"><span class="pre">thresholdb</span></code>, <code class="docutils literal notranslate"><span class="pre">bnorm</span></code>,
+1つ前のブロック <code class="docutils literal notranslate"><span class="pre">v3</span></code>, <code class="docutils literal notranslate"><span class="pre">v5</span></code>, 小さな行列, 作業配列)</p></td>
+<td><p>Shifted Block BiCG法の状態. <code class="docutils literal notranslate"><span class="pre">linit</span></code> は求解が進行中の印, <code class="docutils literal notranslate"><span class="pre">ifail</span></code> は一度立つと消えない失敗コード</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> から <code class="docutils literal notranslate"><span class="pre">komega_bbicg_finalize</span></code> まで</p></td>
+<td><p>共有しない (ただし <code class="docutils literal notranslate"><span class="pre">comm</span></code>, <code class="docutils literal notranslate"><span class="pre">lmpi</span></code>, <code class="docutils literal notranslate"><span class="pre">lz_conv</span></code> を参照)</p></td>
+<td><p>ブロックソルバーの状態のメンバー</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">komega_kpm</span></code> の17個の変数
+(<code class="docutils literal notranslate"><span class="pre">kpm_comm</span></code>, <code class="docutils literal notranslate"><span class="pre">kpm_lmpi</span></code>, 大きさ, カウンター, <code class="docutils literal notranslate"><span class="pre">kpm_linit</span></code>, <code class="docutils literal notranslate"><span class="pre">kpm_ldone</span></code>, スケーリング,
+<code class="docutils literal notranslate"><span class="pre">kpm_mu0</span></code>, <code class="docutils literal notranslate"><span class="pre">kpm_mu1</span></code>, 1つ前のベクトル <code class="docutils literal notranslate"><span class="pre">kpm_vold</span></code>)</p></td>
+<td><p>チェビシェフ漸化式の状態. コミュニケーターを自前で持つ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code> から <code class="docutils literal notranslate"><span class="pre">komega_kpm_finalize</span></code> まで</p></td>
+<td><p>共有しない</p></td>
+<td><p>KPMの状態のメンバー</p></td>
+</tr>
+<tr class="row-odd"><td><p>なし (<code class="docutils literal notranslate"><span class="pre">komega_expm</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_ss</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_math</span></code>)</p></td>
+<td><p>---</p></td>
+<td><p>---</p></td>
+<td><p>---</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_expm</span></code> はすでに提案の性質を持つ. 状態は呼び出し側のオブジェクトである</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>比較のために述べると, サンプルアプリケーションは自身の状態をモジュール <code class="docutils literal notranslate"><span class="pre">shiftk_vals</span></code> に持っている
+(ハミルトニアン, 右辺, namelistの値, <code class="docutils literal notranslate"><span class="pre">libshiftk</span></code> のエラーコード).
+これはアプリケーションの状態であり, この設計の対象外である.
+<code class="docutils literal notranslate"><span class="pre">libshiftk</span></code> は, 状態オブジェクトが対応すべき呼び出し側の1つである.</p>
+</section>
+<section id="id5">
+<h3>同時に進行できる計算の組み合わせ<a class="headerlink" href="#id5" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 40.0%" />
+<col style="width: 60.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>組み合わせ</p></th>
+<th class="head"><p>3.0.0での結果</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>同じシフトソルバーの2つの求解</p></td>
+<td><p>2つ目の <code class="docutils literal notranslate"><span class="pre">*_init</span></code> でプログラムが終了する. <code class="docutils literal notranslate"><span class="pre">ALLOCATE</span></code> の実行時エラー (実行)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code> と <code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code>. <code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code> と <code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code></p></td>
+<td><p>同じ. <code class="docutils literal notranslate"><span class="pre">komega_vals_c</span></code> / <code class="docutils literal notranslate"><span class="pre">komega_vals_r</span></code> を共有するため (前者の組を実行)</p></td>
+</tr>
+<tr class="row-even"><td><p>実数と複素数のシフトソルバー (例: <code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code> と <code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code>)</p></td>
+<td><p>同じ. どちらも <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> の <code class="docutils literal notranslate"><span class="pre">lz_conv</span></code> を割り付けるため (実行)</p></td>
+</tr>
+<tr class="row-odd"><td><p>シフトソルバーが進行中に <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code></p></td>
+<td><p>ステータスコード7で正常に拒否され, 何も変更されない (実行)</p></td>
+</tr>
+<tr class="row-even"><td><p>ブロックソルバーが進行中に, シフトソルバーの <code class="docutils literal notranslate"><span class="pre">*_init</span></code></p></td>
+<td><p>プログラムが終了する. <code class="docutils literal notranslate"><span class="pre">lz_conv</span></code> が割り付け済みのため (実行)</p></td>
+</tr>
+<tr class="row-odd"><td><p>2つのブロック求解</p></td>
+<td><p>2つ目の <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> がステータスコード7を返す (ソース)</p></td>
+</tr>
+<tr class="row-even"><td><p>2つのKPMの計算</p></td>
+<td><p>2つ目の <code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code> が, 全プロセスでステータスコード4を返す (ソース)</p></td>
+</tr>
+<tr class="row-odd"><td><p>シフトソルバーの求解の途中での, KPMまたは時間発展</p></td>
+<td><p>動作する. シフトソルバーの結果は最後のビットまで変わらない (実行)</p></td>
+</tr>
+<tr class="row-even"><td><p>複数の時間発展</p></td>
+<td><p>動作する. それぞれが <code class="docutils literal notranslate"><span class="pre">basis</span></code>, <code class="docutils literal notranslate"><span class="pre">rwork</span></code>, <code class="docutils literal notranslate"><span class="pre">iwork</span></code> を持つ (ソース. <code class="docutils literal notranslate"><span class="pre">komega.h</span></code> に記載がある)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>まとめると, <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> を使う5つのソルバーの求解は, 1つのプロセス内に高々1つしか存在できない
+(<code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> ではスレッドごとに1つ).
+この5つのうち, 衝突をステータスで報告するのはブロックソルバーだけで, 4つのシフトソルバーはプログラムを終了させる.
+これらと独立なKPMも, 2つ目のKPMの計算をステータスで報告する.</p>
+</section>
+<section id="id6">
+<h3>メモリ: 誰が何を所有するか<a class="headerlink" href="#id6" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 30.0%" />
+<col style="width: 35.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>データ</p></th>
+<th class="head"><p>所有者</p></th>
+<th class="head"><p>備考</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>残差ベクトル <code class="docutils literal notranslate"><span class="pre">v2</span></code> (および <code class="docutils literal notranslate"><span class="pre">v4</span></code>), 積 <code class="docutils literal notranslate"><span class="pre">v12</span></code> (および <code class="docutils literal notranslate"><span class="pre">v14</span></code>). 長さ <code class="docutils literal notranslate"><span class="pre">ndim</span></code></p></td>
+<td><p>呼び出し側</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*_update</span></code> のたびに渡される. ライブラリは呼び出しをまたいでこれらへのポインターを保持しない.
+<code class="docutils literal notranslate"><span class="pre">*_update</span></code> は <code class="docutils literal notranslate"><span class="pre">v12</span></code> (<code class="docutils literal notranslate"><span class="pre">v14</span></code>) を作業領域として上書きする</p></td>
+</tr>
+<tr class="row-odd"><td><p>射影した解 <code class="docutils literal notranslate"><span class="pre">x(nl,</span> <span class="pre">nz)</span></code> と射影した残差 <code class="docutils literal notranslate"><span class="pre">r_l(nl)</span></code></p></td>
+<td><p>呼び出し側</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">x</span></code> はライブラリが呼び出し側の配列に足し込む. <code class="docutils literal notranslate"><span class="pre">r_l</span></code> は呼び出し側が設定する</p></td>
+</tr>
+<tr class="row-even"><td><p>1つ前の残差 <code class="docutils literal notranslate"><span class="pre">v3</span></code> (<code class="docutils literal notranslate"><span class="pre">v5</span></code>), <code class="docutils literal notranslate"><span class="pre">p</span></code>, <code class="docutils literal notranslate"><span class="pre">pi</span></code>, リスタート用の履歴</p></td>
+<td><p>ライブラリ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*_init</span></code> の中で <code class="docutils literal notranslate"><span class="pre">STAT</span></code> なしで割り付ける. 割り付けに失敗するとプログラムが終了する.
+ブロックソルバーは <code class="docutils literal notranslate"><span class="pre">STAT</span></code> 付きで割り付け, ステータスコード7を返す</p></td>
+</tr>
+<tr class="row-odd"><td><p>呼び出し側のリスタートデータ (<code class="docutils literal notranslate"><span class="pre">alpha_save</span></code>, <code class="docutils literal notranslate"><span class="pre">beta_save</span></code>, <code class="docutils literal notranslate"><span class="pre">r_l_save</span></code>, <code class="docutils literal notranslate"><span class="pre">z_seed</span></code>, <code class="docutils literal notranslate"><span class="pre">v12</span></code>, <code class="docutils literal notranslate"><span class="pre">v14</span></code>)</p></td>
+<td><p>呼び出し側</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*_getcoef</span></code> / <code class="docutils literal notranslate"><span class="pre">*_getvec</span></code> で呼び出し側の配列に写し, <code class="docutils literal notranslate"><span class="pre">*_restart</span></code> で再び写し入れる</p></td>
+</tr>
+<tr class="row-even"><td><p>時間発展の <code class="docutils literal notranslate"><span class="pre">basis</span></code>, <code class="docutils literal notranslate"><span class="pre">rwork</span></code>, <code class="docutils literal notranslate"><span class="pre">iwork</span></code></p></td>
+<td><p>呼び出し側</p></td>
+<td><p>これが状態のすべてである. 配置は <code class="docutils literal notranslate"><span class="pre">komega_expm.F90</span></code> に書かれている</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> (<code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code>) のベクトルとリスタートデータ</p></td>
+<td><p>ラッパー (<code class="docutils literal notranslate"><span class="pre">malloc</span></code> / <code class="docutils literal notranslate"><span class="pre">free</span></code>). 構造体 <code class="docutils literal notranslate"><span class="pre">komega_bicg_state</span></code> は呼び出し側のもので,
+<code class="docutils literal notranslate"><span class="pre">komega_bicg_state_free</span></code> で解放する</p></td>
+<td><p>構造体は, 全プロセスが新しいものを確保できたときにだけ置き換えられる</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="id7">
+<h3>MPI<a class="headerlink" href="#id7" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>ライブラリは <code class="docutils literal notranslate"><span class="pre">MPI_Init</span></code>, <code class="docutils literal notranslate"><span class="pre">MPI_Finalize</span></code>, <code class="docutils literal notranslate"><span class="pre">MPI_Comm_dup</span></code>, <code class="docutils literal notranslate"><span class="pre">MPI_Comm_free</span></code>, <code class="docutils literal notranslate"><span class="pre">MPI_Abort</span></code> を呼ばない.
+呼ぶのは <code class="docutils literal notranslate"><span class="pre">MPI_Allreduce</span></code> だけである (<code class="docutils literal notranslate"><span class="pre">komega_math.F90</span></code>, <code class="docutils literal notranslate"><span class="pre">USE</span> <span class="pre">mpi</span></code>).</p></li>
+<li><p>コミュニケーターは <code class="docutils literal notranslate"><span class="pre">*_init</span></code> / <code class="docutils literal notranslate"><span class="pre">*_restart</span></code> の省略可能な引数で, Fortranのハンドルである
+(<code class="docutils literal notranslate"><span class="pre">INTEGER</span></code>. Cからは <code class="docutils literal notranslate"><span class="pre">MPI_Comm_c2f(comm)</span></code> を入れた <code class="docutils literal notranslate"><span class="pre">int</span></code> へのポインター, もしくは <code class="docutils literal notranslate"><span class="pre">NULL</span></code>).
+シフトソルバーとブロックソルバーは <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> に, KPMは <code class="docutils literal notranslate"><span class="pre">kpm_comm</span></code> に,
+時間発展は <code class="docutils literal notranslate"><span class="pre">iwork(9)</span></code> に保存する.
+ライブラリはこれを借りるだけである. 呼び出し側は <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code> まで有効に保たなければならない.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--with-mpi</span></code> なしでビルドしたライブラリは, コミュニケーターの引数を受け取って無視する.
+ライブラリには, どうビルドされたかやバージョンを返すルーチンがない.</p></li>
+<li><p>ベクトルの分散は呼び出し側が行い, ライブラリはスカラーだけを縮約する.
+1つのプロセスのデータによってルーチンが止まる場合, 次の箇所では, どのプロセスもルーチンを抜ける前にその判断が縮約される.
+シフトソルバーとブロックソルバーの <code class="docutils literal notranslate"><span class="pre">*_update</span></code> での非有限値 (<code class="docutils literal notranslate"><span class="pre">komega_finite_all</span></code>).
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> の引数と割り付け. <code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code> と時間発展のルーチンの引数.
+<code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> での大きさと割り付け (<code class="docutils literal notranslate"><span class="pre">komega_agree_</span></code>).
+<code class="docutils literal notranslate"><span class="pre">STAT</span></code> のない割り付け (<code class="docutils literal notranslate"><span class="pre">*_restart</span></code> から呼ばれる場合を含むシフトソルバーの <code class="docutils literal notranslate"><span class="pre">*_init</span></code>, および <code class="docutils literal notranslate"><span class="pre">komega_kpm_init</span></code> の <code class="docutils literal notranslate"><span class="pre">kpm_vold</span></code>) は対象外である.
+そこで失敗すると, 1つのプロセスだけが終了し, 他は先に進む.</p></li>
+</ul>
+</section>
+<section id="id8">
+<h3>スレッド<a class="headerlink" href="#id8" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>既定のビルド: モジュール変数は全スレッドで共有される.
+<code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> を使う5つのソルバーを2つのスレッドから呼ぶとデータ競合になる (ソース).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> (実験的, CIではビルドしていない): モジュール変数が <code class="docutils literal notranslate"><span class="pre">THREADPRIVATE</span></code> になる.
+ただし <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> の <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> は例外で (<a class="reference internal" href="#solverstate-inventory"><span class="std std-ref">上の一覧</span></a>), 共有されたままである (ソース).
+コミュニケーターを渡すかどうかが全スレッドで同じであれば, スレッドごとに1つの求解が可能になる.
+どの <code class="docutils literal notranslate"><span class="pre">*_init</span></code> も <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> に書き込むので, コミュニケーターを渡す求解と渡さない求解を2つのスレッドで行うと互いの縮約を乱し,
+2つの <code class="docutils literal notranslate"><span class="pre">*_init</span></code> が同時に実行されると, 形式上は <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> についてのデータ競合になる.
+状態はスレッドに結び付く. 1つの求解の <code class="docutils literal notranslate"><span class="pre">init</span></code>, <code class="docutils literal notranslate"><span class="pre">update</span></code>, <code class="docutils literal notranslate"><span class="pre">finalize</span></code> は同じスレッドで実行しなければならない.
+1つのスレッドで2つの求解を持つことは, やはりできない.</p></li>
+</ul>
+</section>
+<section id="id9">
+<h3>リスタートデータ<a class="headerlink" href="#id9" title="Link to this heading">¶</a></h3>
+<p>ライブラリはファイル形式を定めていない. シフトソルバーのリスタートデータは呼び出し側の配列である.
+すなわち, 実行済みの反復回数, <code class="docutils literal notranslate"><span class="pre">alpha_save</span></code> と <code class="docutils literal notranslate"><span class="pre">beta_save</span></code> (反復ごとに1つ),
+<code class="docutils literal notranslate"><span class="pre">r_l_save(nl,</span> <span class="pre">iter)</span></code>, <code class="docutils literal notranslate"><span class="pre">z_seed</span></code>, ベクトル <code class="docutils literal notranslate"><span class="pre">v2</span></code>, <code class="docutils literal notranslate"><span class="pre">v12</span></code> (BiCGではさらに <code class="docutils literal notranslate"><span class="pre">v4</span></code>, <code class="docutils literal notranslate"><span class="pre">v14</span></code>) である.
+<code class="docutils literal notranslate"><span class="pre">*_restart</span></code> はスカラーを再生する. これにより, 行列ベクトル積なしで新しいシフトでの解も得られる.
+ディスク上の形式は呼び出し側のものである. <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> の構造体 <code class="docutils literal notranslate"><span class="pre">komega_bicg_state</span></code>,
+ShiftKの <code class="docutils literal notranslate"><span class="pre">TriDiagComp.dat</span></code> と <code class="docutils literal notranslate"><span class="pre">ResVec.dat</span></code>, <span class="math notranslate nohighlight">\({\mathcal H}\Phi\)</span> のファイルがそれに当たる.
+ブロックソルバー, KPM, 時間発展にはリスタートがない.</p>
+</section>
+<section id="id10">
+<h3>リリース済みのインターフェースが固定しているもの<a class="headerlink" href="#id10" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>42個のCのシンボルと, その引数(すべて参照渡し, 大きさは <code class="docutils literal notranslate"><span class="pre">int</span></code>, 省略可能なコミュニケーター), <code class="docutils literal notranslate"><span class="pre">status</span></code> の意味.</p></li>
+<li><p>インストールされる8つのFortranモジュール
+(<code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_kpm</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_ss</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_expm</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_bbicg</span></code>)
+と, その公開ルーチン.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> と <code class="docutils literal notranslate"><span class="pre">komega_expm_wrap.h</span></code> の型と関数.</p></li>
+<li><p>固定して <strong>いない</strong> もの: モジュール <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_vals_*</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_vecs_*</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_math</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_bbicg_vals</span></code>.
+これらの <code class="docutils literal notranslate"><span class="pre">.mod</span></code> ファイルはインストールされないので, Fortranのプログラムからは使えない.
+ただし, その変数は <code class="docutils literal notranslate"><span class="pre">libkomega.so</span></code> の公開シンボルになっており (gfortranでは <code class="docutils literal notranslate"><span class="pre">__komega_*_MOD_*</span></code> の形の40個),
+<code class="docutils literal notranslate"><span class="pre">libkomega_block.so</span></code> はそのうち3つ (<code class="docutils literal notranslate"><span class="pre">comm</span></code>, <code class="docutils literal notranslate"><span class="pre">lmpi</span></code>, <code class="docutils literal notranslate"><span class="pre">lz_conv</span></code>) と <code class="docutils literal notranslate"><span class="pre">komega_math</span></code> のルーチンを参照している.
+1つのインストール先の4つのライブラリは, 同じリリースのものでなければならない.</p></li>
+<li><p>共有ライブラリのバージョン: <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> は 1:0:1 (<code class="docutils literal notranslate"><span class="pre">libkomega.so.0</span></code>), 他の3つは 0:0:0.</p></li>
+<li><p>大きさは <code class="docutils literal notranslate"><span class="pre">int</span></code> (32ビット) である. ベクトルの局所次元は <span class="math notranslate nohighlight">\(2^{31}-1\)</span> までに限られる.</p></li>
+</ul>
+</section>
+<section id="solverstate-experiments">
+<span id="id11"></span><h3>実験<a class="headerlink" href="#solverstate-experiments" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">doc/design/state_exp.c</span></code> は, 上に挙げた呼び出し方を1プロセスに1ケースずつ行う.
+<code class="docutils literal notranslate"><span class="pre">doc/design/run_experiments.sh</span></code> が, インストール済みのライブラリに対してこれをビルドし実行する.
+バージョン3.0.0での結果 (逐次ビルド, gfortran 13.3.0, OpenBLAS):</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 22.0%" />
+<col style="width: 78.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>ケース</p></th>
+<th class="head"><p>観察結果</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">twice</span></code></p></td>
+<td><p>2回目の <code class="docutils literal notranslate"><span class="pre">komega_bicg_init</span></code>: &quot;Attempting to allocate already allocated variable 'z'&quot;, 終了ステータス2</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bicg_cocg</span></code></p></td>
+<td><p>BiCGの求解中の <code class="docutils literal notranslate"><span class="pre">komega_cocg_init</span></code>: <code class="docutils literal notranslate"><span class="pre">komega_cocg.F90</span></code> で同じエラー</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cgr_bicg</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code> の求解中の <code class="docutils literal notranslate"><span class="pre">komega_bicg_init</span></code>: <code class="docutils literal notranslate"><span class="pre">lz_conv</span></code> について同じエラー</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bicg_block</span></code></p></td>
+<td><p>BiCGの求解中の <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> は <code class="docutils literal notranslate"><span class="pre">status</span></code> (-1, 7, 0) を返し, <code class="docutils literal notranslate"><span class="pre">komega_bicg_finalize</span></code> の後は成功する.
+ブロック求解中の <code class="docutils literal notranslate"><span class="pre">komega_bicg_init</span></code> はプログラムを終了させる</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">finalize_only</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">init</span></code> なしの <code class="docutils literal notranslate"><span class="pre">komega_bicg_finalize</span></code>: &quot;Attempt to DEALLOCATE unallocated 'z'&quot;, 終了ステータス2</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">nested</span></code></p></td>
+<td><p>ある <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> の行列ベクトル積の中から別の <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> を呼ぶ:
+内側の <code class="docutils literal notranslate"><span class="pre">init</span></code> がプログラムを終了させる</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fail_lowlevel</span></code></p></td>
+<td><p>コード5 (NaN) で止まった更新の後, <code class="docutils literal notranslate"><span class="pre">finalize</span></code> なしで <code class="docutils literal notranslate"><span class="pre">init</span></code> を呼ぶとプログラムが終了する.
+失敗した求解は状態を割り付けたまま残す</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fail_then_solve</span></code></p></td>
+<td><p>必ず <code class="docutils literal notranslate"><span class="pre">finalize</span></code> を呼ぶ <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> の場合: コード5で止まった求解に続けて別の行列を解くと,
+直接解と <span class="math notranslate nohighlight">\(1.7\times10^{-16}\)</span> 以内で一致する</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">with_kpm_expm</span></code></p></td>
+<td><p>BiCGの求解の途中でKPMの計算と時間発展を行う: どちらも正常に終了し, BiCGの結果は
+同じ求解を単独で行った結果と一致し (差は0), 直接解とも <span class="math notranslate nohighlight">\(4.9\times10^{-16}\)</span> 以内で一致する</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">handle_roundtrip</span></code></p></td>
+<td><p><a class="reference internal" href="#solverstate-handle"><span class="std std-ref">ハンドルの作り方</span></a> を参照</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>sh<span class="w"> </span>doc/design/run_experiments.sh<span class="w"> </span>install_dir<span class="w"> </span><span class="s2">"-llapack -lblas"</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">install_dir</span></code> は逐次ビルドのインストール先である (相対パスは, 呼び出したディレクトリから解釈される).
+このスクリプトは <code class="docutils literal notranslate"><span class="pre">handle_roundtrip</span></code> (表の最後の行) もビルドして実行する.</p>
+</section>
+</section>
+<section id="solverstate-problems">
+<span id="id12"></span><h2><a class="toc-backref" href="#id60" role="doc-backlink">現在の設計の制約</a><a class="headerlink" href="#solverstate-problems" title="Link to this heading">¶</a></h2>
+<ol class="arabic simple">
+<li><p><strong>1プロセスに求解は1つ.</strong> アプリケーションは, 2つの演算子(または2つの右辺)のグリーン関数を同時に進めることができない.
+別の求解の行列ベクトル積の中でシフトソルバーを使うこともできない (ケース <code class="docutils literal notranslate"><span class="pre">nested</span></code>).
+この制限はインターフェースからは見えず, プログラムはコンパイラーの実行時ライブラリの中で終了する.</p></li>
+<li><p><strong>失敗の後には必ず</strong> <code class="docutils literal notranslate"><span class="pre">finalize</span></code> <strong>が要る.</strong> 破綻や非有限値の後も状態は割り付けられたまま残る.
+呼び出し側が自身のエラー経路(PythonやC++の例外, 途中の <code class="docutils literal notranslate"><span class="pre">return</span></code>)で <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code> を呼ばずにループを抜けると,
+次の <code class="docutils literal notranslate"><span class="pre">*_init</span></code> でプログラムが終了する (ケース <code class="docutils literal notranslate"><span class="pre">fail_lowlevel</span></code>).
+<code class="docutils literal notranslate"><span class="pre">*_init</span></code> なしの <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code> でも終了する (ケース <code class="docutils literal notranslate"><span class="pre">finalize_only</span></code>) ので, 無条件に後始末を呼ぶこともできない.</p></li>
+<li><p><strong>シフトソルバーとKPMは割り付けの失敗を報告しない</strong> (<code class="docutils literal notranslate"><span class="pre">STAT</span></code> なしの <code class="docutils literal notranslate"><span class="pre">ALLOCATE</span></code>).
+シフトソルバーの <code class="docutils literal notranslate"><span class="pre">*_init</span></code> には, それを報告するための <code class="docutils literal notranslate"><span class="pre">status</span></code> 引数がない.</p></li>
+<li><p><strong>コミュニケーターが計算ではなくプロセスの属性になっている.</strong> シフトソルバーとブロックソルバーの縮約がどのコミュニケーターを使うかは,
+最後に呼ばれた <code class="docutils literal notranslate"><span class="pre">*_init</span></code> で決まる.</p></li>
+<li><p><strong>スレッド.</strong> 既定のビルドは2つのスレッドから呼べない. スレッドセーフのビルドは求解をスレッドに結び付け, テストもされていない.</p></li>
+<li><p><strong>コールバックがエラーを報告できない.</strong> <code class="docutils literal notranslate"><span class="pre">komega_matvec_fn</span></code> と <code class="docutils literal notranslate"><span class="pre">komega_project_fn</span></code> の戻り値は <code class="docutils literal notranslate"><span class="pre">void</span></code> である.
+積の計算に失敗したアプリケーションは, わざとNaNを作るか, プログラムを終了させるしかない.</p></li>
+<li><p><strong>ハンドルだけを足しても解決しない.</strong> モジュール変数を指すだけのオブジェクトを追加しても,
+2つのオブジェクトは同じ変数を共有する. 状態そのものを移さなければならない.</p></li>
+<li><p><strong>ベクトルの置き場所が暗黙である.</strong> すべてのベクトルはホストの配列で, ライブラリはそれにBLASを適用する.
+ベクトルがどこにあるかをインターフェースが述べていない. デバイス用のバックエンドにはこれが必要になる (<a class="reference internal" href="#solverstate-vectors"><span class="std std-ref">ベクトル, ブロック, デバイスメモリ</span></a>).</p></li>
+<li><p><strong>大きさ.</strong> 次元が <code class="docutils literal notranslate"><span class="pre">int</span></code> である. また, ライブラリのバージョンやMPI対応の有無を問い合わせるルーチンがない.</p></li>
+</ol>
+</section>
+<section id="solverstate-options">
+<span id="id13"></span><h2><a class="toc-backref" href="#id61" role="doc-backlink">設計案</a><a class="headerlink" href="#solverstate-options" title="Link to this heading">¶</a></h2>
+<ol class="upperalpha simple">
+<li><p><strong>モジュール変数を維持する.</strong> 制限を文書化し, <code class="docutils literal notranslate"><span class="pre">init</span></code> がプログラムを終了させる代わりにエラーを返すようにする.</p></li>
+<li><p><strong>Fortranの派生型が状態を保持する.</strong> ソルバーごとに1つの型を設け, 割り付け可能な成分を持たせる.
+すべてのルーチンは第1引数にそのオブジェクトを取る. モジュール変数は残らない.</p></li>
+<li><p><strong>Bの派生型の上に, C向けの不透明ハンドルを設ける.</strong> Cは, ライブラリだけが解釈できるポインターを受け取る.
+Fortranのプログラムは型を直接使う.</p></li>
+<li><p><strong>状態を呼び出し側の作業配列に置く.</strong> 現在の <code class="docutils literal notranslate"><span class="pre">komega_expm</span></code> と同じ方式である (<code class="docutils literal notranslate"><span class="pre">rwork</span></code>, <code class="docutils literal notranslate"><span class="pre">iwork</span></code>, <code class="docutils literal notranslate"><span class="pre">basis</span></code>).</p></li>
+</ol>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 22.0%" />
+<col style="width: 18.0%" />
+<col style="width: 20.0%" />
+<col style="width: 20.0%" />
+<col style="width: 20.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>項目</p></th>
+<th class="head"><p>A (モジュール変数)</p></th>
+<th class="head"><p>B (派生型)</p></th>
+<th class="head"><p>C (Bの上のハンドル)</p></th>
+<th class="head"><p>D (呼び出し側の配列)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>独立した計算, 1つのスレッドでの交互実行</p></td>
+<td><p>不可</p></td>
+<td><p>可</p></td>
+<td><p>可</p></td>
+<td><p>可</p></td>
+</tr>
+<tr class="row-odd"><td><p>スレッドごとに1つの計算</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">THREADPRIVATE</span></code> のときだけ. スレッドに結び付く</p></td>
+<td><p>可. オブジェクトは独立</p></td>
+<td><p>可</p></td>
+<td><p>可</p></td>
+</tr>
+<tr class="row-even"><td><p>CとFortranの相互運用</p></td>
+<td><p>現在と同じ</p></td>
+<td><p>Fortranのみ. 割り付け可能な成分を持つ型は相互運用可能でない</p></td>
+<td><p>Cはハンドル, Fortranは型を通して使う</p></td>
+<td><p>現在と同じ (ふつうの配列)</p></td>
+</tr>
+<tr class="row-odd"><td><p>誰が確保し解放するか</p></td>
+<td><p>ライブラリ. <code class="docutils literal notranslate"><span class="pre">init</span></code> / <code class="docutils literal notranslate"><span class="pre">finalize</span></code> で</p></td>
+<td><p>ライブラリ. ルーチンで解放する. 局所オブジェクトはスコープを抜けると自動的に解放される</p></td>
+<td><p>ライブラリ. <code class="docutils literal notranslate"><span class="pre">create</span></code> / <code class="docutils literal notranslate"><span class="pre">destroy</span></code></p></td>
+<td><p>呼び出し側. 大きさは呼び出し側が計算する</p></td>
+</tr>
+<tr class="row-even"><td><p>割り付け失敗の報告</p></td>
+<td><p>新しい引数が必要</p></td>
+<td><p>生成ルーチンのステータス</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">create</span></code> のステータス</p></td>
+<td><p>ライブラリ内では不要</p></td>
+</tr>
+<tr class="row-odd"><td><p>コミュニケーター</p></td>
+<td><p>プロセスに1つ</p></td>
+<td><p>オブジェクトごと</p></td>
+<td><p>オブジェクトごと</p></td>
+<td><p>オブジェクトごと (<code class="docutils literal notranslate"><span class="pre">iwork</span></code> の中)</p></td>
+</tr>
+<tr class="row-even"><td><p>ブロックソルバー, 列数の変化 (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/41">#41</a>)</p></td>
+<td><p>可能</p></td>
+<td><p>自然 (成分の大きさが変わる)</p></td>
+<td><p>自然</p></td>
+<td><p>扱いにくい. 実行中に大きさが変わる</p></td>
+</tr>
+<tr class="row-odd"><td><p>デバイスメモリ (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/46">#46</a>)</p></td>
+<td><p>デバイス上の状態もプロセスに1つ</p></td>
+<td><p>成分が置き場所を表す. バッファは別個のポインターとして持つ</p></td>
+<td><p>同じ. Cからは見えない</p></td>
+<td><p>ライブラリ内部の配置に合わせたデバイスバッファを, 呼び出し側が確保することになる</p></td>
+</tr>
+<tr class="row-even"><td><p>Python (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/40">#40</a>)</p></td>
+<td><p>プロセスで進行中のオブジェクトは1つ (現在の <code class="docutils literal notranslate"><span class="pre">python/komega.py</span></code> が強制している)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ctypes</span></code> から呼べない</p></td>
+<td><p>オブジェクトごとに <code class="docutils literal notranslate"><span class="pre">void</span> <span class="pre">*</span></code>. <code class="docutils literal notranslate"><span class="pre">__del__</span></code> / コンテキストマネージャーで解放</p></td>
+<td><p>可能. NumPy配列を作業領域にする</p></td>
+</tr>
+<tr class="row-odd"><td><p>3.0.0との互換性</p></td>
+<td><p>完全</p></td>
+<td><p>旧ルーチンを層として残す (後述)</p></td>
+<td><p>同じ</p></td>
+<td><p>旧ルーチンを層として残す</p></td>
+</tr>
+<tr class="row-even"><td><p>呼び出し側を壊さずに内部の配置を後から変えられるか</p></td>
+<td><p>可</p></td>
+<td><p>可. 成分が <code class="docutils literal notranslate"><span class="pre">PRIVATE</span></code> であれば</p></td>
+<td><p>可</p></td>
+<td><p>不可. 大きさと配置がインターフェースの一部になる</p></td>
+</tr>
+<tr class="row-odd"><td><p>ソルバーの変更量</p></td>
+<td><p>小さい</p></td>
+<td><p>モジュール変数の参照がすべて成分の参照になる</p></td>
+<td><p>Bに薄い層を加える</p></td>
+<td><p>Bと同程度</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="solverstate-proposal">
+<span id="id17"></span><h2><a class="toc-backref" href="#id62" role="doc-backlink">推奨する構成</a><a class="headerlink" href="#solverstate-proposal" title="Link to this heading">¶</a></h2>
+<p><strong>BとCの組み合わせ</strong> を推奨する. 各ソルバーの状態はFortranの派生型とする.
+Fortranの呼び出し側は型を, Cの呼び出し側はそれから作った不透明ハンドルを使う.
+3.0.0のルーチンは, ライブラリがそのために1つだけ保持するオブジェクトの上の薄い層として残す.</p>
+<p>理由:</p>
+<ul class="simple">
+<li><p>状態が実際に移るのはこの案だけであり (制約7), 他の項目はすべてこれを必要とする.</p></li>
+<li><p>Dは単純で魅力があり, すでに使われている箇所 (<code class="docutils literal notranslate"><span class="pre">komega_expm</span></code>) ではそのまま維持する.
+しかし, シフトソルバーは <code class="docutils literal notranslate"><span class="pre">itermax</span></code> とともに大きくなる履歴を持ち, ブロックソルバーは幅が変わるようになる
+(<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/41">#41</a>). 配置を公開すると, それを固定してしまう.</p></li>
+<li><p>Bなしのハンドルや, モジュール変数を指す整数ハンドルの登録表では, グローバルな状態が残る.</p></li>
+<li><p>不透明ハンドルは, 現在使っているコンパイラーで動作する (<a class="reference internal" href="#solverstate-handle"><span class="std std-ref">ハンドルの作り方</span></a>).</p></li>
+</ul>
+<section id="id19">
+<h3>層<a class="headerlink" href="#id19" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 6.0%" />
+<col style="width: 30.0%" />
+<col style="width: 64.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>層</p></th>
+<th class="head"><p>名前</p></th>
+<th class="head"><p>内容</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0</p></td>
+<td><p>核</p></td>
+<td><p>漸化式. 引数として渡された状態オブジェクトに対して書く. モジュール変数はない.
+縮約はオブジェクトのコミュニケーターを受け取る
+(<code class="docutils literal notranslate"><span class="pre">komega_math</span></code> にはすでにそのようなルーチンがある. KPMと時間発展が使っている <code class="docutils literal notranslate"><span class="pre">komega_zdotc_comm</span></code> など)</p></td>
+</tr>
+<tr class="row-odd"><td><p>1</p></td>
+<td><p>状態を明示するreverse communication (新規)</p></td>
+<td><p>オブジェクトに対する <code class="docutils literal notranslate"><span class="pre">create</span></code> / <code class="docutils literal notranslate"><span class="pre">restart</span></code> / <code class="docutils literal notranslate"><span class="pre">step</span></code> / 問い合わせ / <code class="docutils literal notranslate"><span class="pre">destroy</span></code>.
+現在のルーチンに引数を1つ加え, すべてにステータスを返させたもの</p></td>
+</tr>
+<tr class="row-even"><td><p>2</p></td>
+<td><p>3.0.0のルーチン (維持)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_bicg_init</span></code> など. 名前, 引数, ステータスは変えない.
+各ソルバーのモジュールが, これらのためのオブジェクト(「既定の状態」)を1つ保持し, それに対して層1を呼ぶ</p></td>
+</tr>
+<tr class="row-odd"><td><p>3</p></td>
+<td><p>コールバック駆動のインターフェース (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/39">#39</a>)</p></td>
+<td><p>演算子の記述(積, 射影, コンテキスト, コミュニケーター)を1つ用意し, 複数の手法で使う.
+<code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> は残し, 層1の上に書き直す</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>移行後に状態を保持するモジュール変数は, 層2の既定の状態だけである.
+これは旧ルーチンを通して始めた計算の状態であり, 旧ルーチンはその引数の形から1つしか持てない.
+層1と層3のオブジェクトがこれを参照することはない. <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> では現在と同様に <code class="docutils literal notranslate"><span class="pre">THREADPRIVATE</span></code> とする.</p>
+</section>
+<section id="fortran">
+<h3>Fortranでの素描 (提案であり, 既存のインターフェースではない)<a class="headerlink" href="#fortran" title="Link to this heading">¶</a></h3>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="c">! PROPOSAL - these names do not exist in Komega 3.0.0</span>
+<span class="k">USE </span><span class="n">komega_bicg_solver_mod</span><span class="p">,</span><span class="w"> </span><span class="k">ONLY</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">komega_bicg_solver</span><span class="p">,</span><span class="w"> </span><span class="n">komega_bicg_create</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="p">&amp;</span><span class="w">                                  </span><span class="n">komega_bicg_step</span><span class="p">,</span><span class="w"> </span><span class="n">komega_bicg_destroy</span>
+<span class="k">TYPE</span><span class="p">(</span><span class="n">komega_bicg_solver</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">s1</span><span class="p">,</span><span class="w"> </span><span class="n">s2</span><span class="w">      </span><span class="c">! components are PRIVATE</span>
+<span class="kt">INTEGER</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">st1</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span><span class="w"> </span><span class="n">st2</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span><span class="w"> </span><span class="n">info</span>
+<span class="c">!</span>
+<span class="c">! comm is OPTIONAL as in the routines of 3.0.0: it is omitted in both calls in a serial program</span>
+<span class="k">CALL </span><span class="n">komega_bicg_create</span><span class="p">(</span><span class="n">s1</span><span class="p">,</span><span class="w"> </span><span class="n">ndim1</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x1</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">info</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+<span class="k">IF</span><span class="p">(</span><span class="n">info</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">STOP </span><span class="mi">1</span><span class="w">                    </span><span class="c">! e.g. no memory; nothing is left allocated</span>
+<span class="k">CALL </span><span class="n">komega_bicg_create</span><span class="p">(</span><span class="n">s2</span><span class="p">,</span><span class="w"> </span><span class="n">ndim2</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x2</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">info</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+<span class="k">IF</span><span class="p">(</span><span class="n">info</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">STOP </span><span class="mi">1</span><span class="w">                    </span><span class="c">! (a routine which returns instead destroys s1 first)</span>
+<span class="c">!</span>
+<span class="n">st1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">st2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
+<span class="k">DO WHILE</span><span class="w"> </span><span class="p">(</span><span class="n">st1</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">.</span><span class="nb">OR</span><span class="p">.</span><span class="w"> </span><span class="n">st2</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">   </span><span class="k">IF</span><span class="p">(</span><span class="n">st1</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">THEN</span><span class="w">                 </span><span class="c">! one iteration of the first problem</span>
+<span class="w">      </span><span class="c">! (the caller fills r_l1, v12a = H1 v2a and v14a = H1^dagger v4a here)</span>
+<span class="w">      </span><span class="k">CALL </span><span class="n">komega_bicg_step</span><span class="p">(</span><span class="n">s1</span><span class="p">,</span><span class="w"> </span><span class="n">v12a</span><span class="p">,</span><span class="w"> </span><span class="n">v2a</span><span class="p">,</span><span class="w"> </span><span class="n">v14a</span><span class="p">,</span><span class="w"> </span><span class="n">v4a</span><span class="p">,</span><span class="w"> </span><span class="n">x1</span><span class="p">,</span><span class="w"> </span><span class="n">r_l1</span><span class="p">,</span><span class="w"> </span><span class="n">st1</span><span class="p">)</span>
+<span class="w">   </span><span class="k">END IF</span>
+<span class="k">   IF</span><span class="p">(</span><span class="n">st2</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">THEN</span><span class="w">                 </span><span class="c">! one iteration of the second problem</span>
+<span class="w">      </span><span class="c">! (the same with H2 for r_l2, v12b and v14b)</span>
+<span class="w">      </span><span class="k">CALL </span><span class="n">komega_bicg_step</span><span class="p">(</span><span class="n">s2</span><span class="p">,</span><span class="w"> </span><span class="n">v12b</span><span class="p">,</span><span class="w"> </span><span class="n">v2b</span><span class="p">,</span><span class="w"> </span><span class="n">v14b</span><span class="p">,</span><span class="w"> </span><span class="n">v4b</span><span class="p">,</span><span class="w"> </span><span class="n">x2</span><span class="p">,</span><span class="w"> </span><span class="n">r_l2</span><span class="p">,</span><span class="w"> </span><span class="n">st2</span><span class="p">)</span>
+<span class="w">   </span><span class="k">END IF</span>
+<span class="k">END DO</span>
+<span class="k">CALL </span><span class="n">komega_bicg_destroy</span><span class="p">(</span><span class="n">s1</span><span class="p">)</span><span class="w">            </span><span class="c">! allowed in every state, also twice</span>
+<span class="k">CALL </span><span class="n">komega_bicg_destroy</span><span class="p">(</span><span class="n">s2</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>この型はポインター成分を持たず, 正しさのためにファイナライザーを必要としない.
+局所オブジェクトの割り付け可能な成分は, オブジェクトがスコープを抜けるときに言語の規則で解放される.</p>
+</section>
+<section id="c">
+<h3>Cでの素描 (提案であり, 既存のインターフェースではない)<a class="headerlink" href="#c" title="Link to this heading">¶</a></h3>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cm">/* PROPOSAL - these names do not exist in Komega 3.0.0 */</span>
+<span class="k">typedef</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">komega_bicg_solver</span><span class="w"> </span><span class="n">komega_bicg_solver</span><span class="p">;</span><span class="w">   </span><span class="cm">/* opaque */</span>
+
+<span class="n">komega_bicg_solver</span><span class="w"> </span><span class="o">*</span><span class="n">s1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">s2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">st1</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mi">0</span><span class="p">},</span><span class="w"> </span><span class="n">st2</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mi">0</span><span class="p">};</span>
+
+<span class="cm">/* returns 0, or a negative code (argument, memory); *s stays NULL on failure.</span>
+<span class="cm">   comm_or_NULL: pointer to the Fortran handle of the communicator; NULL in a serial program */</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">komega_bicg_create</span><span class="p">(</span><span class="o">&amp;</span><span class="n">s1</span><span class="p">,</span><span class="w"> </span><span class="n">ndim1</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x1</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">comm_or_NULL</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">komega_bicg_create</span><span class="p">(</span><span class="o">&amp;</span><span class="n">s2</span><span class="p">,</span><span class="w"> </span><span class="n">ndim2</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x2</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">comm_or_NULL</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">komega_bicg_destroy</span><span class="p">(</span><span class="o">&amp;</span><span class="n">s1</span><span class="p">);</span><span class="w">   </span><span class="cm">/* the only clean-up needed on an error path */</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">st1</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">st2</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">st1</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* r_l, H v, H^dagger v of problem 1 */</span>
+<span class="w">    </span><span class="n">komega_bicg_step</span><span class="p">(</span><span class="n">s1</span><span class="p">,</span><span class="w"> </span><span class="n">v12a</span><span class="p">,</span><span class="w"> </span><span class="n">v2a</span><span class="p">,</span><span class="w"> </span><span class="n">v14a</span><span class="p">,</span><span class="w"> </span><span class="n">v4a</span><span class="p">,</span><span class="w"> </span><span class="n">x1</span><span class="p">,</span><span class="w"> </span><span class="n">r_l1</span><span class="p">,</span><span class="w"> </span><span class="n">st1</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">st2</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* the same for problem 2 */</span>
+<span class="w">    </span><span class="n">komega_bicg_step</span><span class="p">(</span><span class="n">s2</span><span class="p">,</span><span class="w"> </span><span class="n">v12b</span><span class="p">,</span><span class="w"> </span><span class="n">v2b</span><span class="p">,</span><span class="w"> </span><span class="n">v14b</span><span class="p">,</span><span class="w"> </span><span class="n">v4b</span><span class="p">,</span><span class="w"> </span><span class="n">x2</span><span class="p">,</span><span class="w"> </span><span class="n">r_l2</span><span class="p">,</span><span class="w"> </span><span class="n">st2</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="p">}</span>
+<span class="n">komega_bicg_destroy</span><span class="p">(</span><span class="o">&amp;</span><span class="n">s1</span><span class="p">);</span><span class="w">   </span><span class="cm">/* sets s1 = NULL; a NULL handle is ignored */</span>
+<span class="n">komega_bicg_destroy</span><span class="p">(</span><span class="o">&amp;</span><span class="n">s2</span><span class="p">);</span>
+</pre></div>
+</div>
+<p>1種類のハンドル型 <code class="docutils literal notranslate"><span class="pre">komega_solver</span></code> に対する <code class="docutils literal notranslate"><span class="pre">komega_create</span></code> / <code class="docutils literal notranslate"><span class="pre">komega_solve</span></code> / <code class="docutils literal notranslate"><span class="pre">komega_destroy</span></code> という総称的な形は,
+層3に属する. そこではハンドルが演算子の記述と手法を保持し, 層1のソルバーごとのオブジェクトを使って実装される.
+Cで層1を公開するか, 層3だけにするかは, レビューで決める点である (<a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">レビューで決める点</span></a> の項目2).</p>
+<p>なお, <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> にはすでに <code class="docutils literal notranslate"><span class="pre">komega_bicg_state</span></code> という名前の構造体(呼び出し側のリスタートデータ)がある.
+そのため新しいオブジェクトには別の語が必要で, ここでは &quot;solver&quot; を使っている.</p>
+</section>
+<section id="solverstate-handle">
+<span id="id21"></span><h3>ハンドルの作り方<a class="headerlink" href="#solverstate-handle" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">create</span></code> は派生型へのポインターを割り付け (<code class="docutils literal notranslate"><span class="pre">STAT</span></code> 付きの <code class="docutils literal notranslate"><span class="pre">ALLOCATE</span></code>), その <code class="docutils literal notranslate"><span class="pre">C_LOC</span></code> を返す.
+他のルーチンは <code class="docutils literal notranslate"><span class="pre">TYPE(C_PTR)</span></code> を値で受け取り, <code class="docutils literal notranslate"><span class="pre">C_F_POINTER</span></code> でオブジェクトを得る.
+<code class="docutils literal notranslate"><span class="pre">destroy</span></code> はそのポインターの <code class="docutils literal notranslate"><span class="pre">DEALLOCATE</span></code> で解放する.
+ライブラリの中にハンドルの表は持たない. 表は, ロックを必要とする新たなグローバル状態になるためである.</p>
+<p><code class="docutils literal notranslate"><span class="pre">doc/design/handle_roundtrip.F90</span></code> と <code class="docutils literal notranslate"><span class="pre">handle_roundtrip.c</span></code> は, 割り付け可能な成分を持つ型でこれを行う.
+gfortran 13.3.0 で <code class="docutils literal notranslate"><span class="pre">-fcheck=all</span></code> を付けて実行した結果, 2つのオブジェクトは独立しており,
+1つ目を破棄しても2つ目は壊れず, 生成と破棄を100000回繰り返しても, エラーもvalgrindが報告するリークもなかった.
+gfortranのマニュアルは, この用途での <code class="docutils literal notranslate"><span class="pre">C_LOC</span></code> と <code class="docutils literal notranslate"><span class="pre">C_F_POINTER</span></code> の使い方を説明している <a class="reference internal" href="#gfortran-cptr" id="id22"><span>[gfortran-cptr]</span></a>.
+一方, gfortranのメーリングリストには, <code class="docutils literal notranslate"><span class="pre">C_F_POINTER</span></code> で得たポインターを通した解放がすべてのコンパイラーで動くわけではなかった,
+という報告がある <a class="reference internal" href="#gfortran-roundtrip" id="id23"><span>[gfortran-roundtrip]</span></a>.
+この方式は, 対応する各コンパイラー(gfortran, Intel, 対象とする計算機のコンパイラー)でのテストに含める必要がある.
+ここで実行したのはgfortranだけである.</p>
+</section>
+</section>
+<section id="solverstate-states">
+<span id="id24"></span><h2><a class="toc-backref" href="#id63" role="doc-backlink">オブジェクトの状態 (提案)</a><a class="headerlink" href="#solverstate-states" title="Link to this heading">¶</a></h2>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 16.0%" />
+<col style="width: 44.0%" />
+<col style="width: 40.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>状態</p></th>
+<th class="head"><p>入る契機</p></th>
+<th class="head"><p>次に許されるもの</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>(なし)</p></td>
+<td><p>宣言 (Fortran), <code class="docutils literal notranslate"><span class="pre">NULL</span></code> のハンドル (C). <code class="docutils literal notranslate"><span class="pre">destroy</span></code>. 失敗した <code class="docutils literal notranslate"><span class="pre">create</span></code> または <code class="docutils literal notranslate"><span class="pre">restart</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">create</span></code>, <code class="docutils literal notranslate"><span class="pre">restart</span></code>. <code class="docutils literal notranslate"><span class="pre">destroy</span></code> (何もしない)</p></td>
+</tr>
+<tr class="row-odd"><td><p>READY</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">create</span></code>. もしくは, 再生した状態が未収束だった <code class="docutils literal notranslate"><span class="pre">restart</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">step</span></code>, 問い合わせ, <code class="docutils literal notranslate"><span class="pre">destroy</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>RUNNING</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">status(1)</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> を返した <code class="docutils literal notranslate"><span class="pre">step</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">step</span></code>, 問い合わせ, <code class="docutils literal notranslate"><span class="pre">destroy</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>STOPPED</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">status(1)</span> <span class="pre">&lt;</span> <span class="pre">0</span></code> でコード0 (収束) または1 (<code class="docutils literal notranslate"><span class="pre">itermax</span></code>) を返した <code class="docutils literal notranslate"><span class="pre">step</span></code> または <code class="docutils literal notranslate"><span class="pre">restart</span></code></p></td>
+<td><p>問い合わせ (<code class="docutils literal notranslate"><span class="pre">getcoef</span></code>, <code class="docutils literal notranslate"><span class="pre">getvec</span></code>, <code class="docutils literal notranslate"><span class="pre">getresidual</span></code>), <code class="docutils literal notranslate"><span class="pre">destroy</span></code>. <code class="docutils literal notranslate"><span class="pre">step</span></code> は同じ <code class="docutils literal notranslate"><span class="pre">status</span></code> を再び返す</p></td>
+</tr>
+<tr class="row-even"><td><p>FAILED</p></td>
+<td><p>コード <span class="math notranslate nohighlight">\(\geq 2\)</span> (破綻, 非有限値, 将来はブロックの線形従属) を返した <code class="docutils literal notranslate"><span class="pre">step</span></code> または <code class="docutils literal notranslate"><span class="pre">restart</span></code>.
+もしくはコールバックが報告したエラー (層3)</p></td>
+<td><p>失敗の前に保存された分の問い合わせ, <code class="docutils literal notranslate"><span class="pre">destroy</span></code>. <code class="docutils literal notranslate"><span class="pre">step</span></code> は同じ <code class="docutils literal notranslate"><span class="pre">status</span></code> を再び返す</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>規則:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">create</span></code> と <code class="docutils literal notranslate"><span class="pre">restart</span></code> は(なし)の状態から始める. どちらも, 完全に成功するか,
+(不正な引数, メモリ不足の場合) ステータスを返し, 何も割り付けずにオブジェクトを(なし)の状態に残すかのどちらかである.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">destroy</span></code> はどの状態でも有効で, 呼び出し側のエラー経路で必要な後始末はこれだけである.
+その後オブジェクトは(なし)の状態になり, 同じ変数を再び <code class="docutils literal notranslate"><span class="pre">create</span></code> に渡せる.</p></li>
+<li><p>現在の状態で許されない呼び出しは, ステータス (引数エラー) を返し, 何も変更しない.
+特に, (なし)の状態にないオブジェクトに対する <code class="docutils literal notranslate"><span class="pre">create</span></code> や <code class="docutils literal notranslate"><span class="pre">restart</span></code> は, そのオブジェクトをそのまま残す.
+プログラムを終了させる呼び出しはない.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">x</span></code> は呼び出し側の配列であり, 3.0.0と同じに扱う. ある反復の更新の前に検出された失敗では,
+最後に完了した反復での値のまま残る.</p></li>
+<li><p>層2のルーチンは, 2つの実行時エラー(2回目の <code class="docutils literal notranslate"><span class="pre">init</span></code>, <code class="docutils literal notranslate"><span class="pre">init</span></code> なしの <code class="docutils literal notranslate"><span class="pre">finalize</span></code>)を含めて, 現在の挙動を保つ.
+ただし, レビューでこれらを無害な操作に変えると決めた場合はその限りでない
+(2回目の <code class="docutils literal notranslate"><span class="pre">init</span></code> は前の状態を解放し, 単独の <code class="docutils literal notranslate"><span class="pre">finalize</span></code> は何もしない. <a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">レビューで決める点</span></a> の項目4).</p></li>
+</ul>
+<section id="solverstate-errors">
+<span id="id25"></span><h3>エラー<a class="headerlink" href="#solverstate-errors" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">status(1:3)</span></code> とコード0から7の意味は, 層1と層2で保つ (層3については <a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">レビューで決める点</span></a> の項目14).
+新しい状況には新しいコードを割り当てる.
+これまでライブラリが報告できなかったものには, <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> のコード (-1 引数, -2 メモリ) を使う.</p></li>
+<li><p>層3のコールバックは <code class="docutils literal notranslate"><span class="pre">int</span></code> を返す (成功は0). どれかのプロセスが返した非ゼロの値は,
+どのプロセスも求解を抜ける前にコミュニケーター上で縮約される. オブジェクトはFAILEDになり,
+その値は「コールバックが失敗した」というコードとともに呼び出し側に返る.
+<code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> の <code class="docutils literal notranslate"><span class="pre">void</span></code> のコールバックはそのまま残す.</p></li>
+<li><p>層1ではループは呼び出し側のものである. 1つのプロセスだけで起きた失敗のために, 小さな集団ルーチン
+(現在の <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> の <code class="docutils literal notranslate"><span class="pre">komega_agree_</span></code> を公開したもの) を用意し,
+全プロセスがループを抜ける前に同じ判断をできるようにする.</p></li>
+<li><p>ライブラリのバージョンと, MPI付きでビルドされたかどうかを問い合わせるルーチンを追加する.
+呼び出し側は, 最初の求解の前に不一致を検出できる.</p></li>
+</ul>
+</section>
+</section>
+<section id="id26">
+<h2><a class="toc-backref" href="#id64" role="doc-backlink">MPI (提案)</a><a class="headerlink" href="#id26" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p>ライブラリはMPIを初期化も終了もせず, コミュニケーターを複製しない. これは変えない.</p></li>
+<li><p>コミュニケーターはオブジェクトの属性とする. 借用であり, 呼び出し側が <code class="docutils literal notranslate"><span class="pre">destroy</span></code> まで有効に保つ.
+<code class="docutils literal notranslate"><span class="pre">destroy</span></code> はMPIの呼び出しをしないので, オブジェクトは <code class="docutils literal notranslate"><span class="pre">MPI_Finalize</span></code> の後でも破棄できる.</p></li>
+<li><p>オブジェクトごとに異なるコミュニケーターを使ってよい. たとえば <code class="docutils literal notranslate"><span class="pre">MPI_COMM_WORLD</span></code> を2つに分け, それぞれで別の問題を解ける.</p></li>
+<li><p>あるオブジェクトのコミュニケーターに属する全プロセスは, そのオブジェクトの同じルーチンを同じ順序で呼ぶ (現在と同じ).
+<em>異なる</em> オブジェクトの呼び出しは, 1つのスレッド上で交互に行ってよい.
+2つのオブジェクトが同じコミュニケーターを使う場合は, その全プロセスが同じ順序で交互に呼ぶ.
+1つのコミュニケーター上の縮約は, 呼び出しの順序で対応付けられるためである (<a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">レビューで決める点</span></a> の項目6).
+コミュニケーターに共通のプロセスがないオブジェクトの間には, この制約はない.
+異なる2つのコミュニケーターがプロセスを共有する場合は, それらのプロセスも2つのオブジェクトを同じ順序で呼ぶ.
+ブロッキングの縮約は, そのコミュニケーターの他のプロセスが参加するまで完了しないことがあるので, 逆の順序で呼ぶと永久に待つことがある.</p></li>
+<li><p>逐次ビルドのライブラリにコミュニケーターを渡した場合, 層2ではこれまでどおり受け取る (互換性).
+層1と層3では引数エラーとする. 縮約が黙って局所的になってしまうためである.
+同じ理由で, MPIビルドのライブラリは, 層1と層3では, MPIが初期化されているのにコミュニケーターのないオブジェクトを拒否する.
+ただし, 計算がプロセス内に閉じていると呼び出し側が明示した場合を除く. このために必要なMPIのルーチンは <code class="docutils literal notranslate"><span class="pre">MPI_Initialized</span></code> だけである.</p></li>
+<li><p>Cのインターフェースは, Fortranのハンドル (<code class="docutils literal notranslate"><span class="pre">MPI_Comm_c2f</span></code> による <code class="docutils literal notranslate"><span class="pre">int</span></code>) のままとする.
+<code class="docutils literal notranslate"><span class="pre">komega.h</span></code> が <code class="docutils literal notranslate"><span class="pre">mpi.h</span></code> を必要としないようにするためである.
+<code class="docutils literal notranslate"><span class="pre">MPI_Comm</span></code> を受け取るインライン関数は, ラッパーのヘッダーに置いたままにする.</p></li>
+</ul>
+</section>
+<section id="id27">
+<h2><a class="toc-backref" href="#id65" role="doc-backlink">スレッド (提案)</a><a class="headerlink" href="#id27" title="Link to this heading">¶</a></h2>
+<p>次の場合を区別する.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 66.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>場合</p></th>
+<th class="head"><p>規則</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>複数のオブジェクトを1つのスレッドが順に使う</p></td>
+<td><p>常に可. 実装の最初の段階の受け入れ試験である</p></td>
+</tr>
+<tr class="row-odd"><td><p>異なるオブジェクトを異なるスレッドが同時に使う</p></td>
+<td><p>どのビルドでも可 (<code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> は不要). コールバックとBLASがスレッドセーフであることが条件.
+MPIでは, MPIライブラリを <code class="docutils literal notranslate"><span class="pre">MPI_THREAD_MULTIPLE</span></code> で初期化し, オブジェクトごとに異なるコミュニケーターを使う.
+1つのコミュニケーター上の集団操作を同時に実行してはならないためである</p></td>
+</tr>
+<tr class="row-even"><td><p>1つのオブジェクトを2つのスレッドが同時に使う</p></td>
+<td><p>不可. 呼び出し側が直列化する. ライブラリがルーチンの内部でOpenMPを使うのは現在と同じ</p></td>
+</tr>
+<tr class="row-odd"><td><p>3.0.0のルーチン (層2)</p></td>
+<td><p>プロセスの中で, ソルバーのモジュールごとに求解は1つ. <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> ではスレッドごと
+(現在は, <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> を使う5つのソルバーを合わせて1つ. <a class="reference internal" href="#solverstate-compat"><span class="std std-ref">バージョン3.0.0との互換性</span></a> を参照)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="solverstate-vectors">
+<span id="id28"></span><h2><a class="toc-backref" href="#id66" role="doc-backlink">ベクトル, ブロック, デバイスメモリ</a><a class="headerlink" href="#solverstate-vectors" title="Link to this heading">¶</a></h2>
+<section id="id29">
+<h3>大きさと列<a class="headerlink" href="#id29" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>新しいルーチンは, 局所次元を64ビット整数で受け取る. 最初の実装では <span class="math notranslate nohighlight">\(2^{31}-1\)</span> を超える値を拒否してよい
+(使用するBLASの大きさが32ビットのため) が, 引数の形を後から変えずに済む.</p></li>
+<li><p>ベクトルのブロックは, 局所次元, 整合寸法(leading dimension), <em>現在の</em> 列数で記述する.
+現在の列数は初期値より小さくなりうる (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/41">#41</a>).
+オブジェクトが, 現在の列から元の右辺への対応を保持する.</p></li>
+<li><p>複数列への一括の積と, 列ごとの代替経路 (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/44">#44</a>) は層3のコールバックであり,
+オブジェクトにはそれ以上のものを要求しない.</p></li>
+<li><p>射影: 現在と同じく, 呼び出し側が <code class="docutils literal notranslate"><span class="pre">r_l</span></code> を与える (層1) か, 射影のコールバックを与える (層3).
+射影された量 (<code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">r_l</span></code>, <code class="docutils literal notranslate"><span class="pre">p</span></code>, 漸化式のスカラー, リスタートの履歴) は小さく, 常にホストのメモリに置く.</p></li>
+</ul>
+</section>
+<section id="id32">
+<h3>大きなベクトルとその置き場所<a class="headerlink" href="#id32" title="Link to this heading">¶</a></h3>
+<p>大きなベクトルは, 呼び出し側の <code class="docutils literal notranslate"><span class="pre">v2</span></code>, <code class="docutils literal notranslate"><span class="pre">v12</span></code> (<code class="docutils literal notranslate"><span class="pre">v4</span></code>, <code class="docutils literal notranslate"><span class="pre">v14</span></code>) と, オブジェクトの <code class="docutils literal notranslate"><span class="pre">v3</span></code> (<code class="docutils literal notranslate"><span class="pre">v5</span></code>) である.
+ソルバーがこれらに対して行う操作は, コピー, スケーリング, <code class="docutils literal notranslate"><span class="pre">axpy</span></code> 型の更新, 内積 (プロセス間の縮約を含む),
+ノルムと非有限値の検査, およびブロックソルバーでのグラム行列と小さな行列との積だけである.
+これらの操作を1つの内部インターフェース(「ベクトルバックエンド」)の背後にまとめ, オブジェクトごとに選ぶことを提案する.</p>
+<ul class="simple">
+<li><p><strong>ホストバックエンド</strong> (既定. CPUのビルドではこれだけ): ホストの配列に対するBLAS. 現在のコードそのものである.</p></li>
+<li><p><strong>デバイスバックエンド</strong> (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/46">#46</a>): 同じ操作を, デバイスメモリ上のバッファに対して行う.
+<code class="docutils literal notranslate"><span class="pre">libkomega_ss</span></code>, <code class="docutils literal notranslate"><span class="pre">libkomega_expm</span></code>, <code class="docutils literal notranslate"><span class="pre">libkomega_block</span></code> と同様に別のライブラリとしてビルドする.
+これにより, <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> の依存はBLASだけのままになり, CPUのみのインストールにGPUへの依存が入らない.</p></li>
+</ul>
+<p>置き場所と同期の規則:</p>
+<ol class="arabic simple">
+<li><p>大きなベクトルはそれぞれ, オブジェクトの寿命を通して1つの宣言された置き場所(ホスト, もしくは1つのデバイス)を持つ.
+<code class="docutils literal notranslate"><span class="pre">create</span></code> で決まり, 問い合わせることができる.</p></li>
+<li><p>ライブラリは, ホストとデバイスの間で大きなベクトルを暗黙に転送しない.
+ホストバックエンドでデバイス上の積を使う場合 (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/45">#45</a> の例) の転送は,
+呼び出し側の積の中のものであり, 呼び出し側が責任を持つ.</p></li>
+<li><p>デバイスバックエンドでは, <code class="docutils literal notranslate"><span class="pre">step</span></code> に渡すベクトルはデバイス上のバッファであり, 積は結果をデバイス上に書く.
+ライブラリがホストに返すのは小さな量 (内積, <code class="docutils literal notranslate"><span class="pre">status</span></code>, <code class="docutils literal notranslate"><span class="pre">x</span></code>) だけである.
+<code class="docutils literal notranslate"><span class="pre">getvec</span></code> とリスタートは, 要求されたときにベクトルをホストへ写す. ベクトル全体の転送はこれだけである.</p></li>
+<li><p>デバイス上の確保の失敗は, ホストでの確保の失敗と同じく <code class="docutils literal notranslate"><span class="pre">create</span></code> が報告する.
+<code class="docutils literal notranslate"><span class="pre">destroy</span></code> はどの状態でもデバイス上のバッファを解放する.</p></li>
+<li><p>デバイスバックエンドのオブジェクトは, 演算が実際にデバイス上で実行されることを <code class="docutils literal notranslate"><span class="pre">create</span></code> で検証し
+(OpenMPでは, <code class="docutils literal notranslate"><span class="pre">target</span></code> 領域の中で評価した <code class="docutils literal notranslate"><span class="pre">omp_is_initial_device()</span></code>), そうでなければエラーを返す.
+黙ってホストで実行されたものを, デバイスでの実行として報告することはない.</p></li>
+</ol>
+<p>デバイスに関する部分が依拠している, 文書から得た事実:</p>
+<ul class="simple">
+<li><p>OpenMPには, デバイス上にメモリを確保し, ホストの領域と対応付けるルーチンがある
+(<code class="docutils literal notranslate"><span class="pre">omp_target_alloc</span></code>, <code class="docutils literal notranslate"><span class="pre">omp_target_associate_ptr</span></code>, <code class="docutils literal notranslate"><span class="pre">omp_target_is_present</span></code>, <code class="docutils literal notranslate"><span class="pre">omp_target_memcpy</span></code>) <a class="reference internal" href="#libgomp-devmem" id="id35"><span>[libgomp-devmem]</span></a>.
+したがって, オブジェクトのバッファを明示的なポインターとして保持できる.</p></li>
+<li><p>割り付け可能な成分を持つ派生型のFortranオブジェクトのマッピングは, GOMPプロジェクトの実装状況 <a class="reference internal" href="#gomp-status" id="id36"><span>[gomp-status]</span></a> によれば,
+GCCではバージョン15より前には対応していなかった.
+このため, この設計では状態オブジェクトをマップ <strong>しない</strong>. オブジェクトはホストに置き, デバイス上のバッファを別個のメンバーとして持つ.</p></li>
+</ul>
+<p>デバイスに関する部分は一切実行していない. <a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/46">#46</a> で検証する方針である.</p>
+</section>
+</section>
+<section id="solverstate-compat">
+<span id="id38"></span><h2><a class="toc-backref" href="#id67" role="doc-backlink">バージョン3.0.0との互換性</a><a class="headerlink" href="#solverstate-compat" title="Link to this heading">¶</a></h2>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 30.0%" />
+<col style="width: 70.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>項目</p></th>
+<th class="head"><p>約束すること</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Cのシンボルと引数</p></td>
+<td><p>42個のシンボルを, 同じ引数のまま残す. 3.x系列では何も削除しない</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">status</span></code></p></td>
+<td><p>同じ状況で同じ値を返す. 新しいコードは, これまで報告できなかった状況にだけ使う</p></td>
+</tr>
+<tr class="row-even"><td><p>Fortranのソース</p></td>
+<td><p>インストールされる8つのモジュールを使うプログラムは, 変更なしでコンパイルできる. モジュール名と公開ルーチンは残す</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_expm_wrap.h</span></code></p></td>
+<td><p>型, 関数, コードを残す. <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> は層1の上に書き直す (段階2). <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> の呼び出しごとに
+オブジェクトを持たせるためである. 時間発展は, すでに状態を呼び出し側の配列に置いている.
+その場合にラッパーの後で <code class="docutils literal notranslate"><span class="pre">komega_bicg_getdiag</span></code> が何を返すかは, これから決める (<a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">レビューで決める点</span></a> の項目2)</p></td>
+</tr>
+<tr class="row-even"><td><p>数値結果</p></td>
+<td><p>核は同じ演算を同じ順序で行う. 層2の結果は, 同じビルドオプションであれば3.0.0と最後のビットまで一致する見込みである.
+これは仮定せず, テストする (後述)</p></td>
+</tr>
+<tr class="row-odd"><td><p>リスタートデータ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*_getcoef</span></code> / <code class="docutils literal notranslate"><span class="pre">*_getvec</span></code> / <code class="docutils literal notranslate"><span class="pre">*_restart</span></code> の配列は, 層1と層2で内容と意味を保つ.
+3.0.0のプログラム (ShiftK, <span class="math notranslate nohighlight">\({\mathcal H}\Phi\)</span>, <code class="docutils literal notranslate"><span class="pre">komega_bicg_state</span></code>) が保存したデータを新しいルーチンで使え, その逆も可能である.
+ブロックソルバー用の版番号付きのリスタートファイルは <a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/43">#43</a> で扱う</p></td>
+</tr>
+<tr class="row-even"><td><p>共有ライブラリのバージョン</p></td>
+<td><p>ルーチンの追加により, <code class="docutils literal notranslate"><span class="pre">src/Makefile.am</span></code> の規則で <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> は 2:0:2 になる. sonameは <code class="docutils literal notranslate"><span class="pre">libkomega.so.0</span></code> のままで,
+2.0.0や3.0.0とリンクしたプログラムはそのまま動く. 他のライブラリも同様である (1:0:1)</p></td>
+</tr>
+<tr class="row-odd"><td><p>内部のシンボル</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">__komega_parameter_MOD_*</span></code> などのモジュール変数のシンボルは, なくなるか変わる.
+これらはFortranからは元々使えない (<code class="docutils literal notranslate"><span class="pre">.mod</span></code> をインストールしていない) が, 3.0.0の <code class="docutils literal notranslate"><span class="pre">libkomega_block.so</span></code> はそのうち3つを参照している.
+3.0.0の <code class="docutils literal notranslate"><span class="pre">libkomega_block</span></code> は, より新しい <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> とは動作しない.
+4つのライブラリは同じリリースからインストールしなければならず, これをマニュアルに明記する</p></td>
+</tr>
+<tr class="row-even"><td><p>副次的に層2で可能になること</p></td>
+<td><p>各ソルバーのモジュールが自分の既定の状態を持つので, たとえば旧ルーチンによるBiCGとCOCGの求解が衝突しなくなる.
+また, シフトソルバーが進行中であることを理由に <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> がコード7を返すこともなくなる.
+<code class="docutils literal notranslate"><span class="pre">komega.h</span></code> はこのコード7を説明している. この拒否を残すかどうかは, レビューで決める点である (<a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">レビューで決める点</span></a> の項目5)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<section id="id40">
+<h3>既存のプログラムに影響がないことの試験方法<a class="headerlink" href="#id40" title="Link to this heading">¶</a></h3>
+<p>タグ <code class="docutils literal notranslate"><span class="pre">v3.0.0</span></code> のテスト, 例題, Pythonスクリプトを変更せずに取り出し, 新しいライブラリに対して実行する.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># 1. Sources of 3.0.0 against the new library (source compatibility, results)</span>
+$<span class="w"> </span>git<span class="w"> </span>worktree<span class="w"> </span>add<span class="w"> </span>../compat<span class="w"> </span>&lt;new-branch&gt;
+$<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>../compat
+$<span class="w"> </span>git<span class="w"> </span>checkout<span class="w"> </span>v3.0.0<span class="w"> </span>--<span class="w"> </span><span class="nb">test</span><span class="w"> </span>example<span class="w"> </span>python<span class="w"> </span>app
+$<span class="w"> </span>./configure<span class="w"> </span>...<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>make<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nv">KOMEGA_REQUIRE_PYTHON</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>make<span class="w"> </span>check
+
+<span class="c1"># 2. Programs linked with 3.0.0 run with the new shared libraries (binary compatibility)</span>
+$<span class="w"> </span><span class="nv">OLD</span><span class="o">=</span>/absolute/path/of/prefix300<span class="w">     </span><span class="c1"># v3.0.0 built and installed here</span>
+$<span class="w"> </span><span class="nv">NEW</span><span class="o">=</span>/absolute/path/of/prefix_new<span class="w">    </span><span class="c1"># the new version built and installed here</span>
+$<span class="w"> </span>cp<span class="w"> </span>-r<span class="w"> </span><span class="nv">$OLD</span>/share/komega/example/c<span class="w"> </span>work<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>work
+$<span class="w"> </span>make<span class="w"> </span><span class="nv">KOMEGA</span><span class="o">=</span><span class="nv">$OLD</span><span class="w"> </span><span class="nv">BLAS_LIBS</span><span class="o">=</span>...<span class="w"> </span>green_chain<span class="w"> </span>eigen_ss<span class="w"> </span>dos_kpm<span class="w"> </span>evolve_chain<span class="w"> </span>eigen_block
+$<span class="w"> </span><span class="k">for</span><span class="w"> </span>p<span class="w"> </span><span class="k">in</span><span class="w"> </span>green_chain<span class="w"> </span>eigen_ss<span class="w"> </span>dos_kpm<span class="w"> </span>evolve_chain<span class="w"> </span>eigen_block<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+&gt;<span class="w">   </span><span class="nv">LD_LIBRARY_PATH</span><span class="o">=</span><span class="nv">$NEW</span>/lib<span class="w"> </span>./<span class="nv">$p</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"FAILED: </span><span class="nv">$p</span><span class="s2">"</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
+
+<span class="c1"># 3. No exported routine was lost</span>
+$<span class="w"> </span>nm<span class="w"> </span>-D<span class="w"> </span>--defined-only<span class="w"> </span><span class="nv">$OLD</span>/lib/libkomega*.so<span class="w"> </span><span class="p">|</span><span class="w"> </span>awk<span class="w"> </span><span class="s1">'$2 == "T" &amp;&amp; $3 !~ /_MOD_/ {print $3}'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sort<span class="w"> </span>&gt;<span class="w"> </span>old
+$<span class="w"> </span>nm<span class="w"> </span>-D<span class="w"> </span>--defined-only<span class="w"> </span><span class="nv">$NEW</span>/lib/libkomega*.so<span class="w"> </span><span class="p">|</span><span class="w"> </span>awk<span class="w"> </span><span class="s1">'$2 == "T" &amp;&amp; $3 !~ /_MOD_/ {print $3}'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sort<span class="w"> </span>&gt;<span class="w"> </span>new
+$<span class="w"> </span>comm<span class="w"> </span>-23<span class="w"> </span>old<span class="w"> </span>new<span class="w">        </span><span class="c1"># must print nothing</span>
+</pre></div>
+</div>
+<p>この3つの手順は, 3.0.0のソースを何も変えずに通る見込みである.
+<code class="docutils literal notranslate"><span class="pre">doc/design/state_exp.c</span></code> の実験はこの手順には含まれず, その結果は変わる.
+異なる2つのソルバーの間の衝突 (<code class="docutils literal notranslate"><span class="pre">bicg_cocg</span></code>, <code class="docutils literal notranslate"><span class="pre">cgr_bicg</span></code>, <code class="docutils literal notranslate"><span class="pre">bicg_block</span></code>) は, 上の表の最後の行のとおりなくなる.
+一方, 1つのソルバーの中の3つのケース (<code class="docutils literal notranslate"><span class="pre">twice</span></code>, <code class="docutils literal notranslate"><span class="pre">finalize_only</span></code>, <code class="docutils literal notranslate"><span class="pre">fail_lowlevel</span></code>) は, 層2では引き続きプログラムが終了する.
+ただし, レビューでこれらを無害にすると決めた場合を除く (<a class="reference internal" href="#solverstate-decisions"><span class="std std-ref">レビューで決める点</span></a> の項目4).
+<code class="docutils literal notranslate"><span class="pre">nested</span></code> は, <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> の積の中で別の <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> を呼ぶ. 項目4ではこれを動くようにはできない.
+内側の求解が外側の求解の状態を奪うためである. <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> を層1の上に置いた時点で動くようになる (段階2. テストT3).</p>
+</section>
+</section>
+<section id="solverstate-plan">
+<span id="id41"></span><h2><a class="toc-backref" href="#id68" role="doc-backlink">段階的な移行</a><a class="headerlink" href="#solverstate-plan" title="Link to this heading">¶</a></h2>
+<p>各段階は1つのプルリクエストとし, <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> と上の互換性の試験が通る状態を保つ.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 6.0%" />
+<col style="width: 44.0%" />
+<col style="width: 22.0%" />
+<col style="width: 28.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>段階</p></th>
+<th class="head"><p>変更</p></th>
+<th class="head"><p>Issue</p></th>
+<th class="head"><p>利用者から見えるもの</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0</p></td>
+<td><p>この設計</p></td>
+<td><p><a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/37">#37</a></p></td>
+<td><p>なし</p></td>
+</tr>
+<tr class="row-odd"><td><p>1</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_math</span></code>: シフトソルバーとブロックソルバーが使う縮約が, コミュニケーターを引数で受け取るようにする
+(<code class="docutils literal notranslate"><span class="pre">_comm</span></code> の付いたルーチンはすでにある). バージョンとビルドの問い合わせ</p></td>
+<td><p><a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/39">#39</a></p></td>
+<td><p>問い合わせのルーチン2つ</p></td>
+</tr>
+<tr class="row-even"><td><p>2</p></td>
+<td><p>BiCG: 派生型, FortranとCでの層1, 既定の状態の上の層2, 層1の上の <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code>. 受け入れ試験「2つの問題を交互に」</p></td>
+<td><p><a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/39">#39</a></p></td>
+<td><p>新しいルーチン. 旧ルーチンは変わらない</p></td>
+</tr>
+<tr class="row-odd"><td><p>3</p></td>
+<td><p>同じことを <code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code> (型だけが違う同じテキスト), ブロックソルバー
+(状態はすでに1つのモジュールに閉じている), KPMについて行う. <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_vals_*</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_vecs_*</span></code> を削除する</p></td>
+<td><p><a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/39">#39</a></p></td>
+<td><p>新しいルーチン</p></td>
+</tr>
+<tr class="row-even"><td><p>4</p></td>
+<td><p>層3: 演算子の記述, コードを返すコールバック, 同じ演算子でBiCG, KPM, 時間発展, ブロックソルバーを使う.
+集団での合意のルーチンを公開する</p></td>
+<td><p><a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/39">#39</a></p></td>
+<td><p>新しいヘッダー / モジュール</p></td>
+</tr>
+<tr class="row-odd"><td><p>5</p></td>
+<td><p>ハンドルの上のPythonインターフェース: 1つのプロセスに複数のソルバーオブジェクト. ガーベジコレクターまたはコンテキストマネージャーで解放</p></td>
+<td><p><a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/40">#40</a></p></td>
+<td><p>Pythonパッケージ</p></td>
+</tr>
+<tr class="row-even"><td><p>6</p></td>
+<td><p>ブロックソルバー: オブジェクト内での列数の変化, 従属する右辺の圧縮. 版番号付きの入れ物によるリスタートと再計算.
+複数列用のコールバック</p></td>
+<td><p><a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/41">#41</a>,
+<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/43">#43</a>,
+<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/44">#44</a></p></td>
+<td><p>新しいステータスコードとルーチン</p></td>
+</tr>
+<tr class="row-odd"><td><p>7</p></td>
+<td><p>ベクトルバックエンド. 別ライブラリとしてのデバイスバックエンド. まず1つのソルバーと1つのデバイスで</p></td>
+<td><p><a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/46">#46</a></p></td>
+<td><p>新しいライブラリ</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>段階5から7は互いに依存しない. <a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/45">#45</a> の例は3.0.0のルーチンを使うので,
+どの段階も必要としない.</p>
+</section>
+<section id="solverstate-tests">
+<span id="id53"></span><h2><a class="toc-backref" href="#id69" role="doc-backlink">予定する回帰テスト</a><a class="headerlink" href="#solverstate-tests" title="Link to this heading">¶</a></h2>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 8.0%" />
+<col style="width: 62.0%" />
+<col style="width: 30.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>番号</p></th>
+<th class="head"><p>テスト</p></th>
+<th class="head"><p>開始する段階</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>T1</p></td>
+<td><p><strong>受け入れ条件.</strong> 異なる2つの問題(行列, 次元, シフトが異なる)を1反復ずつ交互に解く. CとFortranで行う.
+どちらの結果も, 既存のテストの許容誤差の範囲で直接解と一致し,
+同じ求解を順に1つずつ行った結果とは最後のビットまで一致する</p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-odd"><td><p>T2</p></td>
+<td><p><strong>受け入れ条件.</strong> T1と同じだが, 途中で一方の問題にNaNを注入する. そのオブジェクトはコード5で終わり,
+他方は失敗がない場合と同じビットに収束する. 失敗したオブジェクトは破棄して作り直せる</p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-even"><td><p>T3</p></td>
+<td><p>別の求解の行列ベクトル積の中で始めた求解 (ケース <code class="docutils literal notranslate"><span class="pre">nested</span></code>) で, 両方の結果が正しい</p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-odd"><td><p>T4</p></td>
+<td><p>ライフサイクル: すべての状態での <code class="docutils literal notranslate"><span class="pre">destroy</span></code>, 2回の <code class="docutils literal notranslate"><span class="pre">destroy</span></code>, 一度も生成していないオブジェクトの <code class="docutils literal notranslate"><span class="pre">destroy</span></code>.
+停止後の <code class="docutils literal notranslate"><span class="pre">step</span></code>. 不正な引数での <code class="docutils literal notranslate"><span class="pre">create</span></code>.
+割り付け失敗の模擬 (<code class="docutils literal notranslate"><span class="pre">python/test_shiftk.py</span></code> の <code class="docutils literal notranslate"><span class="pre">malloc</span></code> の差し替えと同様): ステータスが返り, リークがない (valgrindまたはサニタイザーで実行)</p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-even"><td><p>T5</p></td>
+<td><p>互換性: <a class="reference internal" href="#solverstate-compat"><span class="std std-ref">バージョン3.0.0との互換性</span></a> の3つの手順をCIで行う. 3.0.0のテストを変更せずに含める</p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-odd"><td><p>T6</p></td>
+<td><p>層をまたぐリスタート: 3.0.0のルーチンで保存したデータを層1で継続し, その逆も行う. 新しいシフトでの再計算</p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-even"><td><p>T7</p></td>
+<td><p>MPI (2および4プロセス, <code class="docutils literal notranslate"><span class="pre">timeout</span></code> の下で): 同じコミュニケーター上の2つのオブジェクトを交互に.
+<code class="docutils literal notranslate"><span class="pre">MPI_COMM_WORLD</span></code> を2分した2つのコミュニケーター上の2つのオブジェクト.
+1つのプロセスだけでの失敗 (非有限値, 割り付け, 段階4ではコールバックのエラー) が,
+全プロセスで同じコードで, ハングせずに終わる</p></td>
+<td><p>2 (コールバックのエラーは4)</p></td>
+</tr>
+<tr class="row-odd"><td><p>T8</p></td>
+<td><p>スレッド: 既定のビルドで, 2つのオブジェクトを2つのOpenMPスレッドで動かし, 結果が逐次の場合と等しい
+(使える環境ではスレッドサニタイザーで実行)</p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-even"><td><p>T9</p></td>
+<td><p>ハンドルの往復 (<code class="docutils literal notranslate"><span class="pre">doc/design/handle_roundtrip</span></code>) を, CIのすべてのコンパイラーで</p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-odd"><td><p>T10</p></td>
+<td><p>ブロックソルバー, KPM: 2つのブロック求解および2つのKPMの計算についてのT1とT2. 非有限値のコードは各系統のものを使う
+(ブロックソルバーは5, KPMは3). ブロック求解とシフトソルバーの求解の交互実行</p></td>
+<td><p>3</p></td>
+</tr>
+<tr class="row-even"><td><p>T11</p></td>
+<td><p>Python: 複数のソルバーオブジェクトが生きている状態, コールバックで送出された例外, 任意の順序での解放</p></td>
+<td><p>5</p></td>
+</tr>
+<tr class="row-odd"><td><p>T12</p></td>
+<td><p>デバイスバックエンド: ホストバックエンドおよび#45の例 (積はデバイス上, ベクトルはホスト上) と同じ物理量, 同じ許容誤差.
+ベクトル全体の転送の回数 (反復あたり0回). ホストにフォールバックした実行はエラーとして報告される</p></td>
+<td><p>7</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="id54">
+<h2><a class="toc-backref" href="#id70" role="doc-backlink">組み込み試験で得られた知見</a><a class="headerlink" href="#id54" title="Link to this heading">¶</a></h2>
+<p>この文書と並行して行われた2つの作業が, 公開されているインターフェースを外から使い, 難しかった点を報告している.
+<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/36">Issue #36</a> では, 外部の小さなCおよびFortranのプロジェクト (逐次およびMPI) に
+ライブラリを組み込むSkillとテンプレートを, バージョン3.0.0と2.0.0に対して作成した.
+<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/45">Issue #45</a> では, 行列ベクトル積をOpenMPの <code class="docutils literal notranslate"><span class="pre">target</span></code> でGPU上で実行する例を作成した.
+さらに, ライブラリについての知識を持たない4つのエージェントが, このSkillを4つの小さなプロジェクト
+(Cのスピン鎖, Fortranのリング, 非エルミートな鎖, 2.0.0に対するCのスピン鎖) に適用した.
+4つの組み込みはすべて成功し, numpyで計算した独立な参照値との差は <span class="math notranslate nohighlight">\(3\times10^{-15}\)</span> から <span class="math notranslate nohighlight">\(3\times10^{-13}\)</span> であった.
+「根拠」の列では3つの語を使う.
+「実測」はそこでの実行で観察されたこと, 「ソース」はコードを読んで得たこと, 「試行」はこれらのエージェントのいずれかが報告したことを表す.
+4つの組み込みはすべて成功したので, 「試行」と記した知見は摩擦のある点であり, 障害ではない.
+<a class="reference external" href="https://github.com/issp-center-dev/Komega/pull/49">#49</a> は, <a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/38">#38</a> (CMakeパッケージとpkg-configのファイル) のプルリクエストである.
+最後の列は, この設計がどう答えるかを示す.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 32.0%" />
+<col style="width: 16.0%" />
+<col style="width: 52.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>知見</p></th>
+<th class="head"><p>根拠</p></th>
+<th class="head"><p>この設計での答え</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>インストールされるファイルにバージョンの情報がない. <code class="docutils literal notranslate"><span class="pre">komega.h</span></code> にマクロがなく, ルーチンもない.
+sonameは2.0.0と3.0.0で同じ (<code class="docutils literal notranslate"><span class="pre">libkomega.so.0</span></code>) なので, 3.0.0のヘッダーでビルドしたプログラムが,
+実行時に2.0.0のライブラリを見つけることがありうる. その <code class="docutils literal notranslate"><span class="pre">status</span></code> は意味が異なる</p></td>
+<td><p>実測 (両方のリリースをビルド)</p></td>
+<td><p>ヘッダーのバージョンマクロとライブラリのバージョンルーチン (段階1). 新しい層は <code class="docutils literal notranslate"><span class="pre">create</span></code> で両者を比較し,
+ヘッダーとライブラリのバージョンが異なればエラーとする.
+sonameの規則そのものは変えない (追加では変わらない). それで十分かどうかは, レビューで決める点13である</p></td>
+</tr>
+<tr class="row-odd"><td><p>ライブラリがMPI付きでビルドされたかどうかを問い合わせられない.
+逐次ビルドのライブラリはコミュニケーターを渡されても無視し, MPIビルドのライブラリはコミュニケーターなしで呼ばれると局所的に和をとる. どちらも何も表示しない</p></td>
+<td><p>コードの経路はソース. 正しく使えば1から4プロセスで同じ結果になることは実測</p></td>
+<td><p>問い合わせルーチン (段階1). 層1と層3では, 逐次ビルドのライブラリに渡されたコミュニケーターは引数エラーとする.
+MPIビルドのライブラリで, MPIが初期化されているのにコミュニケーターがなく, 計算がプロセス内に閉じていると呼び出し側が明示していない場合も, 引数エラーとする
+(レビューで決める点7). 層2は変えない</p></td>
+</tr>
+<tr class="row-even"><td><p>便利なラッパーはBiCGにしかなく, <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> はループが知っている情報を隠す.
+<code class="docutils literal notranslate"><span class="pre">status[2]</span></code> (シード, もしくは停止の原因となったシフト) を返さず, 診断情報も返さない. 診断情報は, ラッパーから戻った後に <code class="docutils literal notranslate"><span class="pre">komega_bicg_getdiag</span></code> を別に呼んで読むしかない
+(<code class="docutils literal notranslate"><span class="pre">finalize</span></code> の後も, 次の <code class="docutils literal notranslate"><span class="pre">komega_bicg_init</span></code> まで保持される)</p></td>
+<td><p>ソース</p></td>
+<td><p>寿命が明示されたオブジェクト (層1) は, <code class="docutils literal notranslate"><span class="pre">destroy</span></code> まで <code class="docutils literal notranslate"><span class="pre">status</span></code> と診断情報を保持する.
+層3はすべての解法を対象とし, コード, 該当するシフト, シードを別々に返す問い合わせを持つ</p></td>
+</tr>
+<tr class="row-odd"><td><p>ラッパーの影のベクトルは右辺に固定されている. コード4の破綻に対する通常の対処には, 低レベルのループが必要になる</p></td>
+<td><p>ソース</p></td>
+<td><p>層3の演算子の記述は, 任意で影のベクトルを受け取る</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">status</span></code> の意味が系統 (シフトソルバー, ブロックソルバー, KPM, 時間発展, Sakurai-Sugiura) ごとに異なる.
+コード2は, あるものでは「alphaの発散」, 別のものでは「特異なブロック」である. <code class="docutils literal notranslate"><span class="pre">status[2]</span></code> はコードによって, シードであったり原因となったシフトであったりする</p></td>
+<td><p>ソース</p></td>
+<td><p>既存のルーチンのコードは変えない (互換性). 新しい層で全系統に共通の列挙を使い, シードと原因のシフトを別の値として返すかどうかは,
+レビューで決める点14である. 提案は, 層3でそうすることである</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">finalize</span></code> の前の2回目の <code class="docutils literal notranslate"><span class="pre">init</span></code> はプログラムを終了させる. 状態は4つのシフトソルバーとブロックソルバーで共有されているので,
+内部で <span class="math notranslate nohighlight">\(K\omega\)</span> を使うライブラリを, 同じく <span class="math notranslate nohighlight">\(K\omega\)</span> を使うアプリケーションと組み合わせられない</p></td>
+<td><p>そこではソース. ここで実測 (<a class="reference internal" href="#solverstate-experiments"><span class="std std-ref">実験</span></a>)</p></td>
+<td><p>この文書の主題である. 別々のオブジェクト (層1と層3). 旧ルーチンは, ソルバーのモジュールごとに1つの計算に限られる (現在は, 5つのソルバーを合わせて1つ)</p></td>
+</tr>
+<tr class="row-even"><td><p>ライブラリ内部でのメモリ不足が報告されない</p></td>
+<td><p>ソース</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">create</span></code> は <code class="docutils literal notranslate"><span class="pre">STAT</span></code> 付きで確保し, 全プロセスで一致させたコードを返す</p></td>
+</tr>
+<tr class="row-odd"><td><p>BiCGには <span class="math notranslate nohighlight">\(H^\dagger v\)</span> が必要だが, 何も検査しない. 非エルミートな <span class="math notranslate nohighlight">\(H\)</span> の積を2回渡したところ,
+ラッパーは6サイトの鎖で200回の反復の後に「未収束」を返し, 値は <span class="math notranslate nohighlight">\(4.7\times10^{-2}\)</span> ずれていた.
+複素エルミート行列にCOCGを使うと, 誤った内積が何の兆候もなく使われる</p></td>
+<td><p>実測</p></td>
+<td><p>層3は, 求解の前に演算子を検査する機能を任意で提供する (<span class="math notranslate nohighlight">\(\langle u|Hv\rangle\)</span> と <span class="math notranslate nohighlight">\(\langle H^\dagger u|v\rangle\)</span> の比較,
+および選んだ解法が仮定する対称性). それぞれ積2回である. 随伴を必要としない解法は, この設計の範囲外である (点15)</p></td>
+</tr>
+<tr class="row-even"><td><p>局所次元が <code class="docutils literal notranslate"><span class="pre">int</span></code> である. ラッパーは <code class="docutils literal notranslate"><span class="pre">long</span></code> を受け取り, <code class="docutils literal notranslate"><span class="pre">INT_MAX</span></code> を超える値を拒否する</p></td>
+<td><p>ソース</p></td>
+<td><p>新しい引数では64ビットの局所次元 (<a class="reference internal" href="#solverstate-vectors"><span class="std std-ref">ベクトル, ブロック, デバイスメモリ</span></a>, 点8)</p></td>
+</tr>
+<tr class="row-odd"><td><p>コールバックは出力を上書きしなければならないが, ホスト側のルーチンの多くは出力に加算する (<code class="docutils literal notranslate"><span class="pre">out</span> <span class="pre">+=</span> <span class="pre">H</span> <span class="pre">v</span></code>).
+その場合, アダプターでベクトルをゼロにするための走査がもう1回必要になる</p></td>
+<td><p>実測 (その種類のCの試験用プログラム)</p></td>
+<td><p>層3の演算子の記述で, それぞれの積の規約 (「上書きする」か「加算する」か) を指定する.
+「加算する」の場合は, ライブラリが呼び出しの前に出力をゼロにする (点16)</p></td>
+</tr>
+<tr class="row-even"><td><p>射影 <code class="docutils literal notranslate"><span class="pre">r_l</span></code> は, 毎回の反復で, 更新の前に呼び出し側が計算する. 共役を忘れると, 正常なステータスのまま誤った値になる</p></td>
+<td><p>ソース</p></td>
+<td><p>層3は, 射影をコールバックもしくはベクトルそのものとして受け取り, 右辺に対して1回検証できる.
+層1は現在の規則のままである</p></td>
+</tr>
+<tr class="row-odd"><td><p>しきい値は, シフトソルバーでは絶対値, ブロックソルバーでは相対値である</p></td>
+<td><p>ソース</p></td>
+<td><p>既存のルーチンでは変えない. 層3では, 計算の記述の中で規約を明示する (点14)</p></td>
+</tr>
+<tr class="row-even"><td><p>局所的な停止の判断は, 呼び出し側がループを抜ける前に縮約しなければならない</p></td>
+<td><p>実測 (MPIのテンプレート)</p></td>
+<td><p>公開する合意ルーチン (<a class="reference internal" href="#solverstate-errors"><span class="std std-ref">エラー</span></a>)</p></td>
+</tr>
+<tr class="row-odd"><td><p>スカラーのアドレス渡し, 1から始まる <code class="docutils literal notranslate"><span class="pre">status</span></code> の添字, 列優先の <code class="docutils literal notranslate"><span class="pre">x</span></code></p></td>
+<td><p>ソース</p></td>
+<td><p>新しいCのルーチンはスカラーを値で受け取り, 配列の並びを文書に書く. 層3の問い合わせが返す添字は, Cでは0から始まると明記する (点14)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">.mod</span></code> ファイルはコンパイラーとそのバージョンに依存し, CのプログラムはFortranコンパイラーでリンクしなければならない.
+モジュールファイルの刻印は形式の番号であってコンパイラーのバージョンではないので, 互換性は何かをコンパイルしてみないと分からない</p></td>
+<td><p>実測. 試行</p></td>
+<td><p>状態の問題ではない. #49はFortranコンパイラーとリンクの行を記録するが, 利用側のコンパイラーとモジュールファイルの照合はしない (点17).
+層1と層3のハンドルは <code class="docutils literal notranslate"><span class="pre">BIND(C)</span></code> なので, どのFortranコンパイラーからも, <code class="docutils literal notranslate"><span class="pre">.mod</span></code> ファイルなしで <code class="docutils literal notranslate"><span class="pre">ISO_C_BINDING</span></code> を通して使える</p></td>
+</tr>
+<tr class="row-odd"><td><p>ライブラリがどのBLASを必要とするかが, インストールされたものから分からない. BLASは <code class="docutils literal notranslate"><span class="pre">libkomega.so</span></code> の依存として記録されておらず, 利用側はリンクの行を推測するしかない</p></td>
+<td><p>実測. 試行</p></td>
+<td><p>#49で解決済み (CMakeパッケージと <code class="docutils literal notranslate"><span class="pre">.pc</span></code> ファイルにBLASとLAPACKのリンクの行). この設計の対象ではない</p></td>
+</tr>
+<tr class="row-even"><td><p>リンク時にOpenMPのフラグが必要かどうかが, インストールされたものから分からない.
+<code class="docutils literal notranslate"><span class="pre">configure</span></code> は既定でフラグを付けるが, gfortranでビルドした <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> はOpenMPのランタイムを参照していない</p></td>
+<td><p>実測. 試行</p></td>
+<td><p>#49のファイルの問題である. 段階1のビルド問い合わせは, コンパイル結果を変えるオプション
+(MPI, <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code>, <code class="docutils literal notranslate"><span class="pre">zdot</span></code>) を報告する. #49が記録するのはその一部 (MPI) である (点17)</p></td>
+</tr>
+<tr class="row-odd"><td><p>インストールされたもののどこにもリリース番号がない. 2.0.0のプレフィックスを渡されたエージェントは「3.0.0より前」としか判定できなかった.
+共有ライブラリのファイル名の番号は, libtoolのインターフェースのバージョンである</p></td>
+<td><p>実測. 試行</p></td>
+<td><p>バージョンマクロとバージョンルーチン (段階1. この表の最初の行). #49はCMakeとpkg-configに番号を与える</p></td>
+</tr>
+<tr class="row-even"><td><p>Fortranの利用者はインターフェースを読めない. <code class="docutils literal notranslate"><span class="pre">.mod</span></code> ファイルはバイナリーであり, <code class="docutils literal notranslate"><span class="pre">komega.h</span></code> にはどの引数が <code class="docutils literal notranslate"><span class="pre">OPTIONAL</span></code> かが書かれていない</p></td>
+<td><p>試行</p></td>
+<td><p>層1と層3のインターフェースは, モジュールに加えてテキスト (<code class="docutils literal notranslate"><span class="pre">BIND(C)</span></code> のインターフェースブロックのソースファイル) としてもインストールする (提案, 点17).
+既存のルーチンについては, マニュアルの問題である</p></td>
+</tr>
+<tr class="row-odd"><td><p>コールバックが出力を上書きしなければならないことが, <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> にもマニュアルにも明記されていない. ホスト側の積が加算型であったエージェントは, 推測するしかなかった</p></td>
+<td><p>試行</p></td>
+<td><p>この規約は, 層3の演算子の記述の一部である (点16). 現在のヘッダーへの一文の追加は, この設計とは独立に行える</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">komega_*_finalize()</span></code> が <code class="docutils literal notranslate"><span class="pre">(void)</span></code> なしで宣言されている (<code class="docutils literal notranslate"><span class="pre">-Wstrict-prototypes</span></code> で警告). 2.0.0のヘッダーには <code class="docutils literal notranslate"><span class="pre">extern</span> <span class="pre">&quot;C&quot;</span></code> がない</p></td>
+<td><p>試行. ソース</p></td>
+<td><p>新しいプロトタイプは <code class="docutils literal notranslate"><span class="pre">(void)</span></code> 付きで <code class="docutils literal notranslate"><span class="pre">extern</span> <span class="pre">&quot;C&quot;</span></code> の中に書き, テストではヘッダーを厳しい警告のもとでCおよびC++としてコンパイルする (段階2のテスト).
+現在の宣言を直しても, バイナリーインターフェースは変わらない</p></td>
+</tr>
+<tr class="row-odd"><td><p>相関関数 <span class="math notranslate nohighlight">\(\langle\psi|A^\dagger (z-H)^{-1} B|\psi\rangle\)</span> の例がない. どの例も, 右辺と射影に単位ベクトルを使っている</p></td>
+<td><p>試行</p></td>
+<td><p>層3は射影のベクトルそのものを受け取り (<code class="docutils literal notranslate"><span class="pre">r_l</span></code> の行を参照), そのチュートリアルでは一般の射影ベクトルを使う.
+現在のインターフェースに対する例は, この設計の外の文書の作業である</p></td>
+</tr>
+<tr class="row-even"><td><p>低レベルのリスタートのCの例がなく, COCGとCGにはラッパーがない. 2.0.0には, コンテキストのポインターや非有限値の検査を持つテンプレートがない</p></td>
+<td><p>試行</p></td>
+<td><p>層3は, 同じハンドル上の <code class="docutils literal notranslate"><span class="pre">restart</span></code> を含めて, すべての解法を対象とする (上の行). 2.0.0は変更しない</p></td>
+</tr>
+<tr class="row-odd"><td><p>現在のコールバックはホストのポインターしか渡さない (<code class="docutils literal notranslate"><span class="pre">const</span> <span class="pre">double</span> <span class="pre">_Complex</span> <span class="pre">*v</span></code>, <code class="docutils literal notranslate"><span class="pre">double</span> <span class="pre">_Complex</span> <span class="pre">*out</span></code>).
+積をGPUで行うと, 呼び出しのたびに入力と出力が転送される (次元 <span class="math notranslate nohighlight">\(N\)</span> に対しておよそ <span class="math notranslate nohighlight">\(32N\)</span> バイト. 配列の大きさからの見積もり).
+デバイスに常駐するベクトルには, インターフェースの拡張が必要である</p></td>
+<td><p>ソース (インターフェース, および#45の例での転送)</p></td>
+<td><p>ベクトルの置き場所はオブジェクトの宣言された性質であり, デバイスバックエンドは積にデバイス上のバッファを渡す
+(<a class="reference internal" href="#solverstate-vectors"><span class="std std-ref">ベクトル, ブロック, デバイスメモリ</span></a>). #45の例がT12の基準になる</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">target</span></code> 領域は, 何の表示もなくホストで実行されることがある. 領域の中で <code class="docutils literal notranslate"><span class="pre">omp_is_initial_device()</span></code> を調べれば検出できる</p></td>
+<td><p>#45の例で実測</p></td>
+<td><p><a class="reference internal" href="#solverstate-vectors"><span class="std std-ref">ベクトル, ブロック, デバイスメモリ</span></a> の規則5. デバイスバックエンドは <code class="docutils literal notranslate"><span class="pre">create</span></code> でこれを検査し, フォールバックをエラーとして報告する</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>2つの知見は, インターフェースではなくライブラリ自身のビルドに関するもの (手で編集するautotoolsの生成ファイル, テストのための <code class="docutils literal notranslate"><span class="pre">EXTRA_DIST</span></code>) であり,
+ここでは扱わない.</p>
+</section>
+<section id="solverstate-decisions">
+<span id="id57"></span><h2><a class="toc-backref" href="#id71" role="doc-backlink">レビューで決める点</a><a class="headerlink" href="#solverstate-decisions" title="Link to this heading">¶</a></h2>
+<ol class="arabic simple">
+<li><p><strong>名前.</strong> オブジェクトを &quot;solver&quot; と呼ぶこと (<code class="docutils literal notranslate"><span class="pre">komega_bicg_solver</span></code>), 層1の <code class="docutils literal notranslate"><span class="pre">create</span></code> / <code class="docutils literal notranslate"><span class="pre">step</span></code> / <code class="docutils literal notranslate"><span class="pre">destroy</span></code>, モジュール名.
+<code class="docutils literal notranslate"><span class="pre">komega_bicg_state</span></code> はすでに <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> で使われている.</p></li>
+<li><p><strong>Cで層1を公開するか,</strong> 層3 (コールバック) だけにするか. reverse communicationは <span class="math notranslate nohighlight">\({\mathcal H}\Phi\)</span> やFortranの呼び出し側が使っている方式である.
+層1を公開すると, reverse communicationのシンボルの数がおよそ2倍になる.
+<code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> は層1の上に置く予定である (段階2). <code class="docutils literal notranslate"><span class="pre">static</span> <span class="pre">inline</span></code> なので, Cのプログラムから届く層1のシンボルを必要とする.
+Cで層1を公開しない場合は, 内部のシンボルを使うか, 層3 (段階4) を待つことになる.
+これに関連して, 現在の <code class="docutils literal notranslate"><span class="pre">komega_bicg_getdiag</span></code> は, ラッパーから戻った後に, 最後の <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> の診断情報を返す.
+ラッパーが自分のオブジェクトを持つ場合は, ラッパーがそのオブジェクトを破棄する前に診断情報を既定のオブジェクトへ写すか
+(3.0.0の挙動を保つ), 互換性の例外としてこの変更を明記するかのどちらかになる.</p></li>
+<li><p><strong>ソルバーごとに1つの型か, 総称的な1つの型か.</strong> 提案は, 層1ではソルバーごとの型 (実数と複素数で引数が異なる), 層3では総称的なハンドルである.</p></li>
+<li><p><strong>旧ルーチンでの2回目の</strong> <code class="docutils literal notranslate"><span class="pre">init</span></code> <strong>と,</strong> <code class="docutils literal notranslate"><span class="pre">init</span></code> <strong>なしの</strong> <code class="docutils literal notranslate"><span class="pre">finalize</span></code>: 実行時エラーを残す (3.0.0の挙動そのまま) か,
+2回目の <code class="docutils literal notranslate"><span class="pre">init</span></code> が前の状態を解放し, 単独の <code class="docutils literal notranslate"><span class="pre">finalize</span></code> は何もしないようにするか.</p></li>
+<li><p><strong>シフトソルバーの求解中のブロックソルバー:</strong> コード7を返し続けるか, 状態が分かれた時点で許可するか.</p></li>
+<li><p><strong>コミュニケーター:</strong> 借用 (提案) か, ライブラリが <code class="docutils literal notranslate"><span class="pre">create</span></code> で複製するか
+(呼び出し側によるコミュニケーターの使用からの隔離が得られる. 代わりに <code class="docutils literal notranslate"><span class="pre">create</span></code> / <code class="docutils literal notranslate"><span class="pre">destroy</span></code> にMPIの呼び出しが入り, <code class="docutils literal notranslate"><span class="pre">MPI_Finalize</span></code> との順序の制約が生じる).</p></li>
+<li><p><strong>逐次ビルドのライブラリにコミュニケーターが渡された場合, および, MPIが初期化されているのにMPIビルドのライブラリにコミュニケーターが渡されなかった場合:</strong>
+新しい層では引数エラーとする (提案) か, 層2と同じく黙って受け入れるか.</p></li>
+<li><p>新しい引数での <strong>64ビットの局所次元</strong>. 当初は32ビットの上限を課す.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code>: 層2専用として残し, そう明記するか, 層1ができた時点で廃止するか.</p></li>
+<li><p><strong>異なるリリースのライブラリの混在</strong> (3.0.0の <code class="docutils literal notranslate"><span class="pre">libkomega_block</span></code> と新しい <code class="docutils literal notranslate"><span class="pre">libkomega</span></code>) を非対応と宣言する.
+もしくは, 3つのシンボルをもう1リリースの間残す.</p></li>
+<li><p><strong>デバイスバックエンドを別ライブラリにすること,</strong> および, ライブラリが大きなベクトルを暗黙に転送しないという規則.</p></li>
+<li><p><strong>時間発展の扱い:</strong> 状態は呼び出し側の配列に置いたままとし (すでに目標を満たしている),
+統一のために層3に任意のオブジェクトを用意する.</p></li>
+<li><p><strong>バージョンとsoname.</strong> バージョンマクロ, バージョンルーチン, <code class="docutils literal notranslate"><span class="pre">create</span></code> での検査を提案している.
+2.0.0と3.0.0が <code class="docutils literal notranslate"><span class="pre">libkomega.so.0</span></code> を共有し, <code class="docutils literal notranslate"><span class="pre">status[2]</span></code> の意味が異なることを踏まえて, sonameについて現在の規則以上のものが必要か.</p></li>
+<li><p><strong>層3で全系統に共通のステータスコードを使うこと</strong> (シードと原因のシフトを別々に返す. Cでは添字は0から. しきい値の規約を明示する).
+既存のルーチンのコードは変えない.</p></li>
+<li><p><strong>演算子の検査.</strong> 層3での, 随伴および仮定する対称性の任意の検査.
+<span class="math notranslate nohighlight">\(H^\dagger v\)</span> を必要としない解法は別の主題であり, 別のIssueが必要になる.</p></li>
+<li><p><strong>出力に加算する積:</strong> 規約を宣言させ, ゼロにする操作はライブラリが行う (提案) か, 現在と同じく呼び出し側のアダプターに任せるか.</p></li>
+<li><p><strong>インストールされたものが自分自身について示す情報.</strong> 段階1のビルド問い合わせは, コンパイル結果を変えるすべてのオプション
+(MPI, <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code>, <code class="docutils literal notranslate"><span class="pre">zdot</span></code>) を報告する. #49はリンクの行, MPIの有無, Fortranコンパイラーを記録するが, 他のオプションは記録せず,
+利用側のコンパイラーとモジュールファイルの照合もしない.
+#49のファイルにも同じ一覧を持たせるか. また, 新しい層のインターフェースをテキストとしてインストールするか.</p></li>
+</ol>
+</section>
+<section id="id58">
+<h2><a class="toc-backref" href="#id72" role="doc-backlink">参考文献</a><a class="headerlink" href="#id58" title="Link to this heading">¶</a></h2>
+<div role="list" class="citation-list">
+<div class="citation" id="gfortran-cptr" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id22">gfortran-cptr</a><span class="fn-bracket">]</span></span>
+<p>The GNU Fortran Compiler, &quot;Working with C Pointers&quot;,
+<a class="reference external" href="https://gcc.gnu.org/onlinedocs/gfortran/Working-with-C-Pointers.html">https://gcc.gnu.org/onlinedocs/gfortran/Working-with-C-Pointers.html</a></p>
+</div>
+<div class="citation" id="gfortran-roundtrip" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id23">gfortran-roundtrip</a><span class="fn-bracket">]</span></span>
+<p>&quot;c_loc -&gt; c_ptr -&gt; c_f_pointer round trip&quot;, gfortran mailing list, April 2017,
+<a class="reference external" href="https://gcc.gnu.org/pipermail/fortran/2017-April/048455.html">https://gcc.gnu.org/pipermail/fortran/2017-April/048455.html</a></p>
+</div>
+<div class="citation" id="libgomp-devmem" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id35">libgomp-devmem</a><span class="fn-bracket">]</span></span>
+<p>GNU libgomp, &quot;Device Memory Routines&quot;,
+<a class="reference external" href="https://gcc.gnu.org/onlinedocs/libgomp/Device-Memory-Routines.html">https://gcc.gnu.org/onlinedocs/libgomp/Device-Memory-Routines.html</a></p>
+</div>
+<div class="citation" id="gomp-status" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id36">gomp-status</a><span class="fn-bracket">]</span></span>
+<p>The GOMP project, implementation status of OpenMP in GCC,
+<a class="reference external" href="https://gcc.gnu.org/projects/gomp/">https://gcc.gnu.org/projects/gomp/</a></p>
+</div>
+</div>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="../release_notes.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">リリースノート</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="index.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">開発ノート</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2016- The University of Tokyo
+            </div>
+            Made with 
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">ソルバーの計算状態: 状態の分離, MPI, メモリ, 互換性の設計</a><ul>
+<li><a class="reference internal" href="#solverstate-current">現在の構成 (バージョン3.0.0)</a><ul>
+<li><a class="reference internal" href="#id3">ライブラリと入口</a></li>
+<li><a class="reference internal" href="#solverstate-inventory">状態の一覧</a></li>
+<li><a class="reference internal" href="#id5">同時に進行できる計算の組み合わせ</a></li>
+<li><a class="reference internal" href="#id6">メモリ: 誰が何を所有するか</a></li>
+<li><a class="reference internal" href="#id7">MPI</a></li>
+<li><a class="reference internal" href="#id8">スレッド</a></li>
+<li><a class="reference internal" href="#id9">リスタートデータ</a></li>
+<li><a class="reference internal" href="#id10">リリース済みのインターフェースが固定しているもの</a></li>
+<li><a class="reference internal" href="#solverstate-experiments">実験</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#solverstate-problems">現在の設計の制約</a></li>
+<li><a class="reference internal" href="#solverstate-options">設計案</a></li>
+<li><a class="reference internal" href="#solverstate-proposal">推奨する構成</a><ul>
+<li><a class="reference internal" href="#id19">層</a></li>
+<li><a class="reference internal" href="#fortran">Fortranでの素描 (提案であり, 既存のインターフェースではない)</a></li>
+<li><a class="reference internal" href="#c">Cでの素描 (提案であり, 既存のインターフェースではない)</a></li>
+<li><a class="reference internal" href="#solverstate-handle">ハンドルの作り方</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#solverstate-states">オブジェクトの状態 (提案)</a><ul>
+<li><a class="reference internal" href="#solverstate-errors">エラー</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#id26">MPI (提案)</a></li>
+<li><a class="reference internal" href="#id27">スレッド (提案)</a></li>
+<li><a class="reference internal" href="#solverstate-vectors">ベクトル, ブロック, デバイスメモリ</a><ul>
+<li><a class="reference internal" href="#id29">大きさと列</a></li>
+<li><a class="reference internal" href="#id32">大きなベクトルとその置き場所</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#solverstate-compat">バージョン3.0.0との互換性</a><ul>
+<li><a class="reference internal" href="#id40">既存のプログラムに影響がないことの試験方法</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#solverstate-plan">段階的な移行</a></li>
+<li><a class="reference internal" href="#solverstate-tests">予定する回帰テスト</a></li>
+<li><a class="reference internal" href="#id54">組み込み試験で得られた知見</a></li>
+<li><a class="reference internal" href="#solverstate-decisions">レビューで決める点</a></li>
+<li><a class="reference internal" href="#id58">参考文献</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=57a8c6fb"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=b8bcef97"></script>
+    <script src="../_static/translations.js?v=4755f45a"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    </body>
+</html>
