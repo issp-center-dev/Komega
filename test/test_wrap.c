@@ -14,6 +14,7 @@
 #include <mpi.h>
 #endif
 #include <complex.h>
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -300,6 +301,20 @@ int main(int argc, char **argv) {
   CHECK(code == KOMEGA_NONFINITE, "code %d", code);
   CHECK(iter < 10, "stopped late: %d iterations", iter);
   CHECK(st_nan.iter == 0 && st_nan.v2 == NULL, "state was written");
+
+  printf("NaN from the first H product: no residual is known\n");
+  p = make_problem(&s, z, NZ, NLEFT, 200);
+  use_projection(&p);
+  s.ncall = 0;
+  s.poison = 1;
+  for (i = 0; i < NZ; i++) res[i] = -7.0;
+  code = komega_bicg_solve(&p, b, x, NULL, res, &iter);
+  s.poison = 0;
+  printf("  code %d after %d iteration(s), residual[0] = %g\n", code, iter, res[0]);
+  CHECK(code == KOMEGA_NONFINITE && iter == 1, "code %d, iter %d", code, iter);
+  /* Not zero and not the residual of the converged solve above. */
+  for (i = 0; i < NZ; i++)
+    CHECK(res[i] == DBL_MAX, "residual[%d] = %g", i, res[i]);
 
   printf("NaN from the H^dagger product in the converging iteration\n");
   p = make_problem(&s, z, NZ, NLEFT, 200);

@@ -546,6 +546,8 @@ Parameters
 
       The shadow residual vector at the second last step in the previous calculation.
 
+.. _getresidual:
+
 \*_getresidual
 ~~~~~~~~~~~~~~
 
@@ -587,6 +589,11 @@ Parameters
       more, and the value at the iteration where it converged is returned
       (0 if it had converged long before the end of the replayed iterations
       of a restart).
+      As long as no residual vector has been computed after ``*_init``
+      (before the first call of ``*_update``, and when that call ended with an error,
+      ``status(2)`` of 2 or more, before it had computed the new residual vector), no residual is known:
+      the largest number of the type (``HUGE(1d0)``; ``DBL_MAX`` of ``<float.h>`` in C) is returned
+      for every shift point.
 
 komega_bicg_getdiag
 ~~~~~~~~~~~~~~~~~~~

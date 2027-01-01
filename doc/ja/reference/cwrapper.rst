@@ -53,7 +53,8 @@ Shifted BiCG法のルーチン(:ref:`usage`)を呼び出す ``static inline`` �
 
 -  引数: ``z`` は ``double _Complex[nz]``, ``rhs`` は ``double _Complex[ndim]``,
    ``x`` は ``double _Complex[nl * nz]``, ``residual`` は ``double[nz]``
-   (各シフト点での残差ベクトルの2-ノルム)である.
+   (各シフト点での残差ベクトルの2-ノルム. 新しい計算が最初の反復で, 残差ベクトルを計算する前に失敗した場合は,
+   すべてのシフト点について ``<float.h>`` の ``DBL_MAX``. :ref:`getresidual` を参照)である.
    ``komega_bicg_solve`` は射影された解を
    ``x[i + nl * k]`` (``i``: 成分, ``k``: シフト点)に返す.
    ``state``, ``residual``, ``iter`` は不要であれば ``NULL`` としてよい

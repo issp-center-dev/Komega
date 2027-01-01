@@ -33,6 +33,7 @@
 #include <mpi.h>
 #endif
 #include <complex.h>
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include "komega.h"
@@ -146,15 +147,21 @@ static void report(const char *solver, const char *name, int ok, const int *stat
     double threshold = 1e-12, err;                                                        \
     ST z[1] = {0.0}, z_seed = 1.0, alpha[1] = {0}, beta[1] = {7};                         \
     VT x[1], r[2] = {1, 1}, hr[2] = {0.1, 0.2}, r_l[1] = {1e308}, r_l_save[1] = {0};      \
+    double res[1] = {-7.0};                                                               \
     komega_##NAME##_init(&n, &nl, &nz, x, z, &itermax, &threshold, comm_ptr);             \
     komega_##NAME##_update(hr, r, x, r_l, status);                                        \
     komega_##NAME##_getcoef(alpha, beta, &z_seed, r_l_save);                              \
+    komega_##NAME##_getresidual(res);                                                     \
     komega_##NAME##_finalize();                                                           \
     /* r_1 = r - alpha (z - H) r with alpha = -2 / 0.3: (1/3, -1/3) */                    \
     err = cabs(hr[0] - sqrt(2.0) / 3.0);                                                  \
     report(#NAME, "overflow of the projected solution",                                   \
            status[0] == -1 && status[1] == 5 && err < 1e-14 &&                            \
            cabs(alpha[0] + 2 / 0.3) < 1e-13 && cabs(r_l_save[0]) == 1e308, status, err);  \
+    /* This first iteration failed after the new residual vector was computed:            \
+     * its norm is returned (one shift, pi = 1), not the "unknown" value. */              \
+    report(#NAME, "residual after a late failure of the first iteration",                 \
+           fabs(res[0] - sqrt(2.0) / 3.0) < 1e-14, status, res[0]);                       \
   }                                                                                       \
                                                                                           \
   static void NAME##_nan(void) {                                                          \
@@ -162,13 +169,19 @@ static void report(const char *solver, const char *name, int ok, const int *stat
     double threshold = 1e-12, err;                                                        \
     ST z[1] = {-3.0}, z_seed = 1.0, alpha[1] = {7}, beta[1] = {7};                        \
     VT x[1], r[2] = {1, NAN}, hr[2] = {0, 0}, r_l[1] = {1}, r_l_save[1] = {7};            \
+    double res[1] = {-7.0};                                                               \
     komega_##NAME##_init(&n, &nl, &nz, x, z, &itermax, &threshold, comm_ptr);             \
     komega_##NAME##_update(hr, r, x, r_l, status);                                        \
     komega_##NAME##_getcoef(alpha, beta, &z_seed, r_l_save);                              \
+    komega_##NAME##_getresidual(res);                                                     \
     komega_##NAME##_finalize();                                                           \
     err = cabs(x[0]) + cabs(alpha[0]) + cabs(beta[0]) + cabs(r_l_save[0]);                \
     report(#NAME, "NaN in the residual vector",                                           \
            status[0] == -1 && status[1] == 5 && err == 0.0, status, err);                 \
+    /* No iteration has finished: no residual is known, and the value of an              \
+     * earlier solve of this process must not be returned. */                            \
+    report(#NAME, "residual after a first iteration that failed",                         \
+           res[0] == DBL_MAX, status, res[0]);                                            \
   }
 
 DEFINE_TESTS(cg_r, double, double)

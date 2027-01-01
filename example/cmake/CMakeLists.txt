@@ -36,7 +36,19 @@ target_link_libraries(evolve_chain PRIVATE Komega::expm m)
 add_executable(eigen_block ../c/eigen_block.c)
 target_link_libraries(eigen_block PRIVATE Komega::block Komega::ss m)
 
+# Product H v written with OpenMP target directives (tutorial "A
+# matrix-vector product on a GPU (C, OpenMP target)"), built here for the host: the directives are compiled
+# when the C compiler has OpenMP, and no offload option is given, so only
+# "green_square cpu" can be run. For a GPU build see ../c/Makefile.
+add_executable(green_square ../c/green_square.c)
+target_link_libraries(green_square PRIVATE Komega::komega m)
+find_package(OpenMP QUIET COMPONENTS C)
+if(OpenMP_C_FOUND)
+  target_link_libraries(green_square PRIVATE OpenMP::OpenMP_C)
+endif()
+
 enable_testing()
 foreach(example green_chain dos_kpm green_chain_f eigen_ss evolve_chain eigen_block)
   add_test(NAME ${example} COMMAND ${example})
 endforeach()
+add_test(NAME green_square COMMAND green_square cpu 8)

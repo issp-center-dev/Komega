@@ -17,7 +17,7 @@ from, against a real Komega library:
 | `nonhermitian_check.c`: a non-Hermitian operator without adjoint | the probe must object; without the adjoint the solver must not converge; with it the result must match the direct solve |
 | header of Komega 2.0.0 (`fixtures/komega-2.0.0-include`) | the probe must report "before 3.0.0", the wrapper template must fail to compile, the low-level template must compile and run |
 | `scripts/komega_probe.sh` on the library under test | must report a 3.x interface |
-| `templates/build/Makefile`, `CMakeLists.txt` (installed prefix only) | build and run |
+| `templates/build/Makefile`, `CMakeLists.txt` (installed prefix only) | build and run: the Makefile with the paths given by hand (also with a space in the prefix) and, when the installation has `komega.pc`, its target `komega_green_pc` (pkg-config); `CMakeLists.txt` with the CMake package of the installation when there is one, and again with the package hidden (search by hand, as for 2.0.0 / 3.0.0) |
 
 `make check` of Komega runs it against the build tree;
 `KOMEGA=/prefix sh run_template_tests.sh` against an installation.

@@ -74,6 +74,10 @@ IF(status(2) == 0) CALL komega_BICG_getresidual(res)  ! after a converged stop o
 CALL komega_BICG_finalize()                           ! on every path
 ```
 
+(After a failure in the first iteration `*_getresidual` of 2.0.0 and 3.0.0
+returns 0 or the value of an earlier calculation; later versions return
+`HUGE(1d0)`. Hence the test of `status(2)`.)
+
 Types (double precision only):
 
 | | `x(nl,nz)` | `z(nz)` | `v2`, `v12`, `r_l` |

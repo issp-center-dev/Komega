@@ -284,6 +284,19 @@ if [ -n "${KOMEGA:-}" ]; then
     note "FAIL skill: templates/build/Makefile with a space in the prefix"
     cat consumer_sp/make.log consumer_sp/run.log 2>/dev/null | tail -n 20; fail=1
   fi
+  # the pkg-config route of the Makefile, when the installation has the file
+  if [ -f "${libdir}/pkgconfig/komega.pc" ] && command -v "${PKG_CONFIG:-pkg-config}" >/dev/null 2>&1; then
+    if (cd consumer_sp && make KOMEGA="${work}/prefix dir" CC="${CC}" FC="${FC}" \
+          PKG_CONFIG="${PKG_CONFIG:-pkg-config}" komega_green_pc >make_pc.log 2>&1 &&
+          ./komega_green_pc >run_pc.log 2>&1 && [ "$(tail -n 1 run_pc.log)" = "OK" ]); then
+      note "PASS skill: templates/build/Makefile, pkg-config route (komega_green_pc, space in the prefix)"
+    else
+      note "FAIL skill: templates/build/Makefile, pkg-config route"
+      cat consumer_sp/make_pc.log consumer_sp/run_pc.log 2>/dev/null | tail -n 20; fail=1
+    fi
+  else
+    note "NOTE skill: no lib/pkgconfig/komega.pc in ${KOMEGA} (or no pkg-config): the pkg-config route of templates/build/Makefile is not tested"
+  fi
   if command -v cmake >/dev/null 2>&1 && [ "${KI_MPI}" != 1 ]; then
     mkdir consumer_cmake && cp "${tc}/komega_green.c" "${tc}/komega_host_checks.h" consumer_cmake/ &&
       cp "${skill}/templates/build/CMakeLists.txt" consumer_cmake/
@@ -293,9 +306,36 @@ if [ -n "${KOMEGA:-}" ]; then
         cmake --build build >>cmake.log 2>&1 &&
         out=$(./build/komega_green 2>&1) &&   # no loader path: BUILD_RPATH must do
         [ "$(printf '%s\n' "${out}" | tail -n 1)" = "OK" ]); then
-      note "PASS skill: templates/build/CMakeLists.txt against the installed prefix"
+      if grep -q "CMake package in" consumer_cmake/cmake.log; then
+        note "PASS skill: templates/build/CMakeLists.txt against the installed prefix (CMake package of the installation)"
+      else
+        note "PASS skill: templates/build/CMakeLists.txt against the installed prefix (searched by hand)"
+      fi
     else
       note "FAIL skill: templates/build/CMakeLists.txt"; tail -n 20 consumer_cmake/cmake.log; fail=1
+    fi
+    # The search by hand (Komega 2.0.0 / 3.0.0) must keep working: the same
+    # project with the package file of the installation hidden.
+    if grep -q "CMake package in" consumer_cmake/cmake.log 2>/dev/null; then
+      hidden_ok=yes
+      mkdir hidden_prefix hidden_prefix/lib && ln -s "${KOMEGA}/include" hidden_prefix/include || hidden_ok=no
+      for f in "${libdir}"/libkomega*; do
+        [ -e "${f}" ] && ln -s "${f}" hidden_prefix/lib/ || hidden_ok=no
+      done
+      mkdir consumer_cmake_hand && cp "${tc}/komega_green.c" "${tc}/komega_host_checks.h" \
+        "${skill}/templates/build/CMakeLists.txt" consumer_cmake_hand/
+      if [ "${hidden_ok}" = yes ] &&
+         (cd consumer_cmake_hand && cmake -S . -B build -DKOMEGA_ROOT="${work}/hidden_prefix" \
+            -DCMAKE_C_COMPILER="${CC}" -DCMAKE_Fortran_COMPILER="${FC}" \
+            ${KI_CMAKE_ARGS:-} >cmake.log 2>&1 &&
+          cmake --build build >>cmake.log 2>&1 &&
+          ! grep -q "CMake package in" cmake.log &&
+          out=$(./build/komega_green 2>&1) &&
+          [ "$(printf '%s\n' "${out}" | tail -n 1)" = "OK" ]); then
+        note "PASS skill: templates/build/CMakeLists.txt without a package file (searched by hand)"
+      else
+        note "FAIL skill: templates/build/CMakeLists.txt without a package file"; tail -n 20 consumer_cmake_hand/cmake.log; fail=1
+      fi
     fi
   else
     note "SKIP skill: templates/build/CMakeLists.txt (no cmake, or an MPI build)"

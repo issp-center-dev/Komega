@@ -16,6 +16,23 @@
   the libraries, the Fortran module files and the BLAS / LAPACK link lines without writing them by
   hand. The build with `configure` and `make` is unchanged. `example/cmake` builds the example
   programs in this way (manual: "Install").
+- New example `example/c/green_square.c`: the matrix-vector product written with OpenMP target
+  directives (it runs on a GPU when the compiler offloads, and on the host otherwise), the solver on
+  the host. Tutorial "A matrix-vector product on a GPU (C, OpenMP target)", with times measured on one kind of machine.
+  The library itself is unchanged and has no GPU code.
+- `skills/komega-integration` (installed to `share/komega/skills`): a skill for coding agents
+  (Claude Code) which adds Kω to an existing C, C++ or Fortran program — choice of the solver,
+  templates with checks of the matrix-vector products of the host program, build files, a script
+  that describes an installation. Tutorial "Integrating the library into your own program".
+- The manual has a section "Development notes" with a design note on the state of the solvers
+  (what 3.0.0 keeps in module variables, and a proposal for solver objects). No code follows from
+  it in this version.
+- `*_getresidual` of the four shifted solvers returns the largest number of the type
+  (`HUGE(1d0)`, `DBL_MAX`) as long as no residual vector has been computed since `*_init`, in
+  particular after a first iteration which ended with an error before it computed one. Until now
+  it returned 0 or the residual of an earlier calculation of the process then, which looked like a
+  converged result (also through `komega_bicg_solve` of `komega_wrap.h`).
+- `make check` keeps a `PYTHONPATH` of the caller for the Python tests (it was replaced).
 
 ## 3.0.0 (2026-12-28)
 

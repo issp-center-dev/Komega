@@ -415,15 +415,21 @@ jobs:
           path: doc/_build/html
           retention-days: 7
 
-  # aarch64 (Issue #54). What this job is: a portability check of the bare
-  # configure and of "make check" on a 64-bit Arm machine with the OpenBLAS of
-  # the distribution. What it is not: a dependable regression test of the wrong
-  # zdotc / zdotu values. Whether the fault shows here depends on the CPU of
-  # the runner and on the kernel OpenBLAS selects for it at run time, which the
-  # first steps print (seen so far: neoversen2, values right; armv8sve, values
-  # wrong). The path "BLAS gives wrong values" is tested on every run with a
-  # simulated BLAS (test/bad_zdot.f90), which does not depend on the CPU, in
-  # the job configure-zdot-smoke (x86_64).
+  # aarch64 (Issue #54). Two things are tested on a 64-bit Arm machine with the
+  # OpenBLAS of the distribution (test/check_blas_kernel.sh):
+  #   - the bare configure and "make check" with the kernel OpenBLAS selects
+  #     for the processor of the runner at run time. The runners of this label
+  #     do not all have the same processor (seen so far: kernel neoversen2,
+  #     values of zdotc / zdotu right; kernel armv8sve, values wrong);
+  #   - the kernel armv8sve, forced with OPENBLAS_CORETYPE on every run (step
+  #     "Forced armv8sve kernel"): when its zdotc / zdotu are wrong (OpenBLAS
+  #     0.3.26 of this distribution), configure must define -D__NO_ZDOT. The
+  #     step skips itself on a processor without SVE or with a BLAS that does
+  #     not report that kernel; with a later OpenBLAS in which the kernel is
+  #     right it is an ordinary build and test.
+  # Independent of the processor, the path "BLAS gives wrong values" is also
+  # tested with a simulated BLAS (test/bad_zdot.f90) in the job
+  # configure-zdot-smoke (x86_64).
   aarch64:
     name: aarch64 (gfortran, OpenBLAS)
     runs-on: ubuntu-24.04-arm
@@ -438,7 +444,10 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev python3-numpy
+          # cmake and pkg-config: for the consumer tests of "make check"
+          # (a skipped test fails this job)
+          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev python3-numpy \
+                                  cmake pkg-config
 
       - name: CPU and BLAS of the runner
         run: |
@@ -516,25 +525,25 @@ jobs:
       # are wrong (issue #54); configure then chooses -D__NO_ZDOT. That guards
       # the calls of Komega only: LAPACK (zheev, ...) and NumPy, which use the
       # same library, stay wrong, so the Python tests (NumPy references,
-      # ShiftK.out with LOBPCG) can not pass with that kernel. In that case:
-      #   1. the Fortran and C tests run with the kernel as selected (this is
-      #      the regression test of #54 on a real faulty kernel), without the
-      #      Python tests;
-      #   2. the whole suite runs with OPENBLAS_CORETYPE=ARMV8, the remedy
-      #      given in the manual.
-      # When the values are right, the whole suite runs once, as selected.
+      # ShiftK.out with LOBPCG) can not pass with that kernel.
+      # test/check_blas_kernel.sh holds the logic (it can be run by hand on
+      # such a machine):
+      #   - configure kept the BLAS routines: the whole suite once;
+      #   - configure chose -D__NO_ZDOT: the Fortran and C tests with the
+      #     kernel as selected, then the whole suite with
+      #     OPENBLAS_CORETYPE=ARMV8, the remedy given in the manual.
+      # In the whole-suite run nothing may be skipped, a test case of the
+      # Python tests included (as in the other Linux jobs).
       - name: Run regression tests (make check)
-        run: |
-          set -o pipefail
-          if grep -q -e 'FCFLAGS = .*-D__NO_ZDOT' Makefile; then
-            echo "===== 1. kernel as selected, Fortran and C tests ====="
-            PYTHON=/nonexistent/python3 make check 2>&1 | tee check_selected.log
-            echo "===== 2. OPENBLAS_CORETYPE=ARMV8, whole suite ====="
-            OPENBLAS_CORETYPE=ARMV8 KOMEGA_REQUIRE_PYTHON=1 make check 2>&1 | tee check.log
-          else
-            KOMEGA_REQUIRE_PYTHON=1 make check 2>&1 | tee check.log
-          fi
+        run: sh test/check_blas_kernel.sh selected
 
-      - name: Skipped tests, if any
-        if: always()
-        run: grep '^SKIP' check.log check_selected.log 2>/dev/null || true
+      # The regression test of issue #54 on a real kernel, on every run: a
+      # fresh copy of the tree is configured, built and checked (Fortran and
+      # C tests) with OPENBLAS_CORETYPE=ARMV8SVE, whatever kernel OpenBLAS
+      # would select for this processor. When that kernel gives a wrong
+      # zdotc, configure must define -D__NO_ZDOT; the tests must pass.
+      # The script skips (without failing) on a processor without SVE or
+      # with a BLAS that does not report that kernel; the line "SKIP forced"
+      # in the log says so.
+      - name: Forced armv8sve kernel (configure, build, Fortran and C tests)
+        run: sh test/check_blas_kernel.sh forced

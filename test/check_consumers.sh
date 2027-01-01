@@ -69,7 +69,16 @@ fi
 
 srcdir=$(cd "${srcdir}" && pwd)
 top_builddir=$(cd "${top_builddir}" && pwd)
-work=$(mktemp -d "${TMPDIR:-/tmp}/komega_consumer.XXXXXX") || exit 1
+# The installation step (libtool --mode=install with DESTDIR) and the plain
+# $(pkg-config ...) expansions below need a directory without white space.
+# (Step 8 moves the installation into a directory with a space on purpose.)
+tmpbase=${TMPDIR:-/tmp}
+case "${tmpbase}" in
+  *[[:space:]]*)
+    note "NOTE consumer tests: TMPDIR contains white space, /tmp is used instead"
+    tmpbase=/tmp ;;
+esac
+work=$(mktemp -d "${tmpbase}/komega_consumer.XXXXXX") || exit 1
 # The physical path, without "//" or symbolic links (TMPDIR of macOS has
 # both): the paths below are compared and cut as strings.
 work=$(cd "${work}" && pwd -P)

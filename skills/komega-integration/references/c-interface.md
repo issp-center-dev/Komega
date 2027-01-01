@@ -83,8 +83,10 @@ for (;;) {
 }
 if (status[1] == 0)
   komega_bicg_getresidual(res); /* optional; before finalize, and after a
-                                   converged stop only (not defined after
-                                   a failure in the first iteration) */
+                                   converged stop only (after a failure in
+                                   the first iteration 2.0.0 and 3.0.0
+                                   return 0 or a stale value, later
+                                   versions DBL_MAX) */
 komega_bicg_finalize();         /* on every path */
 ```
 
