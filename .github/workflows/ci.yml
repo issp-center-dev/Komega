@@ -329,10 +329,11 @@ jobs:
 
   # aarch64 (Issue #54). What this job is: a portability check of the bare
   # configure and of "make check" on a 64-bit Arm machine with the OpenBLAS of
-  # the distribution. What it is not: a regression test of the wrong zdotc /
-  # zdotu values. Whether the fault shows here depends on the CPU of the
-  # runner and on the kernel OpenBLAS selects for it at run time, which the
-  # first steps print; the path "BLAS gives wrong values" is tested with a
+  # the distribution. What it is not: a dependable regression test of the wrong
+  # zdotc / zdotu values. Whether the fault shows here depends on the CPU of
+  # the runner and on the kernel OpenBLAS selects for it at run time, which the
+  # first steps print (seen so far: neoversen2, values right; armv8sve, values
+  # wrong). The path "BLAS gives wrong values" is tested on every run with a
   # simulated BLAS (test/bad_zdot.f90), which does not depend on the CPU, in
   # the job configure-zdot-smoke (x86_64).
   aarch64:
@@ -422,13 +423,30 @@ jobs:
       - name: Build
         run: make
 
+      # The runners of this label do not all have the same processor. On some
+      # of them OpenBLAS 0.3.26 selects the armv8sve kernel, whose zdotc / zdotu
+      # are wrong (issue #54); configure then chooses -D__NO_ZDOT. That guards
+      # the calls of Komega only: LAPACK (zheev, ...) and NumPy, which use the
+      # same library, stay wrong, so the Python tests (NumPy references,
+      # ShiftK.out with LOBPCG) can not pass with that kernel. In that case:
+      #   1. the Fortran and C tests run with the kernel as selected (this is
+      #      the regression test of #54 on a real faulty kernel), without the
+      #      Python tests;
+      #   2. the whole suite runs with OPENBLAS_CORETYPE=ARMV8, the remedy
+      #      given in the manual.
+      # When the values are right, the whole suite runs once, as selected.
       - name: Run regression tests (make check)
-        env:
-          KOMEGA_REQUIRE_PYTHON: "1"
         run: |
           set -o pipefail
-          make check 2>&1 | tee check.log
+          if grep -q -e 'FCFLAGS = .*-D__NO_ZDOT' Makefile; then
+            echo "===== 1. kernel as selected, Fortran and C tests ====="
+            PYTHON=/nonexistent/python3 make check 2>&1 | tee check_selected.log
+            echo "===== 2. OPENBLAS_CORETYPE=ARMV8, whole suite ====="
+            OPENBLAS_CORETYPE=ARMV8 KOMEGA_REQUIRE_PYTHON=1 make check 2>&1 | tee check.log
+          else
+            KOMEGA_REQUIRE_PYTHON=1 make check 2>&1 | tee check.log
+          fi
 
       - name: Skipped tests, if any
         if: always()
-        run: grep '^SKIP' check.log || true
+        run: grep '^SKIP' check.log check_selected.log 2>/dev/null || true
