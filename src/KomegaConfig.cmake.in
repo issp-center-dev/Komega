@@ -1,0 +1,212 @@
+# CMake package of Komega (written by "make" from KomegaConfig.cmake.in).
+#
+#   find_package(Komega CONFIG REQUIRED)                # core library
+#   target_link_libraries(myapp PRIVATE Komega::komega)
+#
+#   find_package(Komega CONFIG REQUIRED COMPONENTS block ss expm)
+#   target_link_libraries(myapp PRIVATE Komega::block Komega::ss Komega::expm)
+#
+# Imported targets (each one carries the include directory, which also holds
+# the Fortran module files, and the libraries it needs):
+#
+#   Komega::komega  libkomega        shifted CG / COCG / BiCG, KPM     (BLAS)
+#   Komega::block   libkomega_block  shifted block BiCG       (core + LAPACK)
+#   Komega::ss      libkomega_ss     Sakurai-Sugiura method (LAPACK and BLAS)
+#   Komega::expm    libkomega_expm   Krylov time evolution    (core + LAPACK)
+#
+# Input variables (set them before find_package):
+#
+#   Komega_USE_STATIC_LIBS   ON: use the static libraries (libkomega.a ...).
+#                            Default: the shared ones when they are installed.
+#   Komega_BLAS_LIBRARIES    Replace the BLAS link line recorded at build time.
+#   Komega_LAPACK_LIBRARIES  Replace the LAPACK link line recorded at build time.
+#
+# Result variables:
+#
+#   Komega_VERSION, Komega_INCLUDE_DIRS, Komega_MODULE_DIR, Komega_LIBRARY_DIR,
+#   Komega_LIBRARIES (the targets of the requested components),
+#   Komega_WITH_MPI, Komega_WITH_OPENMP (how the libraries were built),
+#   Komega_Fortran_COMPILER (the compiler that wrote the module files),
+#   Komega_<component>_FOUND.
+#
+# The package can be moved together with the installation: the directories are
+# found from the location of this file.
+
+# CMake 3.10: imported targets of FindMPI for each language (3.9) and its
+# COMPONENTS (3.10); older policy versions are deprecated by CMake itself.
+if(CMAKE_VERSION VERSION_LESS 3.10)
+  set(Komega_FOUND FALSE)
+  set(Komega_NOT_FOUND_MESSAGE "The CMake package of Komega needs CMake 3.10 or newer.")
+  return()
+endif()
+# No cmake_policy(PUSH): find_package gives this file a policy scope of its
+# own, and a return() from here (also the one inside find_dependency when MPI
+# is not found) must not leave an entry on the stack.
+cmake_policy(VERSION 3.10...3.28)
+
+set(Komega_VERSION "@VERSION@")
+set(Komega_WITH_MPI @KOMEGA_CMAKE_WITH_MPI@)
+set(Komega_WITH_OPENMP @KOMEGA_CMAKE_WITH_OPENMP@)
+set(Komega_Fortran_COMPILER "@FC@")
+
+# This file is in <libdir>/cmake/Komega.
+get_filename_component(Komega_LIBRARY_DIR "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
+# The include directory keeps its place relative to the library directory when
+# the installation is moved (both are below the prefix). Otherwise it is the
+# directory given to configure.
+if("@KOMEGA_RELOCATABLE@" STREQUAL "yes")
+  file(RELATIVE_PATH _komega_rel "@libdir@" "@includedir@")
+  get_filename_component(Komega_INCLUDE_DIRS "${Komega_LIBRARY_DIR}/${_komega_rel}" ABSOLUTE)
+  unset(_komega_rel)
+else()
+  set(Komega_INCLUDE_DIRS "@includedir@")
+endif()
+set(Komega_MODULE_DIR "${Komega_INCLUDE_DIRS}")
+
+# Link lines recorded when Komega was built (the BLAS chosen there also fixes
+# how the library calls zdotc / zdotu), unless the caller replaces them.
+if(NOT DEFINED Komega_BLAS_LIBRARIES)
+  separate_arguments(Komega_BLAS_LIBRARIES UNIX_COMMAND "@KOMEGA_BLAS_LIBS@")
+endif()
+if(NOT DEFINED Komega_LAPACK_LIBRARIES)
+  separate_arguments(Komega_LAPACK_LIBRARIES UNIX_COMMAND "@KOMEGA_LAPACK_LIBS@")
+endif()
+# Needed by a static library only: the Fortran run-time libraries (for a
+# program linked by a C or C++ compiler) and the OpenMP flag.
+separate_arguments(_komega_static_libs UNIX_COMMAND "@KOMEGA_LIBS_PRIVATE@")
+# "-framework Accelerate" (macOS) is one item of a link line.
+foreach(_komega_v Komega_BLAS_LIBRARIES Komega_LAPACK_LIBRARIES _komega_static_libs)
+  string(REPLACE "-framework;" "-framework " ${_komega_v} "${${_komega_v}}")
+endforeach()
+
+set(_komega_components komega block ss expm)
+set(_komega_lib_komega komega)
+set(_komega_lib_block komega_block)
+set(_komega_lib_ss komega_ss)
+set(_komega_lib_expm komega_expm)
+
+# An unknown component is an error of the caller, whether required or not.
+foreach(_komega_c IN LISTS Komega_FIND_COMPONENTS)
+  list(FIND _komega_components "${_komega_c}" _komega_i)
+  if(_komega_i EQUAL -1)
+    set(Komega_FOUND FALSE)
+    set(Komega_NOT_FOUND_MESSAGE
+      "Komega has no component \"${_komega_c}\". The components are: komega (core library, always included), block, ss, expm.")
+    return()
+  endif()
+endforeach()
+
+# MPI build: a program linked with Komega is an MPI program.
+set(_komega_mpi_targets "")
+if(Komega_WITH_MPI)
+  include(CMakeFindDependencyMacro)
+  get_property(_komega_langs GLOBAL PROPERTY ENABLED_LANGUAGES)
+  set(_komega_mpi_langs "")
+  foreach(_komega_l C CXX Fortran)
+    list(FIND _komega_langs "${_komega_l}" _komega_i)
+    if(NOT _komega_i EQUAL -1)
+      list(APPEND _komega_mpi_langs "${_komega_l}")
+    endif()
+  endforeach()
+  if(_komega_mpi_langs)
+    # Returns from this file with Komega_FOUND false when MPI is not found.
+    find_dependency(MPI COMPONENTS ${_komega_mpi_langs})
+    foreach(_komega_l IN LISTS _komega_mpi_langs)
+      if(TARGET MPI::MPI_${_komega_l})
+        list(APPEND _komega_mpi_targets MPI::MPI_${_komega_l})
+      endif()
+    endforeach()
+  endif()
+endif()
+
+if(CMAKE_SHARED_LIBRARY_SUFFIX)
+  set(_komega_shared_suffix "${CMAKE_SHARED_LIBRARY_SUFFIX}")
+elseif(APPLE)
+  set(_komega_shared_suffix ".dylib")
+else()
+  set(_komega_shared_suffix ".so")
+endif()
+
+set(_komega_missing "")
+foreach(_komega_c IN LISTS _komega_components)
+  set(_komega_name "${_komega_lib_${_komega_c}}")
+  set(_komega_shared "${Komega_LIBRARY_DIR}/lib${_komega_name}${_komega_shared_suffix}")
+  set(_komega_static "${Komega_LIBRARY_DIR}/lib${_komega_name}.a")
+  set(_komega_file "")
+  set(_komega_type "")
+  if(Komega_USE_STATIC_LIBS)
+    if(EXISTS "${_komega_static}")
+      set(_komega_file "${_komega_static}")
+      set(_komega_type STATIC)
+    endif()
+  elseif(EXISTS "${_komega_shared}")
+    set(_komega_file "${_komega_shared}")
+    set(_komega_type SHARED)
+  elseif(EXISTS "${_komega_static}")
+    set(_komega_file "${_komega_static}")
+    set(_komega_type STATIC)
+  endif()
+
+  if(_komega_file)
+    set(Komega_${_komega_c}_FOUND TRUE)
+    if(NOT TARGET Komega::${_komega_c})
+      add_library(Komega::${_komega_c} ${_komega_type} IMPORTED)
+      set_target_properties(Komega::${_komega_c} PROPERTIES
+        IMPORTED_LOCATION "${_komega_file}"
+        INTERFACE_INCLUDE_DIRECTORIES "${Komega_INCLUDE_DIRS}")
+      # What each library really calls: the core needs BLAS only; block and
+      # expm call the core and LAPACK; ss calls LAPACK and BLAS, not the core.
+      if(_komega_c STREQUAL "komega")
+        set(_komega_deps ${Komega_BLAS_LIBRARIES} ${_komega_mpi_targets})
+      elseif(_komega_c STREQUAL "ss")
+        set(_komega_deps ${Komega_LAPACK_LIBRARIES} ${Komega_BLAS_LIBRARIES})
+      else()
+        set(_komega_deps Komega::komega ${Komega_LAPACK_LIBRARIES} ${Komega_BLAS_LIBRARIES})
+      endif()
+      if(_komega_type STREQUAL "STATIC")
+        list(APPEND _komega_deps ${_komega_static_libs})
+        # A project that has enabled Fortran links its programs with the
+        # Fortran compiler (for an MPI build: with the MPI libraries of
+        # Fortran, which a C compiler does not add).
+        set_property(TARGET Komega::${_komega_c} PROPERTY
+          IMPORTED_LINK_INTERFACE_LANGUAGES "Fortran")
+      endif()
+      set_property(TARGET Komega::${_komega_c} PROPERTY INTERFACE_LINK_LIBRARIES "${_komega_deps}")
+    endif()
+  else()
+    set(Komega_${_komega_c}_FOUND FALSE)
+    if(Komega_USE_STATIC_LIBS)
+      list(APPEND _komega_missing "${_komega_c} (${_komega_static})")
+    else()
+      list(APPEND _komega_missing "${_komega_c} (${_komega_shared} or ${_komega_static})")
+    endif()
+  endif()
+endforeach()
+
+# The core library is part of every request.
+set(Komega_LIBRARIES Komega::komega)
+set(Komega_FOUND TRUE)
+if(NOT Komega_komega_FOUND)
+  set(Komega_FOUND FALSE)
+endif()
+foreach(_komega_c IN LISTS Komega_FIND_COMPONENTS)
+  if(Komega_${_komega_c}_FOUND)
+    if(NOT _komega_c STREQUAL "komega")
+      list(APPEND Komega_LIBRARIES Komega::${_komega_c})
+    endif()
+  elseif(Komega_FIND_REQUIRED_${_komega_c})
+    set(Komega_FOUND FALSE)
+  endif()
+endforeach()
+if(NOT Komega_FOUND)
+  string(REPLACE ";" ", " _komega_missing "${_komega_missing}")
+  set(Komega_NOT_FOUND_MESSAGE
+    "Komega ${Komega_VERSION} in ${Komega_LIBRARY_DIR}: library file not found for: ${_komega_missing}.")
+endif()
+
+foreach(_komega_v c name shared static file type deps i l langs mpi_langs mpi_targets
+        static_libs shared_suffix missing components
+        lib_komega lib_block lib_ss lib_expm)
+  unset(_komega_${_komega_v})
+endforeach()
+unset(_komega_v)

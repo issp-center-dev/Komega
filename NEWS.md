@@ -10,6 +10,12 @@
   `--enable-zdot` was given, the BLAS routines are still used and `configure` only gives a warning.
   LAPACK routines of such a library are not covered by this (`ZHEEV` was wrong with the same kernel).
   See "BLAS libraries whose ZDOTC / ZDOTU give wrong values" in the installation page of the manual.
+- `make install` writes a CMake package (`lib/cmake/Komega`: `find_package(Komega CONFIG)`,
+  targets `Komega::komega`, `Komega::block`, `Komega::ss`, `Komega::expm`) and pkg-config files
+  (`komega.pc`, `komega-block.pc`, `komega-ss.pc`, `komega-expm.pc`), so that other projects find
+  the libraries, the Fortran module files and the BLAS / LAPACK link lines without writing them by
+  hand. The build with `configure` and `make` is unchanged. `example/cmake` builds the example
+  programs in this way (manual: "Install").
 
 ## 3.0.0 (2026-12-28)
 

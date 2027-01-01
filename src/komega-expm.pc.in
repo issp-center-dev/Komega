@@ -1,0 +1,15 @@
+# pkg-config file of libkomega_expm of Komega (Krylov time evolution).
+# It needs LAPACK, which the core library (komega.pc) does not.
+prefix=@prefix@
+exec_prefix=@exec_prefix@
+libdir=@libdir@
+includedir=@includedir@
+moddir=${includedir}
+
+Name: komega-expm
+Description: Komega: Krylov time evolution
+URL: https://github.com/issp-center-dev/Komega
+Version: @VERSION@
+Requires: komega = @VERSION@
+Cflags: -I"${includedir}"
+Libs: -L"${libdir}" -lkomega_expm @KOMEGA_LAPACK_LIBS@

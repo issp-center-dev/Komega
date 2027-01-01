@@ -17,6 +17,13 @@ jobs:
             fc: gfortran
             configure_flags: ""
             fcflags: "-O2 -g"
+          # LAPACK as a library of its own (-llapack after -lblas): the link
+          # lines written for other projects (test/check_consumers.sh) then
+          # show that a program of the core library is linked without it.
+          - name: serial (gfortran, separate BLAS and LAPACK)
+            fc: gfortran
+            configure_flags: "--with-blas=blas --with-lapack=lapack"
+            fcflags: "-O2 -g"
           # MPI leg: builds and links the library with -D__MPI and runs
           # "make check". The Fortran drivers do not pass an MPI communicator
           # (serial code paths of the MPI build); the C tests test_kpm,
@@ -37,7 +44,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev python3-numpy
+          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev python3-numpy cmake pkg-config
           if [ "${{ matrix.fc }}" = "mpif90" ]; then
             sudo apt-get install -y libopenmpi-dev openmpi-bin
           fi
@@ -88,6 +95,27 @@ jobs:
           # MPI build without MPI_Init, i.e. serially.
           grep "^PASS example/c/shiftk_green" check.log
           grep "^PASS test_shiftk.py" check.log
+          # The installed libraries from other projects (CMake package and
+          # pkg-config files; test/check_consumers.sh): the core library
+          # alone, the libraries that need LAPACK, static linking.
+          grep "^PASS consumer: 1. C program with CMake" check.log
+          grep "^PASS consumer: 2. Fortran program with CMake" check.log
+          grep "^PASS consumer: 3. C program with pkg-config" check.log
+          grep "^PASS consumer: 4. Fortran program with pkg-config" check.log
+          grep "^PASS consumer: 5. CMake: the core library is linked without LAPACK" check.log
+          grep "^PASS consumer: 5. pkg-config: the core library is linked without LAPACK" check.log
+          grep "^PASS consumer: 6. CMake components" check.log
+          grep "^PASS consumer: 6. pkg-config komega-ss" check.log
+          grep "^PASS consumer: 7. CMake with Komega_USE_STATIC_LIBS (project in C" check.log
+          grep "^PASS consumer: 7. CMake with Komega_USE_STATIC_LIBS (Fortran project)" check.log
+          grep "^PASS consumer: 7. CMake: the static C program does not load libkomega" check.log
+          grep "^PASS consumer: 7. CMake: the static Fortran program does not load libkomega" check.log
+          grep "^PASS consumer: 7. pkg-config --static" check.log
+          grep "^PASS consumer: 7. pkg-config: the static program does not load libkomega" check.log
+          grep "^PASS consumer: 8. CMake after moving" check.log
+          grep "^PASS consumer: 9. CMake: an unknown component" check.log
+          grep "^PASS consumer: 9. CMake: an optional request for an MPI build without MPI" check.log
+          grep "^RESULT (consumer tests): PASS" check.log
           if [ "${{ matrix.fc }}" = "mpif90" ]; then
             grep "^PASS test_kpm (${{ matrix.nprocs }} processes)" check.log
             grep "^PASS test_wrap_mpi (${{ matrix.nprocs }} processes)" check.log
@@ -111,7 +139,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev python3-numpy
+          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev python3-numpy cmake pkg-config
 
       # check_configure_zdot.sh exports pristine trees via "git archive" (which
       # gives all files a uniform mtime), so no maintainer-rebuild refresh is
@@ -189,6 +217,13 @@ jobs:
       - name: Skipped tests, if any
         run: grep -e '^SKIP' -e '^PASS test_.*\.py.*skipped' check.log || true
 
+      # The second part of "make check" on its own (the step above does not
+      # stop the job, and "make check" does not reach this part when an
+      # earlier test fails): the CMake package and the pkg-config files with
+      # Accelerate and .dylib libraries.
+      - name: Installed libraries from other projects (CMake, pkg-config)
+        run: make -C test check-consumers
+
   # The release tarball: "make distcheck", then build, test and install from
   # the tarball alone, and build the installed examples with their installed
   # Makefiles against the installed libraries.
@@ -203,7 +238,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev python3-numpy
+          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev python3-numpy cmake pkg-config
 
       - name: Refresh generated build files
         run: |
@@ -240,6 +275,32 @@ jobs:
           cd "${RUNNER_TEMP}/ex_fortran"
           make KOMEGA="${prefix}" BLAS_LIBS=-lopenblas run
 
+      # The files for other projects as they are installed (no relocation):
+      # the installed CMake project of the examples, and pkg-config for a C
+      # and a Fortran program. Nothing but the prefix is given.
+      - name: Installed CMake package and pkg-config files
+        run: |
+          prefix="${RUNNER_TEMP}/prefix"
+          test -f "${prefix}/lib/cmake/Komega/KomegaConfig.cmake"
+          test -f "${prefix}/lib/pkgconfig/komega.pc"
+          cp -r "${prefix}/share/komega/example" "${RUNNER_TEMP}/ex_cmake"
+          cd "${RUNNER_TEMP}/ex_cmake/cmake"
+          cmake -S . -B build -DCMAKE_PREFIX_PATH="${prefix}"
+          cmake --build build
+          (cd build && ctest --output-on-failure)
+          export PKG_CONFIG_PATH="${prefix}/lib/pkgconfig"
+          export LD_LIBRARY_PATH="${prefix}/lib"
+          mkdir "${RUNNER_TEMP}/ex_pc" && cd "${RUNNER_TEMP}/ex_pc"
+          cc $(pkg-config --cflags komega) -c "${prefix}/share/komega/example/c/green_chain.c"
+          cc green_chain.o $(pkg-config --libs komega) -lm -o green_chain
+          ./green_chain
+          cc $(pkg-config --cflags komega-block komega-ss) -c "${prefix}/share/komega/example/c/eigen_block.c"
+          cc eigen_block.o $(pkg-config --libs komega-block komega-ss) -lm -o eigen_block
+          ./eigen_block
+          gfortran $(pkg-config --cflags komega) "${prefix}/share/komega/example/fortran/green_chain.F90" \
+            $(pkg-config --libs komega) -o green_chain_f
+          ./green_chain_f
+
       # The installed Python front end of the sample program finds the
       # installed libshiftk and libkomega by itself (no SHIFTK_LIB /
       # KOMEGA_LIB, and no LD_LIBRARY_PATH: it is not set in this step; BLAS
@@ -274,6 +335,20 @@ jobs:
           LD_LIBRARY_PATH="${prefix}/lib" "${prefix}/bin/ShiftK.out" step2.def | grep "  Converged in iteration"
           python3 "${prefix}/share/komega/python/shiftk.py" step3.def
           test "$(wc -l < output/dynamicalG.dat)" -eq 61
+
+      # "make uninstall" removes what "make install" wrote.
+      - name: make uninstall
+        run: |
+          prefix="${RUNNER_TEMP}/prefix"
+          cd "${RUNNER_TEMP}"/rt/komega-*
+          make uninstall
+          test ! -e "${prefix}/lib/cmake/Komega/KomegaConfig.cmake"
+          test ! -e "${prefix}/lib/pkgconfig/komega.pc"
+          test ! -e "${prefix}/share/komega/example"
+          test ! -e "${prefix}/lib/libkomega.so"
+          # Files written after the installation (e.g. __pycache__ of the
+          # Python front end run above) are not removed: list what is left.
+          find "${prefix}" -type f || true
 
   # The manuals (doc/en and doc/ja): the two languages must have the same
   # pages and labels, and the HTML must build without a warning (the Makefile
