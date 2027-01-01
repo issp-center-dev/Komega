@@ -401,10 +401,18 @@ BLASの <code class="docutils literal notranslate"><span class="pre">ZDOTC</span
 これを自動判定する. BLASの <code class="docutils literal notranslate"><span class="pre">ZDOTC</span></code> が正しく動作する場合はそれを使用し,
 そうでない場合はFortran組込み関数 <code class="docutils literal notranslate"><span class="pre">DOT_PRODUCT</span></code> / <code class="docutils literal notranslate"><span class="pre">SUM</span></code> に切り替える
 (マクロ <code class="docutils literal notranslate"><span class="pre">-D__NO_ZDOT</span></code> を定義するのと等価).
+続いて, もう一つのテストプログラムで <code class="docutils literal notranslate"><span class="pre">ZDOTC</span></code> と <code class="docutils literal notranslate"><span class="pre">ZDOTU</span></code> の値を
+長さ1から67のベクトルについてFortranで書いた和と比較し,
+一致しない場合にも組込み関数に切り替える
+(<code class="docutils literal notranslate"><span class="pre">configure</span></code> は <code class="docutils literal notranslate"><span class="pre">BLAS</span> <span class="pre">zdotc/zdotu</span> <span class="pre">give</span> <span class="pre">wrong</span> <span class="pre">values;</span> <span class="pre">using</span> <span class="pre">DOT_PRODUCT</span></code> と表示する).
+<a class="reference internal" href="#zdot-wrong-values"><span class="std std-ref">ZDOTC / ZDOTU が誤った値を返すBLASライブラリ</span></a> を参照.
 <code class="docutils literal notranslate"><span class="pre">--enable-zdot</span></code> を指定するとBLASの関数の使用を強制し,
 <code class="docutils literal notranslate"><span class="pre">--disable-zdot</span></code> を指定すると組込み関数へのフォールバックを強制する
-(いずれも自動判定を行わない).
-クロスコンパイル時 (テストプログラムを実行できない場合) には,
+(いずれの場合も, 自動的な選択の代わりに指定したものが使われる).
+<code class="docutils literal notranslate"><span class="pre">--disable-zdot</span></code> のときはテストプログラムを実行しない.
+<code class="docutils literal notranslate"><span class="pre">--enable-zdot</span></code> のときも値の比較は行うが, 一致しなくても警告を出すだけで,
+BLASの関数が使われる.
+どちらも指定しない場合, クロスコンパイル時 (テストプログラムを実行できない場合) には,
 安全側のフォールバック (<code class="docutils literal notranslate"><span class="pre">--disable-zdot</span></code> 相当) が自動的に選択される.</p>
 </div></blockquote>
 <p><code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code></p>
@@ -427,6 +435,80 @@ BLASの <code class="docutils literal notranslate"><span class="pre">ZDOTC</span
 <div><p>このオプションを指定した時には, ビルドの環境設定は行われず,
 上記を含めたすべてのオプションを表示する.</p>
 </div></blockquote>
+</section>
+<section id="zdotc-zdotu-blas">
+<span id="zdot-wrong-values"></span><h2>ZDOTC / ZDOTU が誤った値を返すBLASライブラリ<a class="headerlink" href="#zdotc-zdotu-blas" title="Link to this heading">¶</a></h2>
+<p>BLASライブラリが <span class="math notranslate nohighlight">\(K\omega\)</span> の期待する呼出規約に従っていても,
+誤った数値を返すことがある.
+これは, aarch64の計算機で Ubuntu 24.04 のパッケージである OpenBLAS 0.3.26 を使い,
+<code class="docutils literal notranslate"><span class="pre">armv8sve</span></code> という名前のカーネルが選ばれたときに見つかった.
+OpenBLAS は実行時にカーネルを選ぶ. SVEを持ち, かつ OpenBLAS が専用のカーネルを持たないプロセッサでは
+<code class="docutils literal notranslate"><span class="pre">armv8sve</span></code> が自動的に選ばれ, 不具合はこのカーネルでのみ見られた.
+SVEを持つ別のaarch64プロセッサ (Neoverse N2) では, 同じパッケージが <code class="docutils literal notranslate"><span class="pre">neoversen2</span></code> というカーネルを選び,
+値は正しかった.
+<code class="docutils literal notranslate"><span class="pre">armv8sve</span></code> のカーネルで乱数のベクトルを使うと, 試した長さ1から260のすべてで <code class="docutils literal notranslate"><span class="pre">ZDOTC</span></code> と <code class="docutils literal notranslate"><span class="pre">ZDOTU</span></code> の実部が誤っており,
+虚部, <code class="docutils literal notranslate"><span class="pre">DDOT</span></code>, <code class="docutils literal notranslate"><span class="pre">DZNRM2</span></code> は正しかった.
+要素が1つの場合, <span class="math notranslate nohighlight">\(2+3i\)</span> と <span class="math notranslate nohighlight">\(5+7i\)</span> の共役付きの積が
+<span class="math notranslate nohighlight">\(31-i\)</span> ではなく <span class="math notranslate nohighlight">\(29-i\)</span> になる.
+このようなライブラリでは, 複素シフトのソルバー
+(<code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code> およびそれらを使うすべての機能) が収束しないか,
+誤った結果で停止し, エラーは報告されない.
+複素ベクトルを扱う他のルーチン
+(<code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_bbicg</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_kpm</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_expm</span></code>,
+およびミニアプリ <code class="docutils literal notranslate"><span class="pre">ShiftK.out</span></code> とそのライブラリ) も <code class="docutils literal notranslate"><span class="pre">ZDOTC</span></code> を呼ぶ.
+このうち <code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code> のテストは, 不具合のあるカーネルで実行して通った.
+<code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code> はこれらのルーチンを呼ばない.
+元のソースから <code class="docutils literal notranslate"><span class="pre">DYNAMIC_ARCH=1</span></code> でビルドした OpenBLAS 0.3.26 と 0.3.27 は
+このプロセッサで同じ不具合を示し, 0.3.28 と 0.3.34 は示さなかった
+(0.3.28 の変更点の一覧に
+&quot;fixed potential miscompilation of the non-SVE CDOT and ZDOT kernels&quot; という項目がある).</p>
+<dl>
+<dt><code class="docutils literal notranslate"><span class="pre">configure</span></code> が行うこと</dt><dd><p><code class="docutils literal notranslate"><span class="pre">--enable-zdot</span></code> / <code class="docutils literal notranslate"><span class="pre">--disable-zdot</span></code> を指定しない場合, <code class="docutils literal notranslate"><span class="pre">configure</span></code> は
+<code class="docutils literal notranslate"><span class="pre">ZDOTC</span></code> と <code class="docutils literal notranslate"><span class="pre">ZDOTU</span></code> の値をFortranで書いた和と比較し, 一致しなければ
+<code class="docutils literal notranslate"><span class="pre">DOT_PRODUCT</span></code> / <code class="docutils literal notranslate"><span class="pre">SUM</span></code> を使う. この場合, <span class="math notranslate nohighlight">\(K\omega\)</span> 自身が行う呼び出しについては
+手作業は不要である (LAPACKについては以下を参照).
+判定の行は次のようになる.</p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>checking whether BLAS zdotc and zdotu return correct values... no
+</pre></div>
+</div>
+<p>続いて <code class="docutils literal notranslate"><span class="pre">BLAS</span> <span class="pre">zdotc/zdotu</span> <span class="pre">give</span> <span class="pre">wrong</span> <span class="pre">values;</span> <span class="pre">using</span> <span class="pre">DOT_PRODUCT</span> <span class="pre">instead</span> <span class="pre">(-D__NO_ZDOT)</span></code>
+という警告が表示され,
+<code class="docutils literal notranslate"><span class="pre">configure</span></code> の最後に表示される <code class="docutils literal notranslate"><span class="pre">FCFLAGS</span></code> に <code class="docutils literal notranslate"><span class="pre">-D__NO_ZDOT</span></code> が含まれる.
+<code class="docutils literal notranslate"><span class="pre">FCFLAGS</span></code> に <code class="docutils literal notranslate"><span class="pre">-D__NO_ZDOT</span></code> が含まれないときは, BLASの関数が使われる.</p>
+</dd>
+<dt>手動で回避する場合</dt><dd><p>次のいずれかで問題を回避できる.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">./configure</span> <span class="pre">--disable-zdot</span></code> (ライブラリは <code class="docutils literal notranslate"><span class="pre">ZDOTC</span></code> / <code class="docutils literal notranslate"><span class="pre">ZDOTU</span></code> をまったく呼ばなくなる).</p></li>
+<li><p>aarch64上の OpenBLAS の場合, <strong>実行時に</strong> 環境変数 <code class="docutils literal notranslate"><span class="pre">OPENBLAS_CORETYPE=ARMV8</span></code> を設定し,
+不具合のないカーネルを選ばせる.
+すべてのジョブで設定する必要があり, 他のBLASルーチンも汎用プロセッサ向けのカーネルを使うようになる.</p></li>
+<li><p>不具合のないバージョンのBLASライブラリを使う
+(上記のとおり, OpenBLAS 0.3.28 と 0.3.34 を確認した).</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">--disable-zdot</span></code> が変えるのは, <span class="math notranslate nohighlight">\(K\omega\)</span> 自身が行う呼び出しだけである.
+LAPACKのルーチンは, そのBLASライブラリの内積を内部で呼ぶ.
+不具合のあるカーネルでは, 同じ OpenBLAS のパッケージの <code class="docutils literal notranslate"><span class="pre">ZHEEV</span></code> が,
+8次元のエルミート行列に対して残差 0.3 の固有対を返した
+(<code class="docutils literal notranslate"><span class="pre">OPENBLAS_CORETYPE=ARMV8</span></code> では <span class="math notranslate nohighlight">\(10^{-15}\)</span>).
+したがって, <span class="math notranslate nohighlight">\(K\omega\)</span> のうちLAPACKを呼ぶ部分
+(ライブラリ <code class="docutils literal notranslate"><span class="pre">libkomega_ss</span></code>, <code class="docutils literal notranslate"><span class="pre">libkomega_expm</span></code>, <code class="docutils literal notranslate"><span class="pre">libkomega_block</span></code>,
+ミニアプリ <code class="docutils literal notranslate"><span class="pre">ShiftK.out</span></code> とそのライブラリ <code class="docutils literal notranslate"><span class="pre">libshiftk</span></code>, テスト) は <code class="docutils literal notranslate"><span class="pre">--disable-zdot</span></code> でも,
+<code class="docutils literal notranslate"><span class="pre">configure</span></code> の自動的な選択でも保護されない.
+これらには残りの2つの方法のいずれかを使う.</p>
+</dd>
+<dt>判定の限界</dt><dd><p>判定は <code class="docutils literal notranslate"><span class="pre">configure</span></code> を実行した計算機上で, BLASライブラリがそこで選んだカーネルに対して行われる.
+実行時にカーネルを選ぶライブラリ (ディストリビューションのパッケージのように
+<code class="docutils literal notranslate"><span class="pre">DYNAMIC_ARCH</span></code> でビルドされた OpenBLAS) は, 後で別のカーネルを選ぶことがある.
+ログインノードと異なるプロセッサの計算ノードで実行する場合, <code class="docutils literal notranslate"><span class="pre">OPENBLAS_CORETYPE</span></code> の設定が異なる場合,
+ライブラリが別のバージョンに置き換えられた場合などである.
+<span class="math notranslate nohighlight">\(K\omega\)</span> は実行時にこの判定を繰り返さない.
+計算機が異なる場合は, プログラムを実行する計算機で <code class="docutils literal notranslate"><span class="pre">configure</span></code> (少なくとも <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code>) を実行するか,
+<code class="docutils literal notranslate"><span class="pre">--disable-zdot</span></code> を指定する. このとき, BLASライブラリが何であっても,
+<span class="math notranslate nohighlight">\(K\omega\)</span> 自身は <code class="docutils literal notranslate"><span class="pre">ZDOTC</span></code> も <code class="docutils literal notranslate"><span class="pre">ZDOTU</span></code> も呼ばない.
+その代償は複素ベクトルの内積の速度であり, 内積はBLASライブラリではなく
+Fortranコンパイラが生成したコードで計算される.</p>
+</dd>
+</dl>
 </section>
 </section>
 
@@ -487,6 +569,7 @@ BLASの <code class="docutils literal notranslate"><span class="pre">ZDOTC</span
 <li><a class="reference internal" href="#">インストール方法</a><ul>
 <li><a class="reference internal" href="#id2">大まかな手順</a></li>
 <li><a class="reference internal" href="#configure">configureのオプション</a></li>
+<li><a class="reference internal" href="#zdotc-zdotu-blas">ZDOTC / ZDOTU が誤った値を返すBLASライブラリ</a></li>
 </ul>
 </li>
 </ul>

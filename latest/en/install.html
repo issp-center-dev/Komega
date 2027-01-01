@@ -404,11 +404,18 @@ By default <code class="docutils literal notranslate"><span class="pre">configur
 test program: if the BLAS <code class="docutils literal notranslate"><span class="pre">ZDOTC</span></code> works it is used, otherwise the library
 falls back to the Fortran intrinsics <code class="docutils literal notranslate"><span class="pre">DOT_PRODUCT</span></code> / <code class="docutils literal notranslate"><span class="pre">SUM</span></code> (equivalent to
 defining the <code class="docutils literal notranslate"><span class="pre">-D__NO_ZDOT</span></code> macro).
+A second test program then compares the values of <code class="docutils literal notranslate"><span class="pre">ZDOTC</span></code> and <code class="docutils literal notranslate"><span class="pre">ZDOTU</span></code>
+for the vector lengths 1 to 67 with sums written in Fortran, and the
+fallback is also chosen when they differ
+(<code class="docutils literal notranslate"><span class="pre">configure</span></code> prints <code class="docutils literal notranslate"><span class="pre">BLAS</span> <span class="pre">zdotc/zdotu</span> <span class="pre">give</span> <span class="pre">wrong</span> <span class="pre">values;</span> <span class="pre">using</span> <span class="pre">DOT_PRODUCT</span></code>);
+see <a class="reference internal" href="#zdot-wrong-values"><span class="std std-ref">BLAS libraries whose ZDOTC / ZDOTU give wrong values</span></a>.
 Pass <code class="docutils literal notranslate"><span class="pre">--enable-zdot</span></code> to force the use of the BLAS functions, or
-<code class="docutils literal notranslate"><span class="pre">--disable-zdot</span></code> to force the intrinsic fallback; either choice bypasses
-the autodetection.
-When cross-compiling (the test program cannot be run) the safe fallback
-(<code class="docutils literal notranslate"><span class="pre">--disable-zdot</span></code>) is chosen automatically.</p>
+<code class="docutils literal notranslate"><span class="pre">--disable-zdot</span></code> to force the intrinsic fallback; either option replaces
+the automatic choice. With <code class="docutils literal notranslate"><span class="pre">--disable-zdot</span></code> no test program is run.
+With <code class="docutils literal notranslate"><span class="pre">--enable-zdot</span></code> the values are still compared,
+but a difference only gives a warning and the BLAS functions are used.
+By default, when cross-compiling (the test programs cannot be run), the safe
+fallback (<code class="docutils literal notranslate"><span class="pre">--disable-zdot</span></code>) is chosen automatically.</p>
 </div></blockquote>
 <p><code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code></p>
 <blockquote>
@@ -429,6 +436,88 @@ what you want, please set it manually as <code class="docutils literal notransla
 <blockquote>
 <div><p>Display all options including above, and stop without configuration.</p>
 </div></blockquote>
+</section>
+<section id="blas-libraries-whose-zdotc-zdotu-give-wrong-values">
+<span id="zdot-wrong-values"></span><h2>BLAS libraries whose ZDOTC / ZDOTU give wrong values<a class="headerlink" href="#blas-libraries-whose-zdotc-zdotu-give-wrong-values" title="Link to this heading">¶</a></h2>
+<p>A BLAS library can use the calling convention that <span class="math notranslate nohighlight">\(K\omega\)</span> expects
+and still return wrong numbers.
+This was found with OpenBLAS 0.3.26 as packaged for Ubuntu 24.04 on an
+aarch64 machine, with the kernel named <code class="docutils literal notranslate"><span class="pre">armv8sve</span></code>.
+OpenBLAS selects its kernel at run time: it selected <code class="docutils literal notranslate"><span class="pre">armv8sve</span></code> by itself on
+a processor with SVE for which it has no kernel of its own, and the fault was
+seen only with this kernel. On another aarch64 processor with SVE (Neoverse N2)
+the same package selected the kernel <code class="docutils literal notranslate"><span class="pre">neoversen2</span></code>, and the values were
+correct.
+With the kernel <code class="docutils literal notranslate"><span class="pre">armv8sve</span></code> and random vectors the real part of <code class="docutils literal notranslate"><span class="pre">ZDOTC</span></code> and <code class="docutils literal notranslate"><span class="pre">ZDOTU</span></code> was wrong for
+every length from 1 to 260 that was tried, while the imaginary part,
+<code class="docutils literal notranslate"><span class="pre">DDOT</span></code> and <code class="docutils literal notranslate"><span class="pre">DZNRM2</span></code> were correct.
+For one element, the conjugated product of <span class="math notranslate nohighlight">\(2+3i\)</span> and <span class="math notranslate nohighlight">\(5+7i\)</span>
+comes out as <span class="math notranslate nohighlight">\(29-i\)</span> instead of <span class="math notranslate nohighlight">\(31-i\)</span>.
+With such a library the solvers for complex shifts
+(<code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code> and everything built on them) do not
+converge, or stop with a result that is wrong, and no error is reported.
+The other routines that work on complex vectors
+(<code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_bbicg</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_kpm</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_expm</span></code> and the
+sample program <code class="docutils literal notranslate"><span class="pre">ShiftK.out</span></code> with its library) call <code class="docutils literal notranslate"><span class="pre">ZDOTC</span></code> as well;
+of these, the test of <code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code> was run with the faulty kernel and passed.
+<code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code> does not call these routines.
+OpenBLAS 0.3.26 and 0.3.27 built from the original source with
+<code class="docutils literal notranslate"><span class="pre">DYNAMIC_ARCH=1</span></code> showed the same fault on that processor, 0.3.28 and 0.3.34
+did not (the list of changes of 0.3.28 has the entry
+“fixed potential miscompilation of the non-SVE CDOT and ZDOT kernels”).</p>
+<dl>
+<dt>What <code class="docutils literal notranslate"><span class="pre">configure</span></code> does</dt><dd><p>Without <code class="docutils literal notranslate"><span class="pre">--enable-zdot</span></code> / <code class="docutils literal notranslate"><span class="pre">--disable-zdot</span></code>, <code class="docutils literal notranslate"><span class="pre">configure</span></code> compares the
+values of <code class="docutils literal notranslate"><span class="pre">ZDOTC</span></code> and <code class="docutils literal notranslate"><span class="pre">ZDOTU</span></code> with sums written in Fortran and uses
+<code class="docutils literal notranslate"><span class="pre">DOT_PRODUCT</span></code> / <code class="docutils literal notranslate"><span class="pre">SUM</span></code> when they differ. For the calls made by
+<span class="math notranslate nohighlight">\(K\omega\)</span> itself nothing has to be done by hand in that case
+(for LAPACK see below). The line of the test is</p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>checking whether BLAS zdotc and zdotu return correct values... no
+</pre></div>
+</div>
+<p>followed by the warning
+<code class="docutils literal notranslate"><span class="pre">BLAS</span> <span class="pre">zdotc/zdotu</span> <span class="pre">give</span> <span class="pre">wrong</span> <span class="pre">values;</span> <span class="pre">using</span> <span class="pre">DOT_PRODUCT</span> <span class="pre">instead</span> <span class="pre">(-D__NO_ZDOT)</span></code>,
+and <code class="docutils literal notranslate"><span class="pre">FCFLAGS</span></code> printed at the end of <code class="docutils literal notranslate"><span class="pre">configure</span></code> then contains
+<code class="docutils literal notranslate"><span class="pre">-D__NO_ZDOT</span></code>. When <code class="docutils literal notranslate"><span class="pre">FCFLAGS</span></code> does not contain <code class="docutils literal notranslate"><span class="pre">-D__NO_ZDOT</span></code>, the
+BLAS functions are used.</p>
+</dd>
+<dt>Doing it by hand</dt><dd><p>Any of the following avoids the problem:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">./configure</span> <span class="pre">--disable-zdot</span></code> (the library does not call <code class="docutils literal notranslate"><span class="pre">ZDOTC</span></code> /
+<code class="docutils literal notranslate"><span class="pre">ZDOTU</span></code> at all), or</p></li>
+<li><p>for OpenBLAS on aarch64, the environment variable
+<code class="docutils literal notranslate"><span class="pre">OPENBLAS_CORETYPE=ARMV8</span></code> <strong>at run time</strong>, which selects a kernel
+without the fault.
+It has to be set in every job, and the other BLAS routines then also use
+the kernel for generic processors, or</p></li>
+<li><p>a version of the BLAS library without the fault
+(OpenBLAS 0.3.28 and 0.3.34 were checked, see above).</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">--disable-zdot</span></code> changes only the calls made by <span class="math notranslate nohighlight">\(K\omega\)</span> itself.
+LAPACK routines call the inner products of their BLAS library internally:
+with the faulty kernel, <code class="docutils literal notranslate"><span class="pre">ZHEEV</span></code> of the same OpenBLAS package returned
+eigenpairs with a residual of 0.3 for a Hermitian matrix of dimension 8
+(<span class="math notranslate nohighlight">\(10^{-15}\)</span> with <code class="docutils literal notranslate"><span class="pre">OPENBLAS_CORETYPE=ARMV8</span></code>).
+The parts of <span class="math notranslate nohighlight">\(K\omega\)</span> that call LAPACK (the libraries
+<code class="docutils literal notranslate"><span class="pre">libkomega_ss</span></code>, <code class="docutils literal notranslate"><span class="pre">libkomega_expm</span></code> and <code class="docutils literal notranslate"><span class="pre">libkomega_block</span></code>, the sample
+program <code class="docutils literal notranslate"><span class="pre">ShiftK.out</span></code> with its library <code class="docutils literal notranslate"><span class="pre">libshiftk</span></code>, and the tests) are
+therefore not protected by <code class="docutils literal notranslate"><span class="pre">--disable-zdot</span></code>, and neither by the automatic
+choice of <code class="docutils literal notranslate"><span class="pre">configure</span></code>: use one of the other two ways for them.</p>
+</dd>
+<dt>Limit of the test</dt><dd><p>The test runs on the machine where <code class="docutils literal notranslate"><span class="pre">configure</span></code> runs, with the kernel that
+the BLAS library selects there. A library that selects its kernel at run
+time (OpenBLAS built with <code class="docutils literal notranslate"><span class="pre">DYNAMIC_ARCH</span></code>, as distributions build it)
+can select another one later: on compute nodes with another processor than
+the login node, with another setting of <code class="docutils literal notranslate"><span class="pre">OPENBLAS_CORETYPE</span></code>, or after the
+library has been replaced by another version.
+<span class="math notranslate nohighlight">\(K\omega\)</span> does not repeat the test at run time.
+If the machines differ, run <code class="docutils literal notranslate"><span class="pre">configure</span></code> (or at least <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code>) on the
+machine where the program will run, or pass <code class="docutils literal notranslate"><span class="pre">--disable-zdot</span></code>, with which
+<span class="math notranslate nohighlight">\(K\omega\)</span> itself calls neither <code class="docutils literal notranslate"><span class="pre">ZDOTC</span></code> nor <code class="docutils literal notranslate"><span class="pre">ZDOTU</span></code>, whatever the
+BLAS library is. Its cost is the speed of the inner
+products of complex vectors, which are then computed by code generated by
+the Fortran compiler instead of the BLAS library.</p>
+</dd>
+</dl>
 </section>
 </section>
 
@@ -489,6 +578,7 @@ what you want, please set it manually as <code class="docutils literal notransla
 <li><a class="reference internal" href="#">Install</a><ul>
 <li><a class="reference internal" href="#overall-procedure">Overall procedure</a></li>
 <li><a class="reference internal" href="#options-for-configure">Options for configure</a></li>
+<li><a class="reference internal" href="#blas-libraries-whose-zdotc-zdotu-give-wrong-values">BLAS libraries whose ZDOTC / ZDOTU give wrong values</a></li>
 </ul>
 </li>
 </ul>
