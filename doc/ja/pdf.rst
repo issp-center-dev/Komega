@@ -16,6 +16,7 @@ Kω マニュアル
    reference/index
    algorithm
    app/index
+   development/index
    release_notes
    license
    contact
