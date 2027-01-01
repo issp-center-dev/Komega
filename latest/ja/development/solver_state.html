@@ -858,7 +858,8 @@ Fortranの呼び出し側は型を, Cの呼び出し側はそれから作った�
 3.0.0のルーチンは, ライブラリがそのために1つだけ保持するオブジェクトの上の薄い層として残す.</p>
 <p>理由:</p>
 <ul class="simple">
-<li><p>状態が実際に移るのはこの案だけであり (制約7), 他の項目はすべてこれを必要とする.</p></li>
+<li><p>B+Cでは状態がモジュール変数の外に移り (制約7), 他の項目はすべてこれを必要とする.
+Aではそうならない. Dでも状態は移るが, これについては次に述べる.</p></li>
 <li><p>Dは単純で魅力があり, すでに使われている箇所 (<code class="docutils literal notranslate"><span class="pre">komega_expm</span></code>) ではそのまま維持する.
 しかし, シフトソルバーは <code class="docutils literal notranslate"><span class="pre">itermax</span></code> とともに大きくなる履歴を持ち, ブロックソルバーは幅が変わるようになる
 (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/41">#41</a>). 配置を公開すると, それを固定してしまう.</p></li>
@@ -980,7 +981,8 @@ Cで層1を公開するか, 層3だけにするかは, レビューで決める�
 ライブラリの中にハンドルの表は持たない. 表は, ロックを必要とする新たなグローバル状態になるためである.</p>
 <p><code class="docutils literal notranslate"><span class="pre">doc/design/handle_roundtrip.F90</span></code> と <code class="docutils literal notranslate"><span class="pre">handle_roundtrip.c</span></code> は, 割り付け可能な成分を持つ型でこれを行う.
 gfortran 13.3.0 で <code class="docutils literal notranslate"><span class="pre">-fcheck=all</span></code> を付けて実行した結果, 2つのオブジェクトは独立しており,
-1つ目を破棄しても2つ目は壊れず, 生成と破棄を100000回繰り返しても, エラーもvalgrindが報告するリークもなかった.
+1つ目を破棄しても2つ目は壊れず, 生成と破棄を100000回繰り返しても, エラーもvalgrindが報告するリークもなかった
+(valgrindがインストールされていれば, <code class="docutils literal notranslate"><span class="pre">run_experiments.sh</span></code> がこのプログラムをvalgrindの下で実行する).
 gfortranのマニュアルは, この用途での <code class="docutils literal notranslate"><span class="pre">C_LOC</span></code> と <code class="docutils literal notranslate"><span class="pre">C_F_POINTER</span></code> の使い方を説明している <a class="reference internal" href="#gfortran-cptr" id="id22"><span>[gfortran-cptr]</span></a>.
 一方, gfortranのメーリングリストには, <code class="docutils literal notranslate"><span class="pre">C_F_POINTER</span></code> で得たポインターを通した解放がすべてのコンパイラーで動くわけではなかった,
 という報告がある <a class="reference internal" href="#gfortran-roundtrip" id="id23"><span>[gfortran-roundtrip]</span></a>.
@@ -1419,7 +1421,7 @@ $<span class="w"> </span>comm<span class="w"> </span>-23<span class="w"> </span>
 <a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/45">Issue #45</a> では, 行列ベクトル積をOpenMPの <code class="docutils literal notranslate"><span class="pre">target</span></code> でGPU上で実行する例を作成した.
 さらに, ライブラリについての知識を持たない4つのエージェントが, このSkillを4つの小さなプロジェクト
 (Cのスピン鎖, Fortranのリング, 非エルミートな鎖, 2.0.0に対するCのスピン鎖) に適用した.
-4つの組み込みはすべて成功し, numpyで計算した独立な参照値との差は <span class="math notranslate nohighlight">\(3\times10^{-15}\)</span> から <span class="math notranslate nohighlight">\(3\times10^{-13}\)</span> であった.
+4つの組み込みはすべて成功し, NumPyで計算した独立な参照値との差は <span class="math notranslate nohighlight">\(3\times10^{-15}\)</span> から <span class="math notranslate nohighlight">\(3\times10^{-13}\)</span> であった.
 「根拠」の列では3つの語を使う.
 「実測」はそこでの実行で観察されたこと, 「ソース」はコードを読んで得たこと, 「試行」はこれらのエージェントのいずれかが報告したことを表す.
 4つの組み込みはすべて成功したので, 「試行」と記した知見は摩擦のある点であり, 障害ではない.
@@ -1585,7 +1587,7 @@ MPIビルドのライブラリで, MPIが初期化されているのにコミュ
 <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> は層1の上に置く予定である (段階2). <code class="docutils literal notranslate"><span class="pre">static</span> <span class="pre">inline</span></code> なので, Cのプログラムから届く層1のシンボルを必要とする.
 Cで層1を公開しない場合は, 内部のシンボルを使うか, 層3 (段階4) を待つことになる.
 これに関連して, 現在の <code class="docutils literal notranslate"><span class="pre">komega_bicg_getdiag</span></code> は, ラッパーから戻った後に, 最後の <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> の診断情報を返す.
-ラッパーが自分のオブジェクトを持つ場合は, ラッパーがそのオブジェクトを破棄する前に診断情報を既定のオブジェクトへ写すか
+ラッパーが自分のオブジェクトを持つ場合は, ラッパーがそのオブジェクトを破棄する前に診断情報を既定の状態へ写すか
 (3.0.0の挙動を保つ), 互換性の例外としてこの変更を明記するかのどちらかになる.</p></li>
 <li><p><strong>ソルバーごとに1つの型か, 総称的な1つの型か.</strong> 提案は, 層1ではソルバーごとの型 (実数と複素数で引数が異なる), 層3では総称的なハンドルである.</p></li>
 <li><p><strong>旧ルーチンでの2回目の</strong> <code class="docutils literal notranslate"><span class="pre">init</span></code> <strong>と,</strong> <code class="docutils literal notranslate"><span class="pre">init</span></code> <strong>なしの</strong> <code class="docutils literal notranslate"><span class="pre">finalize</span></code>: 実行時エラーを残す (3.0.0の挙動そのまま) か,

@@ -465,14 +465,18 @@ A C project that links the static libraries of such a build must also enable For
 (<code class="docutils literal notranslate"><span class="pre">project(myapp</span> <span class="pre">C</span> <span class="pre">Fortran)</span></code>): its programs are then linked by the MPI Fortran compiler,
 which adds the MPI libraries of Fortran.</p></li>
 <li><p>The package finds its directories from its own location:
-the installation directory can be moved as a whole.</p></li>
+the installation directory can be moved as a whole.
+This holds when the directories of the libraries and of the header files are below the
+installation directory, as they are by default
+(not with, for example, <code class="docutils literal notranslate"><span class="pre">--libdir</span></code> or <code class="docutils literal notranslate"><span class="pre">--includedir</span></code> outside of <code class="docutils literal notranslate"><span class="pre">--prefix</span></code>;
+the files then keep the directories given to <code class="docutils literal notranslate"><span class="pre">configure</span></code>).</p></li>
 <li><p>CMake looks for the package in <code class="docutils literal notranslate"><span class="pre">lib/cmake/Komega</span></code> below the directories of <code class="docutils literal notranslate"><span class="pre">CMAKE_PREFIX_PATH</span></code>.
 When the libraries are in another directory (for example <code class="docutils literal notranslate"><span class="pre">--libdir=install_dir/lib64</span></code> on a system
 where CMake does not search <code class="docutils literal notranslate"><span class="pre">lib64</span></code>), give the directory of the package itself:
 <code class="docutils literal notranslate"><span class="pre">-DKomega_DIR=install_dir/lib64/cmake/Komega</span></code>.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/example/cmake</span></code> is a CMake project that builds the example programs
-of <a class="reference internal" href="tutorial/index.html#tutorial"><span class="std std-ref">Tutorial</span></a> in this way:</p>
+of <a class="reference internal" href="tutorial/index.html#tutorial"><span class="std std-ref">Tutorial</span></a> in this way (the program of <a class="reference internal" href="tutorial/gpu.html#tutorialgpu"><span class="std std-ref">A matrix-vector product on a GPU (C, OpenMP target)</span></a> for the host, without a GPU):</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>cp<span class="w"> </span>-r<span class="w"> </span>install_dir/share/komega/example<span class="w"> </span>work
 $<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>work/cmake
 $<span class="w"> </span>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build<span class="w"> </span>-DCMAKE_PREFIX_PATH<span class="o">=</span>install_dir
@@ -501,7 +505,9 @@ For the other libraries name their files, for example
 <li><p><code class="docutils literal notranslate"><span class="pre">pkg-config</span> <span class="pre">--variable=with_mpi</span> <span class="pre">komega</span></code> is <code class="docutils literal notranslate"><span class="pre">yes</span></code> for a library built with MPI:
 compile and link the program with the MPI compilers (<code class="docutils literal notranslate"><span class="pre">mpicc</span></code>, <code class="docutils literal notranslate"><span class="pre">mpif90</span></code>).
 A statically linked C program is then linked with <code class="docutils literal notranslate"><span class="pre">mpif90</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">pkg-config</span> <span class="pre">--define-variable=prefix=new_dir</span> <span class="pre">...</span></code> uses an installation that was moved to <code class="docutils literal notranslate"><span class="pre">new_dir</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">pkg-config</span> <span class="pre">--define-variable=prefix=new_dir</span> <span class="pre">...</span></code> uses an installation that was moved to <code class="docutils literal notranslate"><span class="pre">new_dir</span></code>
+(under the same condition as for the CMake package: the directories of the libraries and of the
+header files are below the installation directory).</p></li>
 <li><p>pkg-config does not write a run path: add <code class="docutils literal notranslate"><span class="pre">install_dir/lib</span></code> to <code class="docutils literal notranslate"><span class="pre">LD_LIBRARY_PATH</span></code> to run a program
 linked with the shared libraries, as above.</p></li>
 </ul>

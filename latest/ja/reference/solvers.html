@@ -773,7 +773,7 @@ NaNもしくはInfが現れた場合(ユーザーが与えたベクトルに含�
 </div></blockquote>
 </section>
 <section id="getresidual">
-<h3>*_getresidual<a class="headerlink" href="#getresidual" title="Link to this heading">¶</a></h3>
+<span id="id7"></span><h3>*_getresidual<a class="headerlink" href="#getresidual" title="Link to this heading">¶</a></h3>
 <p>各シフト点での残差ベクトルの2-ノルムを取得する.
 このルーチンは <a class="reference internal" href="#init"><span class="std std-ref">*_init</span></a> と <a class="reference internal" href="#finalize"><span class="std std-ref">*_finalize</span></a> の間の
 任意の場所で呼び出すことが出来る. また,
@@ -804,7 +804,11 @@ NaNもしくはInfが現れた場合(ユーザーが与えたベクトルに含�
 <div><p>各シフト点での残差ベクトルの2-ノルム.
 収束したシフト点の解はそれ以降更新されないので,
 収束した反復での値を返す
-(リスタートで再生した反復の途中で十分に収束していた場合は0).</p>
+(リスタートで再生した反復の途中で十分に収束していた場合は0).
+<code class="docutils literal notranslate"><span class="pre">*_init</span></code> のあと残差ベクトルがまだ計算されていない間
+(最初の <code class="docutils literal notranslate"><span class="pre">*_update</span></code> の呼び出しの前, およびその呼び出しが新しい残差ベクトルを計算する前にエラー,
+すなわち <code class="docutils literal notranslate"><span class="pre">status(2)</span></code> が2以上で終わった場合) は, 残差は求まっていない.
+このときは, すべてのシフト点について型の最大値 (<code class="docutils literal notranslate"><span class="pre">HUGE(1d0)</span></code>. Cでは <code class="docutils literal notranslate"><span class="pre">&lt;float.h&gt;</span></code> の <code class="docutils literal notranslate"><span class="pre">DBL_MAX</span></code>) を返す.</p>
 </div></blockquote>
 </div></blockquote>
 </section>
@@ -870,7 +874,7 @@ updateが止まるまでに計算されなかった要素は0である.</p>
 </div></blockquote>
 </section>
 <section id="finalize">
-<span id="id7"></span><h3>*_finalize<a class="headerlink" href="#finalize" title="Link to this heading">¶</a></h3>
+<span id="id8"></span><h3>*_finalize<a class="headerlink" href="#finalize" title="Link to this heading">¶</a></h3>
 <p>ライブラリ内部で割りつけた配列のメモリを解放する.</p>
 <p>構文</p>
 <blockquote>

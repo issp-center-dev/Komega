@@ -862,7 +862,8 @@ C callers an opaque handle made from it; and the routines of 3.0.0 remain, as a 
 which the library keeps for them.</p>
 <p>Reasons:</p>
 <ul class="simple">
-<li><p>It is the only option in which the state really moves (constraint 7), which every other item needs.</p></li>
+<li><p>In B with C the state leaves the module variables (constraint 7), which every other item needs.
+A does not do this; D does, and is discussed next.</p></li>
 <li><p>D is attractive for its simplicity and is kept where it exists (<code class="docutils literal notranslate"><span class="pre">komega_expm</span></code>), but the shifted solvers
 hold a history whose size grows with <code class="docutils literal notranslate"><span class="pre">itermax</span></code>, and the block solver will change its width
 (<a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/41">#41</a>): making their layout public would freeze it.</p></li>
@@ -984,7 +985,8 @@ every other routine receives the <code class="docutils literal notranslate"><spa
 No table of handles is kept in the library, which would be a new global state needing a lock.</p>
 <p><code class="docutils literal notranslate"><span class="pre">doc/design/handle_roundtrip.F90</span></code> and <code class="docutils literal notranslate"><span class="pre">handle_roundtrip.c</span></code> do this for a type with an allocatable component.
 With gfortran 13.3.0 and <code class="docutils literal notranslate"><span class="pre">-fcheck=all</span></code>: two objects are independent, the second one is intact after the first is destroyed,
-and 100000 cycles of creation and destruction run without an error or a leak reported by valgrind.
+and 100000 cycles of creation and destruction run without an error or a leak reported by valgrind
+(<code class="docutils literal notranslate"><span class="pre">run_experiments.sh</span></code> runs the program under valgrind when that is installed).
 The gfortran manual describes the use of <code class="docutils literal notranslate"><span class="pre">C_LOC</span></code> and <code class="docutils literal notranslate"><span class="pre">C_F_POINTER</span></code> for this purpose <a class="reference internal" href="#gfortran-cptr" id="id6"><span>[gfortran-cptr]</span></a>.
 A report on the gfortran mailing list warns that releasing an object through the pointer obtained from
 <code class="docutils literal notranslate"><span class="pre">C_F_POINTER</span></code> did not work with every compiler <a class="reference internal" href="#gfortran-roundtrip" id="id7"><span>[gfortran-roundtrip]</span></a>: the pattern has to be part of the tests
@@ -1415,7 +1417,7 @@ into small external C and Fortran projects (serial and MPI), against versions 3.
 <a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/45">Issue #45</a> wrote an example whose matrix-vector product runs on a GPU with OpenMP <code class="docutils literal notranslate"><span class="pre">target</span></code>.
 In addition, four agents without any knowledge of the library applied the skill to four small projects
 (a spin chain in C, a ring in Fortran, a non-Hermitian chain, and a spin chain in C against 2.0.0).
-All four integrations succeeded, with differences of <span class="math notranslate nohighlight">\(3\times10^{-15}\)</span> to <span class="math notranslate nohighlight">\(3\times10^{-13}\)</span> from independent references computed with numpy.
+All four integrations succeeded, with differences of <span class="math notranslate nohighlight">\(3\times10^{-15}\)</span> to <span class="math notranslate nohighlight">\(3\times10^{-13}\)</span> from independent references computed with NumPy.
 The column “Evidence” uses three words:
 “measured” means that the finding was observed in a run there; “source” that it was read from the code; “trial” that one of these agents reported it.
 Since all four integrations succeeded, the findings marked “trial” are points of friction, not obstacles.
@@ -1580,7 +1582,7 @@ and are not treated here.</p>
 <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> is planned to stand on layer 1 (step 2); being <code class="docutils literal notranslate"><span class="pre">static</span> <span class="pre">inline</span></code>, it needs symbols of layer 1 which a C program can reach:
 if layer 1 is not public in C, it either uses internal symbols or waits for layer 3 (step 4).
 Connected with this: today <code class="docutils literal notranslate"><span class="pre">komega_bicg_getdiag</span></code> returns the diagnostics of the last <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> after the wrapper has returned.
-With an object of its own in the wrapper, either the wrapper copies them to the default object before it destroys its object
+With an object of its own in the wrapper, either the wrapper copies them to the default state before it destroys its object
 (the behaviour of 3.0.0 is kept), or the change is stated as an exception to the compatibility.</p></li>
 <li><p><strong>One type per solver or one generic type.</strong> The proposal is one type per solver in layer 1 (real and complex arguments differ) and a generic handle in layer 3.</p></li>
 <li><p><strong>Second</strong> <code class="docutils literal notranslate"><span class="pre">init</span></code> <strong>and</strong> <code class="docutils literal notranslate"><span class="pre">finalize</span></code> <strong>without</strong> <code class="docutils literal notranslate"><span class="pre">init</span></code> <strong>in the old routines:</strong> keep the run-time errors (strictly the behaviour of 3.0.0),
@@ -1606,7 +1608,7 @@ A method which does not need <span class="math notranslate nohighlight">\(H^\dag
 <li><p><strong>Products which add into the output:</strong> a declared convention with the clearing done by the library (proposal),
 or left to the adapter of the caller as today.</p></li>
 <li><p><strong>What an installation says about itself.</strong> The build query of step 1 would report every option which changes the compiled code
-(MPI, <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code>, <code class="docutils literal notranslate"><span class="pre">zdot</span></code>); #49 records the link lines, the MPI state and the Fortran compiler, but not the other options,
+(MPI, <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code>, <code class="docutils literal notranslate"><span class="pre">zdot</span></code>); #49 records the link lines, whether MPI is used, and the Fortran compiler, but not the other options,
 and does not compare the compiler of the consumer with the module files.
 Should the files of #49 carry the same list, and should the interface of the new layers be installed as text?</p></li>
 </ol>

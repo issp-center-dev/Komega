@@ -775,7 +775,7 @@ To call these routines,
 </div></blockquote>
 </section>
 <section id="getresidual">
-<h3>*_getresidual<a class="headerlink" href="#getresidual" title="Link to this heading">¶</a></h3>
+<span id="id6"></span><h3>*_getresidual<a class="headerlink" href="#getresidual" title="Link to this heading">¶</a></h3>
 <p>Get the values of 2-norm of the residual vector at each shift points.
 These routines can be called from anywhere between <a class="reference internal" href="#init"><span class="std std-ref">*_init</span></a>
 and <a class="reference internal" href="#finalize"><span class="std std-ref">*_finalize</span></a> .
@@ -808,7 +808,12 @@ returned.
 The solution at a shift point which has converged is not updated any
 more, and the value at the iteration where it converged is returned
 (0 if it had converged long before the end of the replayed iterations
-of a restart).</p>
+of a restart).
+As long as no residual vector has been computed after <code class="docutils literal notranslate"><span class="pre">*_init</span></code>
+(before the first call of <code class="docutils literal notranslate"><span class="pre">*_update</span></code>, and when that call ended with an error,
+<code class="docutils literal notranslate"><span class="pre">status(2)</span></code> of 2 or more, before it had computed the new residual vector), no residual is known:
+the largest number of the type (<code class="docutils literal notranslate"><span class="pre">HUGE(1d0)</span></code>; <code class="docutils literal notranslate"><span class="pre">DBL_MAX</span></code> of <code class="docutils literal notranslate"><span class="pre">&lt;float.h&gt;</span></code> in C) is returned
+for every shift point.</p>
 </div></blockquote>
 </div></blockquote>
 </section>
@@ -874,7 +879,7 @@ Elements which were not computed before the update stopped are zero.</p>
 </div></blockquote>
 </section>
 <section id="finalize">
-<span id="id6"></span><h3>*_finalize<a class="headerlink" href="#finalize" title="Link to this heading">¶</a></h3>
+<span id="id7"></span><h3>*_finalize<a class="headerlink" href="#finalize" title="Link to this heading">¶</a></h3>
 <p>Release memories of the arrays stored in the library.</p>
 <p>Syntax</p>
 <blockquote>

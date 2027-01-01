@@ -463,14 +463,18 @@ MPIが見つからない場合, <span class="math notranslate nohighlight">\(K\o
 (<code class="docutils literal notranslate"><span class="pre">project(myapp</span> <span class="pre">C</span> <span class="pre">Fortran)</span></code>). これによりプログラムがMPIのFortranコンパイラでリンクされ,
 MPIのFortranライブラリが追加される.</p></li>
 <li><p>パッケージは自身の場所からディレクトリを求めるので,
-インストール先のディレクトリは全体をまとめて移動できる.</p></li>
+インストール先のディレクトリは全体をまとめて移動できる.
+ただしこれは, ライブラリとヘッダーファイルのディレクトリがインストール先のディレクトリの下にある場合
+(既定の場合) に限る
+(例えば <code class="docutils literal notranslate"><span class="pre">--libdir</span></code> や <code class="docutils literal notranslate"><span class="pre">--includedir</span></code> を <code class="docutils literal notranslate"><span class="pre">--prefix</span></code> の外に指定した場合は,
+<code class="docutils literal notranslate"><span class="pre">configure</span></code> に与えたディレクトリがそのまま使われる).</p></li>
 <li><p>CMakeは <code class="docutils literal notranslate"><span class="pre">CMAKE_PREFIX_PATH</span></code> のディレクトリの下の <code class="docutils literal notranslate"><span class="pre">lib/cmake/Komega</span></code> からパッケージを探す.
 ライブラリが別のディレクトリにある場合 (例えば <code class="docutils literal notranslate"><span class="pre">--libdir=install_dir/lib64</span></code> としたが,
 CMakeが <code class="docutils literal notranslate"><span class="pre">lib64</span></code> を探さないシステムの場合) は, パッケージのディレクトリそのものを指定する:
 <code class="docutils literal notranslate"><span class="pre">-DKomega_DIR=install_dir/lib64/cmake/Komega</span></code>.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/example/cmake</span></code> は, <a class="reference internal" href="tutorial/index.html#tutorial"><span class="std std-ref">チュートリアル</span></a> のサンプルプログラムを
-この方法でビルドするCMakeプロジェクトである.</p>
+この方法でビルドするCMakeプロジェクトである (<a class="reference internal" href="tutorial/gpu.html#tutorialgpu"><span class="std std-ref">GPU上での行列ベクトル積 (C, OpenMP target)</span></a> のプログラムはホスト向け, GPUなしでビルドする).</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>cp<span class="w"> </span>-r<span class="w"> </span>install_dir/share/komega/example<span class="w"> </span>work
 $<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>work/cmake
 $<span class="w"> </span>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build<span class="w"> </span>-DCMAKE_PREFIX_PATH<span class="o">=</span>install_dir
@@ -499,7 +503,9 @@ $<span class="w"> </span>gfortran<span class="w"> </span><span class="k">$(</spa
 <li><p>MPIありでビルドされたライブラリでは <code class="docutils literal notranslate"><span class="pre">pkg-config</span> <span class="pre">--variable=with_mpi</span> <span class="pre">komega</span></code> が <code class="docutils literal notranslate"><span class="pre">yes</span></code> になる.
 プログラムはMPIのコンパイラ (<code class="docutils literal notranslate"><span class="pre">mpicc</span></code>, <code class="docutils literal notranslate"><span class="pre">mpif90</span></code>) でコンパイル・リンクする.
 静的リンクするCのプログラムは <code class="docutils literal notranslate"><span class="pre">mpif90</span></code> でリンクする.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">pkg-config</span> <span class="pre">--define-variable=prefix=new_dir</span> <span class="pre">...</span></code> とすると, <code class="docutils literal notranslate"><span class="pre">new_dir</span></code> に移動したインストール先を使える.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">pkg-config</span> <span class="pre">--define-variable=prefix=new_dir</span> <span class="pre">...</span></code> とすると, <code class="docutils literal notranslate"><span class="pre">new_dir</span></code> に移動したインストール先を使える
+(CMakeパッケージの場合と同じ条件, すなわちライブラリとヘッダーファイルのディレクトリが
+インストール先のディレクトリの下にある場合).</p></li>
 <li><p>pkg-configは実行時のライブラリ検索パスを書き込まない. 共有ライブラリをリンクしたプログラムを実行するには,
 上と同様に <code class="docutils literal notranslate"><span class="pre">install_dir/lib</span></code> を <code class="docutils literal notranslate"><span class="pre">LD_LIBRARY_PATH</span></code> に追加する.</p></li>
 </ul>

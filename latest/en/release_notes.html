@@ -319,6 +319,23 @@ targets <code class="docutils literal notranslate"><span class="pre">Komega::kom
 the libraries, the Fortran module files and the BLAS / LAPACK link lines without writing them by
 hand. The build with <code class="docutils literal notranslate"><span class="pre">configure</span></code> and <code class="docutils literal notranslate"><span class="pre">make</span></code> is unchanged. <code class="docutils literal notranslate"><span class="pre">example/cmake</span></code> builds the example
 programs in this way (manual: “Install”).</p></li>
+<li><p>New example <code class="docutils literal notranslate"><span class="pre">example/c/green_square.c</span></code>: the matrix-vector product written with OpenMP target
+directives (it runs on a GPU when the compiler offloads, and on the host otherwise), the solver on
+the host. Tutorial “A matrix-vector product on a GPU (C, OpenMP target)”, with times measured on one kind of machine.
+The library itself is unchanged and has no GPU code.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">skills/komega-integration</span></code> (installed to <code class="docutils literal notranslate"><span class="pre">share/komega/skills</span></code>): a skill for coding agents
+(Claude Code) which adds Kω to an existing C, C++ or Fortran program — choice of the solver,
+templates with checks of the matrix-vector products of the host program, build files, a script
+that describes an installation. Tutorial “Integrating the library into your own program”.</p></li>
+<li><p>The manual has a section “Development notes” with a design note on the state of the solvers
+(what 3.0.0 keeps in module variables, and a proposal for solver objects). No code follows from
+it in this version.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">*_getresidual</span></code> of the four shifted solvers returns the largest number of the type
+(<code class="docutils literal notranslate"><span class="pre">HUGE(1d0)</span></code>, <code class="docutils literal notranslate"><span class="pre">DBL_MAX</span></code>) as long as no residual vector has been computed since <code class="docutils literal notranslate"><span class="pre">*_init</span></code>, in
+particular after a first iteration which ended with an error before it computed one. Until now
+it returned 0 or the residual of an earlier calculation of the process then, which looked like a
+converged result (also through <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> of <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> keeps a <code class="docutils literal notranslate"><span class="pre">PYTHONPATH</span></code> of the caller for the Python tests (it was replaced).</p></li>
 </ul>
 </section>
 <section id="id1">
