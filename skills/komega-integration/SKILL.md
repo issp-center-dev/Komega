@@ -114,7 +114,9 @@ replace the parts marked `HOST:`:
   [templates/fortran/komega_green.F90](templates/fortran/komega_green.F90)
   with [templates/fortran/komega_host_checks.F90](templates/fortran/komega_host_checks.F90).
 - Build: [templates/build/Makefile](templates/build/Makefile),
-  [templates/build/CMakeLists.txt](templates/build/CMakeLists.txt).
+  [templates/build/CMakeLists.txt](templates/build/CMakeLists.txt). Both work
+  with 2.0.0 and 3.0.0 (paths by hand) and use the pkg-config file / CMake
+  package of a later installation when the probe reports one.
 
 Details: [references/c-interface.md](references/c-interface.md),
 [references/fortran-interface.md](references/fortran-interface.md),

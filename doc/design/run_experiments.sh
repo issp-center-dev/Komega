@@ -41,4 +41,19 @@ $CC -O1 -g -c "$here/handle_roundtrip.c" -o handle_c.o || exit 1
 $FC handle_c.o handle_f.o -o handle_roundtrip || exit 1
 ./handle_roundtrip
 echo "exit status $?"
+
+# The same program under valgrind: no invalid access, nothing left allocated
+# ("ERROR SUMMARY: 0 errors", "All heap blocks were freed" or no "definitely
+# lost" line). Skipped when valgrind is not installed.
+echo "=== handle_roundtrip under valgrind"
+if command -v valgrind >/dev/null 2>&1; then
+  valgrind --error-exitcode=9 --leak-check=full --errors-for-leak-kinds=definite,indirect \
+    ./handle_roundtrip > valgrind.out 2>&1
+  status=$?
+  grep -e 'ERROR SUMMARY' -e 'All heap blocks were freed' -e 'definitely lost' \
+       -e 'indirectly lost' valgrind.out | sed 's/^==[0-9]*== //'
+  echo "exit status ${status}"
+else
+  echo "valgrind not found: skipped"
+fi
 exit 0

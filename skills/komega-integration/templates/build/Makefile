@@ -1,9 +1,16 @@
-# Build file for a consumer of an installed Komega (3.0.0 installs no
-# pkg-config or CMake package file: the paths are given by hand).
+# Build file for a consumer of an installed Komega. The paths are given by
+# hand, which works with every release (2.0.0 and 3.0.0 install no pkg-config
+# or CMake package file):
 #
 #   make KOMEGA=/path/to/prefix          builds ./komega_green
 #   make KOMEGA=/path/to/prefix run
 #   make KOMEGA=/path/to/prefix BLAS_LIBS="-L/opt/OpenBLAS/lib -lopenblas"
+#
+# An installation made after 3.0.0 has lib/pkgconfig/komega.pc
+# ("sh scripts/komega_probe.sh PREFIX" prints "pkg-config file = yes"). It
+# records the BLAS link line of the library, so that BLAS_LIBS is not needed:
+#
+#   make KOMEGA=/path/to/prefix komega_green_pc      builds ./komega_green_pc
 #
 # "sh scripts/komega_probe.sh PREFIX" prints a suggested link line for the
 # installation (MPI or not, OpenMP or not, which symbols of BLAS it needs).
@@ -52,6 +59,19 @@ komega_green: komega_green.o
 komega_green.o: komega_green.c komega_host_checks.h
 	$(CC) $(CFLAGS) -I"$(KOMEGA)/include" -c komega_green.c
 
+# The same program through pkg-config (see the top of this file). eval lets
+# the shell read the quotes pkg-config writes around directories with spaces.
+# For an MPI build ("pkg-config --variable=with_mpi komega" is yes) use
+# CC=mpicc FC=mpif90.
+PKG_CONFIG = pkg-config
+KOMEGA_PC = PKG_CONFIG_PATH="$(KOMEGA_LIBDIR)/pkgconfig:$$PKG_CONFIG_PATH" $(PKG_CONFIG) \
+            --define-variable=prefix="$(KOMEGA)"
+komega_green_pc: komega_green.c komega_host_checks.h
+	pc_cflags=`$(KOMEGA_PC) --cflags komega` && \
+	  eval "$(CC) $(CFLAGS) $$pc_cflags -c komega_green.c -o komega_green_pc.o"
+	pc_libs=`$(KOMEGA_PC) --libs komega` && \
+	  eval "$(FC) $(FCFLAGS) -o $@ komega_green_pc.o $$pc_libs -lm -Wl,-rpath,'$(KOMEGA_LIBDIR)'"
+
 # Fortran: "make komega_green_f"
 komega_green_f: komega_host_checks.F90 komega_green.F90
 	$(FC) $(FCFLAGS) -I"$(KOMEGA)/include" -o $@ komega_host_checks.F90 komega_green.F90 $(KOMEGA_LIBS)
@@ -62,6 +82,7 @@ run: komega_green
 	./komega_green
 
 clean:
-	rm -f komega_green komega_green.o komega_green_f host.mod komega_host_checks.mod
+	rm -f komega_green komega_green.o komega_green_f host.mod komega_host_checks.mod \
+	      komega_green_pc komega_green_pc.o
 
 .PHONY: run clean

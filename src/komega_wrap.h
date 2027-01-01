@@ -218,7 +218,9 @@ static inline int komega_agree_(const komega_bicg_problem *p, int code) {
  *              differ).
  *              On return with KOMEGA_CONVERGED or KOMEGA_ITERMAX it holds the
  *              data to resume from; with any other code it is left unchanged.
- *   residual : NULL, or output [nz]: estimated residual 2-norm of each shift.
+ *   residual : NULL, or output [nz]: estimated residual 2-norm of each shift
+ *              (DBL_MAX when the first iteration of a new solve failed: no
+ *              residual is known then).
  *   iter     : NULL, or output: total number of iterations (including those
  *              of the resumed run).
  *

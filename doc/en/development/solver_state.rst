@@ -460,7 +460,8 @@ which the library keeps for them.
 
 Reasons:
 
-- It is the only option in which the state really moves (constraint 7), which every other item needs.
+- In B with C the state leaves the module variables (constraint 7), which every other item needs.
+  A does not do this; D does, and is discussed next.
 - D is attractive for its simplicity and is kept where it exists (``komega_expm``), but the shifted solvers
   hold a history whose size grows with ``itermax``, and the block solver will change its width
   (`#41 <https://github.com/issp-center-dev/Komega/issues/41>`_): making their layout public would freeze it.
@@ -579,7 +580,8 @@ No table of handles is kept in the library, which would be a new global state ne
 
 ``doc/design/handle_roundtrip.F90`` and ``handle_roundtrip.c`` do this for a type with an allocatable component.
 With gfortran 13.3.0 and ``-fcheck=all``: two objects are independent, the second one is intact after the first is destroyed,
-and 100000 cycles of creation and destruction run without an error or a leak reported by valgrind.
+and 100000 cycles of creation and destruction run without an error or a leak reported by valgrind
+(``run_experiments.sh`` runs the program under valgrind when that is installed).
 The gfortran manual describes the use of ``C_LOC`` and ``C_F_POINTER`` for this purpose [gfortran-cptr]_.
 A report on the gfortran mailing list warns that releasing an object through the pointer obtained from
 ``C_F_POINTER`` did not work with every compiler [gfortran-roundtrip]_: the pattern has to be part of the tests
@@ -944,7 +946,7 @@ into small external C and Fortran projects (serial and MPI), against versions 3.
 `Issue #45 <https://github.com/issp-center-dev/Komega/issues/45>`_ wrote an example whose matrix-vector product runs on a GPU with OpenMP ``target``.
 In addition, four agents without any knowledge of the library applied the skill to four small projects
 (a spin chain in C, a ring in Fortran, a non-Hermitian chain, and a spin chain in C against 2.0.0).
-All four integrations succeeded, with differences of :math:`3\times10^{-15}` to :math:`3\times10^{-13}` from independent references computed with numpy.
+All four integrations succeeded, with differences of :math:`3\times10^{-15}` to :math:`3\times10^{-13}` from independent references computed with NumPy.
 The column "Evidence" uses three words:
 "measured" means that the finding was observed in a run there; "source" that it was read from the code; "trial" that one of these agents reported it.
 Since all four integrations succeeded, the findings marked "trial" are points of friction, not obstacles.
@@ -1078,7 +1080,7 @@ Points to be decided in the review
    ``komega_wrap.h`` is planned to stand on layer 1 (step 2); being ``static inline``, it needs symbols of layer 1 which a C program can reach:
    if layer 1 is not public in C, it either uses internal symbols or waits for layer 3 (step 4).
    Connected with this: today ``komega_bicg_getdiag`` returns the diagnostics of the last ``komega_bicg_solve`` after the wrapper has returned.
-   With an object of its own in the wrapper, either the wrapper copies them to the default object before it destroys its object
+   With an object of its own in the wrapper, either the wrapper copies them to the default state before it destroys its object
    (the behaviour of 3.0.0 is kept), or the change is stated as an exception to the compatibility.
 3. **One type per solver or one generic type.** The proposal is one type per solver in layer 1 (real and complex arguments differ) and a generic handle in layer 3.
 4. **Second** ``init`` **and** ``finalize`` **without** ``init`` **in the old routines:** keep the run-time errors (strictly the behaviour of 3.0.0),
@@ -1104,7 +1106,7 @@ Points to be decided in the review
 16. **Products which add into the output:** a declared convention with the clearing done by the library (proposal),
     or left to the adapter of the caller as today.
 17. **What an installation says about itself.** The build query of step 1 would report every option which changes the compiled code
-    (MPI, ``--enable-threadsafe``, ``zdot``); #49 records the link lines, the MPI state and the Fortran compiler, but not the other options,
+    (MPI, ``--enable-threadsafe``, ``zdot``); #49 records the link lines, whether MPI is used, and the Fortran compiler, but not the other options,
     and does not compare the compiler of the consumer with the module files.
     Should the files of #49 carry the same list, and should the interface of the new layers be installed as text?
 

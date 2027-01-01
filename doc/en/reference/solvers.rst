@@ -587,6 +587,10 @@ Parameters
       more, and the value at the iteration where it converged is returned
       (0 if it had converged long before the end of the replayed iterations
       of a restart).
+      Before the first iteration has finished after ``*_init``, also when that
+      iteration ended with an error (``status(2)`` of 2 or more), no residual is known:
+      the largest number of the type (``HUGE(1d0)``, ``DBL_MAX`` in C) is returned for every
+      shift point.
 
 komega_bicg_getdiag
 ~~~~~~~~~~~~~~~~~~~

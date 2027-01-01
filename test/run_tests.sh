@@ -878,7 +878,7 @@ if ! "${PYTHON}" -c "import numpy" >/dev/null 2>&1; then
 else
   if [ -z "${komega_lib}" ]; then
     skip_or_fail "test_komega.py: shared libkomega not built"
-  elif ! KOMEGA_LIB="${komega_lib}" PYTHONPATH="${pydir}" \
+  elif ! KOMEGA_LIB="${komega_lib}" PYTHONPATH="${pydir}${PYTHONPATH:+:${PYTHONPATH}}" \
          "${PYTHON}" -c "import komega; komega.load()" >python_load.log 2>&1; then
     tail -n 2 python_load.log
     skip_or_fail "test_komega.py: cannot load libkomega (set KOMEGA_BLAS?)"
@@ -920,7 +920,7 @@ else
     skip_or_fail "test_shiftk.py: shared libshiftk not built"
   elif [ ! -x "${shiftk}" ]; then
     skip_or_fail "test_shiftk.py: ${shiftk} not built (run make first)"
-  elif ! KOMEGA_LIB="${komega_lib}" SHIFTK_LIB="${shiftk_lib}" PYTHONPATH="${pydir}" \
+  elif ! KOMEGA_LIB="${komega_lib}" SHIFTK_LIB="${shiftk_lib}" PYTHONPATH="${pydir}${PYTHONPATH:+:${PYTHONPATH}}" \
          "${PYTHON}" -c "import shiftk; shiftk.load()" >python_load.log 2>&1; then
     tail -n 2 python_load.log
     skip_or_fail "test_shiftk.py: cannot load libshiftk (set KOMEGA_BLAS?)"

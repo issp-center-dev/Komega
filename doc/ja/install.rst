@@ -179,13 +179,17 @@ CMake
   MPIのFortranライブラリが追加される.
 - パッケージは自身の場所からディレクトリを求めるので,
   インストール先のディレクトリは全体をまとめて移動できる.
+  ただしこれは, ライブラリとヘッダーファイルのディレクトリがインストール先のディレクトリの下にある場合
+  (既定の場合) に限る
+  (例えば ``--libdir`` や ``--includedir`` を ``--prefix`` の外に指定した場合は,
+  ``configure`` に与えたディレクトリがそのまま使われる).
 - CMakeは ``CMAKE_PREFIX_PATH`` のディレクトリの下の ``lib/cmake/Komega`` からパッケージを探す.
   ライブラリが別のディレクトリにある場合 (例えば ``--libdir=install_dir/lib64`` としたが,
   CMakeが ``lib64`` を探さないシステムの場合) は, パッケージのディレクトリそのものを指定する:
   ``-DKomega_DIR=install_dir/lib64/cmake/Komega``.
 
 ``install_dir/share/komega/example/cmake`` は, :ref:`tutorial` のサンプルプログラムを
-この方法でビルドするCMakeプロジェクトである.
+この方法でビルドするCMakeプロジェクトである (:ref:`tutorialgpu` のプログラムはホスト向け, GPUなしでビルドする).
 
 .. code-block:: bash
 
@@ -217,7 +221,9 @@ pkg-config
 - MPIありでビルドされたライブラリでは ``pkg-config --variable=with_mpi komega`` が ``yes`` になる.
   プログラムはMPIのコンパイラ (``mpicc``, ``mpif90``) でコンパイル・リンクする.
   静的リンクするCのプログラムは ``mpif90`` でリンクする.
-- ``pkg-config --define-variable=prefix=new_dir ...`` とすると, ``new_dir`` に移動したインストール先を使える.
+- ``pkg-config --define-variable=prefix=new_dir ...`` とすると, ``new_dir`` に移動したインストール先を使える
+  (CMakeパッケージの場合と同じ条件, すなわちライブラリとヘッダーファイルのディレクトリが
+  インストール先のディレクトリの下にある場合).
 - pkg-configは実行時のライブラリ検索パスを書き込まない. 共有ライブラリをリンクしたプログラムを実行するには,
   上と同様に ``install_dir/lib`` を ``LD_LIBRARY_PATH`` に追加する.
 

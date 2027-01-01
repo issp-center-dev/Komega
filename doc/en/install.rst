@@ -181,13 +181,17 @@ Variables set by the package: ``Komega_VERSION``, ``Komega_INCLUDE_DIRS``, ``Kom
   which adds the MPI libraries of Fortran.
 - The package finds its directories from its own location:
   the installation directory can be moved as a whole.
+  This holds when the directories of the libraries and of the header files are below the
+  installation directory, as they are by default
+  (not with, for example, ``--libdir`` or ``--includedir`` outside of ``--prefix``;
+  the files then keep the directories given to ``configure``).
 - CMake looks for the package in ``lib/cmake/Komega`` below the directories of ``CMAKE_PREFIX_PATH``.
   When the libraries are in another directory (for example ``--libdir=install_dir/lib64`` on a system
   where CMake does not search ``lib64``), give the directory of the package itself:
   ``-DKomega_DIR=install_dir/lib64/cmake/Komega``.
 
 ``install_dir/share/komega/example/cmake`` is a CMake project that builds the example programs
-of :ref:`tutorial` in this way:
+of :ref:`tutorial` in this way (the program of :ref:`tutorialgpu` for the host, without a GPU):
 
 .. code-block:: bash
 
@@ -219,7 +223,9 @@ For the other libraries name their files, for example
 - ``pkg-config --variable=with_mpi komega`` is ``yes`` for a library built with MPI:
   compile and link the program with the MPI compilers (``mpicc``, ``mpif90``).
   A statically linked C program is then linked with ``mpif90``.
-- ``pkg-config --define-variable=prefix=new_dir ...`` uses an installation that was moved to ``new_dir``.
+- ``pkg-config --define-variable=prefix=new_dir ...`` uses an installation that was moved to ``new_dir``
+  (under the same condition as for the CMake package: the directories of the libraries and of the
+  header files are below the installation directory).
 - pkg-config does not write a run path: add ``install_dir/lib`` to ``LD_LIBRARY_PATH`` to run a program
   linked with the shared libraries, as above.
 

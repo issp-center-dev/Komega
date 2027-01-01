@@ -123,7 +123,8 @@ if [ -n "${libdir}" ]; then
   for f in "${libdir}"/libkomega.so "${libdir}"/libkomega.dylib "${libdir}"/libkomega.a; do
     [ -e "${f}" ] && { core="${f}"; break; }
   done
-  # pkg-config / CMake package files (not installed by 3.0.0)
+  # pkg-config / CMake package files (installed after 3.0.0, not by 2.0.0 or
+  # 3.0.0); templates/build uses them when they are there
   pc=no
   [ -f "${libdir}/pkgconfig/komega.pc" ] && pc=yes
   echo "pkg-config file = ${pc}"
