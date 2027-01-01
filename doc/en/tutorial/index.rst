@@ -8,7 +8,8 @@ The first one is a C program which uses the library
 through ``komega_wrap.h`` (:ref:`cwrapper`), and the second one does the same calculation in Fortran,
 which calls the routines of the library directly.
 The following pages take one method each; one shows a matrix-vector product computed on a GPU,
-and the last one shows how to try the library from Python.
+then one shows how to try the library from Python,
+and the last one how to connect the library to an existing program (:ref:`tutorialintegration`).
 
 .. toctree::
    :maxdepth: 1
@@ -22,6 +23,7 @@ and the last one shows how to try the library from Python.
    block
    gpu
    python
+   integration
 
 The sample program ShiftK (:ref:`shiftk`) has its own walk-throughs.
 

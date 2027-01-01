@@ -7,7 +7,8 @@
 最初のページは ``komega_wrap.h`` (:ref:`cwrapper`)を通して本ライブラリを使うCプログラム,
 次のページは同じ計算をライブラリのルーチンを直接呼び出して行うFortranプログラムである.
 その後のページでは手法を1つずつ扱う. 行列ベクトル積をGPU上で計算する例のページもある.
-最後にPythonからライブラリを試す方法を示す.
+続いてPythonからライブラリを試す方法,
+最後に既存のプログラムへライブラリを接続する方法(:ref:`tutorialintegration`)を示す.
 
 .. toctree::
    :maxdepth: 1
@@ -21,6 +22,7 @@
    block
    gpu
    python
+   integration
 
 ミニアプリ ShiftK (:ref:`shiftk`)には別のチュートリアルがある.
 
