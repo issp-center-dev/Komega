@@ -1,5 +1,16 @@
 # Changes of Kω
 
+## Unreleased
+
+- `configure` also compares the values of BLAS `zdotc`/`zdotu` with sums written in Fortran and chooses
+  `--disable-zdot` when they differ. OpenBLAS 0.3.26 and 0.3.27 return a wrong real part with their
+  kernel `armv8sve` on aarch64 (Ubuntu 24.04 packages 0.3.26; the kernel is selected at run time, on
+  processors with SVE for which OpenBLAS has no kernel of its own); the solvers with complex shifts
+  then did not converge or gave wrong results without an error. When the values differ and
+  `--enable-zdot` was given, the BLAS routines are still used and `configure` only gives a warning.
+  LAPACK routines of such a library are not covered by this (`ZHEEV` was wrong with the same kernel).
+  See "BLAS libraries whose ZDOTC / ZDOTU give wrong values" in the installation page of the manual.
+
 ## 3.0.0 (2026-12-28)
 
 The first release since 2.0.0. The shifted solvers got error handling, tests and a C layer;
