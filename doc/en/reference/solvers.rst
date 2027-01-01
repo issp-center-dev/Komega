@@ -784,7 +784,11 @@ As a typical example, the usage of shifted BiCG library is shown below.
        !
        DEALLOCATE(alpha, beta, r_l_save)
        !
-       IF(status(1) < 0) GOTO 10
+       ! The library has stopped at the restart (the saved run had
+       ! converged or reached itermax, or its data are broken):
+       ! no iteration, only the report below.
+       !
+       IF(status(1) < 0) GOTO 5
        !
      ELSE
         !
@@ -833,6 +837,8 @@ As a typical example, the usage of shifted BiCG library is shown below.
         !
      END DO
      !
+   5 CONTINUE
+     !
      ! Without the storage for the restart (itermax = 0 was given) the
      ! library does not know the limit: the loop has ended while the
      ! library asks for the next iteration. This is not a convergence.
@@ -850,6 +856,8 @@ As a typical example, the usage of shifted BiCG library is shown below.
      ELSE IF(status(2) == 4) THEN
      WRITE(*,*) "  Residual & Shadow residual are orthogonal", &
      &          ABS(status(1))
+     ELSE IF(status(2) == 5) THEN
+        WRITE(*,*) "  NaN or Inf appeared", ABS(status(1))
      END IF
      !
      ! Total number of iteration

@@ -176,6 +176,14 @@ int main(int argc, char **argv) {
   check(shiftk_green(&nz, z, &mode, &outrestart, g2, status) == SHIFTK_OK,
         "shiftk_green (cut, no files)");
   check(status[0] == -few && status[1] == 1, "the limit without the restart files");
+  /* a restart at the limit of the saved run: no iteration on any process */
+  for (outrestart = 0; outrestart < 2; outrestart++) {
+    mode = SHIFTK_RESTART;
+    check(shiftk_green(&nz, z, &mode, &outrestart, g2, status) == SHIFTK_OK,
+          "shiftk_green (restart at the limit)");
+    check(status[0] == -few && status[1] == 1, "a restart at the limit does no iteration");
+    check(spread(nz, g2) == 0.0, "the processes have the same G after it");
+  }
   check(shiftk_set_cg(&more, &convfactor) == SHIFTK_OK, "shiftk_set_cg");
   mode = SHIFTK_RESTART; outrestart = 0;
   check(shiftk_green(&nz, z, &mode, &outrestart, g2, status) == SHIFTK_OK,
