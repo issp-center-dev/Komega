@@ -411,12 +411,18 @@ Dzyaloshinskii-Moriya相互作用のパラメーター <span class="math notrans
 <li><p><code class="docutils literal notranslate"><span class="pre">MaxLoops</span></code></p>
 <p><strong>形式 :</strong> 整数 (default: ハミルトニアンの次元.
 MPIでは1プロセスが持つ部分の次元)</p>
-<p><strong>説明 :</strong> 最大反復回数を指定します.</p>
+<p><strong>説明 :</strong> 最大反復回数を指定します.
+0以下の値はデフォルト値(次元)とみなします.
+<code class="docutils literal notranslate"><span class="pre">CalcType</span> <span class="pre">=</span> <span class="pre">&quot;restart&quot;</span></code> では, 先行する計算の反復も含めた回数です
+(先行する計算が5回で, <code class="docutils literal notranslate"><span class="pre">MaxLoops</span> <span class="pre">=</span> <span class="pre">6</span></code> ならば, 残りは1回です).
+この回数に達しても収束していない場合は,
+<code class="docutils literal notranslate"><span class="pre">OutRestart</span></code> の値によらず <code class="docutils literal notranslate"><span class="pre">Not</span> <span class="pre">Converged</span> <span class="pre">in</span> <span class="pre">iteration</span></code> と表示します.</p>
 </li>
 <li><p><code class="docutils literal notranslate"><span class="pre">Convfactor</span></code></p>
 <p><strong>形式 :</strong> 整数 (default: <code class="docutils literal notranslate"><span class="pre">8</span></code>)</p>
-<p><strong>説明 :</strong> 残差ベクトルの二乗ノルムを次元数で割ったものが,
-<span class="math notranslate nohighlight">\(10^{-{\tt Convfactor}}\)</span> 未満となったら収束したとみなして計算を終了します.</p>
+<p><strong>説明 :</strong> 収束判定の閾値.
+シード方程式の残差ベクトルの2ノルムが
+<span class="math notranslate nohighlight">\(10^{-{\tt Convfactor}}\)</span> 未満になると, 収束したと判定して計算を終了します.</p>
 </li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">dyn</span></code> ネームリストではスペクトルの計算に関するパラメーターを指定します.</p>
@@ -454,7 +460,9 @@ String型.  <code class="docutils literal notranslate"><span class="pre">&quot;n
 先行する計算で行われたのと同じ反復回数まで計算します. 収束は保証されません.
 <code class="docutils literal notranslate"><span class="pre">&quot;restart&quot;</span></code> では先行する計算で出力されたリスタート用ファイルを読み込み,
 先行する計算で行われたのと同じ反復回数まで計算したのち,
-収束するか最大反復回数( <code class="docutils literal notranslate"><span class="pre">MaxLoops</span></code>)に達するまで計算を続けます.</p>
+収束するか, 先行する計算と合わせた反復回数が最大反復回数( <code class="docutils literal notranslate"><span class="pre">MaxLoops</span></code>)に達するまで計算を続けます.
+先行する計算がすでに収束しているか, すでに <code class="docutils literal notranslate"><span class="pre">MaxLoops</span></code> 回以上の反復を行っている場合は,
+反復を行わずに保存された反復の結果を出力し, リスタート用ファイルは書き換えません.</p>
 </li>
 </ul>
 </section>

@@ -445,7 +445,11 @@
 <section id="id12">
 <h3>入力条件ファイルの作成<a class="headerlink" href="#id12" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">namelist.def</span></code> 内の <code class="docutils literal notranslate"><span class="pre">calctype</span></code> パラメーターを <code class="docutils literal notranslate"><span class="pre">&quot;restart&quot;</span></code> に変更してください.
-あとは上記の再計算の場合と同様ですが, <code class="docutils literal notranslate"><span class="pre">TriDiagComp.dat</span></code> に加えて <code class="docutils literal notranslate"><span class="pre">ResVec.dat</span></code> も読み込まれます.</p>
+あとは上記の再計算の場合と同様ですが, <code class="docutils literal notranslate"><span class="pre">TriDiagComp.dat</span></code> に加えて <code class="docutils literal notranslate"><span class="pre">ResVec.dat</span></code> も読み込まれます.
+<code class="docutils literal notranslate"><span class="pre">MaxLoops</span></code> は先行する計算の反復も含めた回数です.
+<code class="docutils literal notranslate"><span class="pre">MaxLoops</span></code> に達して終了した計算を続けるには, より大きい値を指定してください.
+保存された反復回数以下の値を指定した場合と, 先行する計算がすでに収束している場合は,
+反復は行われません.</p>
 </section>
 <section id="id13">
 <h3>計算実行<a class="headerlink" href="#id13" title="Link to this heading">¶</a></h3>
@@ -468,9 +472,12 @@
 <code class="docutils literal notranslate"><span class="pre">ResVec.dat</span></code> はリスタート用の残差ベクトルが格納されているファイル,
 <code class="docutils literal notranslate"><span class="pre">dynamicalG.dat</span></code> は動的グリーン関数の計算結果が格納されているファイルをそれぞれ表します.
 各ファイルのフォーマットは, <a class="reference internal" href="format.html#revec"><span class="std std-ref">リスタート用ベクトル</span></a> - <a class="reference internal" href="format.html#dynamicalg"><span class="std std-ref">動的グリーン関数ファイル</span></a> を参照ください.
+<code class="docutils literal notranslate"><span class="pre">TriDiagComp.dat</span></code> と <code class="docutils literal notranslate"><span class="pre">ResVec.dat</span></code> が出力されるのは,
+<code class="docutils literal notranslate"><span class="pre">OutRestart</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code> で, かつこの計算で1回以上の反復を行った場合だけです.
+それ以外の場合, これらは変更されず, <code class="docutils literal notranslate"><span class="pre">dynamicalG.dat</span></code> だけが出力されます.
 励起ベクトルをプログラムで生成する場合(<code class="docutils literal notranslate"><span class="pre">InVec</span> <span class="pre">=</span> <span class="pre">&quot;&quot;</span></code>),
 リスタート計算は前回の計算の <code class="docutils literal notranslate"><span class="pre">RHSVec.dat&lt;rank&gt;</span></code> を読み込みます
-(<code class="docutils literal notranslate"><span class="pre">OutRestart</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code> なら再び出力します).</p>
+(同じ条件のとき再び出力します).</p>
 </section>
 </section>
 </section>

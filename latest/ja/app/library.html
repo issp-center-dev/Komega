@@ -419,7 +419,10 @@ Fortranプログラムからは <code class="docutils literal notranslate"><span
 <td><p>複素周波数の配列に対する <span class="math notranslate nohighlight">\(G(z)\)</span>. <code class="docutils literal notranslate"><span class="pre">mode</span></code> は <code class="docutils literal notranslate"><span class="pre">calctype</span></code> です.
 <code class="docutils literal notranslate"><span class="pre">outrestart</span></code> を指定すると <code class="docutils literal notranslate"><span class="pre">output/</span></code> にリスタートファイルを書き出します.
 <code class="docutils literal notranslate"><span class="pre">(g,</span> <span class="pre">status,</span> <span class="pre">iterations,</span> <span class="pre">converged)</span></code> を返します.
-収束しなかった計算はエラーにはなりません.
+収束しなかった計算はエラーにはなりません
+(<code class="docutils literal notranslate"><span class="pre">converged</span></code> が <code class="docutils literal notranslate"><span class="pre">False</span></code> になります. <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> に達した場合も同じです).
+<code class="docutils literal notranslate"><span class="pre">mode=&quot;restart&quot;</span></code> では, <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> は保存された反復も含めた回数です
+(下の <code class="docutils literal notranslate"><span class="pre">shiftk_green</span></code> を参照).
 反復を行わない <code class="docutils literal notranslate"><span class="pre">mode=&quot;recalc&quot;</span></code> では <code class="docutils literal notranslate"><span class="pre">converged</span></code> は <code class="docutils literal notranslate"><span class="pre">None</span></code> です.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ham_prod(vec)</span></code></p></td>
@@ -576,7 +579,13 @@ Fortranプログラムからは <code class="docutils literal notranslate"><span
 <code class="docutils literal notranslate"><span class="pre">outrestart</span></code> が0でなければ, リスタートファイルを <code class="docutils literal notranslate"><span class="pre">output/</span></code> に書き出します
 (モード0と1. <code class="docutils literal notranslate"><span class="pre">shiftk_set_rhs_ground</span></code> のベクトルの場合は <code class="docutils literal notranslate"><span class="pre">RHSVec.dat*</span></code> も書き出し, モード1がこれを読み込みます).
 <code class="docutils literal notranslate"><span class="pre">status[3]</span></code> は <span class="math notranslate nohighlight">\(K\omega\)</span> ライブラリのステータスです.
-反復が収束したとき <code class="docutils literal notranslate"><span class="pre">status[1]</span></code> は0で, <code class="docutils literal notranslate"><span class="pre">status[0]</span></code> の絶対値が反復回数です.
+反復が収束したとき <code class="docutils literal notranslate"><span class="pre">status[1]</span></code> は0で, <code class="docutils literal notranslate"><span class="pre">status[0]</span></code> の絶対値が反復回数です
+(<code class="docutils literal notranslate"><span class="pre">SHIFTK_RESTART</span></code> では保存された計算の反復も含みます. <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> はこの合計を制限します).
+収束しないまま <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> に達したときは, リスタートファイルを書き出すかどうかによらず
+<code class="docutils literal notranslate"><span class="pre">status[1]</span></code> は1です.
+保存された計算がすでに収束しているか, すでに <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> 回以上の反復を行っている場合,
+<code class="docutils literal notranslate"><span class="pre">SHIFTK_RESTART</span></code> は反復を行わずに保存された反復のステータスを返し,
+リスタートファイルは書き換えません.
 <strong>収束しなかった計算も0を返します</strong> . <code class="docutils literal notranslate"><span class="pre">status[1]</span></code> を確認してください.
 <code class="docutils literal notranslate"><span class="pre">SHIFTK_RECALC</span></code> では反復を行わないので, <code class="docutils literal notranslate"><span class="pre">status</span></code> は収束について何も示しません.
 結果の精度は保存された反復の精度です.

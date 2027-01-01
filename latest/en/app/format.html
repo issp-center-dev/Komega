@@ -424,12 +424,17 @@ for specifying the numerical condition for the
 <li><p><code class="docutils literal notranslate"><span class="pre">MaxLoops</span></code></p>
 <p><strong>Type :</strong> int (default: the dimension of the Hamiltonian;
 with MPI, the dimension of the part of one process)</p>
-<p><strong>Description :</strong> The maximum number of iterations.</p>
+<p><strong>Description :</strong> The maximum number of iterations.
+A value of 0 or less stands for the default (the dimension).
+With <code class="docutils literal notranslate"><span class="pre">CalcType</span> <span class="pre">=</span> <span class="pre">&quot;restart&quot;</span></code> the iterations of the previous run are
+counted too (after a previous run of 5 iterations, <code class="docutils literal notranslate"><span class="pre">MaxLoops</span> <span class="pre">=</span> <span class="pre">6</span></code> leaves one).
+If the calculation has not converged when this number is reached,
+<code class="docutils literal notranslate"><span class="pre">Not</span> <span class="pre">Converged</span> <span class="pre">in</span> <span class="pre">iteration</span></code> is printed, whatever <code class="docutils literal notranslate"><span class="pre">OutRestart</span></code> is.</p>
 </li>
 <li><p><code class="docutils literal notranslate"><span class="pre">Convfactor</span></code></p>
 <p><strong>Type :</strong> int (default: <code class="docutils literal notranslate"><span class="pre">8</span></code>)</p>
 <p><strong>Description :</strong> Convergence threshold.
-If the 2-norm of the residual vector becomes smaller than
+If the 2-norm of the residual vector of the seed equation becomes smaller than
 <span class="math notranslate nohighlight">\(10^{-{\tt Convfactor}}\)</span>, the calculation finishes.</p>
 </li>
 </ul>
@@ -473,7 +478,11 @@ The convergence is not guaranteed.
 <code class="docutils literal notranslate"><span class="pre">&quot;restart&quot;</span></code> for restarting the calculation from the
 previous run.
 In this case, the calculation continues until
-the convergence is achieved or the number of iteration becomes <code class="docutils literal notranslate"><span class="pre">MaxLoops</span></code>.</p>
+the convergence is achieved or the number of iterations, those of the
+previous run included, becomes <code class="docutils literal notranslate"><span class="pre">MaxLoops</span></code>.
+If the previous run had already converged, or had already done <code class="docutils literal notranslate"><span class="pre">MaxLoops</span></code>
+iterations or more, no iteration is done: the result of the saved
+iterations is written, and the restart files are left as they are.</p>
 </li>
 </ul>
 </section>

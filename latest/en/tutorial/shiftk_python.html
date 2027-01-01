@@ -477,7 +477,9 @@ artifact at the rounding-error level; it changes with <code class="docutils lite
 <li><p>The accuracy falls with the number of eigenvalues inside the circle
 (see the remarks of <code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code> in <a class="reference internal" href="../reference/ss.html#ss"><span class="std std-ref">Sakurai-Sugiura method (libkomega_ss)</span></a>):
 use small circles. If the printed rank reaches <code class="docutils literal notranslate"><span class="pre">nmom</span></code>, a warning is
-written; if the linear equations did not converge, the exit status is 3.</p></li>
+written; if the linear equations did not converge, the exit status is 3
+(<code class="docutils literal notranslate"><span class="pre">output/ss_eig.dat</span></code> is still written then, with <code class="docutils literal notranslate"><span class="pre">NOT</span> <span class="pre">converged</span></code> in its
+second line: do not use these eigenvalues).</p></li>
 </ul>
 </section>
 </section>

@@ -991,12 +991,17 @@ Elements which were not computed before the update stopped are zero.</p>
 <span class="w">    </span><span class="c">!</span>
 <span class="w">    </span><span class="k">DEALLOCATE</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span><span class="w"> </span><span class="n">beta</span><span class="p">,</span><span class="w"> </span><span class="n">r_l_save</span><span class="p">)</span>
 <span class="w">    </span><span class="c">!</span>
-<span class="w">    </span><span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">GOTO</span><span class="w"> </span><span class="mi">10</span>
+<span class="w">    </span><span class="c">! The library has stopped at the restart (the saved run had</span>
+<span class="w">    </span><span class="c">! converged or reached itermax, or its data are broken):</span>
+<span class="w">    </span><span class="c">! no iteration, only the report below.</span>
+<span class="w">    </span><span class="c">!</span>
+<span class="w">    </span><span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">GOTO</span><span class="w"> </span><span class="mi">5</span>
 <span class="w">    </span><span class="c">!</span>
 <span class="w">  </span><span class="k">ELSE</span>
 <span class="w">     </span><span class="c">!</span>
 <span class="w">     </span><span class="c">! Generate Right Hand Side Vector</span>
 <span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="n">iter_old</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span>
 <span class="w">     </span><span class="n">v2</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rhs</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">)</span>
 <span class="w">     </span><span class="n">v4</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">)</span>
 <span class="w">     </span><span class="c">!</span>
@@ -1014,7 +1019,7 @@ Elements which were not computed before the update stopped are zero.</p>
 <span class="w">  </span><span class="k">WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="s2">"#####  CG Iteration  #####"</span>
 <span class="w">  </span><span class="k">WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span>
 <span class="w">  </span><span class="c">!</span>
-<span class="w">  </span><span class="k">DO </span><span class="n">iter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span>
+<span class="w">  </span><span class="k">DO </span><span class="n">iter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iter_old</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span>
 <span class="w">     </span><span class="c">!</span>
 <span class="w">     </span><span class="c">! Projection of Residual vector into the space</span>
 <span class="w">     </span><span class="c">! spaned by left vectors</span>
@@ -1039,6 +1044,14 @@ Elements which were not computed before the update stopped are zero.</p>
 <span class="w">     </span><span class="c">!</span>
 <span class="w">  </span><span class="k">END DO</span>
 <span class="w">  </span><span class="c">!</span>
+<span class="mi">5</span><span class="w"> </span><span class="k">CONTINUE</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="c">! Without the storage for the restart (itermax = 0 was given) the</span>
+<span class="w">  </span><span class="c">! library does not know the limit: the loop has ended while the</span>
+<span class="w">  </span><span class="c">! library asks for the next iteration. This is not a convergence.</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="o">/</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">/</span><span class="p">)</span>
+<span class="w">  </span><span class="c">!</span>
 <span class="w">  </span><span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">THEN</span>
 <span class="k">     WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="s2">"  Converged in iteration "</span><span class="p">,</span><span class="w"> </span><span class="nb">ABS</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
 <span class="w">  </span><span class="k">ELSE IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="k">THEN</span>
@@ -1050,6 +1063,8 @@ Elements which were not computed before the update stopped are zero.</p>
 <span class="w">  </span><span class="k">ELSE IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">4</span><span class="p">)</span><span class="w"> </span><span class="k">THEN</span>
 <span class="k">  WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="s2">"  Residual &amp; Shadow residual are orthogonal"</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
 <span class="w">  </span><span class="p">&amp;</span><span class="w">          </span><span class="nb">ABS</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+<span class="w">  </span><span class="k">ELSE IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">5</span><span class="p">)</span><span class="w"> </span><span class="k">THEN</span>
+<span class="k">     WRITE</span><span class="p">(</span><span class="o">*</span><span class="p">,</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="s2">"  NaN or Inf appeared"</span><span class="p">,</span><span class="w"> </span><span class="nb">ABS</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
 <span class="w">  </span><span class="k">END IF</span>
 <span class="w">  </span><span class="c">!</span>
 <span class="w">  </span><span class="c">! Total number of iteration</span>

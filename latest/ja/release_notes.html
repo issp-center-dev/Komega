@@ -337,6 +337,30 @@ particular after a first iteration which ended with an error before it computed 
 it returned 0 or the residual of an earlier calculation of the process then, which looked like a
 converged result (also through <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> of <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> keeps a <code class="docutils literal notranslate"><span class="pre">PYTHONPATH</span></code> of the caller for the Python tests (it was replaced).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ShiftK.out</span></code>, <code class="docutils literal notranslate"><span class="pre">libshiftk</span></code> and <code class="docutils literal notranslate"><span class="pre">shiftk.py</span></code>: the verdict at the end of the iteration (the
+libraries in <code class="docutils literal notranslate"><span class="pre">src/</span></code> are unchanged).</p>
+<ul>
+<li><p>A calculation which reached <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> without convergence was reported as converged when the
+restart files were not written (<code class="docutils literal notranslate"><span class="pre">outrestart</span> <span class="pre">=</span> <span class="pre">.FALSE.</span></code>, the default): <code class="docutils literal notranslate"><span class="pre">Converged</span> <span class="pre">in</span> <span class="pre">iteration</span></code>
+in the output, <code class="docutils literal notranslate"><span class="pre">status</span></code> = (<code class="docutils literal notranslate"><span class="pre">maxloops</span></code>, 0, seed) from <code class="docutils literal notranslate"><span class="pre">shiftk_green</span></code>, <code class="docutils literal notranslate"><span class="pre">converged</span> <span class="pre">=</span> <span class="pre">True</span></code> in
+Python. <code class="docutils literal notranslate"><span class="pre">shiftk.py</span> <span class="pre">--method</span> <span class="pre">ss</span></code>, which solves without the restart files, then printed
+eigenvalues of an unconverged solution with the exit status 0. Now it is
+<code class="docutils literal notranslate"><span class="pre">Not</span> <span class="pre">Converged</span> <span class="pre">in</span> <span class="pre">iteration</span></code>, <code class="docutils literal notranslate"><span class="pre">status</span></code> = (-<code class="docutils literal notranslate"><span class="pre">maxloops</span></code>, 1, seed), <code class="docutils literal notranslate"><span class="pre">converged</span> <span class="pre">=</span> <span class="pre">False</span></code> and the
+exit status 3 of <code class="docutils literal notranslate"><span class="pre">--method</span> <span class="pre">ss</span></code>, as with the restart files.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">maxloops</span></code> counts the iterations of a restarted calculation together with those of the saved
+run, also without the restart files (it was <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> further iterations then): a restart
+without the restart files needs a <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> above the number of the saved iterations to iterate.</p></li>
+<li><p>The restart of a saved run which had converged does no iteration and reports it as converged
+(it did one more iteration, which could end with <code class="docutils literal notranslate"><span class="pre">Alpha</span> <span class="pre">becomes</span> <span class="pre">infinity</span></code>); the restart of an
+unconverged run which had already done <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> iterations or more reports <code class="docutils literal notranslate"><span class="pre">Not</span> <span class="pre">Converged</span></code>. Neither
+rewrites the restart files nor <code class="docutils literal notranslate"><span class="pre">residual.dat</span></code>. <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> of the library (<code class="docutils literal notranslate"><span class="pre">shiftk_get_info</span></code>,
+<code class="docutils literal notranslate"><span class="pre">info()</span></code>) is no longer raised to the number of the saved iterations by such a restart.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">maxloops</span> <span class="pre">=</span> <span class="pre">0</span></code> (or less) in the input file is the dimension, as in <code class="docutils literal notranslate"><span class="pre">shiftk_set_cg</span></code> (it gave
+&quot;converged in 0 iterations&quot; with G = 0).</p></li>
+</ul>
+</li>
+<li><p>Japanese manual: <code class="docutils literal notranslate"><span class="pre">Convfactor</span></code> is the threshold of the 2-norm of the residual vector, as in the
+English manual and in the code (it said the squared norm divided by the dimension).</p></li>
 </ul>
 </section>
 <section id="id2">

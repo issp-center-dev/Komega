@@ -470,7 +470,9 @@ Shifted COCG/BiCG法で計算し(全点を1つのクリロフ部分空間で),
 (<a class="reference internal" href="../reference/ss.html#ss"><span class="std std-ref">櫻井・杉浦法 (libkomega_ss)</span></a> の <code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code> の注意を参照).
 小さな円を使ってください.
 表示されるランクが <code class="docutils literal notranslate"><span class="pre">nmom</span></code> に達した場合は警告が出力されます.
-線形方程式が収束しなかった場合の終了ステータスは3です.</p></li>
+線形方程式が収束しなかった場合の終了ステータスは3です
+(この場合も <code class="docutils literal notranslate"><span class="pre">output/ss_eig.dat</span></code> は出力され, 2行目に <code class="docutils literal notranslate"><span class="pre">NOT</span> <span class="pre">converged</span></code> と書かれます.
+この固有値は使わないでください).</p></li>
 </ul>
 </section>
 </section>

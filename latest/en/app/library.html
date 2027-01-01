@@ -422,7 +422,10 @@ the namelist <code class="docutils literal notranslate"><span class="pre">ham</s
 <td><p><span class="math notranslate nohighlight">\(G(z)\)</span> for an array of complex frequencies. <code class="docutils literal notranslate"><span class="pre">mode</span></code> is the
 <code class="docutils literal notranslate"><span class="pre">calctype</span></code>; <code class="docutils literal notranslate"><span class="pre">outrestart</span></code> writes the restart files in <code class="docutils literal notranslate"><span class="pre">output/</span></code>.
 Returns <code class="docutils literal notranslate"><span class="pre">(g,</span> <span class="pre">status,</span> <span class="pre">iterations,</span> <span class="pre">converged)</span></code>;
-a run which did not converge is not an error.
+a run which did not converge is not an error
+(<code class="docutils literal notranslate"><span class="pre">converged</span></code> is <code class="docutils literal notranslate"><span class="pre">False</span></code>, also when <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> was reached).
+With <code class="docutils literal notranslate"><span class="pre">mode=&quot;restart&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> counts the saved iterations too
+(see <code class="docutils literal notranslate"><span class="pre">shiftk_green</span></code> below).
 <code class="docutils literal notranslate"><span class="pre">converged</span></code> is <code class="docutils literal notranslate"><span class="pre">None</span></code> for <code class="docutils literal notranslate"><span class="pre">mode=&quot;recalc&quot;</span></code>, which does not iterate.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ham_prod(vec)</span></code></p></td>
@@ -586,7 +589,13 @@ restart files are written in <code class="docutils literal notranslate"><span cl
 <code class="docutils literal notranslate"><span class="pre">shiftk_set_rhs_ground</span></code> also <code class="docutils literal notranslate"><span class="pre">RHSVec.dat*</span></code>, which mode 1 reads back).
 <code class="docutils literal notranslate"><span class="pre">status[3]</span></code> is the status of the <span class="math notranslate nohighlight">\(K\omega\)</span> library:
 <code class="docutils literal notranslate"><span class="pre">status[1]</span></code> is 0 when the iteration converged, and the absolute value of
-<code class="docutils literal notranslate"><span class="pre">status[0]</span></code> is the number of iterations.
+<code class="docutils literal notranslate"><span class="pre">status[0]</span></code> is the number of iterations (with <code class="docutils literal notranslate"><span class="pre">SHIFTK_RESTART</span></code>, those of
+the saved run included; <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> limits this sum).
+When <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> is reached without convergence, <code class="docutils literal notranslate"><span class="pre">status[1]</span></code> is 1,
+whether the restart files are written or not.
+<code class="docutils literal notranslate"><span class="pre">SHIFTK_RESTART</span></code> of a saved run which had converged, or which had already
+done <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> iterations or more, does no iteration, returns the status of the
+saved iterations and leaves the restart files as they are.
 <strong>A calculation which did not converge returns 0</strong>: check <code class="docutils literal notranslate"><span class="pre">status[1]</span></code>.
 With <code class="docutils literal notranslate"><span class="pre">SHIFTK_RECALC</span></code> there is no iteration and <code class="docutils literal notranslate"><span class="pre">status</span></code> tells nothing
 about the convergence: the result is as accurate as the saved iterations.

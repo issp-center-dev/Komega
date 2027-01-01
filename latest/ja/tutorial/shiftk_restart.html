@@ -362,6 +362,11 @@ $<span class="w"> </span>python3<span class="w"> </span>install_dir/share/komega
 そのため別の周波数で繰り返すことができ, そのあとで <code class="docutils literal notranslate"><span class="pre">&quot;restart&quot;</span></code> することもできます.
 再計算の精度は保存された反復の精度です.
 <code class="docutils literal notranslate"><span class="pre">step1.def</span></code> だけを実行したあとでは, 収束していない結果が得られます.</p>
+<p><code class="docutils literal notranslate"><span class="pre">&quot;restart&quot;</span></code> の <code class="docutils literal notranslate"><span class="pre">maxloops</span></code> は保存された反復も含めた回数です.
+<code class="docutils literal notranslate"><span class="pre">step2.def</span></code> は全部で120回, つまり <code class="docutils literal notranslate"><span class="pre">step1.def</span></code> の5回のあと115回までの反復を許します.
+すでに収束した計算の <code class="docutils literal notranslate"><span class="pre">&quot;restart&quot;</span></code> (<code class="docutils literal notranslate"><span class="pre">step2.def</span></code> をもう一度実行した場合)と,
+<code class="docutils literal notranslate"><span class="pre">maxloops</span></code> が保存された反復回数以下の <code class="docutils literal notranslate"><span class="pre">&quot;restart&quot;</span></code> は, 反復を行いません.
+保存された反復の結果を出力し, リスタートファイルは変更しません.</p>
 <section id="id1">
 <h2>プログラムが生成する右辺ベクトル<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h2>
 <p>右辺ベクトルをプログラムで生成する場合(<code class="docutils literal notranslate"><span class="pre">InVec</span> <span class="pre">=</span> <span class="pre">&quot;&quot;</span></code>,
