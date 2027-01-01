@@ -326,7 +326,9 @@ Makefile等が作成される.
 <p>これは4つのソルバーのテスト用ドライバ, 各ソルバーおよび他の手法のCによるテスト(密行列での解と比較),
 サンプルプログラム, MPI版では複数プロセスでのテスト, さらにPython 3とNumPyがあれば
 Pythonインターフェースとミニアプリ <code class="docutils literal notranslate"><span class="pre">ShiftK.out</span></code> を通したテストを実行する
-(失敗した場合は非ゼロのステータスを返す).</p>
+(失敗した場合は非ゼロのステータスを返す).
+<code class="docutils literal notranslate"><span class="pre">cmake</span></code> または <code class="docutils literal notranslate"><span class="pre">pkg-config</span></code> がある場合には, <a class="reference internal" href="#consumer"><span class="std std-ref">インストールしたライブラリを他のプロジェクトから使う</span></a> のCMakeパッケージとpkg-configファイルを使う
+小さなプロジェクトのビルドも行う(この部分だけを実行するには <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">-C</span> <span class="pre">test</span> <span class="pre">check-consumers</span></code> とする).</p>
 <p>ビルドが成功したのちに</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>make<span class="w"> </span>install
 </pre></div>
@@ -358,6 +360,157 @@ C/C++用のヘッダファイル (<code class="docutils literal notranslate"><sp
 <p>Shifted block BiCG法( <a class="reference internal" href="reference/block.html#block"><span class="std std-ref">Shifted block BiCG法 (libkomega_block)</span></a> )も同様に, LAPACKを必要とする別のライブラリ <code class="docutils literal notranslate"><span class="pre">libkomega_block</span></code> に入っている.
 <code class="docutils literal notranslate"><span class="pre">-lkomega_block</span> <span class="pre">-lkomega</span></code> に続けてLAPACKとBLASをリンクする
 (<code class="docutils literal notranslate"><span class="pre">libkomega_ss</span></code> と合わせて使う場合は <code class="docutils literal notranslate"><span class="pre">-lkomega_block</span> <span class="pre">-lkomega_ss</span> <span class="pre">-lkomega</span></code>).</p>
+</section>
+<section id="consumer">
+<span id="id3"></span><h2>インストールしたライブラリを他のプロジェクトから使う<a class="headerlink" href="#consumer" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">install</span></code> は, 他のプロジェクトがライブラリを見つけるためのファイルも書き出す.
+これによりリンクするライブラリやその順序を手で書かずに済む.
+CMakeパッケージ (<code class="docutils literal notranslate"><span class="pre">install_dir/lib/cmake/Komega</span></code>) とpkg-configのファイル
+(<code class="docutils literal notranslate"><span class="pre">install_dir/lib/pkgconfig</span></code>) である.
+どちらも, ヘッダーファイルとFortranのモジュールファイルのディレクトリ
+(<code class="docutils literal notranslate"><span class="pre">install_dir/include</span></code>), ライブラリ, および <span class="math notranslate nohighlight">\(K\omega\)</span> のビルド時に <code class="docutils literal notranslate"><span class="pre">configure</span></code> が見つけた
+BLASとLAPACKを与える.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 22.0%" />
+<col style="width: 20.0%" />
+<col style="width: 20.0%" />
+<col style="width: 38.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>ライブラリ</p></th>
+<th class="head"><p>CMakeのターゲット</p></th>
+<th class="head"><p>pkg-config</p></th>
+<th class="head"><p>必要なもの</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">libkomega</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Komega::komega</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega</span></code></p></td>
+<td><p>BLAS</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">libkomega_block</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Komega::block</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega-block</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">libkomega</span></code>, LAPACK, BLAS</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">libkomega_ss</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Komega::ss</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega-ss</span></code></p></td>
+<td><p>LAPACK, BLAS</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">libkomega_expm</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Komega::expm</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega-expm</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">libkomega</span></code>, LAPACK, BLAS</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">libkomega</span></code> だけを使うプログラムにはLAPACKはリンクされない.
+ミニアプリのライブラリ (<code class="docutils literal notranslate"><span class="pre">libshiftk</span></code>, <a class="reference internal" href="app/library.html#shiftklib"><span class="std std-ref">ライブラリとPythonフロントエンド</span></a>) はこれらのファイルには含まれない.</p>
+<section id="cmake">
+<h3>CMake<a class="headerlink" href="#cmake" title="Link to this heading">¶</a></h3>
+<div class="highlight-cmake notranslate"><div class="highlight"><pre><span></span><span class="nb">cmake_minimum_required</span><span class="p">(</span><span class="s">VERSION</span><span class="w"> </span><span class="s">3.10</span><span class="p">)</span>
+<span class="nb">project</span><span class="p">(</span><span class="s">myapp</span><span class="w"> </span><span class="s">C</span><span class="p">)</span><span class="w">             </span><span class="c"># Fortran, または両方でもよい</span>
+
+<span class="nb">find_package</span><span class="p">(</span><span class="s">Komega</span><span class="w"> </span><span class="s">3.0</span><span class="w"> </span><span class="s">CONFIG</span><span class="w"> </span><span class="s">REQUIRED</span><span class="p">)</span>
+<span class="nb">add_executable</span><span class="p">(</span><span class="s">myapp</span><span class="w"> </span><span class="s">main.c</span><span class="p">)</span>
+<span class="nb">target_link_libraries</span><span class="p">(</span><span class="s">myapp</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="s">Komega::komega</span><span class="p">)</span>
+</pre></div>
+</div>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build<span class="w"> </span>-DCMAKE_PREFIX_PATH<span class="o">=</span>install_dir
+$<span class="w"> </span>cmake<span class="w"> </span>--build<span class="w"> </span>build
+</pre></div>
+</div>
+<p>他のライブラリはコンポーネントとして指定する.</p>
+<div class="highlight-cmake notranslate"><div class="highlight"><pre><span></span><span class="nb">find_package</span><span class="p">(</span><span class="s">Komega</span><span class="w"> </span><span class="s">3.0</span><span class="w"> </span><span class="s">CONFIG</span><span class="w"> </span><span class="s">REQUIRED</span><span class="w"> </span><span class="s">COMPONENTS</span><span class="w"> </span><span class="s">block</span><span class="w"> </span><span class="s">ss</span><span class="w"> </span><span class="s">expm</span><span class="p">)</span>
+<span class="nb">target_link_libraries</span><span class="p">(</span><span class="s">myapp</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="s">Komega::block</span><span class="w"> </span><span class="s">Komega::ss</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>このパッケージにはCMake 3.10以降が必要である(ここに示す <code class="docutils literal notranslate"><span class="pre">-S</span></code>, <code class="docutils literal notranslate"><span class="pre">-B</span></code> を使うコマンドには3.13以降が必要).
+<code class="docutils literal notranslate"><span class="pre">Komega::komega</span></code> は常に定義される. コンポーネント
+(<code class="docutils literal notranslate"><span class="pre">komega</span></code>, <code class="docutils literal notranslate"><span class="pre">block</span></code>, <code class="docutils literal notranslate"><span class="pre">ss</span></code>, <code class="docutils literal notranslate"><span class="pre">expm</span></code>) でない名前を指定すると, CMakeはコンポーネントの一覧を示して停止する.
+要求したバージョンは, メジャー番号がインストールされたものと同じで, それより新しくないときに受け付けられる.</p>
+<p><code class="docutils literal notranslate"><span class="pre">find_package</span></code> の前に設定できる変数:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">Komega_USE_STATIC_LIBS</span></code>: <code class="docutils literal notranslate"><span class="pre">ON</span></code> にすると静的ライブラリ (<code class="docutils literal notranslate"><span class="pre">libkomega.a</span></code>) をリンクする.
+デフォルトでは, 共有ライブラリがインストールされていればそれを使う.
+静的ライブラリの場合にはFortranのランタイムライブラリが追加されるので, CのプログラムをCコンパイラでリンクできる
+(<code class="docutils literal notranslate"><span class="pre">FC</span></code> とCコンパイラのベンダーが異なる場合は, この節の最後の注意を参照).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Komega_BLAS_LIBRARIES</span></code>, <code class="docutils literal notranslate"><span class="pre">Komega_LAPACK_LIBRARIES</span></code>: ビルド時に記録されたBLASとLAPACKの
+リンク指定を置き換える.
+<span class="math notranslate nohighlight">\(K\omega\)</span> をconfigureしたときのBLASと同じ呼び出し規約のBLASを使うこと
+(<a class="reference internal" href="#configoption"><span class="std std-ref">configureのオプション</span></a> の <code class="docutils literal notranslate"><span class="pre">--enable-zdot</span></code> を参照).
+<code class="docutils literal notranslate"><span class="pre">configure</span></code> に変数 <code class="docutils literal notranslate"><span class="pre">LIBS</span></code> で与えたライブラリはBLASのリンク指定に記録される.
+つまり <span class="math notranslate nohighlight">\(K\omega\)</span> のすべてのライブラリに付く. これはpkg-configファイルでも同じである.</p></li>
+</ul>
+<p>パッケージが設定する変数: <code class="docutils literal notranslate"><span class="pre">Komega_VERSION</span></code>, <code class="docutils literal notranslate"><span class="pre">Komega_INCLUDE_DIRS</span></code>, <code class="docutils literal notranslate"><span class="pre">Komega_MODULE_DIR</span></code>
+(Fortranのモジュールファイル), <code class="docutils literal notranslate"><span class="pre">Komega_LIBRARY_DIR</span></code>, <code class="docutils literal notranslate"><span class="pre">Komega_LIBRARIES</span></code> (要求したコンポーネントのターゲット),
+<code class="docutils literal notranslate"><span class="pre">Komega_WITH_MPI</span></code>, <code class="docutils literal notranslate"><span class="pre">Komega_WITH_OPENMP</span></code>, <code class="docutils literal notranslate"><span class="pre">Komega_Fortran_COMPILER</span></code>.</p>
+<ul class="simple">
+<li><p>Fortranのモジュールファイルは, それを書き出したコンパイラ
+(<code class="docutils literal notranslate"><span class="pre">Komega_Fortran_COMPILER</span></code>) でしか読めない. CMakeにも同じコンパイラを指定する
+(<code class="docutils literal notranslate"><span class="pre">-DCMAKE_Fortran_COMPILER=...</span></code>).</p></li>
+<li><p><span class="math notranslate nohighlight">\(K\omega\)</span> がMPIありでビルドされている場合 (<code class="docutils literal notranslate"><span class="pre">Komega_WITH_MPI</span></code>), パッケージはプロジェクトの言語について
+MPIを探し (<code class="docutils literal notranslate"><span class="pre">find_package(MPI)</span></code>), <code class="docutils literal notranslate"><span class="pre">Komega::komega</span></code> に追加する.
+MPIが見つからない場合, <span class="math notranslate nohighlight">\(K\omega\)</span> は見つからなかったものとして報告される.
+そのようなビルドの静的ライブラリをリンクするCのプロジェクトでは, Fortranも有効にすること
+(<code class="docutils literal notranslate"><span class="pre">project(myapp</span> <span class="pre">C</span> <span class="pre">Fortran)</span></code>). これによりプログラムがMPIのFortranコンパイラでリンクされ,
+MPIのFortranライブラリが追加される.</p></li>
+<li><p>パッケージは自身の場所からディレクトリを求めるので,
+インストール先のディレクトリは全体をまとめて移動できる.</p></li>
+<li><p>CMakeは <code class="docutils literal notranslate"><span class="pre">CMAKE_PREFIX_PATH</span></code> のディレクトリの下の <code class="docutils literal notranslate"><span class="pre">lib/cmake/Komega</span></code> からパッケージを探す.
+ライブラリが別のディレクトリにある場合 (例えば <code class="docutils literal notranslate"><span class="pre">--libdir=install_dir/lib64</span></code> としたが,
+CMakeが <code class="docutils literal notranslate"><span class="pre">lib64</span></code> を探さないシステムの場合) は, パッケージのディレクトリそのものを指定する:
+<code class="docutils literal notranslate"><span class="pre">-DKomega_DIR=install_dir/lib64/cmake/Komega</span></code>.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/example/cmake</span></code> は, <a class="reference internal" href="tutorial/index.html#tutorial"><span class="std std-ref">チュートリアル</span></a> のサンプルプログラムを
+この方法でビルドするCMakeプロジェクトである.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>cp<span class="w"> </span>-r<span class="w"> </span>install_dir/share/komega/example<span class="w"> </span>work
+$<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>work/cmake
+$<span class="w"> </span>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build<span class="w"> </span>-DCMAKE_PREFIX_PATH<span class="o">=</span>install_dir
+$<span class="w"> </span>cmake<span class="w"> </span>--build<span class="w"> </span>build
+$<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>build<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>ctest<span class="w"> </span>--output-on-failure
+</pre></div>
+</div>
+</section>
+<section id="pkg-config">
+<h3>pkg-config<a class="headerlink" href="#pkg-config" title="Link to this heading">¶</a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="nv">PKG_CONFIG_PATH</span><span class="o">=</span>install_dir/lib/pkgconfig:<span class="si">${</span><span class="nv">PKG_CONFIG_PATH</span><span class="si">}</span>
+$<span class="w"> </span>cc<span class="w"> </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags<span class="w"> </span>komega<span class="k">)</span><span class="w"> </span>-c<span class="w"> </span>main.c
+$<span class="w"> </span>cc<span class="w"> </span>main.o<span class="w"> </span><span class="k">$(</span>pkg-config<span class="w"> </span>--libs<span class="w"> </span>komega<span class="k">)</span><span class="w"> </span>-lm<span class="w"> </span>-o<span class="w"> </span>myapp
+$<span class="w"> </span>gfortran<span class="w"> </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags<span class="w"> </span>komega<span class="k">)</span><span class="w"> </span>main.F90<span class="w"> </span><span class="k">$(</span>pkg-config<span class="w"> </span>--libs<span class="w"> </span>komega<span class="k">)</span><span class="w"> </span>-o<span class="w"> </span>myapp
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--cflags</span></code> は <code class="docutils literal notranslate"><span class="pre">-Iinstall_dir/include</span></code> を与える. Fortranコンパイラがモジュールファイルを探すのもこのディレクトリである
+(<code class="docutils literal notranslate"><span class="pre">pkg-config</span> <span class="pre">--variable=moddir</span> <span class="pre">komega</span></code>).
+他のライブラリについてはそのファイル名を指定する. 例えば
+<code class="docutils literal notranslate"><span class="pre">pkg-config</span> <span class="pre">--libs</span> <span class="pre">komega-block</span> <span class="pre">komega-ss</span></code> や <code class="docutils literal notranslate"><span class="pre">pkg-config</span> <span class="pre">--libs</span> <span class="pre">komega-expm</span></code> とする.
+<code class="docutils literal notranslate"><span class="pre">komega-block</span></code> と <code class="docutils literal notranslate"><span class="pre">komega-expm</span></code> は <code class="docutils literal notranslate"><span class="pre">komega</span></code> も合わせて与えるが, <code class="docutils literal notranslate"><span class="pre">komega-ss</span></code> は与えない
+(シフト型ソルバーも呼ぶプログラムでは両方を指定する: <code class="docutils literal notranslate"><span class="pre">pkg-config</span> <span class="pre">--libs</span> <span class="pre">komega-ss</span> <span class="pre">komega</span></code>).</p>
+<ul class="simple">
+<li><p>静的リンク: <code class="docutils literal notranslate"><span class="pre">pkg-config</span> <span class="pre">--static</span> <span class="pre">--libs</span> <span class="pre">komega</span></code> はFortranのランタイムライブラリを追加する
+(<code class="docutils literal notranslate"><span class="pre">Libs.private</span></code>). ただし共有ライブラリと静的ライブラリの両方がインストールされている場合, リンカは共有の <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> を優先する.</p></li>
+<li><p>MPIありでビルドされたライブラリでは <code class="docutils literal notranslate"><span class="pre">pkg-config</span> <span class="pre">--variable=with_mpi</span> <span class="pre">komega</span></code> が <code class="docutils literal notranslate"><span class="pre">yes</span></code> になる.
+プログラムはMPIのコンパイラ (<code class="docutils literal notranslate"><span class="pre">mpicc</span></code>, <code class="docutils literal notranslate"><span class="pre">mpif90</span></code>) でコンパイル・リンクする.
+静的リンクするCのプログラムは <code class="docutils literal notranslate"><span class="pre">mpif90</span></code> でリンクする.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">pkg-config</span> <span class="pre">--define-variable=prefix=new_dir</span> <span class="pre">...</span></code> とすると, <code class="docutils literal notranslate"><span class="pre">new_dir</span></code> に移動したインストール先を使える.</p></li>
+<li><p>pkg-configは実行時のライブラリ検索パスを書き込まない. 共有ライブラリをリンクしたプログラムを実行するには,
+上と同様に <code class="docutils literal notranslate"><span class="pre">install_dir/lib</span></code> を <code class="docutils literal notranslate"><span class="pre">LD_LIBRARY_PATH</span></code> に追加する.</p></li>
+</ul>
+<div class="admonition note">
+<p class="admonition-title">注釈</p>
+<p>これはCMakeとpkg-configの両方に当てはまる.
+静的リンク用のFortranランタイムライブラリは, <code class="docutils literal notranslate"><span class="pre">configure</span></code> が見つけたFortran 77コンパイラ
+(<code class="docutils literal notranslate"><span class="pre">F77</span></code>) のものである. <code class="docutils literal notranslate"><span class="pre">FC</span></code> が別のベンダーのコンパイラの場合は, <code class="docutils literal notranslate"><span class="pre">F77</span></code> にも同じものを指定するか
+(<code class="docutils literal notranslate"><span class="pre">./configure</span> <span class="pre">FC=ifx</span> <span class="pre">F77=ifx</span></code>), プログラムをFortranコンパイラでリンクすること.
+<code class="docutils literal notranslate"><span class="pre">FC</span></code> のOpenMPフラグ(例えば <code class="docutils literal notranslate"><span class="pre">-fopenmp</span></code>)も同じリンク指定に含まれる.
+別のベンダーのCコンパイラがこれを受け付けない場合も, プログラムをFortranコンパイラでリンクする.</p>
+</div>
+</section>
 </section>
 <section id="configure">
 <span id="configoption"></span><h2>configureのオプション<a class="headerlink" href="#configure" title="Link to this heading">¶</a></h2>
@@ -575,6 +728,11 @@ Fortranコンパイラが生成したコードで計算される.</p>
             <ul>
 <li><a class="reference internal" href="#">インストール方法</a><ul>
 <li><a class="reference internal" href="#id2">大まかな手順</a></li>
+<li><a class="reference internal" href="#consumer">インストールしたライブラリを他のプロジェクトから使う</a><ul>
+<li><a class="reference internal" href="#cmake">CMake</a></li>
+<li><a class="reference internal" href="#pkg-config">pkg-config</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#configure">configureのオプション</a></li>
 <li><a class="reference internal" href="#zdotc-zdotu-blas">ZDOTC / ZDOTU が誤った値を返すBLASライブラリ</a></li>
 </ul>

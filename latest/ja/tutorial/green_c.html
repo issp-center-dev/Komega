@@ -334,7 +334,9 @@ $<span class="w"> </span>make<span class="w"> </span><span class="nv">KOMEGA</sp
 ライブラリのビルドに使ったコンパイラとフラグを <code class="docutils literal notranslate"><span class="pre">FC=...</span></code> および <code class="docutils literal notranslate"><span class="pre">FCFLAGS=...</span></code> で与えること
 (例えばMPI版のライブラリでは <code class="docutils literal notranslate"><span class="pre">FC=mpif90</span></code>, あるいは <code class="docutils literal notranslate"><span class="pre">FC=ifx</span> <span class="pre">FCFLAGS=-qopenmp</span></code>).
 Cコンパイラは <code class="docutils literal notranslate"><span class="pre">CC=...</span></code> で指定する.
-ライブラリのビルドディレクトリで <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> を行った場合にも, このサンプルがビルド・実行される.</p>
+ライブラリのビルドディレクトリで <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> を行った場合にも, このサンプルがビルド・実行される.
+自分のプロジェクトでは, この <code class="docutils literal notranslate"><span class="pre">Makefile</span></code> の代わりにCMakeやpkg-configでコンパイルとリンクの指定を得ることもできる
+(<a class="reference internal" href="../install.html#consumer"><span class="std std-ref">インストールしたライブラリを他のプロジェクトから使う</span></a> を参照. <code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/example/cmake</span></code> はサンプルプログラムをCMakeでビルドする).</p>
 <p>出力は次のようになる.</p>
 <div class="highlight-none notranslate"><div class="highlight"><pre><span></span>1. first run : not converged within the maximum number of iterations (20 iterations, 20 products H v)
 2. resumed   : converged (100 iterations in total, 100 products H v)

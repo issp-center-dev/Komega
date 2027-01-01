@@ -321,7 +321,9 @@ $<span class="w"> </span>make<span class="w"> </span><span class="nv">KOMEGA</sp
 <code class="docutils literal notranslate"><span class="pre">gfortran</span></code> と <code class="docutils literal notranslate"><span class="pre">-O2</span> <span class="pre">-fopenmp</span></code> はこの <code class="docutils literal notranslate"><span class="pre">Makefile</span></code> の既定値にすぎない.
 ライブラリのビルドに合わせて, コンパイラとフラグを <code class="docutils literal notranslate"><span class="pre">FC=...</span></code>, <code class="docutils literal notranslate"><span class="pre">FCFLAGS=...</span></code> で指定する
 (例: MPI版のライブラリでは <code class="docutils literal notranslate"><span class="pre">FC=mpif90</span></code>).
-ライブラリのビルドディレクトリで <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> を実行した場合にも, このサンプルはビルド・実行される.</p>
+ライブラリのビルドディレクトリで <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> を実行した場合にも, このサンプルはビルド・実行される.
+自分のプロジェクトでは, この <code class="docutils literal notranslate"><span class="pre">Makefile</span></code> の代わりにCMakeやpkg-configでコンパイルとリンクの指定を得ることもできる
+(<a class="reference internal" href="../install.html#consumer"><span class="std std-ref">インストールしたライブラリを他のプロジェクトから使う</span></a> を参照. <code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/example/cmake</span></code> はサンプルプログラムをCMakeでビルドする).</p>
 <p>出力は次のようになる.</p>
 <div class="highlight-none notranslate"><div class="highlight"><pre><span></span>Converged in 100 iterations
 #    omega       Re G          Im G       residual

@@ -333,7 +333,9 @@ which was used for the library, because it adds the Fortran run-time libraries.
 give the compiler and the flags of your build of the library with <code class="docutils literal notranslate"><span class="pre">FC=...</span></code> and <code class="docutils literal notranslate"><span class="pre">FCFLAGS=...</span></code>
 (for example <code class="docutils literal notranslate"><span class="pre">FC=mpif90</span></code> for a library built with MPI, or <code class="docutils literal notranslate"><span class="pre">FC=ifx</span> <span class="pre">FCFLAGS=-qopenmp</span></code>),
 and the C compiler with <code class="docutils literal notranslate"><span class="pre">CC=...</span></code>.
-<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> in the build directory of the library also builds and runs this example.</p>
+<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> in the build directory of the library also builds and runs this example.
+In a project of your own, CMake or pkg-config can write the compile and link lines instead of this <code class="docutils literal notranslate"><span class="pre">Makefile</span></code>
+(see <a class="reference internal" href="../install.html#consumer"><span class="std std-ref">Using the installed libraries from another project</span></a>; <code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/example/cmake</span></code> builds the examples with CMake).</p>
 <p>The output is</p>
 <div class="highlight-none notranslate"><div class="highlight"><pre><span></span>1. first run : not converged within the maximum number of iterations (20 iterations, 20 products H v)
 2. resumed   : converged (100 iterations in total, 100 products H v)

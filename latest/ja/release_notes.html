@@ -312,6 +312,12 @@ then did not converge or gave wrong results without an error. When the values di
 <code class="docutils literal notranslate"><span class="pre">--enable-zdot</span></code> was given, the BLAS routines are still used and <code class="docutils literal notranslate"><span class="pre">configure</span></code> only gives a warning.
 LAPACK routines of such a library are not covered by this (<code class="docutils literal notranslate"><span class="pre">ZHEEV</span></code> was wrong with the same kernel).
 See &quot;BLAS libraries whose ZDOTC / ZDOTU give wrong values&quot; in the installation page of the manual.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">install</span></code> writes a CMake package (<code class="docutils literal notranslate"><span class="pre">lib/cmake/Komega</span></code>: <code class="docutils literal notranslate"><span class="pre">find_package(Komega</span> <span class="pre">CONFIG)</span></code>,
+targets <code class="docutils literal notranslate"><span class="pre">Komega::komega</span></code>, <code class="docutils literal notranslate"><span class="pre">Komega::block</span></code>, <code class="docutils literal notranslate"><span class="pre">Komega::ss</span></code>, <code class="docutils literal notranslate"><span class="pre">Komega::expm</span></code>) and pkg-config files
+(<code class="docutils literal notranslate"><span class="pre">komega.pc</span></code>, <code class="docutils literal notranslate"><span class="pre">komega-block.pc</span></code>, <code class="docutils literal notranslate"><span class="pre">komega-ss.pc</span></code>, <code class="docutils literal notranslate"><span class="pre">komega-expm.pc</span></code>), so that other projects find
+the libraries, the Fortran module files and the BLAS / LAPACK link lines without writing them by
+hand. The build with <code class="docutils literal notranslate"><span class="pre">configure</span></code> and <code class="docutils literal notranslate"><span class="pre">make</span></code> is unchanged. <code class="docutils literal notranslate"><span class="pre">example/cmake</span></code> builds the example
+programs in this way (manual: &quot;Install&quot;).</p></li>
 </ul>
 </section>
 <section id="id2">
