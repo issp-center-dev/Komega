@@ -42,6 +42,8 @@ give the compiler and the flags of your build of the library with ``FC=...`` and
 (for example ``FC=mpif90`` for a library built with MPI, or ``FC=ifx FCFLAGS=-qopenmp``),
 and the C compiler with ``CC=...``.
 ``make check`` in the build directory of the library also builds and runs this example.
+In a project of your own, CMake or pkg-config can write the compile and link lines instead of this ``Makefile``
+(see :ref:`consumer`; ``install_dir/share/komega/example/cmake`` builds the examples with CMake).
 
 The output is
 

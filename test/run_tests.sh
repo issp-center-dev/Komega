@@ -826,7 +826,7 @@ fi
 # with dense direct solves (python/test_komega.py), and the ShiftK.out sample
 # program run on the small "chain" samples (python/shiftk_tool.py check).
 # They need python3 + numpy and the shared libkomega; when one of these is
-# missing the step is skipped -- unless KOMEGA_REQUIRE_PYTHON=1 (set on CI),
+# missing the step is skipped -- unless KOMEGA_REQUIRE_PYTHON=1 (set on Linux CI),
 # which turns a skip into a failure.
 PYTHON=${PYTHON:-python3}
 pydir="${srcdir}/../python"
@@ -857,7 +857,7 @@ else
     skip_or_fail "test_komega.py: cannot load libkomega (set KOMEGA_BLAS?)"
   elif KOMEGA_LIB="${komega_lib}" "${PYTHON}" "${pydir}/test_komega.py" \
          >python_test.log 2>&1; then
-    note "PASS test_komega.py: $(grep '^Ran ' python_test.log)"
+    note "PASS test_komega.py: $(grep '^Ran ' python_test.log) $(grep '^OK' python_test.log)"
   else
     note "FAIL test_komega.py"
     tail -n 40 python_test.log
@@ -900,7 +900,9 @@ else
   elif KOMEGA_LIB="${komega_lib}" SHIFTK_LIB="${shiftk_lib}" SHIFTK_EXE="${shiftk}" \
          SHIFTK_SAMPLE="${sampledir}" "${PYTHON}" "${pydir}/test_shiftk.py" \
          >python_test.log 2>&1; then
-    note "PASS test_shiftk.py: $(grep '^Ran ' python_test.log)"
+    # "OK (skipped=N)" of unittest is shown too: a test case that skipped
+    # itself must be visible in the log.
+    note "PASS test_shiftk.py: $(grep '^Ran ' python_test.log) $(grep '^OK' python_test.log)"
   else
     note "FAIL test_shiftk.py"
     tail -n 40 python_test.log

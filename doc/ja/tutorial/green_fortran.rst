@@ -29,6 +29,8 @@ Fortranには補助層はなく, その必要もない.
 ライブラリのビルドに合わせて, コンパイラとフラグを ``FC=...``, ``FCFLAGS=...`` で指定する
 (例: MPI版のライブラリでは ``FC=mpif90``).
 ライブラリのビルドディレクトリで ``make check`` を実行した場合にも, このサンプルはビルド・実行される.
+自分のプロジェクトでは, この ``Makefile`` の代わりにCMakeやpkg-configでコンパイルとリンクの指定を得ることもできる
+(:ref:`consumer` を参照. ``install_dir/share/komega/example/cmake`` はサンプルプログラムをCMakeでビルドする).
 
 出力は次のようになる.
 

@@ -725,7 +725,16 @@ shiftk.init("log")
 shiftk.set_ham_chain(nsite=3)
 shiftk.green                                        # everything is loaded
 shiftk.finalize()
-resource.setrlimit(resource.RLIMIT_AS, (3 << 30, 3 << 30))
+try:
+    resource.setrlimit(resource.RLIMIT_AS, (3 << 30, 3 << 30))
+except (ValueError, OSError) as e:
+    # Seen on macOS: setrlimit refuses to lower this limit ("current limit
+    # exceeds maximum limit"). On Linux the limit can be set, so a refusal
+    # there is an error of the test and not a reason to skip it.
+    if sys.platform.startswith("linux"):
+        raise
+    print("NOLIMIT", e)
+    sys.exit(0)
 
 def code(func, *args, **kwargs):
     try:
@@ -769,6 +778,10 @@ print("RESULT", out)
             r = subprocess.run([sys.executable, "-c", code], cwd=tmp, text=True, env=env,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             self.assertEqual(r.returncode, 0, r.stdout[-1500:])
+            nolimit = [l for l in r.stdout.splitlines() if l.startswith("NOLIMIT")]
+            if nolimit:
+                self.skipTest("the address space of a process can not be limited here: "
+                              + nolimit[0][len("NOLIMIT"):].strip())
             self.assertIn("RESULT [9, 9, 9, 9, 9, True, 9]", r.stdout, r.stdout[-1500:])
 
     def test_failed_allocation_of_the_restart_variables(self):

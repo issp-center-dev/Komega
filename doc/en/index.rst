@@ -125,6 +125,12 @@ Contents
 
 .. toctree::
    :maxdepth: 1
+   :caption: Development
+
+   development/index
+
+.. toctree::
+   :maxdepth: 1
    :caption: About
 
    release_notes
