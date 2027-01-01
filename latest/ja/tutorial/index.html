@@ -225,6 +225,7 @@
 <li class="toctree-l2"><a class="reference internal" href="kpm.html">カーネル多項式法による状態密度 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expm.html">時間発展 (C, クリロフ部分空間法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="block.html">ブロックソルバーによる縮退した固有値 (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="gpu.html">GPU上での行列ベクトル積 (C, OpenMP target)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="python.html">Pythonからライブラリを試す</a></li>
 <li class="toctree-l2"><a class="reference internal" href="shiftk_python.html">PythonからShiftKを使う (shiftk.py)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="shiftk_restart.html">ShiftK: リスタートと再計算の例</a></li>
@@ -303,7 +304,8 @@
 <p>各ページでは, 1つのサンプルプログラムの全体を順に説明する.
 最初のページは <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> (<a class="reference internal" href="../reference/cwrapper.html#cwrapper"><span class="std std-ref">C/C++向けの補助ヘッダ (komega_wrap.h)</span></a>)を通して本ライブラリを使うCプログラム,
 次のページは同じ計算をライブラリのルーチンを直接呼び出して行うFortranプログラムである.
-その後のページでは手法を1つずつ扱い, 最後にPythonからライブラリを試す方法を示す.</p>
+その後のページでは手法を1つずつ扱う. 行列ベクトル積をGPU上で計算する例のページもある.
+最後にPythonからライブラリを試す方法を示す.</p>
 <div class="toctree-wrapper compound">
 <p class="caption" role="heading"><span class="caption-text">ライブラリ</span></p>
 <ul>
@@ -313,6 +315,7 @@
 <li class="toctree-l1"><a class="reference internal" href="kpm.html">カーネル多項式法による状態密度 (C)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="expm.html">時間発展 (C, クリロフ部分空間法)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="block.html">ブロックソルバーによる縮退した固有値 (C)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="gpu.html">GPU上での行列ベクトル積 (C, OpenMP target)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="python.html">Pythonからライブラリを試す</a></li>
 </ul>
 </div>

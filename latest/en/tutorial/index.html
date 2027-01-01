@@ -225,6 +225,7 @@
 <li class="toctree-l2"><a class="reference internal" href="kpm.html">Density of states by the kernel polynomial method (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expm.html">Time evolution (C, Krylov-subspace method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="block.html">Degenerate eigenvalues with the block solver (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="gpu.html">A matrix-vector product on a GPU (C, OpenMP target)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="python.html">Trying the library from Python</a></li>
 <li class="toctree-l2"><a class="reference internal" href="shiftk_python.html">ShiftK from Python (shiftk.py)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="shiftk_restart.html">ShiftK: example of restart and recalculation</a></li>
@@ -304,7 +305,8 @@
 The first one is a C program which uses the library
 through <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> (<a class="reference internal" href="../reference/cwrapper.html#cwrapper"><span class="std std-ref">Convenience layer for C/C++ (komega_wrap.h)</span></a>), and the second one does the same calculation in Fortran,
 which calls the routines of the library directly.
-The following pages take one method each, and the last one shows how to try the library from Python.</p>
+The following pages take one method each; one shows a matrix-vector product computed on a GPU,
+and the last one shows how to try the library from Python.</p>
 <div class="toctree-wrapper compound">
 <p class="caption" role="heading"><span class="caption-text">Library</span></p>
 <ul>
@@ -314,6 +316,7 @@ The following pages take one method each, and the last one shows how to try the 
 <li class="toctree-l1"><a class="reference internal" href="kpm.html">Density of states by the kernel polynomial method (C)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="expm.html">Time evolution (C, Krylov-subspace method)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="block.html">Degenerate eigenvalues with the block solver (C)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="gpu.html">A matrix-vector product on a GPU (C, OpenMP target)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="python.html">Trying the library from Python</a></li>
 </ul>
 </div>

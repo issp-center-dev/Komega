@@ -1,0 +1,946 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Trying the library from Python" href="python.html"><link rel="prev" title="Degenerate eigenvalues with the block solver (C)" href="block.html">
+        <link rel="prefetch" href="../_static/komega.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/komega.svg"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
+        <title>A matrix-vector product on a GPU (C, OpenMP target) - Kω 3.0.0 (development) manual</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/komega.css?v=4b33e36c" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f8f8f8;
+  --color-code-foreground: black;
+  --color-brand-primary: #1b6b1f;
+  --color-brand-content: #17641b;
+  --color-brand-visited: #5b4a8a;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">Kω 3.0.0 (development) manual</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo" src="../_static/komega.svg" alt="Logo"/>
+  </div>
+  
+  <span class="sidebar-brand-text">Kω 3.0.0 (development) manual</span>
+  
+</a><nav class="sidebar-language" aria-label="Language">
+  <a href="../../ja/tutorial/gpu.html"
+     hreflang="ja" lang="ja">日本語</a>
+</nav>
+<nav class="sidebar-language sidebar-version" aria-label="Version"
+     data-komega-versions data-lang="en" data-page="tutorial/gpu">
+  <a href="../../../index.html">All versions</a>
+</nav>
+<script defer src="../../../versions.js"></script><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">Tutorial</a><input aria-label="Toggle navigation of Tutorial" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="green_c.html">Green’s function of a chain (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="green_fortran.html">The same Green’s function from Fortran</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="kpm.html">Density of states by the kernel polynomial method (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="expm.html">Time evolution (C, Krylov-subspace method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="block.html">Degenerate eigenvalues with the block solver (C)</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">A matrix-vector product on a GPU (C, OpenMP target)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="python.html">Trying the library from Python</a></li>
+<li class="toctree-l2"><a class="reference internal" href="shiftk_python.html">ShiftK from Python (shiftk.py)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="shiftk_restart.html">ShiftK: example of restart and recalculation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="shiftk_c.html">ShiftK: calling the library from C</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../reference/index.html">Library reference</a><input aria-label="Toggle navigation of Library reference" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../reference/solvers.html">Shifted solvers (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/workflow.html">Schematic workflow of this library</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/cwrapper.html">Convenience layer for C/C++ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/ss.html">Sakurai-Sugiura method (libkomega_ss)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/kpm.html">Kernel polynomial method (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/expm.html">Krylov-subspace time evolution (libkomega_expm)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/block.html">Shifted block BiCG method (libkomega_block)</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../app/index.html">Sample program ShiftK</a><input aria-label="Toggle navigation of Sample program ShiftK" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../app/prerequisite.html">Prerequisite</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/flow.html">Overall procedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/library.html">Library and Python front end</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/format.html">Format of files</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Development</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../development/index.html">Development notes</a><input aria-label="Toggle navigation of Development notes" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../development/solver_state.html">State of the solvers: design for separate states, MPI, memory and compatibility</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">Release notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../license.html">Re-distribution of this library</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../contact.html">Contact</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">References</a></li>
+</ul>
+
+</div></div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          
+
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="a-matrix-vector-product-on-a-gpu-c-openmp-target">
+<span id="tutorialgpu"></span><h1>A matrix-vector product on a GPU (C, OpenMP target)<a class="headerlink" href="#a-matrix-vector-product-on-a-gpu-c-openmp-target" title="Link to this heading">¶</a></h1>
+<p>A program which already computes its product <span class="math notranslate nohighlight">\({\hat H}{\boldsymbol v}\)</span> on a GPU
+can use this library as it is: the library never sees the matrix,
+it only asks the caller for products.
+The example <code class="docutils literal notranslate"><span class="pre">example/c/green_square.c</span></code>
+(installed to <code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/example/c/</span></code>) shows this with OpenMP <code class="docutils literal notranslate"><span class="pre">target</span></code> directives
+and the interface of <a class="reference internal" href="green_c.html#tutorialgreen"><span class="std std-ref">Green’s function of a chain (C)</span></a> (<code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code>; reference: <a class="reference internal" href="../reference/cwrapper.html#cwrapper"><span class="std std-ref">Convenience layer for C/C++ (komega_wrap.h)</span></a>).
+Only the product runs on the device.
+The vectors of the iteration and the inner products stay on the host;
+what this costs is described in <a class="reference internal" href="#tutorialgpucost"><span class="std std-ref">What is transferred, and what it costs</span></a>.
+The library itself is not changed, and it is built as usual, without any GPU option.</p>
+<p>The model is the tight-binding model on the <span class="math notranslate nohighlight">\(L \times L\)</span> square lattice
+with periodic boundary conditions,</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[({\hat H}{\boldsymbol v})(x,y) = -v(x+1,y) - v(x-1,y) - v(x,y+1) - v(x,y-1),\]</div>
+</div>
+<p>and the program computes the local Green’s function at the origin and the local density of states,</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[G_{00}(z) = \langle 0 | (z - {\hat H})^{-1} | 0 \rangle, \qquad
+\rho_0(\omega) = -\frac{1}{\pi} {\rm Im}\, G_{00}(\omega + i\eta),\]</div>
+</div>
+<p>at the 41 frequencies <span class="math notranslate nohighlight">\(\omega = -5, -4.75, \cdots, 5\)</span> with <span class="math notranslate nohighlight">\(\eta = 0.25\)</span>
+by one run of the shifted BiCG method.
+The result is compared with the exact one of the finite lattice,</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[G_{00}(z) = \frac{1}{L^2} \sum_{\boldsymbol k} \frac{1}{z - \varepsilon_{\boldsymbol k}}, \qquad
+\varepsilon_{\boldsymbol k} = -2 (\cos k_x + \cos k_y), \qquad
+{\boldsymbol k} = \frac{2\pi}{L} (n_x, n_y).\]</div>
+</div>
+<section id="building-and-running-on-the-host">
+<h2>Building and running on the host<a class="headerlink" href="#building-and-running-on-the-host" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">install_dir</span></code> stands for the absolute path of the installation prefix.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>cp<span class="w"> </span>-r<span class="w"> </span>install_dir/share/komega/example/c<span class="w"> </span>work
+$<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>work
+$<span class="w"> </span>make<span class="w"> </span><span class="nv">KOMEGA</span><span class="o">=</span>install_dir<span class="w"> </span><span class="nv">BLAS_LIBS</span><span class="o">=</span>-lopenblas<span class="w"> </span>run_square
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">BLAS_LIBS</span></code> names the BLAS library (<code class="docutils literal notranslate"><span class="pre">-lblas</span></code> if it is not given), and <code class="docutils literal notranslate"><span class="pre">FC</span></code> the Fortran compiler
+which links the program (<code class="docutils literal notranslate"><span class="pre">FC=mpif90</span></code> for an MPI build of the library), as in <a class="reference internal" href="green_c.html#tutorialgreen"><span class="std std-ref">Green’s function of a chain (C)</span></a>.
+This compiles the program without any OpenMP option, so that the directives are ignored,
+and runs <code class="docutils literal notranslate"><span class="pre">./green_square</span> <span class="pre">cpu</span> <span class="pre">64</span></code>.
+No GPU and no particular compiler is needed;
+<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> in the build directory of the library builds and runs the example in this way.
+The arguments are</p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>green_square [cpu|gpu [L [file.csv]]]
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">cpu</span></code> (the default) computes the product on the host and <code class="docutils literal notranslate"><span class="pre">gpu</span></code> on the default device of OpenMP.
+<code class="docutils literal notranslate"><span class="pre">L</span></code> is the linear size (default 64). The table is written to <code class="docutils literal notranslate"><span class="pre">file.csv</span></code> if it is given,
+to the standard output otherwise. The output is</p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span># device               : cpu
+# lattice              : 64 x 64, dimension 4096
+# frequencies          : 41, omega = -5 ... 5, eta = 0.25
+# product alone        : max |H v - reference| = 0.00e+00 (30 products)
+# status               : converged
+# iterations           : 359
+# products H v, H^+ v  : 718 (718 on the host)
+# time of the solver   : 0.044419 s (0.027563 s in the products)
+# max |G - G_exact|    : 1.70e-12
+omega,re_g,im_g,ldos,abs_error
+-5.00,-2.513112955093909e-01,-2.213884094432165e-02,7.047011941228068e-03,8.328e-16
+-4.75,-2.753435898316406e-01,-2.900377041770072e-02,9.232186860559110e-03,1.222e-15
+...
+5.00,2.513112955093910e-01,-2.213884094432162e-02,7.047011941228061e-03,7.241e-16
+OK
+</pre></div>
+</div>
+<p>The times and the last digits depend on the machine, the compiler and the libraries.
+In a program compiled without OpenMP, as here, the times are processor times (<code class="docutils literal notranslate"><span class="pre">clock()</span></code>);
+with OpenMP they are elapsed times (<code class="docutils literal notranslate"><span class="pre">omp_get_wtime()</span></code>).
+The lines which begin with <code class="docutils literal notranslate"><span class="pre">#</span></code> are the record of the run;
+the columns of the table are <span class="math notranslate nohighlight">\(\omega\)</span>, <span class="math notranslate nohighlight">\({\rm Re}\,G_{00}\)</span>, <span class="math notranslate nohighlight">\({\rm Im}\,G_{00}\)</span>,
+<span class="math notranslate nohighlight">\(\rho_0\)</span> and the absolute deviation from the exact value.
+The exit status is 0 only if the product agrees with the reference, the solver has converged,
+no value is NaN or Inf, and the largest deviation does not exceed <span class="math notranslate nohighlight">\(10^{-8}\)</span>.
+It is 1 if one of these checks fails, 2 for wrong arguments,
+and 3 if <code class="docutils literal notranslate"><span class="pre">gpu</span></code> was requested but the product does not run on a device.</p>
+</section>
+<section id="step-1-the-product">
+<h2>Step 1: the product<a class="headerlink" href="#step-1-the-product" title="Link to this heading">¶</a></h2>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="k">typedef</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">L</span><span class="p">;</span><span class="w">                   </span><span class="cm">/* linear size; the vectors have L * L elements */</span>
+<span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">use_gpu</span><span class="p">;</span><span class="w">             </span><span class="cm">/* non-zero: the product runs in a target region */</span>
+<span class="w">  </span><span class="kt">long</span><span class="w"> </span><span class="n">nprod</span><span class="p">;</span><span class="w">              </span><span class="cm">/* number of products done so far (H and H^dagger) */</span>
+<span class="w">  </span><span class="kt">long</span><span class="w"> </span><span class="n">nhost</span><span class="p">;</span><span class="w">              </span><span class="cm">/* number of products that ran on the host */</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">seconds</span><span class="p">;</span><span class="w">          </span><span class="cm">/* time spent in the products, transfers included */</span>
+<span class="p">}</span><span class="w"> </span><span class="n">lattice_t</span><span class="p">;</span>
+</pre></div>
+</div>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cm">/* out = H v.  H is real and symmetric, so this is H^dagger v as well.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The complex vectors are accessed as arrays of 2 n doubles (real and</span>
+<span class="cm"> * imaginary parts alternate; C guarantees this layout), so that the target</span>
+<span class="cm"> * region contains nothing but double precision arithmetic.  The matrix is</span>
+<span class="cm"> * not stored: the four neighbours are found from the site index. */</span>
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">square_matvec</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span><span class="w"> </span><span class="o">*</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">ctx</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">lattice_t</span><span class="w"> </span><span class="o">*</span><span class="n">lat</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">lattice_t</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="n">ctx</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="o">*</span><span class="n">vr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="n">v</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="o">*</span><span class="n">outr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="n">out</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">L</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lat</span><span class="o">-&gt;</span><span class="n">L</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">L</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">L</span><span class="p">;</span><span class="w">             </span><span class="cm">/* main() has checked that 2 n fits */</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">use_gpu</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lat</span><span class="o">-&gt;</span><span class="n">use_gpu</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">on_host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">t0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">wall_time</span><span class="p">();</span>
+<span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="p">;</span>
+
+<span class="w">  </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">use_gpu</span><span class="p">;</span><span class="w">                   </span><span class="cm">/* used by the directive only */</span>
+<span class="cp">#pragma omp target teams distribute parallel for if(target: use_gpu) \</span>
+<span class="cp">    map(to: vr[0:2*n]) map(from: outr[0:2*n]) reduction(+: on_host)</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">L</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">L</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">left</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">L</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">L</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">L</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">right</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">L</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">L</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">down</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">((</span><span class="n">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">L</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">L</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">L</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">x</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">up</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">((</span><span class="n">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">L</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">L</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">x</span><span class="p">;</span>
+
+<span class="w">    </span><span class="n">outr</span><span class="p">[</span><span class="mi">2</span><span class="o">*</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="p">(</span><span class="n">vr</span><span class="p">[</span><span class="mi">2</span><span class="o">*</span><span class="n">left</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">vr</span><span class="p">[</span><span class="mi">2</span><span class="o">*</span><span class="n">right</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">vr</span><span class="p">[</span><span class="mi">2</span><span class="o">*</span><span class="n">down</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">vr</span><span class="p">[</span><span class="mi">2</span><span class="o">*</span><span class="n">up</span><span class="p">]);</span>
+<span class="w">    </span><span class="n">outr</span><span class="p">[</span><span class="mi">2</span><span class="o">*</span><span class="n">i</span><span class="o">+</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="p">(</span><span class="n">vr</span><span class="p">[</span><span class="mi">2</span><span class="o">*</span><span class="n">left</span><span class="o">+</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">vr</span><span class="p">[</span><span class="mi">2</span><span class="o">*</span><span class="n">right</span><span class="o">+</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">vr</span><span class="p">[</span><span class="mi">2</span><span class="o">*</span><span class="n">down</span><span class="o">+</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">vr</span><span class="p">[</span><span class="mi">2</span><span class="o">*</span><span class="n">up</span><span class="o">+</span><span class="mi">1</span><span class="p">]);</span>
+<span class="cp">#ifdef _OPENMP</span>
+<span class="w">    </span><span class="cm">/* where does this loop really run?  Asked once, inside the region. */</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">on_host</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">omp_is_initial_device</span><span class="p">();</span>
+<span class="cp">#endif</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="cp">#ifndef _OPENMP</span>
+<span class="w">  </span><span class="n">on_host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">                     </span><span class="cm">/* the directive above was ignored */</span>
+<span class="cp">#endif</span>
+
+<span class="w">  </span><span class="n">lat</span><span class="o">-&gt;</span><span class="n">seconds</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">wall_time</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">t0</span><span class="p">;</span>
+<span class="w">  </span><span class="n">lat</span><span class="o">-&gt;</span><span class="n">nprod</span><span class="o">++</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">on_host</span><span class="p">)</span><span class="w"> </span><span class="n">lat</span><span class="o">-&gt;</span><span class="n">nhost</span><span class="o">++</span><span class="p">;</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>The matrix is not stored; the four neighbours are computed from the site index
+<span class="math notranslate nohighlight">\(i = x + L y\)</span>, and the index never leaves the lattice
+because <code class="docutils literal notranslate"><span class="pre">L</span></code> is added before the remainder is taken.
+<code class="docutils literal notranslate"><span class="pre">main</span></code> accepts only <span class="math notranslate nohighlight">\(L \le 32767\)</span>, so that <span class="math notranslate nohighlight">\(2 L^2\)</span> fits in an <code class="docutils literal notranslate"><span class="pre">int</span></code> of 32 bits:
+the dimension <span class="math notranslate nohighlight">\(L^2\)</span> is an <code class="docutils literal notranslate"><span class="pre">int</span></code> in the library,
+and the loop above addresses the vectors as arrays of <span class="math notranslate nohighlight">\(2 L^2\)</span> real numbers with <code class="docutils literal notranslate"><span class="pre">int</span></code> indices.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">map(to:</span> <span class="pre">...)</span></code> copies the input vector to the device before the loop
+and <code class="docutils literal notranslate"><span class="pre">map(from:</span> <span class="pre">...)</span></code> copies the result back after it.
+The lengths are given explicitly because the arrays are known only through pointers.</p></li>
+<li><p>The complex vectors are accessed as arrays of <code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">n</span></code> real numbers.
+C guarantees that a complex number is stored as its real part followed by its imaginary part,
+and the loop then needs nothing but double precision arithmetic on the device.
+How far complex arithmetic is supported in a <code class="docutils literal notranslate"><span class="pre">target</span></code> region differs among compilers;
+written in this way the example does not depend on it.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">if(target:</span> <span class="pre">use_gpu)</span></code> chooses at run time: with <code class="docutils literal notranslate"><span class="pre">cpu</span></code> the same loop runs on the host.</p></li>
+<li><p>The loop asks <code class="docutils literal notranslate"><span class="pre">omp_is_initial_device()</span></code> once, at <code class="docutils literal notranslate"><span class="pre">i</span> <span class="pre">=</span> <span class="pre">0</span></code>, and returns the answer
+through the reduction. This is the only reliable way to know where the loop ran:
+without a device, or when the device can not be used, an OpenMP program normally runs
+the region on the host without any message.</p></li>
+</ul>
+<p>The model is real and symmetric, hence Hermitian,
+and the same function is given to the solver as the product with <span class="math notranslate nohighlight">\({\hat H}^\dagger\)</span>.
+For a non-Hermitian matrix a second kernel is needed (see <a class="reference internal" href="green_c.html#tutorialgreen"><span class="std std-ref">Green’s function of a chain (C)</span></a>).</p>
+<p>Before the solver is called, the program checks the product alone, on the selected device,
+against a second implementation written from the coordinates with explicit tests at the boundaries.
+The test vectors are a complex vector without any symmetry and the unit vectors at the four corners,
+for <span class="math notranslate nohighlight">\(L = 2, 3, 4, 5, 8, 9\)</span>. A wrong index at a periodic boundary is found here
+and not in the Green’s function, where it would be harder to recognize.</p>
+</section>
+<section id="step-2-is-there-a-device-and-is-it-used">
+<h2>Step 2: is there a device, and is it used?<a class="headerlink" href="#step-2-is-there-a-device-and-is-it-used" title="Link to this heading">¶</a></h2>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cm">/* Is there a device, and does a target region really run on it?</span>
+<span class="cm"> * Returns 1 when it does; otherwise 0, with the reason in *why. */</span>
+<span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">device_available</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">**</span><span class="n">why</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="cp">#ifdef _OPENMP</span>
+<span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">on_host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">omp_get_num_devices</span><span class="p">()</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="o">*</span><span class="n">why</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"omp_get_num_devices() = 0: no device, or a compiler/run time without offloading"</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="cp">#pragma omp target map(from: on_host)</span>
+<span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="n">on_host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">omp_is_initial_device</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">on_host</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="o">*</span><span class="n">why</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"a target region ran on the host (omp_is_initial_device() is true)"</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="cp">#else</span>
+<span class="w">  </span><span class="o">*</span><span class="n">why</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"compiled without OpenMP"</span><span class="p">;</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="cp">#endif</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">lat</span><span class="p">.</span><span class="n">use_gpu</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">why</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">""</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">device_available</span><span class="p">(</span><span class="o">&amp;</span><span class="n">why</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"ERROR: gpu was requested, but %s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">why</span><span class="p">);</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+</pre></div>
+</div>
+<p>With <code class="docutils literal notranslate"><span class="pre">gpu</span></code> the program stops with exit status 3 unless <code class="docutils literal notranslate"><span class="pre">omp_get_num_devices()</span></code> is positive
+and a <code class="docutils literal notranslate"><span class="pre">target</span></code> region really runs on a device.
+After the run it also compares the number of products which ran on the host
+(counted in step 1) with zero.
+A run on the host is therefore never reported as a run on a GPU.
+In addition, the environment variable <code class="docutils literal notranslate"><span class="pre">OMP_TARGET_OFFLOAD=MANDATORY</span></code> makes the OpenMP run time
+stop the program when a region can not be offloaded; <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">run_square_gpu</span></code> sets it.</p>
+</section>
+<section id="step-3-the-solver">
+<h2>Step 3: the solver<a class="headerlink" href="#step-3-the-solver" title="Link to this heading">¶</a></h2>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">komega_bicg_problem</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mi">0</span><span class="p">};</span>
+
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">NZ</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="o">++</span><span class="p">)</span>
+<span class="w">      </span><span class="n">z</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">OMEGA_MIN</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">OMEGA_MAX</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">OMEGA_MIN</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">NZ</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">ETA</span><span class="p">;</span>
+<span class="w">    </span><span class="n">rhs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">;</span><span class="w">                       </span><span class="cm">/* |0&gt;: the origin */</span>
+
+<span class="w">    </span><span class="n">p</span><span class="p">.</span><span class="n">ndim</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="p">;</span>
+<span class="w">    </span><span class="n">p</span><span class="p">.</span><span class="n">nl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">                           </span><span class="cm">/* one projected component: &lt;0|x&gt; */</span>
+<span class="w">    </span><span class="n">p</span><span class="p">.</span><span class="n">nz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">NZ</span><span class="p">;</span>
+<span class="w">    </span><span class="n">p</span><span class="p">.</span><span class="n">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">z</span><span class="p">;</span>
+<span class="w">    </span><span class="n">p</span><span class="p">.</span><span class="n">itermax</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ITERMAX</span><span class="p">;</span>
+<span class="w">    </span><span class="n">p</span><span class="p">.</span><span class="n">threshold</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">THRESHOLD</span><span class="p">;</span>
+<span class="w">    </span><span class="n">p</span><span class="p">.</span><span class="n">matvec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">square_matvec</span><span class="p">;</span>
+<span class="w">    </span><span class="n">p</span><span class="p">.</span><span class="n">matvec_dagger</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">square_matvec</span><span class="p">;</span><span class="w">    </span><span class="cm">/* H is Hermitian */</span>
+<span class="w">    </span><span class="n">p</span><span class="p">.</span><span class="n">project</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">square_project</span><span class="p">;</span>
+<span class="w">    </span><span class="n">p</span><span class="p">.</span><span class="n">ctx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">lat</span><span class="p">;</span>
+
+<span class="w">    </span><span class="n">lat</span><span class="p">.</span><span class="n">nprod</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lat</span><span class="p">.</span><span class="n">nhost</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="n">lat</span><span class="p">.</span><span class="n">seconds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">    </span><span class="n">t_solve</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">wall_time</span><span class="p">();</span>
+<span class="w">    </span><span class="n">code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">komega_bicg_solve</span><span class="p">(</span><span class="o">&amp;</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">rhs</span><span class="p">,</span><span class="w"> </span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">,</span><span class="w"> </span><span class="n">residual</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">iter</span><span class="p">);</span>
+<span class="w">    </span><span class="n">t_solve</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">wall_time</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">t_solve</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+</pre></div>
+</div>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cm">/* r_l[0] = &lt;0|v&gt;: only the component at the origin is wanted (nl = 1) */</span>
+<span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">square_project</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span><span class="w"> </span><span class="o">*</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="k">complex</span><span class="w"> </span><span class="o">*</span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">ctx</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">ctx</span><span class="p">;</span>
+<span class="w">  </span><span class="n">r_l</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">[</span><span class="mi">0</span><span class="p">];</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>This is the call of <a class="reference internal" href="green_c.html#tutorialgreen"><span class="std std-ref">Green’s function of a chain (C)</span></a>; nothing in it knows about the device.
+The right-hand side is the unit vector at the origin, and only the component at the origin
+of the solutions is kept (<code class="docutils literal notranslate"><span class="pre">nl</span> <span class="pre">=</span> <span class="pre">1</span></code>).
+The 41 frequencies are solved by one sequence of products.</p>
+<p>The number of iterations measured on the host (GCC 13.3, OpenBLAS; threshold <span class="math notranslate nohighlight">\(10^{-10}\)</span>) is</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><span class="math notranslate nohighlight">\(L\)</span></p></th>
+<th class="head"><p>8</p></th>
+<th class="head"><p>9</p></th>
+<th class="head"><p>64</p></th>
+<th class="head"><p>256</p></th>
+<th class="head"><p>1024</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>dimension <span class="math notranslate nohighlight">\(L^2\)</span></p></td>
+<td><p>64</p></td>
+<td><p>81</p></td>
+<td><p>4096</p></td>
+<td><p>65536</p></td>
+<td><p>1048576</p></td>
+</tr>
+<tr class="row-odd"><td><p>iterations</p></td>
+<td><p>13</p></td>
+<td><p>15</p></td>
+<td><p>359</p></td>
+<td><p>381</p></td>
+<td><p>382</p></td>
+</tr>
+<tr class="row-even"><td><p>products</p></td>
+<td><p>26</p></td>
+<td><p>30</p></td>
+<td><p>718</p></td>
+<td><p>762</p></td>
+<td><p>764</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>For the small lattices the iteration ends when the Krylov subspace is exhausted:
+the right-hand side has the full symmetry of the lattice and the spectrum is highly degenerate,
+so that the subspace is much smaller than <span class="math notranslate nohighlight">\(L^2\)</span>.
+For the large ones the number of iterations is set by <span class="math notranslate nohighlight">\(\eta\)</span> and the threshold
+and no longer depends on the size.
+The last digit of these counts depends on the rounding of the machine:
+on the machine of <a class="reference internal" href="#tutorialgpurun"><span class="std std-ref">A run on a GPU</span></a> (another processor and another build of OpenBLAS)
+<span class="math notranslate nohighlight">\(L = 64\)</span> needs 358 iterations (716 products) and the other sizes the numbers of the table.</p>
+</section>
+<section id="what-is-transferred-and-what-it-costs">
+<span id="tutorialgpucost"></span><h2>What is transferred, and what it costs<a class="headerlink" href="#what-is-transferred-and-what-it-costs" title="Link to this heading">¶</a></h2>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>         host (CPU)                                   device (GPU)
++-------------------------------+
+| Komega: vectors of the BiCG   |
+| iteration, inner products,    |
+| solutions at the 41 shifts    |
++-------------------------------+
+     |  v  (16 N bytes)                         +---------------------+
+     +----------------------------------------&gt; |  out = H v          |
+     &lt;----------------------------------------+ |  (stencil loop)     |
+     |  out (16 N bytes)                        +---------------------+
+     |
+     |  ... the same for H^dagger v: two products per iteration
+     v
+  next iteration
+</pre></div>
+</div>
+<p>In this arrangement every product copies its input to the device and its output back:
+about <span class="math notranslate nohighlight">\(32 N\)</span> bytes for a vector of dimension <span class="math notranslate nohighlight">\(N\)</span> in complex double precision,
+and <span class="math notranslate nohighlight">\(64 N\)</span> bytes per iteration, since each iteration needs two products.
+For <span class="math notranslate nohighlight">\(L = 1024\)</span> this is about 34 MB per product and, with the 764 products of the table,
+about 26 GB in the whole run.
+These numbers are estimates from the sizes of the arrays, not measurements.
+Whether the device helps depends on how the time of these copies compares
+with the time the host needs for the product itself;
+for a product as cheap as this one a large gain is not to be expected.
+<a class="reference internal" href="#tutorialgpurun"><span class="std std-ref">A run on a GPU</span></a> gives the times measured on one machine.
+The record gives the time of the solver and the part of it spent in the products
+(transfers included), so that the two modes can be compared on one machine.</p>
+<p>The example is meant as a check that an existing GPU kernel can be connected,
+and as a baseline for a version of the library which keeps the vectors on the device.
+Such a version does not exist yet.</p>
+</section>
+<section id="building-for-a-gpu">
+<h2>Building for a GPU<a class="headerlink" href="#building-for-a-gpu" title="Link to this heading">¶</a></h2>
+<p>The options which enable offloading are given in <code class="docutils literal notranslate"><span class="pre">OFFLOAD_FLAGS</span></code>;
+they are used for compiling <code class="docutils literal notranslate"><span class="pre">green_square.c</span></code> and for linking.
+<code class="docutils literal notranslate"><span class="pre">make</span></code> does not notice that the options have changed:
+remove the program built for the host first, as in the first line below
+(and again when changing the compiler).
+With GCC built with support for NVIDIA devices:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>rm<span class="w"> </span>-f<span class="w"> </span>green_square<span class="w"> </span>green_square.o
+$<span class="w"> </span>make<span class="w"> </span><span class="nv">KOMEGA</span><span class="o">=</span>install_dir<span class="w"> </span><span class="nv">BLAS_LIBS</span><span class="o">=</span>-lopenblas<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">OFFLOAD_FLAGS</span><span class="o">=</span><span class="s2">"-fopenmp -foffload=nvptx-none"</span><span class="w"> </span>green_square
+$<span class="w"> </span>make<span class="w"> </span><span class="nv">KOMEGA</span><span class="o">=</span>install_dir<span class="w"> </span>run_square_gpu<span class="w"> </span><span class="nv">SQUARE_L</span><span class="o">=</span><span class="m">1024</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">gcc</span> <span class="pre">-v</span></code> shows <code class="docutils literal notranslate"><span class="pre">--enable-offload-targets=nvptx-none</span></code> if the compiler was configured for it;
+the offloading compiler and the plug-in of the run-time library are often separate packages
+(<code class="docutils literal notranslate"><span class="pre">gcc-13-offload-nvptx</span></code> and <code class="docutils literal notranslate"><span class="pre">libgomp-plugin-nvptx1</span></code> on Ubuntu 24.04).
+On Ubuntu for x86-64 add <code class="docutils literal notranslate"><span class="pre">-fcf-protection=none</span></code> to <code class="docutils literal notranslate"><span class="pre">OFFLOAD_FLAGS</span></code>:
+the compiler of that system enables <code class="docutils literal notranslate"><span class="pre">-fcf-protection</span></code> by default,
+which is not accepted for the device.
+With these options the example has been compiled and linked on x86-64; it has not been run on a GPU.
+On an aarch64 host the offloading compiler of the Ubuntu 24.04 packages (GCC 13.3 and 14.2)
+ended with an internal error while compiling the <code class="docutils literal notranslate"><span class="pre">target</span></code> region
+(offloading to NVIDIA devices from this host is reported as not working in GCC bug 96265),
+and Clang was used there instead.</p>
+<p>With Clang, and <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> built with gfortran:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>rm<span class="w"> </span>-f<span class="w"> </span>green_square<span class="w"> </span>green_square.o
+$<span class="w"> </span>make<span class="w"> </span><span class="nv">KOMEGA</span><span class="o">=</span>install_dir<span class="w"> </span><span class="nv">BLAS_LIBS</span><span class="o">=</span>-lopenblas<span class="w"> </span><span class="nv">CC</span><span class="o">=</span>clang<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">OFFLOAD_FLAGS</span><span class="o">=</span><span class="s2">"-fopenmp --offload-arch=native --cuda-path=/usr/local/cuda-13.0"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">SQUARE_LD</span><span class="o">=</span>clang<span class="w"> </span><span class="nv">SQUARE_LIBS</span><span class="o">=</span><span class="s2">"-lgfortran -lgomp"</span><span class="w"> </span>green_square
+$<span class="w"> </span>make<span class="w"> </span><span class="nv">KOMEGA</span><span class="o">=</span>install_dir<span class="w"> </span>run_square_gpu<span class="w"> </span><span class="nv">SQUARE_L</span><span class="o">=</span><span class="m">1024</span>
+</pre></div>
+</div>
+<p>These are the commands of the run in <a class="reference internal" href="#tutorialgpurun"><span class="std std-ref">A run on a GPU</span></a>.
+The compiler of that run was not an installation from one package, but was put together by hand
+from parts of two LLVM releases, as the second and the third remark below describe.
+Three remarks on the commands:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">--cuda-path</span></code> names the CUDA toolkit, whose <code class="docutils literal notranslate"><span class="pre">ptxas</span></code> and <code class="docutils literal notranslate"><span class="pre">nvlink</span></code> Clang calls.
+<code class="docutils literal notranslate"><span class="pre">--offload-arch=native</span></code> asks for the architecture of the GPU of the machine
+on which the program is compiled.</p></li>
+<li><p>The program is linked with <code class="docutils literal notranslate"><span class="pre">clang</span></code>, and the Fortran run-time library of <code class="docutils literal notranslate"><span class="pre">libkomega</span></code>
+is named in <code class="docutils literal notranslate"><span class="pre">SQUARE_LIBS</span></code>. The directory of <code class="docutils literal notranslate"><span class="pre">libgfortran.so</span></code> must be in <code class="docutils literal notranslate"><span class="pre">LIBRARY_PATH</span></code>
+if the linker does not find it.
+Put the directory of the LLVM libraries before those of GCC in <code class="docutils literal notranslate"><span class="pre">LIBRARY_PATH</span></code> and <code class="docutils literal notranslate"><span class="pre">LD_LIBRARY_PATH</span></code>:
+<code class="docutils literal notranslate"><span class="pre">libgomp</span></code> in that directory is another name of the OpenMP library of LLVM,
+so that the program and <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> use one OpenMP run-time library
+and not the two of LLVM and of GCC together.
+In the run described below this library for the host (<code class="docutils literal notranslate"><span class="pre">libomp.so.5</span></code>) was the one of LLVM 20.1.2
+(package <code class="docutils literal notranslate"><span class="pre">libomp5-20</span></code> of Ubuntu 24.04), because the packages of LLVM 22.1.8 which were used
+did not contain it; Clang and the libraries for offloading were those of 22.1.8.</p></li>
+<li><p>Clang needs the OpenMP library for the device (<code class="docutils literal notranslate"><span class="pre">libompdevice.a</span></code>, <code class="docutils literal notranslate"><span class="pre">libomptarget-nvptx.bc</span></code>)
+of exactly its own version. It was not part of the binary packages used here
+(LLVM 22.1.8 for arm64 from apt.llvm.org)
+and was compiled from <code class="docutils literal notranslate"><span class="pre">openmp/device</span></code> in the sources of the same release.
+Clang 20.1 of Ubuntu 24.04, which has this library, compiled a small test program,
+but its run-time library did not accept the result for this device with CUDA 13.</p></li>
+</ul>
+<p>For the NVIDIA HPC compilers the manual gives the following options; they have not been tried with this example:
+<code class="docutils literal notranslate"><span class="pre">CC=nvc</span> <span class="pre">FC=nvfortran</span> <span class="pre">FCFLAGS=</span> <span class="pre">OFFLOAD_FLAGS=-mp=gpu</span></code>, with <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> built by <code class="docutils literal notranslate"><span class="pre">nvfortran</span></code>.</p>
+<p>When reporting a run on a GPU, record the model of the device, the version of its driver,
+the compiler and the options, together with the lines of the record above.</p>
+</section>
+<section id="a-run-on-a-gpu">
+<span id="tutorialgpurun"></span><h2>A run on a GPU<a class="headerlink" href="#a-run-on-a-gpu" title="Link to this heading">¶</a></h2>
+<p>The example was run on 2026-12-31 on an NVIDIA DGX Spark:
+aarch64 processor with 20 cores, one NVIDIA GB10 GPU (driver 580.178.04, CUDA 13.0)
+which shares its memory with the host, Ubuntu 24.04.
+The program was built with Clang 22.1.8 and the commands above.
+This is not a standard installation: the OpenMP library for the device was compiled
+from the sources of LLVM 22.1.8 and the one for the host was taken from LLVM 20.1.2
+(see the remarks in the previous section).
+<code class="docutils literal notranslate"><span class="pre">libkomega</span></code> was built with gfortran 13.3 (<code class="docutils literal notranslate"><span class="pre">-O2</span></code>) and linked with OpenBLAS 0.3.26 of Ubuntu.
+All runs were made with the environment variables <code class="docutils literal notranslate"><span class="pre">OPENBLAS_NUM_THREADS=1</span></code>
+and <code class="docutils literal notranslate"><span class="pre">OPENBLAS_CORETYPE=ARMV8</span></code>.
+The second one is needed on this processor: by itself this OpenBLAS selects its <code class="docutils literal notranslate"><span class="pre">armv8sve</span></code> kernels,
+whose <code class="docutils literal notranslate"><span class="pre">zdotc</span></code> and <code class="docutils literal notranslate"><span class="pre">zdotu</span></code> return a wrong real part in OpenBLAS 0.3.26 and 0.3.27
+(corrected in 0.3.28; <a class="reference external" href="https://github.com/issp-center-dev/Komega/issues/54">Issue #54</a>).
+With them the solvers for complex shifts did not converge and <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> of the library failed;
+with <code class="docutils literal notranslate"><span class="pre">ARMV8</span></code> all tests which were run pass (the Python tests were not run).
+With <code class="docutils literal notranslate"><span class="pre">gpu</span></code> and <code class="docutils literal notranslate"><span class="pre">OMP_TARGET_OFFLOAD=MANDATORY</span></code>, for <span class="math notranslate nohighlight">\(L = 8, 9, 64, 256, 1024\)</span> and 2048,
+the record shows <code class="docutils literal notranslate"><span class="pre">gpu</span> <span class="pre">(OpenMP</span> <span class="pre">target)</span></code> and <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">on</span> <span class="pre">the</span> <span class="pre">host</span></code> in the line of the products,
+the status is <code class="docutils literal notranslate"><span class="pre">converged</span></code> and the exit status 0;
+<code class="docutils literal notranslate"><span class="pre">nvidia-smi</span></code> lists <code class="docutils literal notranslate"><span class="pre">green_square</span></code> as a process of the GPU during the run.
+The numbers of iterations are those of the <code class="docutils literal notranslate"><span class="pre">cpu</span></code> mode on the same machine,
+and the table of <span class="math notranslate nohighlight">\(G_{00}\)</span> is identical to it in all printed digits.</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><span class="math notranslate nohighlight">\(L\)</span></p></th>
+<th class="head"><p>8</p></th>
+<th class="head"><p>9</p></th>
+<th class="head"><p>64</p></th>
+<th class="head"><p>256</p></th>
+<th class="head"><p>1024</p></th>
+<th class="head"><p>2048</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>iterations</p></td>
+<td><p>13</p></td>
+<td><p>15</p></td>
+<td><p>358</p></td>
+<td><p>381</p></td>
+<td><p>382</p></td>
+<td><p>382</p></td>
+</tr>
+<tr class="row-odd"><td><p>products on the device</p></td>
+<td><p>26</p></td>
+<td><p>30</p></td>
+<td><p>716</p></td>
+<td><p>762</p></td>
+<td><p>764</p></td>
+<td><p>764</p></td>
+</tr>
+<tr class="row-even"><td><p>max <span class="math notranslate nohighlight">\(|G - G_{\rm exact}|\)</span></p></td>
+<td><p><span class="math notranslate nohighlight">\(1.1 \times 10^{-14}\)</span></p></td>
+<td><p><span class="math notranslate nohighlight">\(4.2 \times 10^{-12}\)</span></p></td>
+<td><p><span class="math notranslate nohighlight">\(2.3 \times 10^{-12}\)</span></p></td>
+<td><p><span class="math notranslate nohighlight">\(1.5 \times 10^{-14}\)</span></p></td>
+<td><p><span class="math notranslate nohighlight">\(5.5 \times 10^{-14}\)</span></p></td>
+<td><p><span class="math notranslate nohighlight">\(9.1 \times 10^{-14}\)</span></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The times below are those of the record, in seconds:
+the median of three runs, with the smallest and the largest one in parentheses.
+All three columns are the same executable;
+“host” is the <code class="docutils literal notranslate"><span class="pre">cpu</span></code> mode, in which the loop of the product runs on the host
+with the number of threads given by <code class="docutils literal notranslate"><span class="pre">OMP_NUM_THREADS</span></code>.
+OpenBLAS ran on one thread in all cases.</p>
+<p>Time of the solver:</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><span class="math notranslate nohighlight">\(L\)</span></p></th>
+<th class="head"><p>host, 1 thread</p></th>
+<th class="head"><p>host, 4 threads</p></th>
+<th class="head"><p>GPU</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>64</p></td>
+<td><p>0.028 (0.028 – 0.028)</p></td>
+<td><p>0.021 (0.021 – 0.021)</p></td>
+<td><p>0.23 (0.22 – 0.28)</p></td>
+</tr>
+<tr class="row-odd"><td><p>256</p></td>
+<td><p>0.46 (0.46 – 0.46)</p></td>
+<td><p>0.27 (0.27 – 0.27)</p></td>
+<td><p>1.57 (1.41 – 2.04)</p></td>
+</tr>
+<tr class="row-even"><td><p>1024</p></td>
+<td><p>8.56 (8.55 – 8.56)</p></td>
+<td><p>4.66 (4.57 – 5.11)</p></td>
+<td><p>7.22 (7.19 – 7.34)</p></td>
+</tr>
+<tr class="row-odd"><td><p>2048</p></td>
+<td><p>35.8 (35.7 – 35.9)</p></td>
+<td><p>20.2 (20.2 – 20.3)</p></td>
+<td><p>25.0 (25.0 – 25.1)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Part of it spent in the products (for the GPU: transfers included):</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><span class="math notranslate nohighlight">\(L\)</span></p></th>
+<th class="head"><p>host, 1 thread</p></th>
+<th class="head"><p>host, 4 threads</p></th>
+<th class="head"><p>GPU</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>64</p></td>
+<td><p>0.020 (0.020 – 0.020)</p></td>
+<td><p>0.0095 (0.0095 – 0.0096)</p></td>
+<td><p>0.21 (0.20 – 0.26)</p></td>
+</tr>
+<tr class="row-odd"><td><p>256</p></td>
+<td><p>0.33 (0.33 – 0.33)</p></td>
+<td><p>0.089 (0.089 – 0.090)</p></td>
+<td><p>1.41 (1.25 – 1.88)</p></td>
+</tr>
+<tr class="row-even"><td><p>1024</p></td>
+<td><p>5.22 (5.22 – 5.22)</p></td>
+<td><p>1.32 (1.32 – 1.32)</p></td>
+<td><p>3.47 (3.31 – 3.70)</p></td>
+</tr>
+<tr class="row-odd"><td><p>2048</p></td>
+<td><p>20.9 (20.9 – 20.9)</p></td>
+<td><p>5.22 (5.22 – 5.22)</p></td>
+<td><p>9.91 (9.91 – 9.92)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>On this machine the products on the GPU took less time than on one thread of the host
+for <span class="math notranslate nohighlight">\(L = 1024\)</span> and 2048 (factors 1.5 and 2.1), and more for the smaller lattices.
+They took more time than on four threads of the host for all sizes.
+The time of the whole solver follows only in part,
+because the rest of the iteration (3.3 s of the 8.6 s for <span class="math notranslate nohighlight">\(L = 1024\)</span>) stays on the host.</p>
+<p>Where the time of the products on the GPU goes was measured with the profile
+of the OpenMP library of LLVM (<code class="docutils literal notranslate"><span class="pre">LIBOMPTARGET_PROFILE=file.json</span></code>), in one run for each size:
+for <span class="math notranslate nohighlight">\(L = 1024\)</span>, of 3.9 s inside the <code class="docutils literal notranslate"><span class="pre">target</span></code> regions,
+1.8 s were the copy to the device, 1.4 s the copy back and 0.6 s the wait for the loop itself;
+for <span class="math notranslate nohighlight">\(L = 2048\)</span>, of 10.2 s, 5.7 s, 3.0 s and 1.4 s.
+(These single runs with the profile switched on took somewhat longer than the runs of the table.)
+More than four fifths of the time of a product are thus the transfers of <a class="reference internal" href="#tutorialgpucost"><span class="std std-ref">What is transferred, and what it costs</span></a>,
+although the device and the host of this machine share one memory:
+the mapped arrays are copied all the same.</p>
+<p>The same runs on a second machine of the same model gave
+the same iterations, the same table of <span class="math notranslate nohighlight">\(G_{00}\)</span> and times of the products
+within 1 % on the host and within 20 % on the GPU (4.1 s for <span class="math notranslate nohighlight">\(L = 1024\)</span>, 10.1 s for <span class="math notranslate nohighlight">\(L = 2048\)</span>).</p>
+<p>These are measurements of one model of machine, one compiler and one very cheap product.
+They do not say what another GPU, another compiler or a heavier product would give.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>What has been checked for this example:
+the product alone and the whole calculation on the host (in <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code>);
+compiling and linking for NVIDIA devices with GCC 13.3 (<code class="docutils literal notranslate"><span class="pre">nvptx-none</span></code>) on x86-64,
+including the refusal of <code class="docutils literal notranslate"><span class="pre">gpu</span></code> when no device is visible;
+and the run on a GPU described above, with Clang 22.1.8 on aarch64
+(a compiler put together by hand, with the OpenMP library for the host from LLVM 20.1.2).
+Not checked: a run of the GCC build on a GPU, the NVIDIA HPC compilers,
+devices of other vendors, and more than one device.</p>
+</div>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="python.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Trying the library from Python</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="block.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Degenerate eigenvalues with the block solver (C)</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2016- The University of Tokyo
+            </div>
+            Made with 
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">A matrix-vector product on a GPU (C, OpenMP target)</a><ul>
+<li><a class="reference internal" href="#building-and-running-on-the-host">Building and running on the host</a></li>
+<li><a class="reference internal" href="#step-1-the-product">Step 1: the product</a></li>
+<li><a class="reference internal" href="#step-2-is-there-a-device-and-is-it-used">Step 2: is there a device, and is it used?</a></li>
+<li><a class="reference internal" href="#step-3-the-solver">Step 3: the solver</a></li>
+<li><a class="reference internal" href="#what-is-transferred-and-what-it-costs">What is transferred, and what it costs</a></li>
+<li><a class="reference internal" href="#building-for-a-gpu">Building for a GPU</a></li>
+<li><a class="reference internal" href="#a-run-on-a-gpu">A run on a GPU</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=ceb27d55"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=b8bcef97"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    </body>
+</html>
