@@ -116,10 +116,10 @@ int shiftk_set_rhs(const double _Complex *vec);
  * of the saved run included: maxloops limits the sum). When maxloops is
  * reached without convergence, status[1] == 1 and status[0] < 0, with and
  * without the restart files. SHIFTK_RESTART of a saved run which had
- * converged or had reached maxloops does no iteration and leaves the
- * restart files as they are. For SHIFTK_RECALC it is
- * the status of the replay of the saved iterations, and the accuracy is that
- * of the saved run.
+ * converged or had already done maxloops iterations or more does no
+ * iteration and leaves the restart files as they are. For SHIFTK_RECALC
+ * there is no iteration and status tells nothing about the convergence:
+ * the accuracy is that of the saved run.
  * A calculation that did not converge is NOT an error: check status[1]. */
 int shiftk_green(const int *nz, const double _Complex *z, const int *mode,
                  const int *outrestart, double _Complex *g, int *status);

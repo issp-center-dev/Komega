@@ -784,12 +784,13 @@ Shifted BiCGライブラリを使用したソースコードの例
        !
        DEALLOCATE(alpha, beta, r_l_save)
        !
-       IF(status(1) /= 0) GOTO 10
+       IF(status(1) < 0) GOTO 10
        !
      ELSE
         !
         ! Generate Right Hand Side Vector
         !
+        iter_old = 0
         v2(1:ndim) = rhs(1:ndim)
         v4(1:ndim) = v2(1:ndim)
         !
@@ -807,7 +808,7 @@ Shifted BiCGライブラリを使用したソースコードの例
      WRITE(*,*) "#####  CG Iteration  #####"
      WRITE(*,*)
      !
-     DO iter = 1, itermax
+     DO iter = iter_old + 1, itermax
         !
         ! Projection of Residual vector into the space
         ! spaned by left vectors
@@ -831,6 +832,12 @@ Shifted BiCGライブラリを使用したソースコードの例
         IF(status(1) < 0) EXIT
         !
      END DO
+     !
+     ! Without the storage for the restart (itermax = 0 was given) the
+     ! library does not know the limit: the loop has ended while the
+     ! library asks for the next iteration. This is not a convergence.
+     !
+     IF(status(1) > 0) status(1:2) = (/ - status(1), 1 /)
      !
      IF(status(2) == 0) THEN
         WRITE(*,*) "  Converged in iteration ", ABS(status(1))

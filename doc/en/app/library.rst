@@ -108,6 +108,8 @@ or to the standard output if it is empty.
        Returns ``(g, status, iterations, converged)``;
        a run which did not converge is not an error
        (``converged`` is ``False``, also when ``maxloops`` was reached).
+       With ``mode="restart"``, ``maxloops`` counts the saved iterations too
+       (see ``shiftk_green`` below).
        ``converged`` is ``None`` for ``mode="recalc"``, which does not iterate.
    * - ``ham_prod(vec)``
      - The product :math:`{\hat H}{\boldsymbol v}`.
@@ -265,7 +267,7 @@ the saved run included; ``maxloops`` limits this sum).
 When ``maxloops`` is reached without convergence, ``status[1]`` is 1,
 whether the restart files are written or not.
 ``SHIFTK_RESTART`` of a saved run which had converged, or which had already
-done ``maxloops`` iterations, does no iteration, returns the status of the
+done ``maxloops`` iterations or more, does no iteration, returns the status of the
 saved iterations and leaves the restart files as they are.
 **A calculation which did not converge returns 0**: check ``status[1]``.
 With ``SHIFTK_RECALC`` there is no iteration and ``status`` tells nothing

@@ -300,7 +300,7 @@ def green(z, mode="normal", outrestart=False):
     None for "recalc", which does not iterate: the accuracy is that of the
     saved iterations). ``maxloops`` counts the iterations of the saved run
     too: a "restart" of a run that had converged, or had done ``maxloops``
-    iterations, does none and leaves the restart files as they are.
+    iterations or more, does none and leaves the restart files as they are.
     """
     if mode not in MODES:
         raise ValueError("mode must be one of %s" % sorted(MODES))

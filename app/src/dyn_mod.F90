@@ -82,6 +82,7 @@ SUBROUTINE dyn_solve(status)
   & itermax_k, & ! itermax of Komega: 0 does not keep the restart variables
   & iter0, & ! Iterations of the saved run which is continued ("restart")
   & nloop, & ! Iterations left in this run
+  & ndone, & ! Iterations done in this run
   & fres = 30, &
   & iomega, &
   & ierr, &
@@ -104,6 +105,7 @@ SUBROUTINE dyn_solve(status)
   lres = .FALSE.
   iter0 = 0
   nloop = 0
+  ndone = 0
   !
   IF(TRIM(calctype) /= "recalc" .AND. TRIM(calctype) /= "restart" &
   &  .AND. TRIM(calctype) /= "normal") THEN
@@ -280,6 +282,7 @@ SUBROUTINE dyn_solve(status)
      ! Projection of Residual vector into the space
      ! spaned by left vectors
      !
+     ndone = iter
      r_l(1) = zdotcMPI(ndim, rhs, v2)
      !
 #if defined(DEBUG)
@@ -369,8 +372,11 @@ SUBROUTINE dyn_solve(status)
   !
   ! Check othogonality of residual vectors
   !
-  DO iter = 1, iter_old
-     DO jter = 1, iter_old
+  ! test_r has the residual vectors of the iterations of this run only
+  ! (none after "recalc" or a "restart" without any iteration).
+  !
+  DO iter = 1, ndone
+     DO jter = 1, ndone
         WRITE(stdout,'(e15.5)',advance="no",IOSTAT=ios_msg) &
         & ABS(zdotcMPI(ndim, test_r(1:ndim,jter,2), test_r(1:ndim,iter,1)) )
      END DO

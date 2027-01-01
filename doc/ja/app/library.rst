@@ -105,6 +105,8 @@ Pythonモジュール
        ``(g, status, iterations, converged)`` を返します.
        収束しなかった計算はエラーにはなりません
        (``converged`` が ``False`` になります. ``maxloops`` に達した場合も同じです).
+       ``mode="restart"`` では, ``maxloops`` は保存された反復も含めた回数です
+       (下の ``shiftk_green`` を参照).
        反復を行わない ``mode="recalc"`` では ``converged`` は ``None`` です.
    * - ``ham_prod(vec)``
      - 積 :math:`{\hat H}{\boldsymbol v}`.
@@ -254,7 +256,7 @@ Cインターフェースのリファレンス
 (``SHIFTK_RESTART`` では保存された計算の反復も含みます. ``maxloops`` はこの合計を制限します).
 収束しないまま ``maxloops`` に達したときは, リスタートファイルを書き出すかどうかによらず
 ``status[1]`` は1です.
-保存された計算がすでに収束しているか, すでに ``maxloops`` 回の反復を行っている場合,
+保存された計算がすでに収束しているか, すでに ``maxloops`` 回以上の反復を行っている場合,
 ``SHIFTK_RESTART`` は反復を行わずに保存された反復のステータスを返し,
 リスタートファイルは書き換えません.
 **収束しなかった計算も0を返します** . ``status[1]`` を確認してください.

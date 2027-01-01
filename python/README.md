@@ -201,14 +201,18 @@ python3 ../../../python/shiftk.py namelist.def --method ss --center -0.1 --radiu
 * default: the calculation of `ShiftK.out` (`calctype` `normal` / `restart` /
   `recalc`), done by the library; the output files are the same.
   `app/sample/restart` is a three-step example (`step1.def`, `step2.def`,
-  `step3.def`).
+  `step3.def`). `maxloops` of a restart is the total number of iterations,
+  those of the saved run included (unlike `itermax` of `komega.solve` with
+  `restart=`, which counts further iterations).
 * `--method kpm`: Green's function on the frequency grid of the input file by
   the kernel polynomial method (`komega.kpm_moments` / `kpm_green` with the
   Hamiltonian of the library) -> `output/dynamicalG_kpm.dat`,
   `output/kpm_moments.dat`.
 * `--method ss`: eigenvalues in a circle by the Sakurai-Sugiura method
   (shifted COCG/BiCG at the quadrature points, then `komega.ss_eig`) ->
-  `output/ss_eig.dat`.
+  `output/ss_eig.dat`. If the linear equations did not converge within
+  `maxloops`, the file is still written (its header says `NOT converged`)
+  and the exit status is 3.
 
 As a module (`import shiftk`): `session`, `set_ham_file` / `set_ham_chain`,
 `set_rhs_file` / `set_rhs_ground` / `set_rhs`, `green`, `ham_prod`,

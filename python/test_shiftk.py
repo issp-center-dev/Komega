@@ -493,8 +493,8 @@ class Verdict(unittest.TestCase):
         with workdir("restart") as work:
             H = shiftk_tool.read_hamiltonian(FILES[0])
             b = shiftk_tool.read_vector(FILES[1])
-            for save in (".TRUE.", ".FALSE."):
-                self.namelist(work, "zero.def", **{"maxloops = 5": "maxloops = 0",
+            for save, value in ((".TRUE.", "0"), (".FALSE.", "0"), (".FALSE.", "-3")):
+                self.namelist(work, "zero.def", **{"maxloops = 5": "maxloops = " + value,
                                                    "outrestart = .TRUE.": "outrestart = " + save})
                 for front in ("exe", "py"):
                     out = run_front(front, work, "zero.def")
@@ -541,16 +541,24 @@ class Verdict(unittest.TestCase):
             res = shiftk.green(z)
             self.assertEqual(res.status[:2], (-6, 1))
             self.assertLess(np.abs(res.g - g[False]).max(), 1e-9)
-            # a limit below the saved iterations: no iteration, not converged
-            for save in (False, True):
-                for f, data in saved.items():
-                    with open(os.path.join("output", f), "wb") as h:
-                        h.write(data)
-                shiftk.set_cg(3, 10)
-                res = shiftk.green(z, mode="restart", outrestart=save)
-                self.assertEqual(res.status[:2], (-5, 1), save)
-                self.assertIs(res.converged, False, save)
-            self.assertEqual(shiftk.info().maxloops, 3)
+            # a limit at or below the saved iterations: no iteration, not
+            # converged, the result of the saved run, the files untouched
+            for f, data in saved.items():
+                with open(os.path.join("output", f), "wb") as h:
+                    h.write(data)
+            shiftk.set_cg(5, 10)
+            g5 = shiftk.green(z).g
+            for limit in (5, 3):
+                for save in (False, True):
+                    shiftk.set_cg(limit, 10)
+                    res = shiftk.green(z, mode="restart", outrestart=save)
+                    self.assertEqual(res.status[:2], (-5, 1), (limit, save))
+                    self.assertIs(res.converged, False, (limit, save))
+                    self.assertLess(np.abs(res.g - g5).max(), 1e-9)
+                    self.assertEqual(shiftk.info().maxloops, limit)
+                    for f, data in saved.items():
+                        with open(os.path.join("output", f), "rb") as h:
+                            self.assertEqual(h.read(), data, (f, limit, save))
 
     def test_restart_of_a_converged_calculation(self):
         """No further iteration; converged, not a breakdown."""
