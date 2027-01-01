@@ -37,7 +37,7 @@ Libraryの内の, クリロフ部分空間法に基づくシフト線形方程�
      - Shifted CG, COCG, BiCG法
 
        | リファレンス: :ref:`usage`
-       | チュートリアル: :ref:`tutorialgreen`, :ref:`tutorialfortran`
+       | チュートリアル: :ref:`tutorialgreen`, :ref:`tutorialfortran`, :ref:`tutorialgpu`
      - ``libkomega``
 
        | 必要なもの: BLAS

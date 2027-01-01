@@ -37,8 +37,9 @@
 #      direct solution, and the example programs
 #      example/fortran/green_chain.F90, example/c/green_chain.c,
 #      example/c/eigen_ss.c, example/c/dos_kpm.c, example/c/evolve_chain.c and
-#      example/c/eigen_block.c; example/c/shiftk_green.c calls libshiftk, the
-#      library of the sample program.
+#      example/c/eigen_block.c; example/c/green_square.c (product H v with
+#      OpenMP target, run on the host here); example/c/shiftk_green.c calls
+#      libshiftk, the library of the sample program.
 #      In an MPI build libshiftk (test_shiftk_mpi.c) and ShiftK.out (a
 #      restart with a generated vector) are also run on several processes.
 #
@@ -598,6 +599,55 @@ else
 fi
 rm -f eigen_block.o eigen_block.x eigen_block_build.log
 
+# The example of a product H v with OpenMP target (example/c/green_square.c):
+# the product against an independent one, and G_00 of the square lattice at 41
+# frequencies against the exact result, for an even and an odd linear size.
+# Here the product runs on the host (CFLAGS normally has no offloading
+# option), so no GPU is needed. "gpu" must then be refused with exit status 3;
+# it may only succeed when every product really ran on a device.
+if ${CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/green_square.c" \
+     -o green_square.o >green_square_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o green_square.x \
+     green_square.o "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
+     -lm >>green_square_build.log 2>&1; then
+  for gs_l in 8 9 64; do
+    if out=$("${LIBTOOL}" --mode=execute ./green_square.x cpu ${gs_l} green_square.csv 2>&1) &&
+       [ "$(wc -l < green_square.csv)" -eq 42 ]; then
+      note "PASS example/c/green_square cpu ${gs_l}: $(printf '%s\n' "${out}" | grep 'iterations' | sed 's/^# *//' | tr -s ' '), $(printf '%s\n' "${out}" | grep 'max |G' | sed 's/^# *//' | tr -s ' ')"
+    else
+      note "FAIL example/c/green_square cpu ${gs_l}"
+      printf '%s\n' "${out}" | tail -n 20
+      fail=1
+    fi
+  done
+  # 2 L^2 must fit in an int (the product indexes arrays of 2 L^2 doubles):
+  # a larger L is refused as a wrong argument, before anything is allocated.
+  out=$("${LIBTOOL}" --mode=execute ./green_square.x cpu 32768 2>&1) && gs_status=0 || gs_status=$?
+  if [ "${gs_status}" -eq 2 ]; then
+    note "PASS example/c/green_square refuses L = 32768 (exit status 2)"
+  else
+    note "FAIL example/c/green_square cpu 32768: exit status ${gs_status} (2 expected)"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+  out=$("${LIBTOOL}" --mode=execute ./green_square.x gpu 8 2>&1) && gs_status=0 || gs_status=$?
+  if [ "${gs_status}" -eq 3 ]; then
+    note "PASS example/c/green_square gpu is refused without a device (exit status 3)"
+  elif [ "${gs_status}" -eq 0 ] &&
+       printf '%s\n' "${out}" | grep -q '(0 on the host)'; then
+    note "PASS example/c/green_square gpu 8: every product ran on a device"
+  else
+    note "FAIL example/c/green_square gpu: exit status ${gs_status} (0 with all the products on a device, or 3, expected)"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL example/c/green_square: build failed"
+  cat green_square_build.log
+  fail=1
+fi
+rm -f green_square.o green_square.x green_square_build.log green_square.csv
+
 # The example of libshiftk, the library of the sample program, called from C
 # (example/c/shiftk_green.c with app/src/shiftk.h), compared with a direct
 # solution. It does not call MPI_Init: in an MPI build the library runs
@@ -803,7 +853,7 @@ fi
 # with dense direct solves (python/test_komega.py), and the ShiftK.out sample
 # program run on the small "chain" samples (python/shiftk_tool.py check).
 # They need python3 + numpy and the shared libkomega; when one of these is
-# missing the step is skipped -- unless KOMEGA_REQUIRE_PYTHON=1 (set on CI),
+# missing the step is skipped -- unless KOMEGA_REQUIRE_PYTHON=1 (set on Linux CI),
 # which turns a skip into a failure.
 PYTHON=${PYTHON:-python3}
 pydir="${srcdir}/../python"
@@ -834,7 +884,7 @@ else
     skip_or_fail "test_komega.py: cannot load libkomega (set KOMEGA_BLAS?)"
   elif KOMEGA_LIB="${komega_lib}" "${PYTHON}" "${pydir}/test_komega.py" \
          >python_test.log 2>&1; then
-    note "PASS test_komega.py: $(grep '^Ran ' python_test.log)"
+    note "PASS test_komega.py: $(grep '^Ran ' python_test.log) $(grep '^OK' python_test.log)"
   else
     note "FAIL test_komega.py"
     tail -n 40 python_test.log
@@ -877,7 +927,9 @@ else
   elif KOMEGA_LIB="${komega_lib}" SHIFTK_LIB="${shiftk_lib}" SHIFTK_EXE="${shiftk}" \
          SHIFTK_SAMPLE="${sampledir}" "${PYTHON}" "${pydir}/test_shiftk.py" \
          >python_test.log 2>&1; then
-    note "PASS test_shiftk.py: $(grep '^Ran ' python_test.log)"
+    # "OK (skipped=N)" of unittest is shown too: a test case that skipped
+    # itself must be visible in the log.
+    note "PASS test_shiftk.py: $(grep '^Ran ' python_test.log) $(grep '^OK' python_test.log)"
   else
     note "FAIL test_shiftk.py"
     tail -n 40 python_test.log

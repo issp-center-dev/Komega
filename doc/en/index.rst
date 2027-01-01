@@ -20,6 +20,7 @@ Where to start
 
       * :ref:`Tutorial in C <tutorialgreen>`
       * :ref:`Tutorial in Fortran <tutorialfortran>`
+      * :ref:`Product on a GPU (OpenMP target) <tutorialgpu>`
       * :ref:`Reference of the shifted solvers <usage>`
 
    .. grid-item-card:: Eigenvalues inside a circle
@@ -121,6 +122,12 @@ Contents
    reference/index
    algorithm
    app/index
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Development
+
+   development/index
 
 .. toctree::
    :maxdepth: 1

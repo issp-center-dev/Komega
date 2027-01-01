@@ -20,6 +20,7 @@ Kω マニュアル
 
       * :ref:`Cのチュートリアル <tutorialgreen>`
       * :ref:`Fortranのチュートリアル <tutorialfortran>`
+      * :ref:`GPU上での積 (OpenMP target) <tutorialgpu>`
       * :ref:`シフト型ソルバーのリファレンス <usage>`
 
    .. grid-item-card:: 円の内側の固有値
@@ -121,6 +122,12 @@ Kω マニュアル
    reference/index
    algorithm
    app/index
+
+.. toctree::
+   :maxdepth: 1
+   :caption: 開発
+
+   development/index
 
 .. toctree::
    :maxdepth: 1
