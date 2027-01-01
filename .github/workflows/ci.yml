@@ -67,7 +67,12 @@ jobs:
         run: make
 
       - name: Run regression tests (make check)
-        run: make check 2>&1 | tee check.log
+        # bash with pipefail: the exit status of make must not be lost in the
+        # pipe to tee.
+        shell: bash
+        run: |
+          set -o pipefail
+          make check 2>&1 | tee check.log
         env:
           # Do not let the Python tests (C interface via ctypes, ShiftK.out
           # samples) be skipped silently.
@@ -82,6 +87,9 @@ jobs:
       - name: No test was skipped
         run: |
           if grep '^SKIP' check.log; then exit 1; fi
+          # ... and no test case of the Python tests skipped itself (unittest
+          # ends with "OK (skipped=N)" then; run_tests.sh copies that line).
+          if grep '^PASS test_.*\.py.*skipped' check.log; then exit 1; fi
           # libshiftk (the library of ShiftK.out): its C example, and the
           # Python front end against ShiftK.out. In the MPI leg both use the
           # MPI build without MPI_Init, i.e. serially.
@@ -136,7 +144,10 @@ jobs:
       # check_configure_zdot.sh exports pristine trees via "git archive" (which
       # gives all files a uniform mtime), so no maintainer-rebuild refresh is
       # needed here. OpenBLAS uses the register-return complex ABI, so the bare
-      # autodetect must NOT define -D__NO_ZDOT here.
+      # autodetect must NOT define -D__NO_ZDOT here. The script then also runs
+      # its two modes with a simulated wrong BLAS (test/bad_zdot.f90):
+      # wrongblas (bare configure must define -D__NO_ZDOT) and wrongblas-enable
+      # (--enable-zdot only warns).
       - name: configure --disable-zdot / --enable-zdot / bare smoke test
         run: sh test/check_configure_zdot.sh
         env:
@@ -170,8 +181,12 @@ jobs:
                 src/Makefile.in test/Makefile.in app/src/Makefile.in
 
       - name: Configure (bare, zdot autodetection)
+        # bash with pipefail: a failing configure (or ls) must fail the step.
+        shell: bash
         run: |
+          set -o pipefail
           FC=$(ls "$(brew --prefix)"/bin/gfortran-[0-9]* | sort -V | tail -n 1)
+          test -n "${FC}"
           ./configure FC="${FC}" FCFLAGS="-O2 -g" 2>&1 | tee configure.out
 
       - name: The autodetection chose -D__NO_ZDOT
@@ -180,16 +195,27 @@ jobs:
       - name: Build
         run: make
 
-      # The Python tests are not required here (loading the Fortran library
-      # and Accelerate through ctypes has not been tried on macOS); the log
-      # shows whether they ran. This holds for test_shiftk.py too: it is
-      # skipped when libshiftk.dylib cannot be loaded. The library itself and
-      # its C example (example/c/shiftk_green) are built and run in any case.
+      # The Python tests are not required here: NumPy is installed on a
+      # best-effort basis, and they are skipped when it is missing or when
+      # libkomega.dylib / libshiftk.dylib cannot be loaded through ctypes. The
+      # log shows whether they ran; when they run, a failure fails the job.
+      # Test cases that depend on the system skip themselves; in
+      # test_shiftk.py on macOS these are the one that writes to /dev/full,
+      # the memory test (macOS refuses the address-space limit) and the one
+      # with a malloc shim for glibc. The next step lists them. The library
+      # and its C example (example/c/shiftk_green) are built and run in any
+      # case.
       - name: Run regression tests (make check)
-        run: make check 2>&1 | tee check.log
+        # bash with pipefail: the exit status of make must not be lost in the
+        # pipe to tee.
+        shell: bash
+        run: |
+          set -o pipefail
+          make check 2>&1 | tee check.log
 
+      # grep exits with 1 when nothing was skipped: that is not a failure.
       - name: Skipped tests, if any
-        run: grep '^SKIP' check.log || true
+        run: grep -e '^SKIP' -e '^PASS test_.*\.py.*skipped' check.log || true
 
       # The second part of "make check" on its own (the step above does not
       # stop the job, and "make check" does not reach this part when an
@@ -281,7 +307,11 @@ jobs:
       # and LAPACK are in the system directories here) and writes the same
       # file as the installed ShiftK.out.
       - name: Installed shiftk.py on an installed sample
+        # bash with pipefail: a program that prints the expected line and then
+        # fails must fail the step.
+        shell: bash
         run: |
+          set -o pipefail
           prefix="${RUNNER_TEMP}/prefix"
           unset LD_LIBRARY_PATH SHIFTK_LIB KOMEGA_LIB KOMEGA_BLAS KOMEGA_LAPACK
           test -f "${prefix}/include/shiftk.h"
@@ -371,3 +401,127 @@ jobs:
           name: manual-html
           path: doc/_build/html
           retention-days: 7
+
+  # aarch64 (Issue #54). What this job is: a portability check of the bare
+  # configure and of "make check" on a 64-bit Arm machine with the OpenBLAS of
+  # the distribution. What it is not: a dependable regression test of the wrong
+  # zdotc / zdotu values. Whether the fault shows here depends on the CPU of
+  # the runner and on the kernel OpenBLAS selects for it at run time, which the
+  # first steps print (seen so far: neoversen2, values right; armv8sve, values
+  # wrong). The path "BLAS gives wrong values" is tested on every run with a
+  # simulated BLAS (test/bad_zdot.f90), which does not depend on the CPU, in
+  # the job configure-zdot-smoke (x86_64).
+  aarch64:
+    name: aarch64 (gfortran, OpenBLAS)
+    runs-on: ubuntu-24.04-arm
+    defaults:
+      run:
+        # bash with pipefail: the exit status of a command must not be lost in
+        # a pipe to tee.
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gfortran libopenblas-dev liblapack-dev python3-numpy
+
+      - name: CPU and BLAS of the runner
+        run: |
+          uname -m
+          grep -m1 -i 'model name\|CPU part' /proc/cpuinfo || true
+          if grep -m1 Features /proc/cpuinfo | grep -qw sve; then
+            echo "CPU: SVE available"
+          else
+            echo "CPU: no SVE"
+          fi
+          dpkg -l | awk '/openblas|liblapack3|libblas3/ {print $2, $3}'
+          update-alternatives --display libblas.so.3-aarch64-linux-gnu | sed -n 1,3p || true
+
+      # Informative only (never fails the job): the kernel OpenBLAS selects,
+      # one complex inner product whose exact value is known, and the residual
+      # of the Hermitian eigensolver of the same library, which uses these
+      # inner products internally.
+      - name: Values of zdotc, zdotu and zheev of the BLAS / LAPACK in use
+        run: |
+          mkdir -p "${RUNNER_TEMP}/blasdiag" && cd "${RUNNER_TEMP}/blasdiag"
+          cat > diag.f90 <<'EOT'
+          program diag
+            implicit none
+            integer, parameter :: n = 8
+            complex(8), external :: zdotc, zdotu
+            complex(8) :: x(1), y(1), a(n,n), v(n,n), r(n,n), work(4*n*n)
+            real(8) :: re(n,n), im(n,n), w(n), rwork(3*n)
+            integer :: info, j
+            x(1) = (2d0, 3d0); y(1) = (5d0, 7d0)
+            write(*,'(a,2f8.2,a)') 'zdotc((2,3),(5,7)) = ', zdotc(1,x,1,y,1), '   exact  31 -1'
+            write(*,'(a,2f8.2,a)') 'zdotu((2,3),(5,7)) = ', zdotu(1,x,1,y,1), '   exact -11 29'
+            call random_number(re); call random_number(im)
+            a = cmplx(re - 0.5d0, im - 0.5d0, 8); a = a + conjg(transpose(a))
+            v = a
+            call zheev('V', 'U', n, v, n, w, work, size(work), rwork, info)
+            r = matmul(a, v)
+            do j = 1, n
+               r(:,j) = r(:,j) - w(j)*v(:,j)
+            end do
+            write(*,'(a,i2,a,es9.2,a)') 'zheev: info = ', info, ', max |A v - w v| = ', &
+                 maxval(abs(r)), '   (about 1e-15 when correct)'
+          end program diag
+          EOT
+          if gfortran -O1 -o diag diag.f90 -llapack -lblas; then
+            OPENBLAS_VERBOSE=2 ./diag || true
+          else
+            echo "the diagnostic program could not be built"
+          fi
+
+      - name: Refresh generated build files
+        run: |
+          touch aclocal.m4
+          touch configure config.h.in Makefile.in \
+                src/Makefile.in test/Makefile.in app/src/Makefile.in
+
+      - name: Configure (bare, zdot autodetection)
+        run: |
+          set -o pipefail
+          ./configure FC=gfortran FCFLAGS="-O2 -g" 2>&1 | tee configure.out
+
+      - name: Path chosen for the complex inner products
+        run: |
+          grep -i 'zdot' configure.out || true
+          if grep -q -e 'FCFLAGS = .*-D__NO_ZDOT' Makefile; then
+            echo "chosen: DOT_PRODUCT / SUM (-D__NO_ZDOT)"
+          else
+            echo "chosen: BLAS zdotc / zdotu"
+          fi
+
+      - name: Build
+        run: make
+
+      # The runners of this label do not all have the same processor. On some
+      # of them OpenBLAS 0.3.26 selects the armv8sve kernel, whose zdotc / zdotu
+      # are wrong (issue #54); configure then chooses -D__NO_ZDOT. That guards
+      # the calls of Komega only: LAPACK (zheev, ...) and NumPy, which use the
+      # same library, stay wrong, so the Python tests (NumPy references,
+      # ShiftK.out with LOBPCG) can not pass with that kernel. In that case:
+      #   1. the Fortran and C tests run with the kernel as selected (this is
+      #      the regression test of #54 on a real faulty kernel), without the
+      #      Python tests;
+      #   2. the whole suite runs with OPENBLAS_CORETYPE=ARMV8, the remedy
+      #      given in the manual.
+      # When the values are right, the whole suite runs once, as selected.
+      - name: Run regression tests (make check)
+        run: |
+          set -o pipefail
+          if grep -q -e 'FCFLAGS = .*-D__NO_ZDOT' Makefile; then
+            echo "===== 1. kernel as selected, Fortran and C tests ====="
+            PYTHON=/nonexistent/python3 make check 2>&1 | tee check_selected.log
+            echo "===== 2. OPENBLAS_CORETYPE=ARMV8, whole suite ====="
+            OPENBLAS_CORETYPE=ARMV8 KOMEGA_REQUIRE_PYTHON=1 make check 2>&1 | tee check.log
+          else
+            KOMEGA_REQUIRE_PYTHON=1 make check 2>&1 | tee check.log
+          fi
+
+      - name: Skipped tests, if any
+        if: always()
+        run: grep '^SKIP' check.log check_selected.log 2>/dev/null || true
