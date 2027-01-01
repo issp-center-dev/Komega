@@ -413,6 +413,192 @@ class Methods(unittest.TestCase):
                 self.assertLess(np.abs(a[:, 2] - w).max(), 1e-8)
 
 
+class Verdict(unittest.TestCase):
+    """The verdict at the end of the iteration: converged or not, and the
+    limit of the iterations, with and without the restart files."""
+
+    def namelist(self, work, name, **changes):
+        with open(os.path.join(work, "step1.def")) as f:
+            text = f.read()
+        for old, val in changes.items():
+            self.assertIn(old, text)
+            text = text.replace(old, val)
+        with open(os.path.join(work, name), "w") as f:
+            f.write(text)
+
+    def test_limit_without_restart_files(self):
+        """maxloops reached is "not converged", whatever outrestart is."""
+        need_exe(self)
+        with workdir("restart") as work:
+            self.namelist(work, "nosave.def", **{"outrestart = .TRUE.": "outrestart = .FALSE."})
+            for front in ("exe", "py"):
+                for name in ("step1.def", "nosave.def"):
+                    out = run_front(front, work, name)
+                    self.assertIn("Not Converged in iteration            5", out,
+                                  (front, name))
+            shiftk.init(os.path.join(work, "log"))
+            shiftk.setup("step1.def")
+            z = shiftk.get_z()
+            H = dense_h(shiftk.info().ndim)
+            ref = dense_g(H, shiftk.get_rhs(), z)
+            for save in (False, True):
+                res = shiftk.green(z, outrestart=save)
+                self.assertEqual(res.status[:2], (-5, 1), save)
+                self.assertIs(res.converged, False, save)
+                self.assertEqual(res.iterations, 5)
+                self.assertGreater(np.abs(res.g - ref).max(), 1.0)
+            # enough iterations: the same verdict with and without the files
+            shiftk.set_cg(120, 10)
+            for save in (False, True):
+                res = shiftk.green(z, outrestart=save)
+                self.assertLess(res.status[0], 0)
+                self.assertEqual(res.status[1], 0)
+                self.assertIs(res.converged, True)
+                self.assertLess(np.abs(res.g - ref).max(), 1e-8)
+
+    def test_ss_refuses_unconverged_equations(self):
+        """The command ends with the status 3 and the function tells it."""
+        with workdir("restart") as work:
+            cmd = [sys.executable, os.path.join(HERE, "shiftk.py"), "step1.def",
+                   "--method", "ss", "--center", "-0.1", "--radius", "0.45", "--nq", "32"]
+            r = subprocess.run(cmd, cwd=work, text=True, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT)
+            self.assertEqual(r.returncode, 3, r.stdout[-800:])
+            self.assertIn("did not converge", r.stdout)
+            with open(os.path.join("output", "ss_eig.dat")) as f:
+                self.assertIn("NOT converged", f.read())
+            self.namelist(work, "long.def", **{"maxloops = 5": "maxloops = 120"})
+            cmd[2] = "long.def"
+            r = subprocess.run(cmd, cwd=work, text=True, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT)
+            self.assertEqual(r.returncode, 0, r.stdout[-800:])
+            a = np.loadtxt(os.path.join("output", "ss_eig.dat"), ndmin=2)
+            a = a[np.abs(a[:, 2]) > 1e-8]
+            H = shiftk_tool.read_hamiltonian(FILES[0])
+            ev = np.linalg.eigvalsh(H)
+            inside = ev[np.abs(ev + 0.1) < 0.45]
+            self.assertEqual(inside.size, 2)
+            self.assertEqual(a.shape[0], 2)
+            self.assertLess(np.abs(np.sort(a[:, 0]) - inside).max(), 1e-8)
+            shiftk.init(os.path.join(work, "log"))
+            shiftk.setup("step1.def")
+            eig, lin = shiftk.ss(-0.1, 0.45, nq=32)
+            self.assertIs(lin.converged, False)
+            self.assertEqual(lin.status[:2], (-5, 1))
+
+    def test_maxloops_zero_in_the_input_file(self):
+        """maxloops <= 0 is the dimension, as in shiftk_set_cg: no "converged
+        in 0 iterations" with G = 0."""
+        need_exe(self)
+        with workdir("restart") as work:
+            H = shiftk_tool.read_hamiltonian(FILES[0])
+            b = shiftk_tool.read_vector(FILES[1])
+            for save in (".TRUE.", ".FALSE."):
+                self.namelist(work, "zero.def", **{"maxloops = 5": "maxloops = 0",
+                                                   "outrestart = .TRUE.": "outrestart = " + save})
+                for front in ("exe", "py"):
+                    out = run_front(front, work, "zero.def")
+                    self.assertNotIn("Converged in iteration            0", out)
+                    self.assertIn("Converged in iteration", out)
+                    self.assertNotIn("Not Converged", out)
+                    z, g = read_g(os.path.join(work, "output", "dynamicalG.dat"))
+                    ref = dense_g(H, b, z)
+                    self.assertLess(np.abs(g - ref).max(), DIGIT * np.abs(ref).max())
+            shiftk.init(os.path.join(work, "log"))
+            shiftk.setup("zero.def")
+            self.assertEqual(shiftk.info().maxloops, shiftk.info().ndim)
+
+    def test_restart_keeps_the_limit(self):
+        """maxloops counts the iterations of all the runs together, with and
+        without the restart files (one more iteration here, not six)."""
+        with workdir("restart") as work:
+            shiftk.init(os.path.join(work, "log"))
+            shiftk.setup("step1.def")
+            z = shiftk.get_z()
+            self.assertEqual(shiftk.green(z, outrestart=True).status[:2], (-5, 1))
+            saved = {}
+            for f in ("TriDiagComp.dat", "ResVec.dat0"):
+                with open(os.path.join("output", f), "rb") as h:
+                    saved[f] = h.read()
+            g = {}
+            for save in (False, True):
+                for f, data in saved.items():
+                    with open(os.path.join("output", f), "wb") as h:
+                        h.write(data)
+                shiftk.set_cg(6, 10)
+                res = shiftk.green(z, mode="restart", outrestart=save)
+                self.assertEqual(res.status[:2], (-6, 1), save)
+                self.assertIs(res.converged, False, save)
+                self.assertEqual(res.iterations, 6)
+                g[save] = res.g
+                if not save:
+                    for f, data in saved.items():
+                        with open(os.path.join("output", f), "rb") as h:
+                            self.assertEqual(h.read(), data, f)
+            self.assertLess(np.abs(g[False] - g[True]).max(), 1e-12)
+            # the result of six iterations in one run
+            shiftk.set_cg(6, 10)
+            res = shiftk.green(z)
+            self.assertEqual(res.status[:2], (-6, 1))
+            self.assertLess(np.abs(res.g - g[False]).max(), 1e-9)
+            # a limit below the saved iterations: no iteration, not converged
+            for save in (False, True):
+                for f, data in saved.items():
+                    with open(os.path.join("output", f), "wb") as h:
+                        h.write(data)
+                shiftk.set_cg(3, 10)
+                res = shiftk.green(z, mode="restart", outrestart=save)
+                self.assertEqual(res.status[:2], (-5, 1), save)
+                self.assertIs(res.converged, False, save)
+            self.assertEqual(shiftk.info().maxloops, 3)
+
+    def test_restart_of_a_converged_calculation(self):
+        """No further iteration; converged, not a breakdown."""
+        with workdir() as work:
+            shiftk_tool.write_hamiltonian("diag.dat", np.diag([1., 2.]))
+            shiftk.init(os.path.join(work, "log"))
+            shiftk.set_ham_file("diag.dat")
+            shiftk.set_cg(5, 10)
+            shiftk.set_rhs([1., 0.])
+            first = shiftk.green([1j], outrestart=True)
+            self.assertEqual(first.status, (-1, 0, 1))
+            files = {}
+            for f in ("TriDiagComp.dat", "ResVec.dat0"):
+                with open(os.path.join("output", f), "rb") as h:
+                    files[f] = h.read()
+            for save in (True, False, True):
+                res = shiftk.green([1j], mode="restart", outrestart=save)
+                self.assertEqual(res.status, (-1, 0, 1), save)
+                self.assertIs(res.converged, True)
+                self.assertLess(abs(res.g[0] - (-0.5 - 0.5j)), 1e-14)
+                for f, data in files.items():
+                    with open(os.path.join("output", f), "rb") as h:
+                        self.assertEqual(h.read(), data, (f, save))
+
+    def test_restart_of_a_converged_calculation_command(self):
+        """The sample: step 2 converges; running it again changes nothing."""
+        need_exe(self)
+        for front in ("exe", "py"):
+            with workdir("restart") as work:
+                run_front(front, work, "step1.def")
+                out2 = run_front(front, work, "step2.def")
+                z, g2 = read_g(os.path.join(work, "output", "dynamicalG.dat"))
+                with open(os.path.join(work, "output", "ResVec.dat0"), "rb") as f:
+                    resvec = f.read()
+                out = run_front(front, work, "step2.def")
+                self.assertIn("Converged in iteration", out)
+                self.assertNotIn("Not Converged", out)
+                for bad in ("Alpha becomes", "Pi_seed", "orthogonal", "NaN"):
+                    self.assertNotIn(bad, out)
+                line = [s for s in out2.splitlines() if "Converged in iteration" in s]
+                self.assertEqual([s for s in out.splitlines()
+                                  if "Converged in iteration" in s], line)
+                _, g = read_g(os.path.join(work, "output", "dynamicalG.dat"))
+                self.assertLess(np.abs(g - g2).max(), 1e-12)
+                with open(os.path.join(work, "output", "ResVec.dat0"), "rb") as f:
+                    self.assertEqual(f.read(), resvec)
+
+
 class Errors(unittest.TestCase):
     """Errors are status codes (exceptions here), and the library stays usable."""
 

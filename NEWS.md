@@ -33,6 +33,25 @@
   it returned 0 or the residual of an earlier calculation of the process then, which looked like a
   converged result (also through `komega_bicg_solve` of `komega_wrap.h`).
 - `make check` keeps a `PYTHONPATH` of the caller for the Python tests (it was replaced).
+- `ShiftK.out`, `libshiftk` and `shiftk.py`: the verdict at the end of the iteration (the
+  libraries in `src/` are unchanged).
+  - A calculation which reached `maxloops` without convergence was reported as converged when the
+    restart files were not written (`outrestart = .FALSE.`, the default): `Converged in iteration`
+    in the output, `status` = (`maxloops`, 0, seed) from `shiftk_green`, `converged = True` in
+    Python. `shiftk.py --method ss`, which solves without the restart files, then printed
+    eigenvalues of an unconverged solution with the exit status 0. Now it is
+    `Not Converged in iteration`, `status` = (-`maxloops`, 1, seed), `converged = False` and the
+    exit status 3 of `--method ss`, as with the restart files.
+  - `maxloops` counts the iterations of a restarted calculation together with those of the saved
+    run, also without the restart files (it was `maxloops` further iterations then).
+  - The restart of a saved run which had converged does no iteration and reports it as converged
+    (it did one more iteration, which could end with `Alpha becomes infinity`); the restart of a
+    run which had already done `maxloops` iterations reports `Not Converged`. Neither rewrites
+    the restart files, and a `maxloops` below the saved iterations is no longer raised to them.
+  - `maxloops = 0` (or less) in the input file is the dimension, as in `shiftk_set_cg` (it gave
+    "converged in 0 iterations" with G = 0).
+- Japanese manual: `Convfactor` is the threshold of the 2-norm of the residual vector, as in the
+  English manual and in the code (it said the squared norm divided by the dimension).
 
 ## 3.0.0 (2026-12-28)
 

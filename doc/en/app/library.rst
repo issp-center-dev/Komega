@@ -106,7 +106,8 @@ or to the standard output if it is empty.
      - :math:`G(z)` for an array of complex frequencies. ``mode`` is the
        ``calctype``; ``outrestart`` writes the restart files in ``output/``.
        Returns ``(g, status, iterations, converged)``;
-       a run which did not converge is not an error.
+       a run which did not converge is not an error
+       (``converged`` is ``False``, also when ``maxloops`` was reached).
        ``converged`` is ``None`` for ``mode="recalc"``, which does not iterate.
    * - ``ham_prod(vec)``
      - The product :math:`{\hat H}{\boldsymbol v}`.
@@ -259,7 +260,13 @@ restart files are written in ``output/`` (modes 0 and 1; with the vector of
 ``shiftk_set_rhs_ground`` also ``RHSVec.dat*``, which mode 1 reads back).
 ``status[3]`` is the status of the :math:`K\omega` library:
 ``status[1]`` is 0 when the iteration converged, and the absolute value of
-``status[0]`` is the number of iterations.
+``status[0]`` is the number of iterations (with ``SHIFTK_RESTART``, those of
+the saved run included; ``maxloops`` limits this sum).
+When ``maxloops`` is reached without convergence, ``status[1]`` is 1,
+whether the restart files are written or not.
+``SHIFTK_RESTART`` of a saved run which had converged, or which had already
+done ``maxloops`` iterations, does no iteration, returns the status of the
+saved iterations and leaves the restart files as they are.
 **A calculation which did not converge returns 0**: check ``status[1]``.
 With ``SHIFTK_RECALC`` there is no iteration and ``status`` tells nothing
 about the convergence: the result is as accurate as the saved iterations.

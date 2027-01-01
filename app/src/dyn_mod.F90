@@ -80,6 +80,8 @@ SUBROUTINE dyn_solve(status)
   INTEGER :: &
   & iter, & ! Counter for Iteration
   & itermax_k, & ! itermax of Komega: 0 does not keep the restart variables
+  & iter0, & ! Iterations of the saved run which is continued ("restart")
+  & nloop, & ! Iterations left in this run
   & fres = 30, &
   & iomega, &
   & ierr, &
@@ -100,6 +102,8 @@ SUBROUTINE dyn_solve(status)
   status(1:3) = 0
   ios_res = 0
   lres = .FALSE.
+  iter0 = 0
+  nloop = 0
   !
   IF(TRIM(calctype) /= "recalc" .AND. TRIM(calctype) /= "restart" &
   &  .AND. TRIM(calctype) /= "normal") THEN
@@ -152,10 +156,13 @@ SUBROUTINE dyn_solve(status)
         CALL dyn_free()
         RETURN
      END IF
-     maxloops = MAX(maxloops, iter_old)
      !
+     ! maxloops counts the iterations of all the runs together. Komega
+     ! keeps the saved iterations even if this limit is below them.
+     !
+     iter0 = iter_old
      itermax_k = 0
-     IF(outrestart .EQV. .TRUE.) itermax_k = maxloops
+     IF(outrestart .EQV. .TRUE.) itermax_k = MAX(maxloops, iter_old)
      CALL probe_komega()
      IF(ierr_shiftk /= 0) THEN
         DEALLOCATE(alpha, beta, r_l_save)
@@ -194,7 +201,7 @@ SUBROUTINE dyn_solve(status)
      END IF
      DEALLOCATE(alpha, beta, r_l_save)
      !
-     IF(iter_old == maxloops .OR. TRIM(calctype) == "recalc") GOTO 10
+     IF(TRIM(calctype) == "recalc") GOTO 10
      !
   ELSE IF(TRIM(calctype) == "normal") THEN
      !
@@ -239,6 +246,15 @@ SUBROUTINE dyn_solve(status)
      !
   END IF
   !
+  ! Iterations left. None if Komega has stopped at the restart: the saved
+  ! run had converged or reached the limit already, or its data are broken
+  ! (status(1) < 0). Without the restart variables (itermax_k = 0) Komega
+  ! does not know the limit: it is kept here.
+  !
+  nloop = MAX(maxloops - iter0, 0)
+  IF(status(1) < 0) nloop = 0
+  IF(nloop == 0) GOTO 5
+  !
   ! COCG/BiCG Loop
   !
   WRITE(stdout,*,IOSTAT=ios_msg)
@@ -259,7 +275,7 @@ SUBROUTINE dyn_solve(status)
   !
   WRITE(stdout,'(a)',IOSTAT=ios_msg) "    iter status1 status2 status3      Residual       Proj. Res."
   !
-  DO iter = 1, maxloops
+  DO iter = 1, nloop
      !
      ! Projection of Residual vector into the space
      ! spaned by left vectors
@@ -321,6 +337,17 @@ SUBROUTINE dyn_solve(status)
      IF(ierr_shiftk /= 0) GOTO 20
   END IF
   !
+5 CONTINUE
+  !
+  ! The limit was reached while Komega asks for the next iteration
+  ! (status(1) >= 0: it stops at the limit by itself only when it keeps
+  ! the restart variables): not converged, as with the restart variables.
+  !
+  IF(status(1) >= 0) THEN
+     status(1) = - MAX(ABS(status(1)), iter0)
+     status(2) = 1
+  END IF
+  !
   IF(status(2) == 0) THEN
      WRITE(stdout,*,IOSTAT=ios_msg) "  Converged in iteration ", ABS(status(1))
   ELSE IF(status(2) == 1) THEN
@@ -353,9 +380,11 @@ SUBROUTINE dyn_solve(status)
   !
   ! Get these vectors for restart in the Next run.
   ! "recalc" does not iterate and has not read the residual vectors:
-  ! it leaves the restart files as they are.
+  ! it leaves the restart files as they are. So does a "restart" without
+  ! any iteration (the saved run had converged or reached maxloops).
   !
-  IF((outrestart .EQV. .TRUE.) .AND. TRIM(calctype) /= "recalc") THEN
+  IF((outrestart .EQV. .TRUE.) .AND. TRIM(calctype) /= "recalc" .AND. &
+  &  (TRIM(calctype) == "normal" .OR. nloop > 0)) THEN
      !
      ! An ALLOCATE of several arrays which fails leaves those allocated
      ! which came first: release each of them.

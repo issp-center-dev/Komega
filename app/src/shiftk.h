@@ -112,7 +112,12 @@ int shiftk_set_rhs(const double _Complex *vec);
  * output/RHSVec.dat<rank> if the vector is that of shiftk_set_rhs_ground (it starts
  * from random numbers; SHIFTK_RESTART reads it back and continues with it).
  * status[3]: status of Komega (see komega.h); status[1] == 0 when converged
- * and abs(status[0]) is the number of iterations. For SHIFTK_RECALC it is
+ * and abs(status[0]) is the number of iterations (for SHIFTK_RESTART those
+ * of the saved run included: maxloops limits the sum). When maxloops is
+ * reached without convergence, status[1] == 1 and status[0] < 0, with and
+ * without the restart files. SHIFTK_RESTART of a saved run which had
+ * converged or had reached maxloops does no iteration and leaves the
+ * restart files as they are. For SHIFTK_RECALC it is
  * the status of the replay of the saved iterations, and the accuracy is that
  * of the saved run.
  * A calculation that did not converge is NOT an error: check status[1]. */

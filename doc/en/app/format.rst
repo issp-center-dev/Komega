@@ -146,13 +146,18 @@ for specifying the numerical condition for the
    with MPI, the dimension of the part of one process)
 
    **Description :** The maximum number of iterations.
+   A value of 0 or less stands for the default (the dimension).
+   With ``CalcType = "restart"`` the iterations of the previous run are
+   counted too (after a previous run of 5 iterations, ``MaxLoops = 6`` leaves one).
+   If the calculation has not converged when this number is reached,
+   ``Not Converged in iteration`` is printed, whatever ``OutRestart`` is.
 
 -  ``Convfactor``
 
    **Type :** int (default: ``8``)
 
    **Description :** Convergence threshold.
-   If the 2-norm of the residual vector becomes smaller than
+   If the 2-norm of the residual vector of the seed equation becomes smaller than
    :math:`10^{-{\tt Convfactor}}`, the calculation finishes.
 
 ``dyn`` has the parameters for the computation of the spectrum.
@@ -205,7 +210,11 @@ for specifying the numerical condition for the
    ``"restart"`` for restarting the calculation from the
    previous run.
    In this case, the calculation continues until
-   the convergence is achieved or the number of iteration becomes ``MaxLoops``.
+   the convergence is achieved or the number of iterations, those of the
+   previous run included, becomes ``MaxLoops``.
+   If the previous run had already converged, or had already done ``MaxLoops``
+   iterations or more, no iteration is done: the result of the saved
+   iterations is written, and the restart files are left as they are.
 
 .. _ham:
    
