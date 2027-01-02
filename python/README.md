@@ -15,7 +15,8 @@ Requirements: Python 3 and NumPy.
 | `test_shiftk.py` | `unittest` tests of `libshiftk` and `shiftk.py` against `ShiftK.out`, dense solves and `komega.py` |
 
 `make check` runs `test_komega.py`, `shiftk_tool.py check` on the
-`app/sample/chain_*` and `app/sample/from_file` samples, and `test_shiftk.py` when Python 3 with NumPy is available (otherwise
+`app/sample/chain_*` and `app/sample/from_file` samples, `test_shiftk.py` and the example
+`example/python/residue_rank.py` when Python 3 with NumPy is available (otherwise
 the step is skipped; set `KOMEGA_REQUIRE_PYTHON=1` to make a skip an error).
 
 ## Trying the library
@@ -181,7 +182,7 @@ deflation; see `BLOCK_STATUS_MESSAGE` and the manual).
   as found by the system; add its directory to `LD_LIBRARY_PATH` if needed).
 
 * `KOMEGA_SS_LIB`: path of `libkomega_ss.so` (default: next to `libkomega`),
-  used only by `ss_points` / `ss_eig` and loaded at their first call.
+  used only by `ss_points` / `ss_eig` / `ss_diagnose` and loaded at their first call.
 
 * `KOMEGA_LAPACK`: path of the LAPACK shared library, needed by `libkomega_ss`,
   `libkomega_expm`, `libkomega_block` and `libshiftk` (not by `libkomega`).

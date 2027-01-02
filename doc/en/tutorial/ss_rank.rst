@@ -120,8 +120,8 @@ Reading the first table
    With other probes it could also be 0: the level at :math:`E - E_0 = 0.9514653` does not appear
    in any of these calculations, because :math:`{\hat S}^z_i | {\rm gs} \rangle` has no component in it.
 -  **Sum rule.** The last column is :math:`{\rm tr}\, R / {\rm tr}\, V^\dagger V = 0.0739`:
-   the doublet carries 7.4 % of the total weight :math:`\sum_a \langle {\rm gs} | ({\hat S}^z_{i_a})^2 | {\rm gs} \rangle`
-   :math:`= n_l / 4`. The number refers to the circle :math:`|E - E_0 - 1.19| < 0.1`;
+   the doublet carries 7.4 % of the total weight
+   :math:`\sum_a \langle {\rm gs} | ({\hat S}^z_{i_a})^2 | {\rm gs} \rangle = n_l / 4`. The number refers to the circle :math:`|E - E_0 - 1.19| < 0.1`;
    the remaining 92.6 % belong to eigenvalues outside it.
 
 Dependence on the parameters
@@ -203,7 +203,10 @@ Python
 
    $ python3 install_dir/share/komega/example/python/residue_rank.py
 
-(``KOMEGA_LIB``, ``KOMEGA_BLAS`` and ``KOMEGA_LAPACK`` select the libraries as in :ref:`tutorialpython`).
+It needs Python 3 with NumPy and the shared libraries
+(``KOMEGA_LIB``, ``KOMEGA_BLAS`` and ``KOMEGA_LAPACK`` select them as in :ref:`tutorialpython`).
+The script takes ``komega.py`` from ``install_dir/share/komega/python``, relative to its own location;
+for a copy of the script elsewhere set ``PYTHONPATH=install_dir/share/komega/python``.
 It prints the two tables of the C program and the two above.
 
 Summary

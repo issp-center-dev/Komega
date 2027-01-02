@@ -444,13 +444,17 @@ Remarks
 -  **The vectors and the rank.** Independent right-hand sides do not guarantee a full rank:
    the rank falls when the projections of the vectors onto the eigenspace are dependent,
    although the vectors are not. To tell the two cases apart, compare with the rank of the Gram matrix
-   :math:`V^\dagger V` of the input (:ref:`tutorialssrank`: two independent vectors, rank 1 at the pole).
+   :math:`V^\dagger V` of the input (and of :math:`U^\dagger U` when :math:`U \ne V`;
+   :ref:`tutorialssrank`: two independent vectors, rank 1 at the pole).
 -  **A cluster is not a proof of a degeneracy.** Two different eigenvalues closer than ``dist`` are summed,
-   and the rank of their sum is 2 as for a doublet.
+   and the rank of their sum is that of both together: 2 if the vectors see an independent combination
+   in each of them (and ``nl`` :math:`\ge 2`), exactly as for a doublet; 1 if their residues are proportional or ``nl = 1``.
    ``spread`` is the only sign: for an exactly degenerate eigenvalue it was of the order of the rounding error
    (:math:`3 \times 10^{-14}` in the example), for a split pair it was the splitting.
-   Conversely ``dist`` below the scatter of the copies of one eigenvalue leaves them apart,
-   each with the rank 1. Check ``spread`` and ``gap``, and repeat with another ``dist``.
+   Conversely ``dist`` below the scatter of the copies of one eigenvalue leaves them apart;
+   the residue of each copy then has the rank 1 as far as the residues are accurate
+   (its other singular values are at the level of their errors, to be compared with ``tol``).
+   Check ``spread`` and ``gap``, and repeat with another ``dist``.
 -  **The rank threshold and the noise of the input.**
    The residues are as accurate as ``g``. In the example of :ref:`tutorialssrank`,
    a convergence threshold of :math:`10^{-4}` in the solver gave a second singular value of
@@ -471,4 +475,4 @@ Remarks
    if the eigenvalues of the cluster are semi-simple; a defective eigenvalue
    (a Jordan block) gives a pole of higher order, which ``komega_ss_eig`` does not represent.
 -  The routine has no internal state and does not communicate. Its cost is of the order of
-   ``neig**3`` comparisons in the worst case and ``ncl`` singular value decompositions of size ``nl``.
+   ``neig**2`` distances and ``ncl`` singular value decompositions of size ``nl``.

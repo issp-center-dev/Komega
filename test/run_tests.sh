@@ -977,7 +977,14 @@ else
 
   # The Python example of komega.ss_diagnose (example/python/residue_rank.py),
   # the same calculation as example/c/residue_rank.c, checked against numpy.
-  if [ -n "${komega_lib}" ]; then
+  # (a missing libkomega was reported above; libkomega_ss needs LAPACK)
+  if [ -z "${komega_lib}" ]; then
+    :
+  elif ! KOMEGA_LIB="${komega_lib}" PYTHONPATH="${pydir}${PYTHONPATH:+:${PYTHONPATH}}" \
+         "${PYTHON}" -c "import komega; komega.load(); komega.load_ss()" >python_load.log 2>&1; then
+    tail -n 2 python_load.log
+    skip_or_fail "example/python/residue_rank.py: cannot load libkomega_ss (set KOMEGA_BLAS / KOMEGA_LAPACK?)"
+  else
     if out=$(KOMEGA_LIB="${komega_lib}" "${PYTHON}" \
                "${srcdir}/../example/python/residue_rank.py" 2>&1) &&
        [ "$(printf '%s\n' "${out}" | tail -n 1)" = "OK" ]; then
@@ -988,6 +995,7 @@ else
       fail=1
     fi
   fi
+  rm -f python_load.log
 
   shiftk="${top_builddir}/app/src/ShiftK.out"
   if [ ! -x "${shiftk}" ]; then

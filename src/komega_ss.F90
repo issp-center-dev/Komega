@@ -565,8 +565,7 @@ SUBROUTINE komega_ss_diagnose(nl, neig, eig, weight, dist, tol, ncl, ceig, cweig
   IF(neig == 0) RETURN
   !
   ! Clusters (single linkage): root(i) is the smallest index of the cluster
-  ! of the pole i. (The distance is computed from halves: it does not
-  ! overflow for finite eigenvalues.)
+  ! of the pole i.
   !
   ALLOCATE(root(neig), fnorm(neig), rmat(nl,nl), svc(nl), rwork(5*nl))
   DO ii = 1, neig
@@ -574,7 +573,7 @@ SUBROUTINE komega_ss_diagnose(nl, neig, eig, weight, dist, tol, ncl, ceig, cweig
   END DO
   DO ii = 2, neig
      DO jj = 1, ii - 1
-        d = 2d0 * ABS(0.5d0 * eig(ii) - 0.5d0 * eig(jj))
+        d = komega_ss_diagnose_dist(eig(ii), eig(jj))
         IF(d <= dist) THEN
            ir = MAX(root(ii), root(jj))
            jr = MIN(root(ii), root(jj))
@@ -600,15 +599,22 @@ SUBROUTINE komega_ss_diagnose(nl, neig, eig, weight, dist, tol, ncl, ceig, cweig
   !
   ! Workspace of the singular value decomposition
   !
+  ! (the size is read only after a successful query, and only a positive
+  !  number which fits into a default integer is accepted)
+  !
+  wquery(1) = CMPLX(0d0, 0d0, KIND(0d0))
   CALL zgesvd('N', 'N', nl, nl, rmat, nl, svc, dummy, 1, dummy, 1, wquery, -1, rwork, info)
-  rquery = DBLE(wquery(1))
-  IF(info /= 0 .OR. .NOT. (rquery < DBLE(HUGE(1)))) THEN
+  lwork = 0
+  IF(info == 0) THEN
+     rquery = DBLE(wquery(1))
+     IF(rquery >= 1d0 .AND. rquery < DBLE(HUGE(1))) lwork = INT(rquery)
+  END IF
+  IF(lwork < 1) THEN
      status(1) = 2
      ncl = 0
      CALL komega_ss_diagnose_clear()
      RETURN
   END IF
-  lwork = MAX(1, INT(rquery))
   ALLOCATE(work(lwork))
   !
   DO ic = 1, ncl
@@ -646,7 +652,7 @@ SUBROUTINE komega_ss_diagnose(nl, neig, eig, weight, dist, tol, ncl, ceig, cweig
         fsum = fsum + fnorm(ii)
         cweight(1:nl,1:nl,ic) = cweight(1:nl,1:nl,ic) + weight(1:nl,1:nl,ii)
         DO jj = 1, neig
-           d = 2d0 * ABS(0.5d0 * eig(ii) - 0.5d0 * eig(jj))
+           d = komega_ss_diagnose_dist(eig(ii), eig(jj))
            IF(member(jj) == ic) THEN
               spread(ic) = MAX(spread(ic), d)
            ELSE
@@ -656,21 +662,30 @@ SUBROUTINE komega_ss_diagnose(nl, neig, eig, weight, dist, tol, ncl, ceig, cweig
      END DO
      IF(spread(ic) > dist) status(2) = status(2) + 1
      !
-     ! Position: the first pole plus the weighted average of the differences
+     ! Position: the first pole plus the weighted average of the differences.
+     ! The average is taken of the halves of the differences, with weights
+     ! whose sum is one, and added twice: no intermediate result is outside
+     ! the range of the poles, so that finite poles give a finite position.
      !
+     kk = COUNT(member(1:neig) == ic)
      esum = CMPLX(0d0, 0d0, KIND(0d0))
-     kk = 0
      DO ii = 1, neig
         IF(member(ii) /= ic) CYCLE
-        kk = kk + 1
         IF(fsum > 0d0) THEN
-           esum = esum + (fnorm(ii) / fsum) * (eig(ii) - eig(ifirst))
+           esum = esum + (fnorm(ii) / fsum) * (0.5d0 * eig(ii) - 0.5d0 * eig(ifirst))
         ELSE
-           esum = esum + (eig(ii) - eig(ifirst))
+           esum = esum + (0.5d0 * eig(ii) - 0.5d0 * eig(ifirst)) / DBLE(kk)
         END IF
      END DO
-     IF(.NOT. fsum > 0d0) esum = esum / DBLE(kk)
-     ceig(ic) = eig(ifirst) + esum
+     ceig(ic) = (eig(ifirst) + esum) + esum
+     !
+     ! A spread or a position beyond the largest number is an overflow
+     !
+     IF(.NOT. (spread(ic) <= HUGE(0d0) .AND. ABS(DBLE(ceig(ic))) <= HUGE(0d0) .AND. &
+     &         ABS(AIMAG(ceig(ic))) <= HUGE(0d0))) THEN
+        status(1) = 2
+        EXIT
+     END IF
      !
      ! Singular values of the sum, computed for elements of the order one
      !
@@ -712,6 +727,21 @@ SUBROUTINE komega_ss_diagnose(nl, neig, eig, weight, dist, tol, ncl, ceig, cweig
   END IF
   !
 CONTAINS
+  !
+  !
+  ! Distance of two poles. The difference is used as it is (exact for
+  ! close poles, also for subnormal numbers) unless it overflows; then the
+  ! distance is computed from the halves (it can still be infinite).
+  !
+  FUNCTION komega_ss_diagnose_dist(ea, eb) RESULT(dd)
+    !
+    COMPLEX(8),INTENT(IN) :: ea, eb
+    REAL(8) :: dd
+    !
+    dd = ABS(ea - eb)
+    IF(.NOT. dd <= HUGE(0d0)) dd = 2d0 * ABS(0.5d0 * ea - 0.5d0 * eb)
+    !
+  END FUNCTION komega_ss_diagnose_dist
   !
   SUBROUTINE komega_ss_diagnose_clear()
     !

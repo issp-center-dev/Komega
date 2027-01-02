@@ -34,7 +34,7 @@ and ``komega.ss_points`` / ``komega.ss_eig`` / ``komega.ss_diagnose`` the routin
 The location of the libraries can be given by the environment variables
 ``KOMEGA_LIB`` (``libkomega.so``) and ``KOMEGA_BLAS``.
 ``solve_block`` needs ``libkomega_block.so`` (``KOMEGA_BLOCK_LIB``) and
-``ss_points`` / ``ss_eig`` need ``libkomega_ss.so`` (``KOMEGA_SS_LIB``);
+``ss_points`` / ``ss_eig`` / ``ss_diagnose`` need ``libkomega_ss.so`` (``KOMEGA_SS_LIB``);
 both need LAPACK (``KOMEGA_LAPACK``, when the BLAS library does not contain it).
 By default these libraries are looked for next to ``libkomega.so``.
 

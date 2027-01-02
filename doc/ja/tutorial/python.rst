@@ -34,7 +34,7 @@ Python 3とNumPy, および共有ライブラリ(``libkomega.so``)が必要で�
 ライブラリの場所は環境変数
 ``KOMEGA_LIB`` (``libkomega.so``)および ``KOMEGA_BLAS`` で指定できる.
 ``solve_block`` は ``libkomega_block.so`` (``KOMEGA_BLOCK_LIB``)を,
-``ss_points`` / ``ss_eig`` は ``libkomega_ss.so`` (``KOMEGA_SS_LIB``)を必要とし,
+``ss_points`` / ``ss_eig`` / ``ss_diagnose`` は ``libkomega_ss.so`` (``KOMEGA_SS_LIB``)を必要とし,
 どちらもLAPACKを必要とする(``KOMEGA_LAPACK``; BLASライブラリがLAPACKを含まない場合).
 指定しなければ, これらのライブラリは ``libkomega.so`` と同じ場所で探される.
 

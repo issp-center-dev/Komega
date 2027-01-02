@@ -120,8 +120,8 @@
    ベクトルの選び方によっては0にもなりうる. :math:`E - E_0 = 0.9514653` の準位は
    これらの計算のどれにも現れない. :math:`{\hat S}^z_i | {\rm gs} \rangle` がその成分を持たないためである.
 -  **総和則.** 最後の列は :math:`{\rm tr}\, R / {\rm tr}\, V^\dagger V = 0.0739` である.
-   二重項は全体の重み :math:`\sum_a \langle {\rm gs} | ({\hat S}^z_{i_a})^2 | {\rm gs} \rangle`
-   :math:`= n_l / 4` の7.4 %を担う. この数値は円 :math:`|E - E_0 - 1.19| < 0.1` についてのものであり,
+   二重項は全体の重み
+   :math:`\sum_a \langle {\rm gs} | ({\hat S}^z_{i_a})^2 | {\rm gs} \rangle = n_l / 4` の7.4 %を担う. この数値は円 :math:`|E - E_0 - 1.19| < 0.1` についてのものであり,
    残りの92.6 %は円の外側の固有値に属する.
 
 パラメーターへの依存性
@@ -203,7 +203,10 @@ Python
 
    $ python3 install_dir/share/komega/example/python/residue_rank.py
 
-(:ref:`tutorialpython` と同じく, ``KOMEGA_LIB``, ``KOMEGA_BLAS``, ``KOMEGA_LAPACK`` でライブラリを指定できる.)
+Python 3とNumPy, および共有ライブラリが必要である
+(:ref:`tutorialpython` と同じく, ``KOMEGA_LIB``, ``KOMEGA_BLAS``, ``KOMEGA_LAPACK`` でライブラリを指定できる).
+このスクリプトは, 自身の位置からの相対パスで ``install_dir/share/komega/python`` の ``komega.py`` を読み込む.
+スクリプトを別の場所にコピーして使う場合は ``PYTHONPATH=install_dir/share/komega/python`` を設定すること.
 Cプログラムの2つの表と, 上の2つの表が出力される.
 
 まとめ

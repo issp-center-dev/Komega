@@ -264,6 +264,39 @@ static void test_diagnose(void) {
         d.status[0] == 0 && d.ncl == 1 && d.rank[0] == 0 && d.sv[0] == 0.0 &&
         cabs(d.ceig[0] - (0.3 + 1e-9)) < 1e-16, cabs(d.ceig[0] - (0.3 + 1e-9)));
 
+  /* poles near the largest number: the position is an average inside their
+   * range and must stay finite (a plain sum of 0, 1.2e308, 1.5e308 is not) */
+  eig[0] = 0.0; eig[1] = 1.2e308; eig[2] = 1.5e308;
+  for (a = 0; a < 12; ++a) w[a] = 0.0;
+  diagnose2(3, eig, w, 1.3e308, 1e-8, &d);
+  x = cabs(d.ceig[0] / 1e308 - 0.9);
+  check("diagnose: position of finite poles up to 1.5e308 is finite",
+        d.status[0] == 0 && d.ncl == 1 && x < 1e-15 && fabs(d.spread[0] / 1e308 - 1.5) < 1e-15, x);
+  for (a = 0; a < 12; ++a) w[a] = simple[a % 4];
+  eig[0] = -1.5e308 * I; eig[1] = 1e308 - 1.5e308 * I; eig[2] = 1.6e308 - 1.5e308 * I;
+  diagnose2(3, eig, w, 1.1e308, 1e-8, &d);
+  x = cabs(d.ceig[0] / 1e308 - (2.6 / 3.0 - 1.5 * I));
+  check("diagnose: weighted position of finite poles up to 1.6e308 is finite",
+        d.status[0] == 0 && d.ncl == 1 && x < 1e-15, x);
+  /* a cluster wider than the largest number: its spread overflows */
+  eig[0] = -1e308; eig[1] = 0.0; eig[2] = 1e308;
+  diagnose2(3, eig, w, 1e308, 1e-8, &d);
+  check("diagnose: spread beyond the largest number gives status 2",
+        d.status[0] == 2 && d.ncl == 0 && d.member[0] == 0 && d.ceig[0] == 0.0 &&
+        d.spread[0] == 0.0, (double)d.status[0]);
+  /* two poles far apart in different clusters: the gap is at most DBL_MAX */
+  eig[0] = -1.5e308; eig[1] = 1.5e308;
+  diagnose2(2, eig, w, 1.0, 1e-8, &d);
+  check("diagnose: distance beyond the largest number between clusters",
+        d.status[0] == 0 && d.ncl == 2 && d.gap[0] == DBL_MAX && d.gap[1] == DBL_MAX, d.gap[0]);
+  /* the smallest difference which exists is a difference: dist = 0 keeps
+   * the poles apart */
+  eig[0] = 0.0; eig[1] = nextafter(0.0, 1.0);
+  diagnose2(2, eig, w, 0.0, 1e-8, &d);
+  check("diagnose: dist = 0 separates poles which differ by the smallest number",
+        d.status[0] == 0 && d.ncl == 2 && d.gap[0] == nextafter(0.0, 1.0) &&
+        d.gap[1] == nextafter(0.0, 1.0), (double)d.ncl);
+
   /* no pole */
   diagnose2(0, eig, w, 1e-6, 1e-8, &d);
   check("diagnose: no pole, no cluster", d.status[0] == 0 && d.ncl == 0, (double)d.ncl);

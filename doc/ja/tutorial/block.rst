@@ -55,6 +55,7 @@ BLASとLAPACKが別のライブラリの場合は ``BLAS_LIBS=-lblas LAPACK_LIBS
 縮退した固有値の固有ベクトルは一意ではないので, 2つの重みも一意ではない.
 その和は対への射影演算子
 :math:`(2 / N) \cos[2 \pi k (i_a - i_b) / N]` であり, 最後の2列でこれを比較している.
+``komega_ss_diagnose`` はこの和をとり, そのランクを返す(:ref:`tutorialssrank`).
 最後の数桁はコンパイラやライブラリに依存する.
 
 ステップ1: 行列とブロックの積

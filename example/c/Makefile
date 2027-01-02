@@ -2,6 +2,7 @@
 #
 #   make KOMEGA=/path/to/install_dir            (green_chain)
 #   make KOMEGA=/path/to/install_dir eigen_ss   (needs LAPACK: LAPACK_LIBS=...)
+#   make KOMEGA=/path/to/install_dir residue_rank   (needs LAPACK as well)
 #   make KOMEGA=/path/to/install_dir dos_kpm
 #   make KOMEGA=/path/to/install_dir evolve_chain   (needs LAPACK as well)
 #   make KOMEGA=/path/to/install_dir eigen_block    (needs LAPACK as well)
@@ -19,7 +20,7 @@ CFLAGS = -O2
 FC = gfortran
 FCFLAGS = -fopenmp
 BLAS_LIBS = -lblas
-# eigen_ss, evolve_chain, eigen_block and shiftk_green only (libkomega_ss,
+# eigen_ss, residue_rank, evolve_chain, eigen_block and shiftk_green only (libkomega_ss,
 # libkomega_expm, libkomega_block and libshiftk need LAPACK)
 LAPACK_LIBS = -llapack
 # green_square only: options of the C compiler and of the link step which

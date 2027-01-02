@@ -23,7 +23,7 @@ Since version 3.0.0 it contains, besides the shifted solvers, four more methods 
 | Green's functions of several right-hand sides in one Krylov process | shifted block BiCG | `libkomega_block` | LAPACK | yes |
 
 Each of them has a section in the reference, a step-by-step tutorial with an example program
-(`example/c/`, and `example/fortran/` for the shifted solver), and can be tried from Python (`python/README.md`).
+(`example/c/`, also `example/fortran/` for the shifted solver and `example/python/` for the diagnosis of the Sakurai-Sugiura poles), and can be tried from Python (`python/README.md`).
 The sample program `ShiftK.out` uses the shifted solvers (COCG and BiCG); its computational part is the
 library `libshiftk`, and its Python front end `python/shiftk.py` can also apply the kernel polynomial and
 the Sakurai-Sugiura methods to the same input (see "Test of the software" below).

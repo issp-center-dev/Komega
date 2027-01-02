@@ -23,8 +23,8 @@ Locating the shared libraries
                   ``ctypes.util.find_library``).
 
 ``KOMEGA_SS_LIB`` : path of libkomega_ss (default: next to libkomega), only
-                  for `ss_points` / `ss_eig` (Sakurai-Sugiura method); loaded
-                  at the first call of these functions.
+                  for `ss_points` / `ss_eig` / `ss_diagnose` (Sakurai-Sugiura
+                  method); loaded at the first call of these functions.
 
 ``KOMEGA_LAPACK`` : path of the LAPACK shared library, needed by libkomega_ss,
                   libkomega_expm and libkomega_block (not by libkomega). It is
@@ -53,6 +53,7 @@ import numpy as np
 
 __all__ = ["METHODS", "load", "Solver", "solve", "recalc", "Result",
            "STATUS_MESSAGE", "load_ss", "ss_points", "ss_eig", "SSResult",
+           "ss_diagnose", "SSDiagnosis",
            "kpm_moments", "kpm_dos", "kpm_green", "KPM_KERNELS",
            "load_expm", "expm", "ExpmResult", "EXPM_STATUS_MESSAGE",
            "load_block", "solve_block", "BlockResult", "BLOCK_STATUS_MESSAGE"]
