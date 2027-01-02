@@ -440,8 +440,11 @@ static void test_initial(void) {
   }
   run(&q, 1, 0.0, 200, thr, 1, &r1);
   e = error(&q, q.b, r1.x, 0, 4);
-  check("repeated columns: converged, width 2 of 4", r1.st[1] == 0 && r1.info[0] == 2 &&
-        r1.info[1] == 2 && r1.info[2] == 0 && r1.info[3] == 0 && r1.same, (double)r1.info[1]);
+  /* (columns are left out afterwards only in the last iteration, when the
+   * Krylov subspace of this small matrix is exhausted) */
+  check("repeated columns: converged, width 2 of 4", r1.st[1] == 0 && r1.info[1] == 2 &&
+        r1.info[0] + r1.info[2] == 2 && (r1.info[2] == 0 || r1.info[5] == r1.iters) &&
+        r1.info[3] == 0 && r1.same, (double)r1.info[1]);
   check("repeated columns: solutions of the four original columns", e < 1e-9, e);
   big = 0.0;
   for (c = 0; c < 4; ++c)
@@ -496,8 +499,9 @@ static void test_initial(void) {
       if (cabs(r1.x[i + q.nl * (1 + 3 * k)]) > big) big = cabs(r1.x[i + q.nl * (1 + 3 * k)]);
     if (r1.rescol[1 + 3 * k] > big) big = r1.rescol[1 + 3 * k];
   }
-  check("zero column: converged, width 2 of 3", r1.st[1] == 0 && r1.info[0] == 2 &&
-        r1.info[1] == 2 && r1.same, (double)r1.info[1]);
+  check("zero column: converged, width 2 of 3", r1.st[1] == 0 && r1.info[1] == 2 &&
+        r1.info[0] + r1.info[2] == 2 && (r1.info[2] == 0 || r1.info[5] == r1.iters) &&
+        r1.same, (double)r1.info[1]);
   check("zero column: solutions", e < 1e-9, e);
   check("zero column: its solution and its residual are exactly zero",
         big == 0.0 && r1.drop[1] == 0.0, big);
@@ -791,9 +795,14 @@ static void test_iteration(void) {
     }
     run(&q2, 1, 0.0, 400, thr, 1, &r1);
     e = error(&q2, q2.b, r1.x, 0, 2);
+    /* (the left block keeps its two columns: restart) */
+    check("eigenvector of the eigenvalue 0: left out",
+          r1.st[1] == 0 && r1.info[0] == 1 && r1.info[1] == 2 && r1.info[2] == 1 &&
+          r1.info[3] >= 1 && r1.same, (double)r1.info[2]);
+    run(&q2, 1, 0.0, 1, thr, 1, &r2);
     check("eigenvector of the eigenvalue 0: left out at iteration 1",
-          r1.st[1] == 0 && r1.info[0] == 1 && r1.info[2] == 1 && r1.info[5] == 1 && r1.same,
-          (double)r1.info[2]);
+          r2.st[1] == 1 && r2.info[0] == 1 && r2.info[2] == 1 && r2.info[5] == 1,
+          (double)r2.info[5]);
     check("eigenvector of the eigenvalue 0: solutions", e < 1e-8, e);
   }
 
@@ -849,12 +858,62 @@ static void test_iteration(void) {
   e = error(&q, q.b, r1.x, 0, 2);
   ex = res_excess(&q, &r1);
   check("left eigenvector in the shadow block: restart, width kept",
-        r1.st[1] == 0 && r1.info[0] == 2 && r1.info[2] == 0 && r1.info[3] == 1 && r1.same,
+        r1.st[1] == 0 && r1.info[0] == 2 && r1.info[2] == 0 && r1.info[3] >= 1 && r1.same,
         (double)r1.info[3]);
+  run(&q, 1, 0.0, 1, thr, 1, &r2);
+  check("left eigenvector in the shadow block: restart at iteration 1",
+        r2.st[1] == 1 && r2.info[0] == 2 && r2.info[3] == 1 && r2.info[5] == 1,
+        (double)r2.info[5]);
   check("left eigenvector in the shadow block: solutions", e < 1e-8, e);
   check("left eigenvector in the shadow block: reported residual bounds the true one",
         ex < 1e-9, ex);
   q.has_shadow = 0;
+
+  /* Hermitian, a subspace which is invariant only up to 1e-9: the column
+   * is left out although what is left of it is far above the rounding
+   * level, because its part in the residuals is far below the threshold.
+   * That part must be in the reported residuals, with the coefficients
+   * which the later iterations give it (they change as long as the
+   * solutions do). At the first shift, which is farther from the spectrum
+   * than the second one, nothing else is left of the residuals when the
+   * second shift has converged: there the reported residuals are the true
+   * ones for all the right-hand sides. */
+  {
+    int nn = 40, c, j;
+    double worst = 0.0, least = 1e300, tiny = 1e-9, first = 0.0;
+    set_h_invariant(&q2, nn, 1, u2);
+    for (j = 0; j < nn; ++j)
+      for (i = 0; i < nn; ++i)
+        q2.h[i + nn * j] += tiny * (u2[i + nn * 2] * conj(u2[j]) + u2[i] * conj(u2[j + nn * 2]));
+    q2.nz = 2;
+    q2.z[0] = 2.0 + 16.0 * I;
+    q2.z[1] = 2.0 + 2.5 * I;
+    set_proj(&q2, nn);
+    q2.s = 3;
+    q2.has_shadow = 0;
+    for (i = 0; i < nn; ++i) {
+      q2.b[i] = (0.6 + 0.8 * I) * u2[i];
+      q2.b[i + nn] = crnd();
+      q2.b[i + 2 * nn] = crnd();
+    }
+    run(&q2, 1, 0.0, 400, 1e-5, 1, &r1);
+    for (c = 0; c < 3; ++c) {
+      double t = true_res(&q2, r1.x, c, 0), rep = r1.rescol[c];
+      if (fabs(rep / t - 1.0) > first) first = fabs(rep / t - 1.0);
+      if (t < least) least = t;
+    }
+    worst = res_excess(&q2, &r1);
+    check("nearly invariant subspace: one column left out in the second iteration, no restart",
+          r1.st[1] == 0 && r1.info[0] == 2 && r1.info[1] == 3 && r1.info[2] == 1 &&
+          r1.info[3] == 0 && r1.info[5] == 2 && r1.same &&
+          r1.drop[0] == 0.0 && r1.drop[1] == 0.0 && r1.drop[2] == 0.0, (double)r1.info[5]);
+    check("nearly invariant subspace: what was left out is far above the rounding level",
+          least > 1e-14, least);
+    check("nearly invariant subspace: reported residuals = true ones at the far shift",
+          first < 2e-3, first);
+    check("nearly invariant subspace: reported residuals bound the true ones", worst < 1e-9,
+          worst);
+  }
 
   /* Krylov subspace exhausted: ndim = 5 and 6 with two right-hand sides */
   for (k = 5; k <= 6; ++k) {
@@ -994,15 +1053,89 @@ static void test_misc(void) {
         memcmp(r1.x, r2.x, sizeof(cplx) * (size_t)(n * 3 * q.nz)) != 0, e);
   q.has_shadow = 0;
 
-  /* full rank: the numbers of komega_bbicg_init, to the bit */
+  /* full rank: the numbers of komega_bbicg_init, to the bit, as long as
+   * nothing is left out ... */
   for (i = 0; i < 3 * n; ++i) q.b[i] = crnd();
-  run(&q, 0, 0.0, 400, thr, 1, &r1);
-  run(&q, 1, 0.0, 400, thr, 1, &r2);
-  check("full rank: same iterations, x and residuals as without deflation",
-        r1.st[1] == 0 && r2.st[1] == 0 && r1.iters == r2.iters && r2.info[0] == 3 &&
+  run(&q, 0, 0.0, 8, thr, 1, &r1);
+  run(&q, 1, 0.0, 8, thr, 1, &r2);
+  check("full rank, 8 iterations: x and residuals of komega_bbicg_init to the bit",
+        r1.st[1] == 1 && r2.st[1] == 1 && r1.iters == 8 && r2.iters == 8 && r2.info[0] == 3 &&
         r2.info[2] == 0 && r2.info[3] == 0 &&
         memcmp(r1.x, r2.x, sizeof(cplx) * (size_t)(n * 3 * q.nz)) == 0 &&
-        memcmp(r1.res, r2.res, sizeof(double) * (size_t)q.nz) == 0, (double)r1.iters);
+        memcmp(r1.res, r2.res, sizeof(double) * (size_t)q.nz) == 0, (double)r2.info[2]);
+  /* ... and to the end the same iterations and solutions: the Krylov
+   * subspace of this small matrix is exhausted in the last iterations,
+   * where komega_bbicg_init goes on with columns of rounding errors and
+   * komega_bbicg_init_defl leaves them out */
+  run(&q, 0, 0.0, 400, thr, 1, &r1);
+  run(&q, 1, 0.0, 400, thr, 1, &r2);
+  {
+    double dx = 0.0, bx = 0.0;
+    for (i = 0; i < n * 3 * q.nz; ++i) {
+      if (cabs(r1.x[i] - r2.x[i]) > dx) dx = cabs(r1.x[i] - r2.x[i]);
+      if (cabs(r1.x[i]) > bx) bx = cabs(r1.x[i]);
+    }
+    check("full rank: same iterations and solutions as without deflation",
+          r1.st[1] == 0 && r2.st[1] == 0 && r1.iters == r2.iters && r2.info[1] == 3 &&
+          r2.info[3] == 0 && dx < 1e-9 * bx, dx / bx);
+  }
+  /* A matrix with elements of very different sizes, H = diag(1e15, 0, 1):
+   * the largest norm of a column of H V says nothing about the size of a
+   * valid direction in the other eigenspaces. No such direction may be
+   * left out as if it were a rounding error of the large one and the
+   * result reported as converged. (With 1e15 the rounding errors of the
+   * products, 1e15 epsilon, are themselves far above the threshold: the
+   * solver can only report that; with 1e6 it has to converge.) */
+  for (s = 0; s < 2; ++s) {
+    int c;
+    double worst = 0.0;
+    q2.n = 3;
+    for (i = 0; i < 9; ++i) q2.h[i] = 0.0;
+    q2.h[0] = s == 0 ? 1e15 : 1e6;
+    q2.h[8] = 1.0;
+    q2.nz = 2;
+    q2.z[0] = 0.5 + 0.5 * I;
+    q2.z[1] = -1.0 + 0.1 * I;
+    set_proj(&q2, 3);
+    q2.s = 2;
+    q2.has_shadow = 0;
+    q2.b[0] = 1.0; q2.b[1] = 1.0; q2.b[2] = 1.0;
+    q2.b[3] = 1.0; q2.b[4] = -1.0; q2.b[5] = 2.0;
+    run(&q2, 1, 0.0, 50, 1e-10, 1, &r2);
+    e = error(&q2, q2.b, r2.x, 0, 2);
+    for (c = 0; c < 2; ++c)
+      for (k = 0; k < 2; ++k)
+        if (true_res(&q2, r2.x, c, k) > worst) worst = true_res(&q2, r2.x, c, k);
+    if (s == 0)
+      check("H = diag(1e15, 0, 1): reported as converged only with the true solutions",
+            r2.st[1] == 0 ? (e < 1e-8 && worst < 1e-8) : (r2.st[1] == 1 || r2.st[1] == 6), e);
+    else
+      check("H = diag(1e6, 0, 1): converged, true solutions",
+            r2.st[1] == 0 && e < 1e-8 && worst < 1e-8, e);
+  }
+
+  /* a shadow block which is exactly orthogonal to B (W^dagger V = 0, the
+   * status 4 of komega_bbicg_init): replaced by V_1 */
+  set_h(&q2, n, 0);
+  set_z4(&q2);
+  set_proj(&q2, n);
+  q2.s = 2;
+  for (i = 0; i < 2 * n; ++i) q2.b[i] = q2.shadow[i] = 0.0;
+  for (i = 0; i < n / 2; ++i) {
+    q2.b[i] = crnd();
+    q2.b[i + n] = crnd();
+    q2.shadow[i + n / 2] = crnd();
+    q2.shadow[i + n / 2 + n] = crnd();
+  }
+  q2.has_shadow = 1;
+  run(&q2, 0, 0.0, 400, thr, 1, &r1);
+  run(&q2, 1, 0.0, 400, thr, 1, &r2);
+  e = error(&q2, q2.b, r2.x, 0, 2);
+  check("shadow block orthogonal to B: status 4 without deflation, replaced with it",
+        r1.st[1] == 4 && r2.st[1] == 0 && r2.info[4] == 1 && e < 1e-8, e);
+  q2.has_shadow = 0;
+
+  run(&q, 0, 0.0, 400, thr, 1, &r1);
   e = res_excess(&q, &r1);
   check("without deflation: komega_bbicg_getdefl gives the width nrhs, nothing dropped",
         r1.info[0] == 3 && r1.info[1] == 3 && r1.info[2] == 0 && r1.info[3] == 0 &&

@@ -927,7 +927,8 @@ def solve_block(H, B, z, left=None, shadow=None, itermax=1000,
               - ``deflated``, ``restarts``: columns left out during the
                 iterations, restarts from the new right block;
               - ``shadow_replaced``: the shadow block had another rank than
-                ``B`` and was replaced;
+                ``B``, or was nearly orthogonal to a direction of it, and
+                was replaced;
               - ``last_change``: iteration of the last change (0: none);
               - ``dropped[b]``: norm of what was dropped from the column b,
                 divided by the norm of that column;

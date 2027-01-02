@@ -167,9 +167,9 @@ BLASとLAPACKが別のライブラリの場合は ``BLAS_LIBS=-lblas LAPACK_LIBS
    komega_bbicg_init:      status 6 (6: the columns are linearly dependent)
    komega_bbicg_init_defl:
      iteration   1: width 7
-     iteration   4: width 5
-     status 0, 4 iterations, 26 products with H
-     rank of the right-hand sides 7 of 8, 3 columns left out later, 1 restarts
+     iteration   4: width 4
+     status 0, 4 iterations, 25 products with H
+     rank of the right-hand sides 7 of 8, 7 columns left out later, 0 restarts
    8 separate solves:      124 iterations, 124 products with H
    max |G - G(separate)| = 8.4e-13 (largest |G| 1.00), max |sum_j G_ij| = 9.0e-16
    #  w      -Im G(pi, w) / pi
@@ -180,8 +180,10 @@ BLASとLAPACKが別のライブラリの場合は ``BLAS_LIBS=-lblas LAPACK_LIBS
 
 これらの右辺ベクトルのブロッククリロフ部分空間は26次元しかない
 (基底状態から演算子 :math:`{\hat S}^z_j` で到達できる状態である).
-ブロックソルバーはその各次元を1回ずつ使う. :math:`{\hat H}` との積は 7 + 7 + 7 + 5 回
-(:math:`{\hat H}^\dagger` との積も同数)である.
+ブロックソルバーはその各次元を1回ずつ使う
+(最後のブロックの5方向のうち1つは, 閾値に対して意味がないほど小さくなった時点で取り除かれる).
+:math:`{\hat H}` との積は 7 + 7 + 7 + 4 回(:math:`{\hat H}^\dagger` との積も同数)である.
+最後の反復の後では部分空間が尽きており, すべての列が取り除かれて幅は0になる.
 8本を別々に解くと, それぞれが同じ部分空間の一部を作り直すので, 積は124回になる.
 この比は, 小さく対称性の高いこの問題のものである. そのような構造のない大きな行列では,
 ブロック計算による削減は小さいこともある( :ref:`block` 参照).

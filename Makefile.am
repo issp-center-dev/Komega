@@ -44,6 +44,7 @@ EXAMPLE_FILES = example/c/green_chain.c example/c/eigen_ss.c example/c/dos_kpm.c
                 example/c/Makefile \
                 example/fortran/green_chain.F90 example/fortran/Makefile \
                 example/c/spin_block.c python/spin_block.py
+# (python/spin_block.py goes to $(pkgdatadir)/python: relative paths are kept)
 
 # Front ends of libshiftk (the library of ShiftK.out): the Python command and
 # module with the loader of libkomega it uses, installed to

@@ -375,6 +375,8 @@ jobs:
           LD_LIBRARY_PATH="${prefix}/lib" "${prefix}/bin/ShiftK.out" step2.def | grep "  Converged in iteration"
           python3 "${prefix}/share/komega/python/shiftk.py" step3.def
           test "$(wc -l < output/dynamicalG.dat)" -eq 61
+          # the installed example of the block solver with deflation
+          python3 "${prefix}/share/komega/python/spin_block.py" | grep "with deflation:    status 0"
 
       # "make uninstall" removes what "make install" wrote.
       - name: make uninstall

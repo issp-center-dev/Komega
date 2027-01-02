@@ -1340,13 +1340,21 @@ class TestBlockBiCG(unittest.TestCase):
         two = komega.solve_block(h, b2, self.Z, left=left)
         self.assertLessEqual(abs(two.iterations - out.iterations), 1)
         self.assertLess(np.abs(two.x - out.x[:, :2, :]).max() / np.abs(ref).max(), 1e-9)
-        # full rank: the same numbers as without deflation, to the bit
+        # full rank: the same numbers as without deflation, to the bit, as
+        # long as nothing is left out (here the Krylov subspace is exhausted
+        # in the last iteration: its residuals are rounding errors)
         b3 = rng.standard_normal((n, 3)) + 0j
-        plain = komega.solve_block(h, b3, self.Z, left=left)
-        defl = komega.solve_block(h, b3, self.Z, left=left, deflation=True)
-        self.assertTrue(np.array_equal(plain.x, defl.x))
-        self.assertTrue(np.array_equal(plain.residual, defl.residual))
-        self.assertEqual((defl.rank, defl.width), (3, 3))
+        for itermax in (8, 0):
+            plain = komega.solve_block(h, b3, self.Z, left=left, itermax=itermax)
+            defl = komega.solve_block(h, b3, self.Z, left=left, itermax=itermax,
+                                      deflation=True)
+            self.assertEqual(plain.status, defl.status)
+            self.assertEqual(plain.converged, itermax == 0)
+            self.assertTrue(np.array_equal(plain.x, defl.x))
+            if itermax:
+                self.assertTrue(np.array_equal(plain.residual, defl.residual))
+                self.assertEqual(defl.deflated, 0)
+        self.assertEqual(defl.rank, 3)
         # B = 0
         out = komega.solve_block(h, np.zeros((n, 2)), self.Z, deflation=True)
         self.assertTrue(out.converged)
@@ -1416,13 +1424,61 @@ class TestBlockBiCG(unittest.TestCase):
             out = komega.solve_block(mv, b, self.Z, left=np.eye(n), Hdag=h.conj().T,
                                      threshold=1e-11, deflation=True)
             self.assertTrue(out.converged, out.status)
-            self.assertEqual((out.rank, out.width, out.deflated, out.restarts,
-                              out.last_change), (2, 1, 1, restarts, 1))
+            self.assertEqual((out.rank, out.width, out.deflated), (2, 1, 1))
+            self.assertGreaterEqual(out.restarts, restarts)
+            one = komega.solve_block(h, b, self.Z, left=np.eye(n), itermax=1,
+                                     threshold=1e-11, deflation=True)
+            self.assertEqual((one.status[1], one.width, one.deflated, one.restarts,
+                              one.last_change), (1, 1, 1, restarts, 1))
             ref = self._dense(h, b, np.eye(n), self.Z)
             self.assertLess(np.abs(out.x - ref).max() / np.abs(ref).max(), 1e-8)
             # H is called with the columns in use only
             self.assertEqual(calls, [2] + [1] * (out.iterations - 1))
             self.assertEqual(out.products, sum(calls))
+
+    def test_deflation_nonnormal(self):
+        """Strongly non-normal H (Schur form with a full upper triangle),
+        dependent right-hand sides, some of them in a small invariant
+        subspace: the directions end at different iterations and the two
+        blocks become nearly orthogonal now and then. A solve which reports
+        convergence must be right; a few may end with 1 or 6."""
+        rs = np.random.RandomState(20270102)       # (a frozen stream)
+
+        def cnormal(*shape):
+            return rs.standard_normal(shape) + 1j * rs.standard_normal(shape)
+
+        z = np.array([-3.0 + 1.0j, 1.0 + 3.0j, 7.0 - 1.0j, 1.0 - 3.5j, 2.0 + 0.5j])
+        ntrial = 450
+        nconv = 0
+        for trial in range(ntrial):
+            n = int(rs.randint(20, 50))
+            s = int(rs.randint(2, 5))
+            ninv = int(rs.randint(1, 4))
+            q = np.linalg.qr(cnormal(n, n))[0]
+            t = np.diag(np.linspace(0.3, 4.0, n)) + np.triu(0.3 * cnormal(n, n), 1)
+            t[:ninv, :ninv] += 0.3 * cnormal(ninv, ninv)
+            h = q @ t @ q.conj().T                 # q[:, :ninv]: right-invariant
+            r = int(rs.randint(1, s + 1))
+            base = cnormal(n, r)
+            k = min(r, int(rs.randint(1, ninv + 1)))
+            base[:, :k] = q[:, :ninv] @ cnormal(ninv, k)
+            b = base @ cnormal(r, s)
+            out = komega.solve_block(h, b, z, left=np.eye(n), itermax=600,
+                                     threshold=1e-10, deflation=True)
+            if not out.converged:
+                self.assertIn(out.status[1], (1, 6), (trial, out.status))
+                continue
+            nconv += 1
+            ref = self._dense(h, b, np.eye(n), z)
+            self.assertLess(np.abs(out.x - ref).max() / np.abs(ref).max(), 1e-6,
+                            (trial, out.iterations, out.restarts, out.deflated))
+            bn = np.linalg.norm(b, axis=0)
+            for iz, zk in enumerate(z):
+                true = np.linalg.norm(b - (zk * out.x[:, :, iz] - h @ out.x[:, :, iz]),
+                                      axis=0) / bn
+                self.assertLess((true - out.residual_col[:, iz]).max(), 1e-7,
+                                (trial, out.iterations, out.restarts, out.deflated))
+        self.assertGreaterEqual(nconv, ntrial - 20)
 
     def test_failures(self):
         h = np.diag([1.0, 3.0]).astype(complex)

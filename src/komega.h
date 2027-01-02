@@ -430,26 +430,35 @@ void komega_expm_update(double _Complex *hv, double _Complex *v, double _Complex
  *     from the right-hand side; its norm is added to the residual norms.
  *   v2, v4 : on output the first m columns are V_1 and W_1 and the others
  *     are zero, m being the width (komega_bbicg_getdefl). The shadow block
- *     is replaced by V_1 when its rank, found in the same way, is not m.
+ *     is replaced by V_1 when its rank, found in the same way, is not m, or
+ *     when it is nearly orthogonal to a direction of V_1.
  *   x : the solutions for the nrhs columns of B in their order.
  *   status[1] : 6 is not returned (B = 0 gives the width 0 and x = 0);
  *     7 also for an invalid deftol.
  *   komega_bbicg_update then uses the first m columns of v2, v4, v12, v14
  *   and r_l only, m being the width before the call; the other columns of
  *   v2 and v4 are zero on output. A block which loses rank does not end the
- *   iteration: if the two new blocks lose the same number of columns the
- *   iteration goes on with narrower blocks, otherwise it is started again
- *   from the new right block (the solutions go on exactly; the Krylov
- *   subspace built so far is given up). status[1] = 6 is returned only when
- *   the residual norms can not come below the threshold because of what was
- *   dropped from the right-hand sides (deftol too large for the threshold):
+ *   iteration: a column of the new right block is left out when it is
+ *   dependent at the rounding level, or small and with a part in the
+ *   residuals below a tenth of the share of one column in the threshold
+ *   (see the manual; what is left out is followed and is part of the
+ *   residual norms). If the two new blocks have the same width the
+ *   iteration goes on with narrower blocks (the width can reach 0);
+ *   otherwise, or when the two blocks are nearly orthogonal in some
+ *   direction, it is started again from the new right block (the solutions
+ *   go on exactly; the Krylov subspace built so far is given up).
+ *   status[1] = 6 is returned only when the residual norms can not come
+ *   below the threshold because of what was left out (of the right-hand
+ *   sides: deftol too large for the threshold; or during the iterations):
  *   when no column is left, or when the rest of the residual is below the
- *   threshold. x is then the solution for the right-hand sides without what
- *   was dropped.
+ *   threshold. x is then the solution for the right-hand sides without
+ *   these parts. As long as no column has been left out and there was no
+ *   restart, x and the residual norms are those of komega_bbicg_init.
  * komega_bbicg_getdefl:
  *   info[0] : width of the current blocks (nrhs without deflation);
  *   info[1] : width after the compression of the right-hand sides;
- *   info[2] : number of columns left out during the iterations;
+ *   info[2] : number of columns of the right blocks left out during the
+ *     iterations;
  *   info[3] : number of restarts from the new right block;
  *   info[4] : 1 if the shadow block was replaced by V_1 at the start;
  *   info[5] : iteration of the last change of the width or restart (0: none);
@@ -458,7 +467,8 @@ void komega_expm_update(double _Complex *hv, double _Complex *v, double _Complex
  * komega_bbicg_getresidual_col: res[b + nrhs*k] = norm of the residual of
  *   the right-hand side b at the shift z[k], divided by the norm of that
  *   right-hand side (0 for a zero column), as given by the recurrences,
- *   plus drop[b] (an upper bound). Also without deflation. Not to be used
+ *   plus drop[b] and the part of the columns left out during the
+ *   iterations (an upper bound). Also without deflation. Not to be used
  *   after status[1] = 2, 4, 5 or 7, nor after 6 without deflation.
  * Both do nothing if the solver is not initialized.
  */

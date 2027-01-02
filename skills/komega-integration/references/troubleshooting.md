@@ -97,7 +97,11 @@ reconstruct the missing columns of `G` by linearity; 3.0.0 has no
 deflation. In `update`: the block lost rank during the iteration; solve
 the right-hand sides in smaller groups or one by one with `komega_bicg`.
 Versions after 3.0.0: start the solver with `komega_bbicg_init_defl`
-instead, which handles both cases.
+instead, which handles both cases. Code 6 after `komega_bbicg_init_defl`
+means something else: what was left out (of the right-hand sides with a
+`deftol` above the threshold, or during the iterations) keeps the residual
+above the threshold; `komega_bbicg_getresidual_col` names the columns and
+shifts, and `x` is usable if these residuals are small enough.
 
 ## Version mismatch
 

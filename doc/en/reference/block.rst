@@ -409,7 +409,8 @@ Parameters
 
       On input the shadow block, usually a copy of :math:`B`. It need not have full rank.
       On output the first ``m`` columns are :math:`W_1` and the other columns are zero.
-      If its rank, found in the same way, is not ``m``, it is replaced by :math:`V_1` (``info(5) = 1``).
+      If its rank, found in the same way, is not ``m``, or if it is nearly orthogonal to a direction of :math:`V_1`
+      (Frobenius norm of :math:`(W_1^\dagger V_1)^{-1}` above :math:`10^5`), it is replaced by :math:`V_1` (``info(5) = 1``).
 
    .. code-block:: fortran
 
@@ -424,14 +425,23 @@ Parameters
 
 With this initialization ``komega_bbicg_update`` differs as follows.
 
--  A block which loses rank does not end the iteration.
-   ``status(2) = 6`` is returned only when the residual norm cannot come below ``threshold``
-   because of what was dropped from the right-hand sides:
-   when no column is left, or when the rest of the residual is below ``threshold``.
-   ``x`` is then the solution for the right-hand sides without what was dropped,
+-  A block which loses rank does not end the iteration: its dependent columns are left out,
+   and the width (``info(1)``) becomes smaller. The width never grows, and it can reach ``0``
+   (the block Krylov subspace is exhausted), which ends the iteration.
+-  A column is left out when it is dependent at the level of the rounding errors, and also when it is small
+   and its part in the residuals is below a tenth of the share of one column in ``threshold``
+   (the rule is given in :ref:`blockdeflation`; there is no parameter for it).
+   What is left out is followed and is part of the residual norms, which are upper bounds.
+-  When the two new blocks have different widths, or when they are nearly orthogonal in some direction
+   (near breakdown), the process is started again from the new right block (``info(4)``).
+-  ``status(2) = 6`` is returned only when the residual norm cannot come below ``threshold``
+   because of what was left out (of the right-hand sides, i.e. ``deftol`` too large for ``threshold``,
+   or during the iterations): when no column is left, or when the rest of the residual is below ``threshold``.
+   ``x`` is then the solution for the right-hand sides without these parts,
    and ``komega_bbicg_getresidual`` and ``komega_bbicg_getresidual_col`` can be used.
 -  With the width ``0`` it computes nothing and returns with ``status(1) < 0``.
--  The residual norms include the norm of what was dropped (they are upper bounds).
+-  As long as no column has been left out and there was no restart, ``x`` and the residual norms
+   are those of ``komega_bbicg_init``, to the bit. After that they differ at the level of the threshold.
 
 komega_bbicg_getdefl
 ~~~~~~~~~~~~~~~~~~~~
@@ -468,7 +478,7 @@ Parameters
       (``info(2) - info(1)``). A column lost by the left block only is not counted here; it causes a restart.
 
       ``info(4)``: the number of the restarts from the new right block
-      (the two new blocks had lost different numbers of columns).
+      (the two new blocks had lost different numbers of columns, or were nearly orthogonal in some direction).
       Each restart gives up the Krylov subspace built so far.
 
       ``info(5)``: ``1`` if the shadow block was replaced by :math:`V_1` at the start, otherwise ``0``.
@@ -514,7 +524,8 @@ Parameters
       The norm of the residual of each right-hand side at each shift,
       divided by the norm of that right-hand side (``0`` for a zero column), after the last iteration:
       the norm of the column of :math:`g_{k+1}` divided by the norm of that right-hand side,
-      to which ``drop`` of that column is added.
+      to which ``drop`` of that column and the part of the columns left out during the iterations
+      in the residual of that right-hand side at that shift are added (an upper bound; :ref:`blockdeflation`).
       It tells which right-hand sides and which shifts are not converged
       when the iteration ends with ``status(2)`` of ``1`` or ``6``.
       In C/C++ the element of the column ``b`` and the shift ``k`` is ``rescol[b + nrhs*k]``.
@@ -543,14 +554,18 @@ What to do when the iteration cannot go on:
      - :math:`W_k^\dagger V_k` is singular: all the columns and shifts.
      - Another shadow block.
    * - ``6`` (with deflation)
-     - What was dropped from the right-hand sides is above ``threshold``:
-       the columns with ``drop`` :math:`> 0`. ``x`` is the solution without the dropped parts.
-     - A smaller ``deftol``; or use ``x`` as it is, if the residual norms in ``rescol`` are small enough for the purpose.
+     - What was left out is above ``threshold``. ``rescol`` tells the columns and the shifts.
+       With ``drop`` :math:`> 0` for these columns it is what was dropped from the right-hand sides;
+       otherwise it is what was left out during the iterations (``info(3)`` :math:`> 0`),
+       whose part in the residual grew in the later iterations (observed for strongly non-normal matrices).
+       ``x`` is the solution without these parts.
+     - A smaller ``deftol``; another shadow block; separate solves of the columns named by ``rescol``;
+       or use ``x`` as it is, if the residual norms in ``rescol`` are small enough for the purpose.
 
 The solver never switches to separate solves of the columns by itself.
 A program which does so after one of these codes (with ``komega_bicg_*`` or with blocks of one column)
 pays the products of :math:`{\hat H}` of each column again;
-in the example of :ref:`tutorialblockdefl` the separate solves need 124 products against 26 of the block.
+in the example of :ref:`tutorialblockdefl` the separate solves need 124 products against 25 of the block.
 
 komega_bbicg_finalize
 ~~~~~~~~~~~~~~~~~~~~~
@@ -586,14 +601,22 @@ Remarks
    (:math:`\varepsilon`: the machine epsilon).
    ``komega_bbicg_init_defl`` removes such columns and goes on (:ref:`blockdeflapi`);
    the solutions of the right-hand sides can also be computed separately with ``komega_bicg_*``.
--  With ``komega_bbicg_init_defl`` the rank is decided at the rounding level during the iteration.
-   A block which is only nearly dependent is kept as it is, and the remark below applies.
-   A restart (``info(4)``) gives up the Krylov subspace built so far.
+-  With ``komega_bbicg_init_defl`` a restart (``info(4)``) gives up the Krylov subspace built so far.
    In the tests (dimension 40, two right-hand sides) the number of the products with the matrix
    after one restart at the first or second iteration was about that of separate solves of the columns.
    Frequent restarts make the convergence slow, and the iteration ends with ``itermax``.
-   The recurrences of the right block stay exact in all the cases,
-   so that the reported residual norms remain those of the solution which is returned.
+   The recurrence of the right blocks is exact in all the cases, and what is left out is followed,
+   so that in exact arithmetic the reported residual norms are upper bounds of those of the solution which is returned.
+   In floating-point arithmetic they are not a guarantee: they are numbers of the recurrences, as for the other solvers.
+   In 1600 solves of random matrices of dimension 20 to 69
+   (half of them strongly non-normal: a Schur form with eigenvalues from 0.3 to 4 and a strictly upper triangular part
+   of random numbers of size 0.03 to 0.3; a quarter Hermitian, a quarter general;
+   2 to 6 right-hand sides of rank 1 or more, most of them with columns in an invariant subspace,
+   scaled by :math:`1` or :math:`10^{\pm 30}`; ``threshold`` :math:`10^{-10}`)
+   1599 ended with ``status(2) = 0`` and one with ``6``; the largest error of a solution reported as converged was
+   :math:`2.5 \times 10^{-9}` of the largest element, and the largest true residual norm was
+   :math:`3.6 \times 10^{-9}` above the reported one.
+   A program which needs the residual to a given accuracy for such matrices should compute it.
 -  When some combinations of the right-hand sides converge much earlier than the others
    without being exactly dependent, the accuracy of the recurrences degrades
    and the residual can stop decreasing above ``threshold``; the solver then ends with ``status(2) = 1``.

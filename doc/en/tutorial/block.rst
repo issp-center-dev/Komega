@@ -168,9 +168,9 @@ The output is
    komega_bbicg_init:      status 6 (6: the columns are linearly dependent)
    komega_bbicg_init_defl:
      iteration   1: width 7
-     iteration   4: width 5
-     status 0, 4 iterations, 26 products with H
-     rank of the right-hand sides 7 of 8, 3 columns left out later, 1 restarts
+     iteration   4: width 4
+     status 0, 4 iterations, 25 products with H
+     rank of the right-hand sides 7 of 8, 7 columns left out later, 0 restarts
    8 separate solves:      124 iterations, 124 products with H
    max |G - G(separate)| = 8.4e-13 (largest |G| 1.00), max |sum_j G_ij| = 9.0e-16
    #  w      -Im G(pi, w) / pi
@@ -181,9 +181,11 @@ The output is
 
 The block Krylov subspace of these right-hand sides has only 26 dimensions
 (the states which the operators :math:`{\hat S}^z_j` reach from the ground state),
-and the block solver uses each of them once: 7 + 7 + 7 + 5 products with :math:`{\hat H}`
+and the block solver uses each of them once (one of the 5 directions of the last block is left out
+as soon as it is too small to matter for the threshold): 7 + 7 + 7 + 4 products with :math:`{\hat H}`
 (and as many with :math:`{\hat H}^\dagger`), against 124 for the 8 separate solves,
 each of which builds a part of the same subspace again.
+After the last iteration the subspace is exhausted: all the columns are left out and the width is 0.
 This ratio belongs to this small, highly symmetric problem; for a large matrix without such a structure
 the gain of a block solve can be small (see :ref:`block`).
 Which columns are left out in the last iterations, where the subspace is exhausted,
