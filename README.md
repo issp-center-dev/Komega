@@ -23,7 +23,7 @@ Since version 3.0.0 it contains, besides the shifted solvers, four more methods 
 | Green's functions of several right-hand sides in one Krylov process | shifted block BiCG | `libkomega_block` | LAPACK | yes |
 
 Each of them has a section in the reference, a step-by-step tutorial with an example program
-(`example/c/`, and `example/fortran/` for the shifted solver), and can be tried from Python (`python/README.md`).
+(`example/c/`, also `example/fortran/` for the shifted solver and `example/python/` for the diagnosis of the Sakurai-Sugiura poles), and can be tried from Python (`python/README.md`).
 The sample program `ShiftK.out` uses the shifted solvers (COCG and BiCG); its computational part is the
 library `libshiftk`, and its Python front end `python/shiftk.py` can also apply the kernel polynomial and
 the Sakurai-Sugiura methods to the same input (see "Test of the software" below).
@@ -72,7 +72,7 @@ How the manual is built and published: [doc/README.md](doc/README.md).
      * `from_file/`: Sample files to input both Hamiltonian and the right-hand side initial vector
      * `chain_real/`, `chain_complex/`: Small `from_file`-type samples (12 sites) used by `make check`; see `python/README.md`
      * `restart/`: A three-step example of an interrupted run, its restart and a recalculation at other frequencies
- * `example/c/`, `example/fortran/`: Example programs using the library (see the tutorials in the manual)
+ * `example/c/`, `example/fortran/`, `example/python/`: Example programs using the library (see the tutorials in the manual)
  * `example/cmake/`: A CMake project that builds these examples against an installed Kω
  * `skills/komega-integration/`: A skill for the coding agent Claude Code which guides the integration of the library into an existing application (see its `README.md`)
  * `python/`: Python helpers to try the library and to test it, and `shiftk.py`, the Python front end of the sample program (see `python/README.md`)
@@ -98,7 +98,7 @@ The simplest procedure is as follows:
    * `install_dir/bin/ShiftK.out`: Sample program
    * In `install_dir/share/komega/python/`: `shiftk.py`, the Python front end of the sample program, and `komega.py`, which it uses
    * In `install_dir/share/komega/sample/`: Sample inputs for the sample program (`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`, `restart/`)
-   * In `install_dir/share/komega/example/`: The example programs using the library (`c/`, `fortran/`, `cmake/`)
+   * In `install_dir/share/komega/example/`: The example programs using the library (`c/`, `fortran/`, `python/`, `cmake/`)
    * In `install_dir/share/komega/skills/`: The skill `komega-integration` (plain files; nothing is written to the home directory or to any setting of Claude Code. To use it, copy it into the `.claude/skills/` directory of an application)
 
 For more details, please see the manual.

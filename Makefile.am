@@ -37,11 +37,13 @@ SAMPLE_DIRS = denovo/output denovo from_file/output from_file \
               chain_real chain_complex restart
 
 # Example programs (C: the convenience layer komega_wrap.h and the other
-# methods; Fortran: the reverse-communication loop), installed to
+# methods; Fortran: the reverse-communication loop; Python: komega.py,
+# which the script finds in ../../python), installed to
 # $(pkgdatadir)/example (see the tutorial in the library manual).
 exampledir = $(pkgdatadir)/example
 EXAMPLE_FILES = example/c/green_chain.c example/c/eigen_ss.c example/c/dos_kpm.c \
                 example/c/evolve_chain.c example/c/eigen_block.c example/c/green_square.c \
+                example/c/residue_rank.c example/python/residue_rank.py \
                 example/c/Makefile \
                 example/fortran/green_chain.F90 example/fortran/Makefile \
                 example/c/green_chain_mpi.c \
@@ -116,7 +118,7 @@ install-data-local:
 	  $(INSTALL_DATA) "$(srcdir)/app/sample/$$f" "$(DESTDIR)$(sampledir)/$$f" || exit 1; \
 	done
 	@$(MKDIR_P) "$(DESTDIR)$(exampledir)/c" "$(DESTDIR)$(exampledir)/fortran" \
-	  "$(DESTDIR)$(exampledir)/cmake" \
+	  "$(DESTDIR)$(exampledir)/cmake" "$(DESTDIR)$(exampledir)/python" \
 	  "$(DESTDIR)$(pkgdatadir)/python" || exit 1; \
 	for f in $(EXAMPLE_FILES) $(SHIFTK_FILES) $(CONSUMER_FILES); do \
 	  echo " $(INSTALL_DATA) $(srcdir)/$$f $(DESTDIR)$(pkgdatadir)/$$f"; \
@@ -150,6 +152,7 @@ uninstall-local:
 	rmdir "$(DESTDIR)$(exampledir)/c" 2>/dev/null || :; \
 	rmdir "$(DESTDIR)$(exampledir)/fortran" 2>/dev/null || :; \
 	rmdir "$(DESTDIR)$(exampledir)/cmake" 2>/dev/null || :; \
+	rmdir "$(DESTDIR)$(exampledir)/python" 2>/dev/null || :; \
 	rmdir "$(DESTDIR)$(exampledir)" 2>/dev/null || :; \
 	rmdir "$(DESTDIR)$(pkgdatadir)" 2>/dev/null || :
 

@@ -2,6 +2,7 @@
 #
 #   make KOMEGA=/path/to/install_dir            (green_chain)
 #   make KOMEGA=/path/to/install_dir eigen_ss   (needs LAPACK: LAPACK_LIBS=...)
+#   make KOMEGA=/path/to/install_dir residue_rank   (needs LAPACK as well)
 #   make KOMEGA=/path/to/install_dir dos_kpm
 #   make KOMEGA=/path/to/install_dir evolve_chain   (needs LAPACK as well)
 #   make KOMEGA=/path/to/install_dir eigen_block    (needs LAPACK as well)
@@ -22,7 +23,7 @@ CFLAGS = -O2
 FC = gfortran
 FCFLAGS = -fopenmp
 BLAS_LIBS = -lblas
-# eigen_ss, evolve_chain, eigen_block and shiftk_green only (libkomega_ss,
+# eigen_ss, residue_rank, evolve_chain, eigen_block and shiftk_green only (libkomega_ss,
 # libkomega_expm, libkomega_block and libshiftk need LAPACK)
 LAPACK_LIBS = -llapack
 # green_chain_mpi only: the MPI C compiler, the launcher and the number of
@@ -67,6 +68,17 @@ eigen_ss.o: eigen_ss.c
 
 run_ss: eigen_ss
 	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH ./eigen_ss
+
+# Diagnosis of the poles (komega_ss_diagnose): "make residue_rank" / "make run_rank"
+residue_rank: residue_rank.o
+	$(FC) $(FCFLAGS) -o $@ residue_rank.o -L$(KOMEGA)/lib -lkomega_ss -lkomega \
+	  $(LAPACK_LIBS) $(BLAS_LIBS) -lm
+
+residue_rank.o: residue_rank.c
+	$(CC) $(CFLAGS) -I$(KOMEGA)/include -c residue_rank.c
+
+run_rank: residue_rank
+	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH ./residue_rank
 
 # Kernel polynomial method example: "make dos_kpm" / "make run_kpm"
 dos_kpm: dos_kpm.o
@@ -145,6 +157,7 @@ run_mpi: green_chain_mpi
 clean:
 	rm -f green_chain_mpi green_chain_mpi.o green_chain green_chain.o eigen_ss eigen_ss.o dos_kpm dos_kpm.o \
 	  evolve_chain evolve_chain.o eigen_block eigen_block.o \
-	  shiftk_green shiftk_green.o shiftk_green.log green_square green_square.o
+	  shiftk_green shiftk_green.o shiftk_green.log green_square green_square.o \
+	  residue_rank residue_rank.o
 
-.PHONY: run run_ss run_kpm run_expm run_block run_shiftk run_square run_square_gpu run_mpi clean
+.PHONY: run run_ss run_rank run_kpm run_expm run_block run_shiftk run_square run_square_gpu run_mpi clean

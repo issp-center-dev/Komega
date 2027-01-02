@@ -15,7 +15,8 @@ Requirements: Python 3 and NumPy.
 | `test_shiftk.py` | `unittest` tests of `libshiftk` and `shiftk.py` against `ShiftK.out`, dense solves and `komega.py` |
 
 `make check` runs `test_komega.py`, `shiftk_tool.py check` on the
-`app/sample/chain_*` and `app/sample/from_file` samples, and `test_shiftk.py` when Python 3 with NumPy is available (otherwise
+`app/sample/chain_*` and `app/sample/from_file` samples, `test_shiftk.py` and the example
+`example/python/residue_rank.py` when Python 3 with NumPy is available (otherwise
 the step is skipped; set `KOMEGA_REQUIRE_PYTHON=1` to make a skip an error).
 
 ## Trying the library
@@ -88,6 +89,24 @@ of `komega_ss_eig`) other `nmom` / `nq` / `tol` did not recover it. Use small
 circles or more channels with independent vectors (`komega.solve_block`
 solves the right-hand sides together), and compare with the eigenvalues from
 a second circle of another center and radius (an indication, not a bound).
+
+With `nl > 1` a degenerate eigenvalue comes back as several poles whose
+weights are meaningful only as a sum. `komega.ss_diagnose` sums them and gives
+the singular values and the rank of the sum:
+
+```python
+dg = komega.ss_diagnose(out.eig, out.weight, dist=1e-6, tol=1e-6)
+print(dg.eig, dg.rank, dg.spread, dg.gap)          # one entry per cluster
+print(dg.sv)                                       # (nl, ncl): one column per cluster
+```
+
+`dist` (poles closer than this are one cluster) and `tol` (relative cut-off of
+the singular values) are separate and should be reported with the result. The
+rank is the number of states of the cluster which the vectors see: a lower
+bound of the degeneracy, and 2 or more also for different eigenvalues closer
+than `dist`. `example/python/residue_rank.py` is a complete example checked
+against `numpy.linalg.eigh` (manual: tutorial "How many states does a probe
+see?").
 
 ### Density of states and Green's function (kernel polynomial method)
 
@@ -164,7 +183,7 @@ deflation; see `BLOCK_STATUS_MESSAGE` and the manual).
   as found by the system; add its directory to `LD_LIBRARY_PATH` if needed).
 
 * `KOMEGA_SS_LIB`: path of `libkomega_ss.so` (default: next to `libkomega`),
-  used only by `ss_points` / `ss_eig` and loaded at their first call.
+  used only by `ss_points` / `ss_eig` / `ss_diagnose` and loaded at their first call.
 
 * `KOMEGA_LAPACK`: path of the LAPACK shared library, needed by `libkomega_ss`,
   `libkomega_expm`, `libkomega_block` and `libshiftk` (not by `libkomega`).

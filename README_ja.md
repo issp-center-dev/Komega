@@ -24,7 +24,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
 | 複数の右辺のGreen関数を1つのクリロフ過程で | Shifted block BiCG法 | `libkomega_block` | LAPACK | 対応 |
 
 それぞれについて, リファレンスの節, サンプルプログラム付きのチュートリアル
-(`example/c/`. シフト型ソルバーは `example/fortran/` にもある)があり, Pythonから試すこともできる(`python/README.md`).
+(`example/c/`. シフト型ソルバーは `example/fortran/` にも, 櫻井・杉浦法の極の診断は `example/python/` にもある)があり, Pythonから試すこともできる(`python/README.md`).
 ミニアプリ `ShiftK.out` が使うのはシフト型ソルバー(COCGとBiCG)である. その計算部分はライブラリ `libshiftk`
 になっており, Pythonフロントエンド `python/shiftk.py` では同じ入力に対してカーネル多項式法と櫻井・杉浦法も使える
 (下の「ミニアプリのテスト」を参照).
@@ -74,7 +74,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
      * `from_file/`: ハミルトニアンや右辺ベクトルの入力ファイルを用いる場合の例
      * `chain_real/`, `chain_complex/`: `make check`で使われる小規模な(12サイト)`from_file`型の例. `python/README.md`を参照
      * `restart/`: 中断した計算, そのリスタート, 別の周波数での再計算の3段階の例
- * `example/c/`, `example/fortran/`: ライブラリを使うプログラムの例(マニュアルのチュートリアルを参照)
+ * `example/c/`, `example/fortran/`, `example/python/`: ライブラリを使うプログラムの例(マニュアルのチュートリアルを参照)
  * `example/cmake/`: インストール済みのKωを使ってこれらの例をビルドするCMakeプロジェクト
  * `skills/komega-integration/`: 既存のアプリケーションへのライブラリの組み込みを案内する, コーディングエージェントClaude Code用のスキル(同ディレクトリの`README_ja.md`を参照)
  * `python/`: ライブラリを試す, テストするためのPythonの補助スクリプトと, ミニアプリのPythonフロントエンド`shiftk.py`(`python/README.md`を参照)
@@ -100,7 +100,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
    * `install_dir/bin/ShiftK.out`: ミニアプリ
    * `install_dir/share/komega/python/`: ミニアプリのPythonフロントエンド`shiftk.py`と, それが使う`komega.py`
    * `install_dir/share/komega/sample/`: ミニアプリのサンプル入力(`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`, `restart/`)
-   * `install_dir/share/komega/example/`: ライブラリを使うプログラムの例(`c/`, `fortran/`, `cmake/`)
+   * `install_dir/share/komega/example/`: ライブラリを使うプログラムの例(`c/`, `fortran/`, `python/`, `cmake/`)
    * `install_dir/share/komega/skills/`: スキル`komega-integration`(通常のファイルのみ. ホームディレクトリやClaude Codeの設定には何も書き込まない. 使うにはアプリケーションの`.claude/skills/`ディレクトリにコピーする)
 
 詳しくはマニュアルを参照のこと.

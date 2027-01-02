@@ -29,11 +29,12 @@ Python 3とNumPy, および共有ライブラリ(``libkomega.so``)が必要で�
 
 第1引数で解法を選ぶ: ``"cg_r"``, ``"cg_c"``, ``"cocg"``, ``"bicg"``.
 ``komega.solve_block(H, B, z)`` は右辺ベクトルのブロック ``B`` に対してShifted block BiCG法を呼び出し,
-``komega.ss_points`` / ``komega.ss_eig`` は櫻井・杉浦法のルーチンを呼び出す.
+``komega.ss_points`` / ``komega.ss_eig`` / ``komega.ss_diagnose`` は櫻井・杉浦法のルーチンを呼び出す
+(:ref:`tutorialssrank` でPythonから使っている).
 ライブラリの場所は環境変数
 ``KOMEGA_LIB`` (``libkomega.so``)および ``KOMEGA_BLAS`` で指定できる.
 ``solve_block`` は ``libkomega_block.so`` (``KOMEGA_BLOCK_LIB``)を,
-``ss_points`` / ``ss_eig`` は ``libkomega_ss.so`` (``KOMEGA_SS_LIB``)を必要とし,
+``ss_points`` / ``ss_eig`` / ``ss_diagnose`` は ``libkomega_ss.so`` (``KOMEGA_SS_LIB``)を必要とし,
 どちらもLAPACKを必要とする(``KOMEGA_LAPACK``; BLASライブラリがLAPACKを含まない場合).
 指定しなければ, これらのライブラリは ``libkomega.so`` と同じ場所で探される.
 

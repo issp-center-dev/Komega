@@ -40,7 +40,9 @@
 #   3. The C convenience layer komega_wrap.h (test_wrap.c), compared with a
 #      direct solution, and the example programs
 #      example/fortran/green_chain.F90, example/c/green_chain.c,
-#      example/c/eigen_ss.c, example/c/dos_kpm.c, example/c/evolve_chain.c and
+#      example/c/eigen_ss.c, example/c/residue_rank.c (with its Python
+#      counterpart example/python/residue_rank.py when Python is available),
+#      example/c/dos_kpm.c, example/c/evolve_chain.c and
 #      example/c/eigen_block.c; example/c/green_square.c (product H v with
 #      OpenMP target, run on the host here); example/c/shiftk_green.c calls
 #      libshiftk, the library of the sample program.
@@ -698,6 +700,29 @@ else
 fi
 rm -f eigen_ss.o eigen_ss.x eigen_ss_build.log
 
+# The example of komega_ss_diagnose (example/c/residue_rank.c): ranks of the
+# summed residues of a degenerate excitation of a Heisenberg ring, compared
+# with a dense diagonalization written out in the example.
+if ${CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/residue_rank.c" \
+     -o residue_rank.o >residue_rank_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o residue_rank.x \
+     residue_rank.o "${top_builddir}/src/libkomega_ss.la" "${top_builddir}/src/libkomega.la" \
+     ${LAPACK_LIBS} ${BLAS_LIBS} -lm >>residue_rank_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./residue_rank.x 2>&1) &&
+     [ "$(printf '%s\n' "${out}" | tail -n 1)" = "OK" ]; then
+    note "PASS example/c/residue_rank: ranks$(printf '%s\n' "${out}" | awk '/^\{/ {printf " %s %s", $1, $4}')"
+  else
+    note "FAIL example/c/residue_rank"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL example/c/residue_rank: build failed"
+  cat residue_rank_build.log
+  fail=1
+fi
+rm -f residue_rank.o residue_rank.x residue_rank_build.log
+
 # The example of the kernel polynomial method (example/c/dos_kpm.c), which
 # compares its results with the exact ones of the chain.
 if ${CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/dos_kpm.c" \
@@ -1054,6 +1079,28 @@ else
     fail=1
   fi
   rm -f python_load.log python_test.log
+
+  # The Python example of komega.ss_diagnose (example/python/residue_rank.py),
+  # the same calculation as example/c/residue_rank.c, checked against numpy.
+  # (a missing libkomega was reported above; libkomega_ss needs LAPACK)
+  if [ -z "${komega_lib}" ]; then
+    :
+  elif ! KOMEGA_LIB="${komega_lib}" PYTHONPATH="${pydir}${PYTHONPATH:+:${PYTHONPATH}}" \
+         "${PYTHON}" -c "import komega; komega.load(); komega.load_ss()" >python_load.log 2>&1; then
+    tail -n 2 python_load.log
+    skip_or_fail "example/python/residue_rank.py: cannot load libkomega_ss (set KOMEGA_BLAS / KOMEGA_LAPACK?)"
+  else
+    if out=$(KOMEGA_LIB="${komega_lib}" "${PYTHON}" \
+               "${srcdir}/../example/python/residue_rank.py" 2>&1) &&
+       [ "$(printf '%s\n' "${out}" | tail -n 1)" = "OK" ]; then
+      note "PASS example/python/residue_rank.py: ranks$(printf '%s\n' "${out}" | awk '/^\{/ {printf " %s %s", $1, $4}')"
+    else
+      note "FAIL example/python/residue_rank.py"
+      printf '%s\n' "${out}" | tail -n 20
+      fail=1
+    fi
+  fi
+  rm -f python_load.log
 
   shiftk="${top_builddir}/app/src/ShiftK.out"
   if [ ! -x "${shiftk}" ]; then

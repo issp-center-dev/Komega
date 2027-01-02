@@ -45,7 +45,7 @@ matrix-vector products supplied by the caller (the library never sees the matrix
      - Sakurai-Sugiura method (a post-processing of the solutions of the shifted solvers)
 
        | Reference: :ref:`ss`
-       | Tutorial: :ref:`tutorialss`
+       | Tutorial: :ref:`tutorialss`, :ref:`tutorialssrank`
      - ``libkomega_ss``
 
        | needs LAPACK
