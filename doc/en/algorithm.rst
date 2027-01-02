@@ -599,5 +599,80 @@ S. Birk and A. Frommer, arXiv:1205.0359;
 the block Lanczos process for a non-Hermitian matrix is that used in the block QMR method of
 R. W. Freund and M. Malhotra, Linear Algebra Appl. **254**, 119 (1997),
 which in addition removes the linearly dependent columns (deflation) and uses look-ahead.
-Neither is done here: the iteration ends with a status code when a block becomes linearly dependent
-before convergence, and when :math:`\delta_k` or :math:`u_k` is exactly singular (see :ref:`block`).
+Look-ahead is not done here: the iteration ends with a status code
+when :math:`\delta_k` or :math:`u_k` is exactly singular (see :ref:`block`).
+Linearly dependent columns end the iteration with a status code when the solver is started with
+``komega_bbicg_init``, and are removed as described below when it is started with ``komega_bbicg_init_defl``.
+
+.. _blockdeflation:
+
+Deflation
+~~~~~~~~~
+
+All the formulae above hold for blocks of different widths:
+:math:`V_k` and :math:`W_k` have :math:`m_k` columns, :math:`C_{k+1}` is :math:`m_{k+1} \times m_k`,
+:math:`B_k` is :math:`m_{k-1} \times m_k`, :math:`u_k` is :math:`m_k \times m_k`,
+and :math:`g_k` is :math:`m_k \times s` (one column for each right-hand side).
+``komega_bbicg_init_defl`` uses this in three places.
+
+**Right-hand sides.**
+The columns of :math:`B` are taken in their order (no pivoting).
+The column :math:`{\boldsymbol b}_j` is orthogonalized against the columns of :math:`V_1` kept so far;
+if the norm of what is left, :math:`{\boldsymbol e}_j`, is larger than
+:math:`\tau \|{\boldsymbol b}_j\|`, it is normalized and added to :math:`V_1`, otherwise it is dropped:
+
+.. math::
+
+   B = V_1 C_1 + E, \qquad \|{\boldsymbol e}_j\| \le \tau \|{\boldsymbol b}_j\| ,
+
+with :math:`V_1` of :math:`m_1 \le s` columns, :math:`C_1` of size :math:`m_1 \times s`,
+and :math:`\tau = \max({\tt deftol}, 100\, s\, \varepsilon)`.
+The test is relative to the norm of each column, so that the scale of a column does not matter;
+a zero column is dropped with :math:`{\boldsymbol e}_j = 0`.
+The solver then solves :math:`(z - {\hat H}) X = V_1 C_1`.
+Because :math:`g_1 = C_1` has one column for each original right-hand side,
+:math:`x` is the result for the original columns in their order, and no step of restoration is needed:
+a dependent column gets the corresponding combination of the solutions, a zero column gets zero.
+What is lost is :math:`(z - {\hat H})^{-1} E`.
+The true residual of the column :math:`j` is :math:`V_{k+1} g_{k+1} {\boldsymbol 1}_j + {\boldsymbol e}_j`,
+and the solver reports the upper bound :math:`\|g_{k+1}(:,j)\| + \|{\boldsymbol e}_j\|` of its norm;
+the residual norm of the block, which is compared with the threshold, is the root of the sum of the squares of these bounds,
+relative to the Frobenius norm of the original :math:`B`.
+The norms :math:`\|{\boldsymbol e}_j\|` are known exactly at the start, so that this bound costs nothing.
+With :math:`{\tt deftol}` not larger than the threshold the dropped part cannot prevent the convergence;
+with a larger one it can, which is reported (status ``6``) as soon as the rest of the residual is below the threshold.
+The shadow block is compressed in the same way; if its rank differs from :math:`m_1`, it is replaced by :math:`V_1`.
+
+**Both blocks lose rank together.**
+The recurrence of :math:`V_k`, and with it the residual :math:`V_{k+1} g_{k+1}`, is exact for any choice of the left blocks;
+only :math:`A_k` and :math:`B_k` depend on :math:`W`.
+A column of :math:`{\hat H} V_k - V_k A_k - V_{k-1} B_k` which is linearly dependent on the columns before it
+at the level of the rounding errors is left out, which makes :math:`C_{k+1}` rectangular
+and loses nothing but the rounding error of the column itself.
+The level is :math:`100\, s\, \varepsilon` times the largest of the norms of the column
+before the orthogonalization within the block and of its three terms :math:`{\hat H} V_k`, :math:`V_k A_k` and :math:`V_{k-1} B_k`
+(there is no user tolerance here: the error made by dropping a column which is not small is multiplied
+by the coefficients of the later iterations and cannot be bounded cheaply).
+If the new left block loses the same number of columns, :math:`\delta_{k+1}` is square again,
+both three-term recurrences stay exact, and the iteration goes on as the block Lanczos process with narrower blocks.
+This is the usual case for a Hermitian :math:`{\hat H}` with the shadow block :math:`B`.
+
+**Only one block loses rank.**
+For a non-Hermitian :math:`{\hat H}` the right block can lose a column while the left block does not
+(a combination of the right-hand sides has reached a right-invariant subspace), or the reverse.
+Then :math:`\delta_{k+1}` would be rectangular. Leaving out columns of the other block as well
+destroys the recurrence of that block, and with it the biorthogonality to the earlier blocks which the short recurrence relies on
+(in a numerical experiment the residual grew without bound).
+The solver starts the process again instead: the residuals at all the shifts are
+:math:`V_{k+1} g_{k+1}(z)` with the same block :math:`V_{k+1}`, so that the problem which is left is again
+a shifted block system with the right-hand sides :math:`V_{k+1}` and the coefficients :math:`g_{k+1}(z)` in place of :math:`C_1`.
+The solver sets :math:`W_{k+1} = V_{k+1}`, forgets the earlier blocks (:math:`B_{k+1} = 0`, :math:`d_k = 0`),
+and goes on; :math:`x` and :math:`g` are kept. This is exact, but the Krylov subspace built so far is given up,
+so that the convergence is that of a restarted method from that point.
+
+When no column is left, the Krylov subspace is invariant and the residual is :math:`E`:
+the iteration ends as converged or, if :math:`E` alone is above the threshold, with the status ``6``.
+
+All the decisions are taken from quantities which are reduced over the processes of an MPI program
+(norms and Gram matrices), so that they are the same on all of them.
+For a block of full rank which keeps its rank, the arithmetic is that of the solver without deflation, to the bit.

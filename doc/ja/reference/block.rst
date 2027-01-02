@@ -55,6 +55,9 @@ Fortranのモジュールは ``komega_bbicg``, C/C++用のプロトタイプは 
 -  シードシフトはない. リスタート用のルーチン
    (``*_restart``, ``*_getcoef``, ``*_getvec``)はない.
 -  ``komega_bbicg_init`` の失敗は ``status`` で報告される.
+-  ``komega_bbicg_init`` には線形独立な右辺ベクトルが必要で, ブロックがランクを失うと反復を終了する.
+   ``komega_bbicg_init_defl`` ( :ref:`blockdeflapi` )は従属な列やゼロの列を受け付け,
+   幅の狭いブロックで反復を続ける.
 
 komega_bbicg_init
 ~~~~~~~~~~~~~~~~~
@@ -160,7 +163,8 @@ komega_bbicg_init
 
       ``status(2)``: 成功の場合は ``0``.
       ``5``: ``v2`` または ``v4`` にNaNまたはInfがある.
-      ``6``: ``v2`` の列, または ``v4`` の列が線形従属であるか, 0である.
+      ``6``: ``v2`` の列, または ``v4`` の列が線形従属であるか, 0である
+      (``komega_bbicg_init_defl`` はこれらを受け付ける).
       ``7``: 引数が不正である
       (``ndim < 0``; ``nrhs``, ``nl``, ``nz`` のいずれかが ``1`` 未満; ``nl*nrhs*nz`` または ``nrhs*nrhs*nz`` が整数の範囲を超える;
       ``itermax < 0``; ``threshold`` が負または有限でない; 有限でないシフトがある),
@@ -270,6 +274,7 @@ komega_bbicg_update
       -  ``5``: 引数または計算の途中にNaNまたはInfが現れた.
       -  ``6``: 新しいブロックが丸め誤差の水準で線形従属になり,
          かつ収束していないシフトがある. 反復を続けることはできない(注意参照).
+         ``komega_bbicg_init_defl`` の後では意味が異なる( :ref:`blockdeflapi` 参照).
       -  ``7``: ソルバーが初期化されていない.
 
       ``2``, ``4``, ``7`` の場合, および解の更新より前に見つかった ``5`` の場合
@@ -315,6 +320,224 @@ komega_bbicg_getresidual
       ソルバーが初期化されていないときは何もしない.
       ``status(2)`` が ``2`` 以上になった後は使うべきではない.
 
+.. _blockdeflapi:
+
+komega_bbicg_init_defl
+~~~~~~~~~~~~~~~~~~~~~~
+
+右辺ベクトルが線形従属(またはゼロ)でありうる場合や, 反復の途中でブロックがランクを失いうる場合に,
+``komega_bbicg_init`` の代わりに呼び出す(アルゴリズム: :ref:`blockdeflation` ).
+ループの違いは1点だけである. ブロックの最初の ``m`` 列だけを使う.
+``m`` は ``komega_bbicg_getdefl`` が返す幅である.
+
+.. code-block:: fortran
+
+   v2(1:ndim,1:nrhs) = B
+   v4(1:ndim,1:nrhs) = B
+   CALL komega_bbicg_init_defl(ndim, nrhs, nl, nz, x, z, itermax, threshold, deftol, v2, v4, status)
+   IF(status(2) /= 0) STOP
+   DO
+      CALL komega_bbicg_getdefl(info, drop)
+      m = info(1)                             ! 幅: 第1列から第m列までを使う
+      r_l(1:nl,1:m) = MATMUL(CONJG(TRANSPOSE(u(1:ndim,1:nl))), v2(1:ndim,1:m))
+      v12(1:ndim,1:m) = MATMUL(H, v2(1:ndim,1:m))
+      v14(1:ndim,1:m) = MATMUL(CONJG(TRANSPOSE(H)), v4(1:ndim,1:m))
+      CALL komega_bbicg_update(v12, v2, v14, v4, x, r_l, status)
+      IF(status(1) < 0) EXIT
+   END DO
+   CALL komega_bbicg_getresidual_col(rescol)  ! 右辺ベクトルごとの残差
+   CALL komega_bbicg_finalize()
+
+配列の列数は ``nrhs`` のままである. ``v2`` と ``v4`` の幅より後ろの列はゼロなので,
+``komega_bbicg_init`` のループのように ``nrhs`` 列すべてに行列を掛けるプログラムでも同じ結果が得られる
+(不要な積を行うだけである). ``v12``, ``v14``, ``r_l`` の幅より後ろの列は参照されない.
+``x(nl,nrhs,nz)`` には, 元の ``nrhs`` 本の右辺ベクトルに対する解が元の順に入る.
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_bbicg_init_defl(ndim, nrhs, nl, nz, x, z, itermax, threshold, deftol, v2, v4, status, comm)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_bbicg_init_defl(&ndim, &nrhs, &nl, &nz, x, z, &itermax, &threshold, &deftol, v2, v4, status, &comm);
+
+パラメーター
+
+   パラメーターは ``komega_bbicg_init`` と同じで, 次の点が異なる.
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(IN) :: deftol
+   ..
+
+      右辺ベクトルの圧縮の許容値. :math:`0 \le` ``deftol`` :math:`< 1`.
+      列は与えられた順に処理する. それより前に採用した列に対して直交化した後に残った部分のノルムが,
+      その列自身のノルムの ``deftol`` 倍以下の列は, 基底に加えない.
+      ``deftol`` が丸め誤差の水準 :math:`100\, n_{\rm rhs}\, \varepsilon` より小さい場合はこの値を使う
+      (``0`` とすると, 丸め誤差の水準で従属な列だけが取り除かれる).
+      そのような列の残った部分は右辺ベクトルから捨てられる.
+      ソルバーはそれを除いた右辺ベクトルに対する解を返し, そのノルムを残差ノルムに加える.
+      ``deftol`` は ``threshold`` 以下にすること. そうでないと反復が ``status(2) = 6`` で終わることがある.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(INOUT) :: v2(ndim,nrhs)
+   ..
+
+      入力は右辺ベクトル :math:`B`.
+      出力では, 最初の ``m`` 列が採用された列の正規直交基底 :math:`V_1` で, 残りの列はゼロである.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(INOUT) :: v4(ndim,nrhs)
+   ..
+
+      入力は影のブロック. 通常は :math:`B` のコピー. フルランクでなくてよい.
+      出力では, 最初の ``m`` 列が :math:`W_1` で, 残りの列はゼロである.
+      同じ方法で求めたランクが ``m`` でない場合は :math:`V_1` で置き換えられる(``info(5) = 1``).
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: status(3)
+   ..
+
+      ``komega_bbicg_init`` と同じ. ただし ``6`` は返さない.
+      :math:`B = 0` のときは幅が ``0``, ``x = 0`` となり, 最初の ``komega_bbicg_update`` が
+      収束としてただちに戻る.
+      ``deftol`` が負, ``1`` 以上, 有限でない, あるいはプロセス間で同じでない場合も ``7`` を返す.
+
+この初期化の後では, ``komega_bbicg_update`` は次の点が異なる.
+
+-  ブロックがランクを失っても反復は終了しない.
+   ``status(2) = 6`` が返されるのは, 右辺ベクトルから捨てた部分のために残差ノルムが ``threshold`` 以下になりえない場合,
+   すなわち列が1本も残っていない場合か, 残差の残りの部分が ``threshold`` 以下になった場合だけである.
+   このとき ``x`` は捨てた部分を除いた右辺ベクトルに対する解であり,
+   ``komega_bbicg_getresidual`` と ``komega_bbicg_getresidual_col`` を使ってよい.
+-  幅が ``0`` のときは何も計算せず, ``status(1) < 0`` で戻る.
+-  残差ノルムには捨てた部分のノルムが含まれる(上界である).
+
+komega_bbicg_getdefl
+~~~~~~~~~~~~~~~~~~~~
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_bbicg_getdefl(info, drop)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_bbicg_getdefl(info, drop);
+
+パラメーター
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: info(6)
+   ..
+
+      ``info(1)``: 現在のブロックの幅 ``m``. 次の ``komega_bbicg_update`` が使う,
+      ``v2``, ``v4``, ``v12``, ``v14``, ``r_l`` の先頭の列数である.
+      ``komega_bbicg_init`` の後では ``nrhs``.
+
+      ``info(2)``: 右辺ベクトルを圧縮した後の幅
+      (許容値 ``deftol`` での :math:`B` のランク).
+
+      ``info(3)``: 反復の途中で取り除かれた列の数.
+
+      ``info(4)``: 新しい右のブロックから始め直した回数
+      (新しい2つのブロックが失った列の数が異なっていた).
+      始め直すたびに, それまでに作ったクリロフ部分空間は捨てられる.
+
+      ``info(5)``: 開始時に影のブロックが :math:`V_1` で置き換えられた場合は ``1``, そうでなければ ``0``.
+
+      ``info(6)``: 最後に幅が変わった, または始め直した反復の番号. なければ ``0``.
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(OUT) :: drop(nrhs)
+   ..
+
+      各右辺ベクトルから捨てられた部分のノルムを, その右辺ベクトルのノルムで割ったもの
+      (採用された列とゼロの列では ``0``).
+
+初期化から ``komega_bbicg_finalize`` までの間, いつでも呼び出せる.
+``komega_bbicg_init`` の後でも呼び出せる. ソルバーが初期化されていなければ何もしない.
+値はMPIプログラムのすべてのプロセスで同じである.
+
+komega_bbicg_getresidual_col
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_bbicg_getresidual_col(rescol)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_bbicg_getresidual_col(rescol);
+
+パラメーター
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(OUT) :: rescol(nrhs,nz)
+   ..
+
+      最後の反復の後の, 各シフトにおける各右辺ベクトルの残差のノルムを,
+      その右辺ベクトルのノルムで割ったもの(ゼロの列では ``0``).
+      :math:`g_{k+1}` の列のノルムに, その列の ``drop`` を加えた値である.
+      反復が ``status(2)`` ``1`` または ``6`` で終わったとき,
+      どの右辺ベクトルのどのシフトが収束していないかがわかる.
+      C/C++では, 列 ``b``, シフト ``k`` の要素は ``rescol[b + nrhs*k]`` である.
+      ``komega_bbicg_getresidual`` と同じく漸化式による残差であり,
+      ``status(2)`` が ``2``, ``4``, ``5``, ``7`` の後では使わないこと.
+      ``komega_bbicg_init`` の後でも使える. ソルバーが初期化されていなければ何もしない.
+
+反復を続けられないときの対処:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 12 44 44
+
+   * - ``status(2)``
+     - 理由と影響範囲
+     - 対処の例
+   * - ``1``
+     - ``itermax`` に達した. 収束していない列とシフトは ``rescol`` でわかる.
+       始め直しのために収束が遅くなったかどうかは ``info(4)`` でわかる.
+     - ``itermax`` を大きくする. 影のブロックを変える.
+   * - ``2``
+     - シフト ``status(3)`` で, 現在の部分空間内に解が存在しない.
+     - 影のブロックを変える. このシフトを除いて他のシフトを解く.
+   * - ``4``
+     - :math:`W_k^\dagger V_k` が特異. すべての列とシフトに影響する.
+     - 影のブロックを変える.
+   * - ``6`` (デフレーションあり)
+     - 右辺ベクトルから捨てた部分が ``threshold`` を超えている.
+       ``drop`` :math:`> 0` の列が該当する. ``x`` は捨てた部分を除いた解である.
+     - ``deftol`` を小さくする.
+
+ソルバーが自動的に列ごとの計算に切り替えることはない.
+これらのコードの後でプログラムがそうする場合
+(``komega_bicg_*`` を使う, あるいは1列のブロックで解く), 列ごとに :math:`{\hat H}` の積をやり直すことになる.
+:ref:`tutorialblockdefl` の例では, 列ごとに解くと積が124回, ブロックでは26回である.
+
 komega_bbicg_finalize
 ~~~~~~~~~~~~~~~~~~~~~
 
@@ -336,7 +559,7 @@ komega_bbicg_finalize
 
 注意
 
--  デフレーションは行わない. すべてのシフトが収束するまで,
+-  ``komega_bbicg_init`` の後では, デフレーションは行わない. すべてのシフトが収束するまで,
    ブロッククリロフ部分空間は反復ごとに ``nrhs`` 次元ずつ大きくならなければならない.
    右辺ベクトルのある線形結合が, 他より早く尽きてしまう :math:`{\hat H}` の不変部分空間に入っている場合
    (例えば固有ベクトルである場合)や, 一部だけが新しいブロックで全空間が尽きる場合
@@ -346,7 +569,16 @@ komega_bbicg_finalize
    ``v12`` (``v14``) の対応する列のノルムと直交化前の自身のノルムの大きい方の
    :math:`100\, n_{\rm rhs}\, \varepsilon` 倍以下のとき, 線形従属とみなされる
    (:math:`\varepsilon` は計算機イプシロン).
-   その場合は, 右辺ベクトルごとに ``komega_bicg_*`` で解けばよい.
+   ``komega_bbicg_init_defl`` はそのような列を取り除いて反復を続ける( :ref:`blockdeflapi` ).
+   右辺ベクトルごとに ``komega_bicg_*`` で解くこともできる.
+-  ``komega_bbicg_init_defl`` では, 反復の途中のランクは丸め誤差の水準で判定する.
+   従属に近いだけのブロックはそのまま使われ, 次の項目の注意が当てはまる.
+   始め直し(``info(4)``)では, それまでに作ったクリロフ部分空間を捨てる.
+   テスト(次元40, 右辺ベクトル2本)では, 1回目または2回目の反復で1回始め直した場合の行列との積の回数は,
+   列ごとに解く場合と同程度であった.
+   始め直しが頻繁に起こると収束が遅くなり, ``itermax`` で終了する.
+   右のブロックの漸化式はどの場合も正確なままなので,
+   報告される残差ノルムは, 返される解の残差ノルムである.
 -  右辺ベクトルのある線形結合が, 厳密には従属にならないまま他よりずっと早く収束すると,
    漸化式の精度が落ち, 残差が ``threshold`` より上で減少しなくなることがある.
    このときソルバーは ``status(2) = 1`` で終了する.

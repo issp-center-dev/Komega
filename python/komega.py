@@ -55,7 +55,8 @@ __all__ = ["METHODS", "load", "Solver", "solve", "recalc", "Result",
            "STATUS_MESSAGE", "load_ss", "ss_points", "ss_eig", "SSResult",
            "kpm_moments", "kpm_dos", "kpm_green", "KPM_KERNELS",
            "load_expm", "expm", "ExpmResult", "EXPM_STATUS_MESSAGE",
-           "load_block", "solve_block", "BlockResult", "BLOCK_STATUS_MESSAGE"]
+           "load_block", "solve_block", "BlockResult", "BLOCK_STATUS_MESSAGE",
+           "BlockDeflResult"]
 
 _Spec = namedtuple("_Spec", "vec z coef shadow")
 #: vector type, shift type, alpha/beta type, uses a shadow residual
@@ -806,6 +807,10 @@ def expm(H, psi, coef, tol=1e-10, mmax=30, itermax=10000, lib=None):
 # ---------------------------------------------------------------------------
 BlockResult = namedtuple("BlockResult",
                          "x status iterations converged residual")
+BlockDeflResult = namedtuple(
+    "BlockDeflResult",
+    "x status iterations converged residual residual_col width rank "
+    "deflated restarts shadow_replaced last_change dropped products")
 
 _block = None
 
@@ -815,7 +820,8 @@ BLOCK_STATUS_MESSAGE = {
     2: "the Galerkin solution does not exist at this step for a shift",
     4: "W^dagger V is singular",
     5: "NaN or Inf",
-    6: "a block is linearly dependent",
+    6: "a block is linearly dependent (with deflation: what was dropped "
+       "from the right-hand sides is above the threshold)",
     7: "invalid argument, no memory, or the solver is not initialized or busy",
 }
 
@@ -880,7 +886,8 @@ def _block_real(name, v):
 
 
 def solve_block(H, B, z, left=None, shadow=None, itermax=1000,
-                threshold=1e-12, Hdag=None, lib=None):
+                threshold=1e-12, Hdag=None, lib=None, deflation=False,
+                deftol=0.0):
     """Solve ``(z_k - H) X_k = B`` for a block ``B`` (ndim, nrhs) at all shifts.
 
     H, Hdag : matrices or callables acting on a block (ndim, nrhs);
@@ -904,10 +911,40 @@ def solve_block(H, B, z, left=None, shadow=None, itermax=1000,
     ``itermax`` must be an integer in 0..INT_MAX (0: no limit) and
     ``threshold`` a real number, ValueError otherwise; so are sizes which do
     not fit a C int.
+
+    deflation : with True, columns of ``B`` which are linearly dependent (or
+              zero) are allowed, and a block which loses rank during the
+              iteration does not end it (``komega_bbicg_init_defl``). ``H``
+              and ``Hdag`` are then called with blocks of fewer columns
+              (ndim, m), m being the current width. The result is a
+              `BlockDeflResult`: the fields of `BlockResult` (``residual``
+              is given also with ``status[1] == 6``), and
+
+              - ``residual_col[b, k]``: residual norm of the column b at the
+                shift k, divided by the norm of that column;
+              - ``width``, ``rank``: width of the last blocks, and after the
+                compression of ``B``;
+              - ``deflated``, ``restarts``: columns left out during the
+                iterations, restarts from the new right block;
+              - ``shadow_replaced``: the shadow block had another rank than
+                ``B`` and was replaced;
+              - ``last_change``: iteration of the last change (0: none);
+              - ``dropped[b]``: norm of what was dropped from the column b,
+                divided by the norm of that column;
+              - ``products``: number of columns multiplied by ``H`` (the
+                same number by ``Hdag``).
+    deftol  : a column of ``B`` is dropped when what is left of it after the
+              orthogonalization against the columns kept before it is not
+              larger than ``deftol`` times its norm (0 <= deftol < 1; the
+              rounding level is used if it is smaller). Only with
+              ``deflation=True``.
     """
     lib = lib or _block or load_block()
     itermax = _block_int("itermax", itermax, 0)
     threshold = _block_real("threshold", threshold)
+    deftol = _block_real("deftol", deftol)
+    if not deflation and deftol != 0.0:
+        raise ValueError("deftol is used only with deflation=True")
     B = np.asarray(B)
     if B.ndim != 2:
         raise ValueError("B must have the shape (ndim, nrhs)")
@@ -949,6 +986,9 @@ def solve_block(H, B, z, left=None, shadow=None, itermax=1000,
     r_l = np.zeros((nl, nrhs), dtype=np.complex128, order="F")
     status = (ctypes.c_int * 3)()
     res = np.zeros(nz)
+    if deflation:
+        return _solve_block_defl(lib, mv, mvd, Lh, v2, v4, v12, v14, x, r_l,
+                                 z, itermax, threshold, deftol)
     lib.komega_bbicg_init(_i(ndim), _i(nrhs), _i(nl), _i(nz), _p(x), _p(z),
                           _i(itermax), ctypes.byref(ctypes.c_double(threshold)),
                           _p(v2), _p(v4), status, None)
@@ -969,5 +1009,52 @@ def solve_block(H, B, z, left=None, shadow=None, itermax=1000,
             res[:] = np.nan
         return BlockResult(x.copy(), tuple(status), abs(status[0]),
                            status[1] == 0, res)
+    finally:
+        lib.komega_bbicg_finalize()
+
+
+def _solve_block_defl(lib, mv, mvd, Lh, v2, v4, v12, v14, x, r_l, z, itermax,
+                      threshold, deftol):
+    """The loop of `solve_block` with deflation: only the first m columns of
+    the blocks are multiplied, m being the width before each update."""
+    ndim, nrhs = v2.shape
+    nl, nz = x.shape[0], x.shape[2]
+    status = (ctypes.c_int * 3)()
+    info = (ctypes.c_int * 6)()
+    drop = np.zeros(nrhs)
+    res = np.zeros(nz)
+    rescol = np.zeros((nrhs, nz), order="F")
+    lib.komega_bbicg_init_defl(
+        _i(ndim), _i(nrhs), _i(nl), _i(nz), _p(x), _p(z), _i(itermax),
+        ctypes.byref(ctypes.c_double(threshold)),
+        ctypes.byref(ctypes.c_double(deftol)), _p(v2), _p(v4), status, None)
+    if status[1] != 0:
+        return BlockDeflResult(x, tuple(status), 0, False, None, None, 0, 0,
+                               0, 0, False, 0, None, 0)
+    products = 0
+    try:
+        while True:
+            lib.komega_bbicg_getdefl(info, _p(drop))
+            m = info[0]
+            if m > 0:
+                v12[:, :m] = mv(v2[:, :m])
+                v14[:, :m] = mvd(v4[:, :m])
+                r_l[:, :m] = Lh @ v2[:, :m]
+            products += m
+            lib.komega_bbicg_update(_p(v12), _p(v2), _p(v14), _p(v4), _p(x),
+                                    _p(r_l), status)
+            if status[0] < 0:
+                break
+        lib.komega_bbicg_getdefl(info, _p(drop))
+        if status[1] in (0, 1, 6):
+            lib.komega_bbicg_getresidual(_p(res))
+            lib.komega_bbicg_getresidual_col(_p(rescol))
+        else:
+            res[:] = np.nan
+            rescol[:] = np.nan
+        return BlockDeflResult(x.copy(), tuple(status), abs(status[0]),
+                               status[1] == 0, res, rescol, info[0], info[1],
+                               info[2], info[3], bool(info[4]), info[5],
+                               drop, products)
     finally:
         lib.komega_bbicg_finalize()

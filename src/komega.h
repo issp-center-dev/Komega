@@ -400,8 +400,8 @@ void komega_expm_update(double _Complex *hv, double _Complex *v, double _Complex
  *     reached, 2 the Galerkin solution does not exist at this step for the
  *     shift status[2] (exactly singular block), 4 W_k^dagger V_k is exactly
  *     singular, 5 NaN or Inf, 6 a block became linearly dependent, at the
- *     level of the rounding errors, before convergence (there is no
- *     deflation), 7 not initialized;
+ *     level of the rounding errors, before convergence (without deflation;
+ *     see komega_bbicg_init_defl), 7 not initialized;
  *   status[2] : with status[1] = 0, 1 or 6 the shift with the largest
  *     residual; with 2 the shift whose block is singular; with 5 the shift
  *     whose block is not finite, if that is the reason; 0 otherwise (4, 7,
@@ -417,6 +417,48 @@ void komega_expm_update(double _Complex *hv, double _Complex *v, double _Complex
  *   iteration (the quantity compared with threshold; not a computed true
  *   residual). Not to be used after status[1] >= 2.
  * komega_bbicg_finalize: releases the solver (can be called in any state).
+ *
+ * Deflation (right-hand sides which are linearly dependent or zero, and
+ * blocks which lose rank during the iteration):
+ * komega_bbicg_init_defl: as komega_bbicg_init, with one more argument.
+ *   deftol : a column of B is not added to V_1 when what is left of it
+ *     after the orthogonalization against the columns kept before it (the
+ *     columns are taken in their order) is not larger than deftol times its
+ *     own norm; 0 <= deftol < 1, and the rounding level 100 nrhs epsilon is
+ *     used if deftol is smaller. What is left of such a column is dropped
+ *     from the right-hand side; its norm is added to the residual norms.
+ *   v2, v4 : on output the first m columns are V_1 and W_1 and the others
+ *     are zero, m being the width (komega_bbicg_getdefl). The shadow block
+ *     is replaced by V_1 when its rank, found in the same way, is not m.
+ *   x : the solutions for the nrhs columns of B in their order.
+ *   status[1] : 6 is not returned (B = 0 gives the width 0 and x = 0);
+ *     7 also for an invalid deftol.
+ *   komega_bbicg_update then uses the first m columns of v2, v4, v12, v14
+ *   and r_l only, m being the width before the call; the other columns of
+ *   v2 and v4 are zero on output. A block which loses rank does not end the
+ *   iteration: if the two new blocks lose the same number of columns the
+ *   iteration goes on with narrower blocks, otherwise it is started again
+ *   from the new right block (the solutions go on exactly; the Krylov
+ *   subspace built so far is given up). status[1] = 6 is returned only when
+ *   the residual norms can not come below the threshold because of what was
+ *   dropped from the right-hand sides (deftol too large for the threshold):
+ *   when no column is left, or when the rest of the residual is below the
+ *   threshold. x is then the solution for the right-hand sides without what
+ *   was dropped.
+ * komega_bbicg_getdefl:
+ *   info[0] : width of the current blocks (nrhs without deflation);
+ *   info[1] : width after the compression of the right-hand sides;
+ *   info[2] : number of columns left out during the iterations;
+ *   info[3] : number of restarts from the new right block;
+ *   info[4] : 1 if the shadow block was replaced by V_1 at the start;
+ *   info[5] : iteration of the last change of the width or restart (0: none);
+ *   drop[b] : norm of what was dropped from the right-hand side b, divided
+ *     by the norm of that right-hand side (nrhs values).
+ * komega_bbicg_getresidual_col: res[b + nrhs*k] = norm of the residual of
+ *   the right-hand side b at the shift z[k], divided by the norm of that
+ *   right-hand side (0 for a zero column), as given by the recurrences,
+ *   plus drop[b] (an upper bound). Also without deflation.
+ * Both do nothing if the solver is not initialized.
  */
 void komega_bbicg_init(int *ndim, int *nrhs, int *nl, int *nz, double _Complex *x,
                        double _Complex *z, int *itermax, double *threshold,
@@ -426,6 +468,12 @@ void komega_bbicg_update(double _Complex *v12, double _Complex *v2, double _Comp
                          int *status);
 void komega_bbicg_getresidual(double *res);
 void komega_bbicg_finalize();
+void komega_bbicg_init_defl(int *ndim, int *nrhs, int *nl, int *nz, double _Complex *x,
+                            double _Complex *z, int *itermax, double *threshold,
+                            double *deftol, double _Complex *v2, double _Complex *v4,
+                            int *status, int *comm);
+void komega_bbicg_getdefl(int *info, double *drop);
+void komega_bbicg_getresidual_col(double *res);
 
 #ifdef __cplusplus
 } // extern "C"

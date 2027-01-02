@@ -151,8 +151,27 @@ when the iteration ended with `out.status[1] >= 2`; `out.status[2]` is a
 shift index counted from 1 (0 if none).
 With `nrhs` right-hand sides an eigenvalue of multiplicity up to `nrhs` is
 returned that many times by `ss_eig`. `out.status[1]` is 0 when converged;
-6 means that the block became linearly dependent (the solver has no
-deflation; see `BLOCK_STATUS_MESSAGE` and the manual).
+6 means that the block became linearly dependent (see `BLOCK_STATUS_MESSAGE`
+and the manual).
+
+With `deflation=True` columns of `B` which are linearly dependent or zero are
+allowed, and a block which loses rank during the iteration does not end it
+(`komega_bbicg_init_defl`):
+
+```python
+out = komega.solve_block(H, B, z, threshold=1e-10, deflation=True, deftol=0.0)
+print(out.rank, out.width, out.deflated, out.restarts)  # rank of B, last width, ...
+print(out.dropped, out.residual_col, out.products)      # per column; columns multiplied by H
+```
+
+The result is then a `BlockDeflResult` (the fields of `BlockResult` and the
+ones above; see the docstring). `out.x` holds the solutions of all the original
+columns. A column is dropped when what is left of it after the
+orthogonalization against the columns before it is at most `deftol` times its
+norm (at least the rounding level); what is dropped is part of the reported
+residuals, and status 6 then means that it is above `threshold`. `H` is called
+with blocks of `out.width` or more columns. `python/spin_block.py` is an
+example (8 dependent right-hand sides of a spin chain).
 
 ### Finding the shared libraries
 

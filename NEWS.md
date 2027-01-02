@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Shifted block BiCG solver: deflation. `komega_bbicg_init_defl` accepts right-hand sides which are
+  linearly dependent or zero (tolerance `deftol`, relative to each column) and returns the solutions
+  of all the original columns; a block which loses rank during the iteration no longer ends it
+  (narrower blocks when both blocks lose the same number of columns, a restart from the new right
+  block otherwise). `komega_bbicg_getdefl` returns the widths, the numbers of deflations and
+  restarts and what was dropped from each right-hand side, `komega_bbicg_getresidual_col` the
+  residual norm of each right-hand side at each shift. Python: `komega.solve_block(...,
+  deflation=True, deftol=...)`. Examples `example/c/spin_block.c` and `python/spin_block.py`;
+  tutorial "Dependent right-hand sides with the block solver".
+  `komega_bbicg_init` is unchanged: it still returns the status 6 for such blocks, and its results
+  for blocks of full rank are the same to the bit. No status code changed its meaning for existing
+  callers; after `komega_bbicg_init_defl` the code 6 of `komega_bbicg_update` means that what was
+  dropped from the right-hand sides is above the threshold. `libkomega_block` is now
+  `-version-info 1:0:1` (new routines, same soname).
 - `configure` also compares the values of BLAS `zdotc`/`zdotu` with sums written in Fortran and chooses
   `--disable-zdot` when they differ. OpenBLAS 0.3.26 and 0.3.27 return a wrong real part with their
   kernel `armv8sve` on aarch64 (Ubuntu 24.04 packages 0.3.26; the kernel is selected at run time, on

@@ -61,8 +61,9 @@
 !! method of Freund and Malhotra (Linear Algebra Appl. 254, 119 (1997)),
 !! here without deflation and without look-ahead.
 !!
-!! No deflation: when a new block is linearly dependent at the level of the
-!! rounding errors, the iteration cannot go on. If all the shifts are
+!! Without deflation (komega_bbicg_init): when a new block is linearly
+!! dependent at the level of the rounding errors, the iteration cannot go on.
+!! If all the shifts are
 !! converged at that step (the residual norms include what is left of the
 !! dependent columns) it ends normally, otherwise with the status code 6.
 !! This happens when the block Krylov subspace stops growing in some
@@ -75,6 +76,39 @@
 !! the orthogonalization and the norm of the column of H V_k from which it
 !! was formed, i.e. when nothing but the rounding error of its own
 !! computation is left of it.
+!!
+!! With deflation (komega_bbicg_init_defl) the width of the blocks follows
+!! the rank. All the formulae above hold for blocks of different widths:
+!! V_k and W_k have m_k columns, C_{k+1} is m_{k+1} x m_k, B_k is
+!! m_{k-1} x m_k, and g_k is m_k x nrhs.
+!!
+!!  - Right-hand sides. B = V_1 C_1 + E with V_1 of m_1 <= nrhs orthonormal
+!!    columns and C_1 of size m_1 x nrhs: the columns of B are taken in their
+!!    order, and a column is not added to V_1 when what is left of it after
+!!    the orthogonalization against the columns kept so far is not larger
+!!    than deftol times its own norm (at least the rounding level above).
+!!    The test is relative to each column: the scale of a column does not
+!!    matter. E holds what was left of the columns which were not kept, and
+!!    its column norms are kept (drop): they are added to the residual norms.
+!!    Since g_1 = C_1, x is the solution for the nrhs original columns in
+!!    their order; a zero column gives a zero solution.
+!!  - Shadow block. It is treated in the same way; when its rank differs
+!!    from m_1 it is replaced by V_1.
+!!  - During the iteration. The recurrence of the right blocks is exact for
+!!    any choice of the left blocks, and so is the residual V_{k+1} g_{k+1}:
+!!    only A_k and B_k depend on W. A column of the new right block which is
+!!    dependent at the rounding level is left out (nothing but the rounding
+!!    error of its own computation is lost). The level is 100 nrhs epsilon
+!!    times the largest of the norms of the column before the
+!!    orthogonalization within the block and of its three terms H V_k,
+!!    V_k A_k and V_{k-1} B_k. If the new left block loses the
+!!    same number of columns, both recurrences stay exact and the iteration
+!!    goes on as the block Lanczos process with narrower blocks (deflation).
+!!    Otherwise the process is started again from the new right block, with
+!!    that block as the shadow block (restart): the residuals at all the
+!!    shifts are V_{k+1} g_{k+1}(z), so that the solutions go on exactly,
+!!    but the Krylov subspace built so far is given up. When no column is
+!!    left the residual is what was dropped from the right-hand sides.
 !!
 !! The norms of the vectors and of the small matrices are computed without
 !! overflow or underflow of the squares, and nothing else is squared: the
@@ -102,13 +136,23 @@ MODULE komega_bbicg_vals
   & nzb,         & !< Number of the shifts
   & itermaxb,    & !< Maximum number of iterations (0: no limit)
   & iterb,       & !< Counter of iterations
-  & ifail          !< Status code of a failure (sticky), 0 if none
+  & ifail,       & !< Status code of a failure (sticky), 0 if none
+  & mw,          & !< Width of the current blocks V_k and W_k
+  & mwp,         & !< Width of the previous blocks V_{k-1} and W_{k-1}
+  & kloc,        & !< Iterations since the start or the last restart
+  & minit,       & !< Width after the compression of the right-hand sides
+  & ndefl,       & !< Columns left out during the iterations
+  & nrest,       & !< Number of restarts
+  & ishadow,     & !< 1 if the shadow block was replaced at the start
+  & itevent        !< Iteration of the last change of the width or restart
   !
   LOGICAL,SAVE :: linit = .FALSE. !< .TRUE. between init and finalize
+  LOGICAL,SAVE :: ldefl = .FALSE. !< .TRUE. if the width follows the rank
   !
   REAL(8),SAVE :: &
   & thresholdb,  & !< Convergence threshold (relative to bnorm)
-  & bnorm          !< Frobenius norm of the right-hand sides
+  & bnorm,       & !< Frobenius norm of the right-hand sides
+  & deftolb        !< Tolerance of the compression of the right-hand sides
   !
   INTEGER,ALLOCATABLE,SAVE :: &
   & dpiv(:),     & !< Pivots of dlu
@@ -118,6 +162,8 @@ MODULE komega_bbicg_vals
   !
   REAL(8),ALLOCATABLE,SAVE :: &
   & res(:),      & !< Frobenius norm of the residual at each shift
+  & drop(:),     & !< Norm of what was dropped from each right-hand side
+  & cnorm(:),    & !< Norm of each right-hand side
   & rwork(:,:)     !< Work space (norms of the columns of H V and H^dagger W)
   !
   COMPLEX(8),ALLOCATABLE,SAVE :: &
@@ -140,7 +186,9 @@ MODULE komega_bbicg_vals
   !$OMP THREADPRIVATE(nd, ns, nlb, nzb, itermaxb, iterb, ifail, linit, &
   !$OMP &             thresholdb, bnorm, dpiv, upiv, res, zb, v3, v5, &
   !$OMP &             cmat, ctmat, dlu, ulu, dmat, gmat, ulu_new, upiv_new, &
-  !$OMP &             rhs, rhst, wmat, iwork, rwork, cwork)
+  !$OMP &             rhs, rhst, wmat, iwork, rwork, cwork, mw, mwp, kloc, &
+  !$OMP &             minit, ndefl, nrest, ishadow, itevent, ldefl, deftolb, &
+  !$OMP &             drop, cnorm)
 #endif
   !
 END MODULE komega_bbicg_vals
@@ -154,7 +202,8 @@ MODULE komega_bbicg
   PRIVATE
   !
   PUBLIC komega_bbicg_init, komega_bbicg_update, komega_bbicg_getresidual, &
-  &      komega_bbicg_finalize
+  &      komega_bbicg_finalize, komega_bbicg_init_defl, komega_bbicg_getdefl, &
+  &      komega_bbicg_getresidual_col
   !
   INTERFACE
      SUBROUTINE zgetrf(m, n, a, lda, ipiv, info)
@@ -359,6 +408,275 @@ SUBROUTINE komega_bbicg_qr(n, m, zmat, scale, cfac, ldep, lfinite, coef)
   !
 END SUBROUTINE komega_bbicg_qr
 !>
+!! .TRUE. if all the elements of the leading m x n part of a matrix of
+!! leading dimension ld are finite
+!!
+FUNCTION komega_bbicg_finite_ld(ld, m, n, a) RESULT(lfinite)
+  !
+  USE komega_math, ONLY : komega_finite_c
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: ld, m, n
+  COMPLEX(8),INTENT(IN) :: a(ld,*)
+  LOGICAL :: lfinite
+  !
+  INTEGER :: jj
+  !
+  lfinite = .TRUE.
+  IF(m < 1) RETURN
+  DO jj = 1, n
+     IF(.NOT. komega_finite_c(m, a(1:m,jj))) lfinite = .FALSE.
+  END DO
+  !
+END FUNCTION komega_bbicg_finite_ld
+!>
+!! Frobenius norm of the leading m x n part of a matrix of leading dimension
+!! ld (komega_bbicg_fnorm itself when ld = m)
+!!
+FUNCTION komega_bbicg_fnorm_ld(ld, m, n, a) RESULT(fnorm)
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: ld, m, n
+  COMPLEX(8),INTENT(IN) :: a(ld,*)
+  REAL(8) :: fnorm
+  !
+  INTEGER :: ii, jj
+  REAL(8) :: amax, pow2
+  !
+  fnorm = 0d0
+  IF(m < 1 .OR. n < 1) RETURN
+  !
+  IF(ld == m) THEN
+     fnorm = komega_bbicg_fnorm(m, n, a)
+     RETURN
+  END IF
+  !
+  IF(.NOT. komega_bbicg_finite_ld(ld, m, n, a)) THEN
+     fnorm = HUGE(1d0)
+     fnorm = fnorm * 2d0
+     RETURN
+  END IF
+  !
+  amax = 0d0
+  DO jj = 1, n
+     DO ii = 1, m
+        amax = MAX(amax, ABS(DBLE(a(ii,jj))), ABS(AIMAG(a(ii,jj))))
+     END DO
+  END DO
+  IF(amax == 0d0) RETURN
+  !
+  pow2 = komega_bbicg_pow2(amax)
+  DO jj = 1, n
+     DO ii = 1, m
+        fnorm = fnorm + (DBLE(a(ii,jj)) / pow2)**2 + (AIMAG(a(ii,jj)) / pow2)**2
+     END DO
+  END DO
+  fnorm = pow2 * SQRT(fnorm)
+  !
+END FUNCTION komega_bbicg_fnorm_ld
+!>
+!! Euclidean norm of a small real vector of non-negative numbers, without
+!! overflow or underflow of the squares (Inf if an element is not finite)
+!!
+FUNCTION komega_bbicg_rnorm(n, a) RESULT(rnorm)
+  !
+  USE komega_math, ONLY : komega_finite_r
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: n
+  REAL(8),INTENT(IN) :: a(*)
+  REAL(8) :: rnorm
+  !
+  INTEGER :: ii
+  REAL(8) :: amax, pow2
+  !
+  rnorm = 0d0
+  IF(n < 1) RETURN
+  !
+  IF(.NOT. komega_finite_r(n, a(1:n))) THEN
+     rnorm = HUGE(1d0)
+     rnorm = rnorm * 2d0
+     RETURN
+  END IF
+  !
+  amax = MAXVAL(ABS(a(1:n)))
+  IF(amax == 0d0) RETURN
+  !
+  pow2 = komega_bbicg_pow2(amax)
+  DO ii = 1, n
+     rnorm = rnorm + (a(ii) / pow2)**2
+  END DO
+  rnorm = pow2 * SQRT(rnorm)
+  !
+END FUNCTION komega_bbicg_rnorm
+!>
+!! prod = zx^dagger zy (m1 x m2, reduced over the processes) in a matrix of
+!! leading dimension ld; zgramMPI itself when ld = m1. pack and work are
+!! work space of ld*ld elements each.
+!!
+SUBROUTINE komega_bbicg_gram(n, ld, m1, m2, zx, zy, prod, pack, work)
+  !
+  USE komega_math, ONLY : zgramMPI
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: n, ld, m1, m2
+  COMPLEX(8),INTENT(IN) :: zx(MAX(1,n),*), zy(MAX(1,n),*)
+  COMPLEX(8),INTENT(OUT) :: prod(ld,*)
+  COMPLEX(8) :: pack(*), work(*)
+  !
+  INTEGER :: ii, jj
+  !
+  IF(m1 < 1 .OR. m2 < 1) RETURN
+  !
+  IF(m1 == ld) THEN
+     CALL zgramMPI(n, m1, m2, zx, zy, prod, work)
+  ELSE
+     CALL zgramMPI(n, m1, m2, zx, zy, pack, work)
+     DO jj = 1, m2
+        DO ii = 1, m1
+           prod(ii,jj) = pack(ii + m1 * (jj - 1))
+        END DO
+     END DO
+  END IF
+  !
+END SUBROUTINE komega_bbicg_gram
+!>
+!! Rank-revealing QR factorization of a distributed block in place,
+!! zmat = Q cfac + E, by the classical Gram-Schmidt process applied twice to
+!! each column, the columns being taken in their order. A column of which
+!! not more than tol * MAX(its norm before, scale(column)) is left after the
+!! orthogonalization against the columns kept so far is not added to Q: its
+!! coefficients on these columns are in cfac, and the norm of what was left
+!! of it (its column of E) is returned in rem. For a block of which no
+!! column is left out, Q and cfac are those of komega_bbicg_qr to the bit.
+!!
+!! On output the first nrank columns of zmat are Q and the others are zero;
+!! cfac (leading dimension ld >= mc) is nrank x mc, and its other rows are
+!! zero. rem(j) = 0 for a column which was kept; norm0(j) is the norm of
+!! the column j on input. Only quantities reduced over the processes are
+!! used: the result is the same on all of them.
+!! coef (ld x 2) is work space: nothing is allocated here.
+!!
+SUBROUTINE komega_bbicg_qr_rr(n, ld, mc, zmat, scale, tol, cfac, nrank, rem, &
+&                             norm0, lfinite, coef)
+  !
+  USE komega_math, ONLY : zgramMPI, zgemm, komega_isfinite
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: n, ld, mc
+  COMPLEX(8),INTENT(INOUT) :: zmat(MAX(1,n),*)
+  REAL(8),INTENT(IN) :: scale(*), tol
+  COMPLEX(8),INTENT(OUT) :: cfac(ld,*)
+  INTEGER,INTENT(OUT) :: nrank
+  REAL(8),INTENT(OUT) :: rem(*), norm0(*)
+  LOGICAL,INTENT(OUT) :: lfinite
+  !
+  COMPLEX(8) :: coef(ld,2)
+  !
+  INTEGER :: jj, ipass
+  REAL(8) :: norm1
+  !
+  lfinite = .TRUE.
+  nrank = 0
+  DO jj = 1, mc
+     cfac(1:ld,jj) = CMPLX(0d0, 0d0, KIND(0d0))
+     rem(jj) = 0d0
+     norm0(jj) = 0d0
+  END DO
+  !
+  DO jj = 1, mc
+     !
+     norm0(jj) = komega_bbicg_nrm2(n, zmat(1,jj))
+     !
+     IF(nrank > 0) THEN
+        DO ipass = 1, 2
+           CALL zgramMPI(n, nrank, 1, zmat, zmat(1,jj), coef, coef(1,2))
+           CALL zgemm('N', 'N', n, 1, nrank, CMPLX(-1d0, 0d0, KIND(0d0)), &
+           &          zmat, MAX(1,n), coef, ld, CMPLX(1d0, 0d0, KIND(0d0)), &
+           &          zmat(1,jj), MAX(1,n))
+           cfac(1:nrank,jj) = cfac(1:nrank,jj) + coef(1:nrank,1)
+        END DO
+     END IF
+     !
+     norm1 = komega_bbicg_nrm2(n, zmat(1,jj))
+     !
+     IF(.NOT. (komega_isfinite(norm0(jj)) .AND. komega_isfinite(norm1))) THEN
+        lfinite = .FALSE.
+        RETURN
+     END IF
+     !
+     IF(norm1 > tol * MAX(norm0(jj), scale(jj))) THEN
+        nrank = nrank + 1
+        zmat(1:n,nrank) = zmat(1:n,jj) / norm1
+        cfac(nrank,jj) = CMPLX(norm1, 0d0, KIND(0d0))
+     ELSE
+        rem(jj) = norm1
+     END IF
+     !
+  END DO
+  !
+  DO jj = nrank + 1, mc
+     zmat(1:n,jj) = CMPLX(0d0, 0d0, KIND(0d0))
+  END DO
+  !
+  IF(.NOT. komega_bbicg_finite_ld(ld, nrank, mc, cfac)) lfinite = .FALSE.
+  !
+END SUBROUTINE komega_bbicg_qr_rr
+!>
+!! b(:,1:m) = a(:,1:m), and zero in the columns m+1 ... mtot of b
+!!
+SUBROUTINE komega_bbicg_copy(n, m, mtot, a, b)
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: n, m, mtot
+  COMPLEX(8),INTENT(IN) :: a(MAX(1,n),*)
+  COMPLEX(8),INTENT(INOUT) :: b(MAX(1,n),*)
+  !
+  INTEGER :: jj
+  !
+  DO jj = 1, m
+     b(1:n,jj) = a(1:n,jj)
+  END DO
+  DO jj = m + 1, mtot
+     b(1:n,jj) = CMPLX(0d0, 0d0, KIND(0d0))
+  END DO
+  !
+END SUBROUTINE komega_bbicg_copy
+!>
+!! Norm of the residual block at a shift: the Frobenius norm of g (mrow x
+!! ncol, leading dimension ld), to which the norm of what was dropped from
+!! each right-hand side is added column by column (an upper bound of the
+!! norm of the residual). rcol (ncol) is work space.
+!!
+FUNCTION komega_bbicg_resnorm(ld, mrow, ncol, g, rdrop, rcol) RESULT(resnorm)
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: ld, mrow, ncol
+  COMPLEX(8),INTENT(IN) :: g(ld,*)
+  REAL(8),INTENT(IN) :: rdrop(*)
+  REAL(8) :: rcol(*)
+  REAL(8) :: resnorm
+  !
+  INTEGER :: jj
+  !
+  IF(ALL(rdrop(1:ncol) == 0d0)) THEN
+     resnorm = komega_bbicg_fnorm_ld(ld, mrow, ncol, g)
+  ELSE
+     DO jj = 1, ncol
+        rcol(jj) = komega_bbicg_fnorm_ld(ld, mrow, 1, g(1,jj)) + rdrop(jj)
+     END DO
+     resnorm = komega_bbicg_rnorm(ncol, rcol)
+  END IF
+  !
+END FUNCTION komega_bbicg_resnorm
+!>
 !! Release the state
 !!
 SUBROUTINE komega_bbicg_release()
@@ -366,7 +684,7 @@ SUBROUTINE komega_bbicg_release()
   USE komega_parameter, ONLY : lz_conv
   USE komega_bbicg_vals, ONLY : linit, dpiv, upiv, res, zb, v3, v5, cmat, &
   &                             ctmat, dlu, ulu, dmat, gmat, ulu_new, upiv_new, &
-  &                             rhs, rhst, wmat, iwork, rwork, cwork
+  &                             rhs, rhst, wmat, iwork, rwork, cwork, drop, cnorm
   !
   IMPLICIT NONE
   !
@@ -392,12 +710,14 @@ SUBROUTINE komega_bbicg_release()
   IF(ALLOCATED(iwork)) DEALLOCATE(iwork)
   IF(ALLOCATED(rwork)) DEALLOCATE(rwork)
   IF(ALLOCATED(cwork)) DEALLOCATE(cwork)
+  IF(ALLOCATED(drop)) DEALLOCATE(drop)
+  IF(ALLOCATED(cnorm)) DEALLOCATE(cnorm)
   IF(linit .AND. ALLOCATED(lz_conv)) DEALLOCATE(lz_conv)
   linit = .FALSE.
   !
 END SUBROUTINE komega_bbicg_release
 !>
-!! Allocate and initialize the solver.
+!! Allocate and initialize the solver, without deflation.
 !!
 !! v2 (ndim x nrhs): the right-hand sides B on input, V_1 on output.
 !! v4 (ndim x nrhs): the shadow block on input (an arbitrary block of full
@@ -418,14 +738,6 @@ SUBROUTINE komega_bbicg_init(ndim0, nrhs0, nl0, nz0, x, z0, itermax0, &
 &                            threshold0, v2, v4, status, comm0) BIND(C)
   !
   USE ISO_C_BINDING
-  USE komega_parameter, ONLY : lz_conv, lmpi, comm
-  USE komega_math, ONLY : komega_isfinite, komega_finite_c, komega_finite_all, &
-  &                       komega_dmax_comm
-  USE komega_bbicg_vals, ONLY : nd, ns, nlb, nzb, itermaxb, iterb, ifail, &
-  &                             linit, thresholdb, bnorm, dpiv, upiv, res, &
-  &                             zb, v3, v5, cmat, ctmat, dlu, ulu, dmat, gmat, &
-  &                             ulu_new, upiv_new, rhs, rhst, wmat, iwork, &
-  &                             rwork, cwork
   !
   IMPLICIT NONE
   !
@@ -437,10 +749,87 @@ SUBROUTINE komega_bbicg_init(ndim0, nrhs0, nl0, nz0, x, z0, itermax0, &
   INTEGER(C_INT),INTENT(OUT) :: status(3)
   INTEGER(C_INT),INTENT(IN),OPTIONAL :: comm0
   !
+  CALL komega_bbicg_init_common(.FALSE., 0d0, ndim0, nrhs0, nl0, nz0, x, z0, &
+  &                             itermax0, threshold0, v2, v4, status, comm0)
+  !
+END SUBROUTINE komega_bbicg_init
+!>
+!! Allocate and initialize the solver, with deflation: right-hand sides
+!! which are linearly dependent (or zero) are allowed, and the width of the
+!! blocks follows the rank during the iteration.
+!!
+!! The arguments are those of komega_bbicg_init, and:
+!! deftol: a column of B is not added to V_1 when what is left of it after
+!!   the orthogonalization against the columns kept before it is not larger
+!!   than deftol times its own norm; 0 <= deftol < 1, and the rounding level
+!!   100 * nrhs * epsilon is used if deftol is smaller. What is left of such
+!!   a column is dropped from the right-hand side, and its norm is added to
+!!   the residual norms (komega_bbicg_getdefl returns it).
+!! v2 (ndim x nrhs): B on input. On output the first m columns are V_1 and
+!!   the others are zero, m being the width (komega_bbicg_getdefl).
+!! v4 (ndim x nrhs): the shadow block on input (usually a copy of B). On
+!!   output the first m columns are W_1 and the others are zero. It is
+!!   replaced by V_1 when its rank, found in the same way, is not m.
+!! x: the solutions for the nrhs columns of B in their order.
+!! status(2): as for komega_bbicg_init, but 6 is not returned (B = 0 gives
+!!   the width 0, x = 0, and the first komega_bbicg_update returns at once
+!!   as converged); 7 also for a deftol which is negative, not smaller
+!!   than 1, not finite, or different between the processes.
+!!
+SUBROUTINE komega_bbicg_init_defl(ndim0, nrhs0, nl0, nz0, x, z0, itermax0, &
+&                                 threshold0, deftol0, v2, v4, status, comm0) BIND(C)
+  !
+  USE ISO_C_BINDING
+  !
+  IMPLICIT NONE
+  !
+  INTEGER(C_INT),INTENT(IN) :: ndim0, nrhs0, nl0, nz0, itermax0
+  REAL(C_DOUBLE),INTENT(IN) :: threshold0, deftol0
+  COMPLEX(C_DOUBLE_COMPLEX),INTENT(IN) :: z0(*)
+  COMPLEX(C_DOUBLE_COMPLEX),INTENT(OUT) :: x(*)
+  COMPLEX(C_DOUBLE_COMPLEX),INTENT(INOUT) :: v2(*), v4(*)
+  INTEGER(C_INT),INTENT(OUT) :: status(3)
+  INTEGER(C_INT),INTENT(IN),OPTIONAL :: comm0
+  !
+  CALL komega_bbicg_init_common(.TRUE., deftol0, ndim0, nrhs0, nl0, nz0, x, z0, &
+  &                             itermax0, threshold0, v2, v4, status, comm0)
+  !
+END SUBROUTINE komega_bbicg_init_defl
+!>
+!! Body of komega_bbicg_init (ldefl0 = .FALSE.) and of
+!! komega_bbicg_init_defl (ldefl0 = .TRUE.)
+!!
+SUBROUTINE komega_bbicg_init_common(ldefl0, deftol0, ndim0, nrhs0, nl0, nz0, x, &
+&                                   z0, itermax0, threshold0, v2, v4, status, comm0)
+  !
+  USE ISO_C_BINDING
+  USE komega_parameter, ONLY : lz_conv, lmpi, comm
+  USE komega_math, ONLY : komega_isfinite, komega_finite_c, komega_finite_all, &
+  &                       komega_dmax_comm
+  USE komega_bbicg_vals, ONLY : nd, ns, nlb, nzb, itermaxb, iterb, ifail, &
+  &                             linit, thresholdb, bnorm, dpiv, upiv, res, &
+  &                             zb, v3, v5, cmat, ctmat, dlu, ulu, dmat, gmat, &
+  &                             ulu_new, upiv_new, rhs, rhst, wmat, iwork, &
+  &                             rwork, cwork, mw, mwp, kloc, minit, ndefl, &
+  &                             nrest, ishadow, itevent, ldefl, deftolb, drop, &
+  &                             cnorm
+  !
+  IMPLICIT NONE
+  !
+  LOGICAL,INTENT(IN) :: ldefl0
+  REAL(8),INTENT(IN) :: deftol0
+  INTEGER(C_INT),INTENT(IN) :: ndim0, nrhs0, nl0, nz0, itermax0
+  REAL(C_DOUBLE),INTENT(IN) :: threshold0
+  COMPLEX(C_DOUBLE_COMPLEX),INTENT(IN) :: z0(*)
+  COMPLEX(C_DOUBLE_COMPLEX),INTENT(OUT) :: x(*)
+  COMPLEX(C_DOUBLE_COMPLEX),INTENT(INOUT) :: v2(*), v4(*)
+  INTEGER(C_INT),INTENT(OUT) :: status(3)
+  INTEGER(C_INT),INTENT(IN),OPTIONAL :: comm0
+  !
   INTEGER,PARAMETER :: nchunk = 32
-  INTEGER :: iz, ierr, nc, comm_new
+  INTEGER :: iz, jj, ierr, nc, comm_new, mt
   LOGICAL :: ldep, ldept, lfin, lfint, lvalid, lmpi_new
-  REAL(8) :: agree(11), zagree(4*nchunk)
+  REAL(8) :: agree(13), zagree(4*nchunk), tol
   !
   status(1:3) = 0
   !
@@ -457,6 +846,7 @@ SUBROUTINE komega_bbicg_init(ndim0, nrhs0, nl0, nz0, x, z0, itermax0, &
   lvalid = ndim0 >= 0 .AND. nrhs0 >= 1 .AND. nl0 >= 1 .AND. nz0 >= 1 &
   &        .AND. itermax0 >= 0
   IF(.NOT. (threshold0 >= 0d0 .AND. komega_isfinite(threshold0))) lvalid = .FALSE.
+  IF(.NOT. (deftol0 >= 0d0 .AND. deftol0 < 1d0)) lvalid = .FALSE.
   IF(lvalid) THEN
      IF(DBLE(nl0) * DBLE(nrhs0) * DBLE(nz0) > DBLE(HUGE(1)) .OR. &
      &  DBLE(nrhs0) * DBLE(nrhs0) * DBLE(nz0) > DBLE(HUGE(1))) lvalid = .FALSE.
@@ -473,19 +863,20 @@ SUBROUTINE komega_bbicg_init(ndim0, nrhs0, nl0, nz0, x, z0, itermax0, &
   ! each and of its negative are compared); otherwise a process could leave
   ! here while the others wait in a reduction.
   !
-  agree(1:11) = 0d0
+  agree(1:13) = 0d0
   IF(lvalid) THEN
      agree(2) = DBLE(nrhs0)
      agree(3) = DBLE(nl0)
      agree(4) = DBLE(nz0)
      agree(5) = DBLE(itermax0)
      agree(6) = threshold0
-     agree(7:11) = - agree(2:6)
+     agree(7) = deftol0
+     agree(8:13) = - agree(2:7)
   ELSE
      agree(1) = 1d0
   END IF
-  CALL komega_dmax_comm(11, agree, lmpi_new, comm_new)
-  IF(agree(1) /= 0d0 .OR. ANY(agree(2:6) /= - agree(7:11))) THEN
+  CALL komega_dmax_comm(13, agree, lmpi_new, comm_new)
+  IF(agree(1) /= 0d0 .OR. ANY(agree(2:7) /= - agree(8:13))) THEN
      status(1) = -1
      status(2) = 7
      RETURN
@@ -520,6 +911,16 @@ SUBROUTINE komega_bbicg_init(ndim0, nrhs0, nl0, nz0, x, z0, itermax0, &
   thresholdb = threshold0
   iterb = 0
   ifail = 0
+  ldefl = ldefl0
+  deftolb = deftol0
+  mw = ns
+  mwp = 0
+  kloc = 0
+  minit = ns
+  ndefl = 0
+  nrest = 0
+  ishadow = 0
+  itevent = 0
   !
   ! Everything this solver holds is allocated here, in one statement and
   ! with one decision for all the processes: komega_bbicg_update and what it
@@ -532,8 +933,8 @@ SUBROUTINE komega_bbicg_init(ndim0, nrhs0, nl0, nz0, x, z0, itermax0, &
   &        v5(MAX(1,nd),ns), cmat(ns,ns), ctmat(ns,ns), dlu(ns,ns), &
   &        ulu(ns,ns,nzb), dmat(nlb,ns,nzb), gmat(ns,ns,nzb), &
   &        ulu_new(ns,ns,nzb), upiv_new(ns,nzb), rhs(nlb,ns), rhst(ns,nlb), &
-  &        wmat(ns,ns,12), iwork(ns), rwork(ns,2), cwork(ns,2), &
-  &        lz_conv(nzb), STAT = ierr)
+  &        wmat(ns,ns,13), iwork(ns), rwork(ns,4), cwork(ns,2), &
+  &        drop(ns), cnorm(ns), lz_conv(nzb), STAT = ierr)
   IF(.NOT. komega_finite_all(ierr == 0)) THEN
      CALL komega_bbicg_release()
      status(1) = -1
@@ -550,23 +951,72 @@ SUBROUTINE komega_bbicg_init(ndim0, nrhs0, nl0, nz0, x, z0, itermax0, &
   dmat(1:nlb,1:ns,1:nzb) = CMPLX(0d0, 0d0, KIND(0d0))
   dpiv(1:ns) = 0
   upiv(1:ns,1:nzb) = 0
+  drop(1:ns) = 0d0
+  cnorm(1:ns) = 0d0
+  wmat(1:ns,1:ns,1:13) = CMPLX(0d0, 0d0, KIND(0d0))
+  cmat(1:ns,1:ns) = CMPLX(0d0, 0d0, KIND(0d0))
+  ctmat(1:ns,1:ns) = CMPLX(0d0, 0d0, KIND(0d0))
   CALL komega_bbicg_zero(nlb, ns, nzb, x)
   !
   ! B = V_1 C_1, shadow block = W_1 Ct_1
   !
   res(1:ns) = 0d0
-  CALL komega_bbicg_qr(nd, ns, v2, res, cmat, ldep, lfin, cwork)
-  CALL komega_bbicg_qr(nd, ns, v4, res, ctmat, ldept, lfint, cwork)
   !
-  IF(.NOT. (lfin .AND. lfint)) THEN
-     status(2) = 5
-  ELSE IF(ldep .OR. ldept) THEN
-     status(2) = 6
-  END IF
-  !
-  IF(status(2) == 0) THEN
-     bnorm = komega_bbicg_fnorm(ns, ns, cmat)
-     IF(.NOT. (komega_isfinite(bnorm) .AND. bnorm > 0d0)) status(2) = 5
+  IF(ldefl) THEN
+     !
+     ! B = V_1 C_1 + E: V_1 has mw columns, C_1 is mw x ns
+     !
+     tol = MAX(deftolb, 1d2 * DBLE(ns) * EPSILON(1d0))
+     mt = 0
+     lfint = .TRUE.
+     CALL komega_bbicg_qr_rr(nd, ns, ns, v2, res, tol, cmat, mw, drop, cnorm, &
+     &                       lfin, cwork)
+     IF(lfin) CALL komega_bbicg_qr_rr(nd, ns, ns, v4, res, tol, ctmat, mt, &
+     &                                rwork(1,3), rwork(1,4), lfint, cwork)
+     !
+     IF(.NOT. (lfin .AND. lfint)) THEN
+        status(2) = 5
+     ELSE
+        !
+        ! A shadow block of another rank can not be paired with V_1
+        !
+        IF(mt /= mw) THEN
+           CALL komega_bbicg_copy(nd, mw, ns, v2, v4)
+           ishadow = 1
+        END IF
+        minit = mw
+        !
+        IF(ALL(drop(1:ns) == 0d0)) THEN
+           bnorm = komega_bbicg_fnorm_ld(ns, mw, ns, cmat)
+        ELSE
+           bnorm = komega_bbicg_rnorm(ns, cnorm)
+        END IF
+        IF(.NOT. komega_isfinite(bnorm)) status(2) = 5
+        !
+     END IF
+     !
+  ELSE
+     !
+     CALL komega_bbicg_qr(nd, ns, v2, res, cmat, ldep, lfin, cwork)
+     CALL komega_bbicg_qr(nd, ns, v4, res, ctmat, ldept, lfint, cwork)
+     !
+     IF(.NOT. (lfin .AND. lfint)) THEN
+        status(2) = 5
+     ELSE IF(ldep .OR. ldept) THEN
+        status(2) = 6
+     END IF
+     !
+     IF(status(2) == 0) THEN
+        bnorm = komega_bbicg_fnorm(ns, ns, cmat)
+        IF(.NOT. (komega_isfinite(bnorm) .AND. bnorm > 0d0)) status(2) = 5
+     END IF
+     !
+     IF(status(2) == 0) THEN
+        DO jj = 1, ns
+           cnorm(jj) = komega_bbicg_fnorm(jj, 1, cmat(1,jj))
+        END DO
+     END IF
+     !
   END IF
   !
   IF(status(2) /= 0) THEN
@@ -580,7 +1030,7 @@ SUBROUTINE komega_bbicg_init(ndim0, nrhs0, nl0, nz0, x, z0, itermax0, &
   END DO
   res(1:nzb) = bnorm
   !
-END SUBROUTINE komega_bbicg_init
+END SUBROUTINE komega_bbicg_init_common
 !>
 !! x = 0 (x is an assumed-size argument of the BIND(C) routines)
 !!
@@ -620,6 +1070,18 @@ END SUBROUTINE komega_bbicg_zero
 !! of the solution, x, v2 and v4 are not changed (v12 and v14 can be).
 !! After a code >= 2 every further call returns the same code.
 !!
+!! With deflation (komega_bbicg_init_defl) only the first m columns of v2,
+!! v4, v12, v14 and r_l are used, m being the width of the blocks before
+!! this call (komega_bbicg_getdefl); the other columns of v2 and v4 are
+!! zero on output, so that a caller which multiplies all the nrhs columns
+!! by H gets the same result. x has nrhs columns in any case. A block which
+!! loses rank does not end the iteration: its dependent columns are left
+!! out, and the code 6 is returned only when the residual norms can not come
+!! below the threshold because of what was dropped from the right-hand
+!! sides (deftol too large for the threshold): when no column is left, or
+!! when the rest of the residual is below the threshold.
+!! With the width 0 nothing is computed.
+!!
 SUBROUTINE komega_bbicg_update(v12, v2, v14, v4, x, r_l, status) BIND(C)
   !
   USE ISO_C_BINDING
@@ -644,16 +1106,63 @@ SUBROUTINE komega_bbicg_update(v12, v2, v14, v4, x, r_l, status) BIND(C)
   !
 END SUBROUTINE komega_bbicg_update
 !>
-!! Body of komega_bbicg_update with explicit shapes
+!! Shift with the largest residual norm, and whether the residual norms
+!! fulfil the convergence criterion (relative to the norm of the right-hand
+!! sides)
+!!
+SUBROUTINE komega_bbicg_verdict(nz, gmax, izmax, lconv, lfloor)
+  !
+  USE komega_bbicg_vals, ONLY : thresholdb, bnorm, res, ns, drop
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: nz
+  REAL(8),INTENT(IN) :: gmax !< Largest norm of g_{k+1} over the shifts
+  INTEGER,INTENT(OUT) :: izmax
+  LOGICAL,INTENT(OUT) :: lconv
+  LOGICAL,INTENT(OUT) :: lfloor !< What was dropped alone is above the
+  !                                threshold, and the rest is below it
+  !
+  INTEGER :: iz
+  REAL(8) :: pow2
+  !
+  izmax = 1
+  DO iz = 2, nz
+     IF(res(iz) > res(izmax)) izmax = iz
+  END DO
+  !
+  ! (both sides divided by a power of two, so that the product with the
+  ! threshold does not underflow for very small right-hand sides)
+  !
+  pow2 = komega_bbicg_pow2(bnorm)
+  lconv = res(izmax) / pow2 <= thresholdb * (bnorm / pow2)
+  !
+  ! The residual norms can not come below the norm of what was dropped
+  ! from the right-hand sides: when that alone is above the threshold, the
+  ! iteration ends as soon as the rest is below it.
+  !
+  lfloor = .FALSE.
+  IF(.NOT. lconv) THEN
+     IF(komega_bbicg_rnorm(ns, drop) / pow2 > thresholdb * (bnorm / pow2) .AND. &
+     &  gmax / pow2 <= thresholdb * (bnorm / pow2)) lfloor = .TRUE.
+  END IF
+  !
+END SUBROUTINE komega_bbicg_verdict
+!>
+!! Body of komega_bbicg_update with explicit shapes. m is the number of the
+!! right-hand sides and the leading dimension of the small matrices; the
+!! blocks of this iteration have mk columns and the previous ones mp
+!! (mk = mp = m without deflation).
 !!
 SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, status)
   !
-  USE komega_math, ONLY : zgramMPI, zgemm, komega_finite_c, &
+  USE komega_math, ONLY : zgemm, komega_finite_c, &
   &                       komega_finite_r, komega_finite_all, komega_isfinite
-  USE komega_bbicg_vals, ONLY : itermaxb, iterb, ifail, thresholdb, bnorm, &
+  USE komega_bbicg_vals, ONLY : itermaxb, iterb, ifail, &
   &                             dpiv, upiv, res, zb, v3, v5, cmat, ctmat, &
   &                             dlu, ulu, dmat, gmat, ulu_new, upiv_new, &
-  &                             rhs, rhst, wmat, iwork, rwork, cwork
+  &                             rhs, rhst, wmat, iwork, rwork, cwork, mw, mwp, &
+  &                             kloc, ndefl, nrest, itevent, ldefl, drop
   !
   IMPLICIT NONE
   !
@@ -666,17 +1175,18 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   !
   COMPLEX(8),PARAMETER :: one = (1d0, 0d0), zero = (0d0, 0d0)
   !
-  INTEGER :: iz, ii, jj, info
-  REAL(8) :: resmax, pow2
-  LOGICAL :: ldep, ldept, lfin, lfint
+  INTEGER :: iz, ii, jj, info, mk, mp, mn, mtn
+  LOGICAL :: ldep, ldept, lfin, lfint, lfirst, lrest, lconv, lfloor
+  REAL(8) :: gmax
   !
-  ! The nrhs x nrhs matrices of this iteration (in the work space of the
-  ! module, not on the stack)
+  ! The small matrices of this iteration (in the work space of the module,
+  ! not on the stack)
   !
   ASSOCIATE(delta => wmat(:,:,1), dlu_new => wmat(:,:,2), hmat => wmat(:,:,3), &
   &         amat => wmat(:,:,4), atmat => wmat(:,:,5), bmat => wmat(:,:,6), &
   &         btmat => wmat(:,:,7), cnew => wmat(:,:,8), ctnew => wmat(:,:,9), &
   &         work => wmat(:,:,10), gnew => wmat(:,:,11), gram => wmat(:,:,12), &
+  &         pack => wmat(:,:,13), &
   &         piv => iwork, scale => rwork(:,1), scalet => rwork(:,2))
   !
   iterb = iterb + 1
@@ -690,11 +1200,25 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
      RETURN
   END IF
   !
+  mk = mw
+  mp = mwp
+  lfirst = kloc == 0
+  !
+  ! No column is left (with deflation only): there is nothing to iterate,
+  ! and the residual is what was dropped from the right-hand sides.
+  !
+  IF(mk == 0) THEN
+     CALL komega_bbicg_verdict(nz, 0d0, status(3), lconv, lfloor)
+     status(1) = - iterb
+     IF(.NOT. lconv) status(2) = 6
+     RETURN
+  END IF
+  !
   ! The projected block may differ between the processes: the decision is
   ! reduced over them.
   !
   lfin = .TRUE.
-  DO jj = 1, m
+  DO jj = 1, mk
      IF(.NOT. komega_finite_c(nl, r_l(1:nl,jj))) lfin = .FALSE.
   END DO
   IF(.NOT. komega_finite_all(lfin)) THEN
@@ -705,18 +1229,18 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   !
   ! delta_k = W_k^dagger V_k and W_k^dagger H V_k
   !
-  CALL zgramMPI(n, m, m, v4, v2, delta, gram)
-  CALL zgramMPI(n, m, m, v4, v12, hmat, gram)
+  CALL komega_bbicg_gram(n, m, mk, mk, v4, v2, delta, pack, gram)
+  CALL komega_bbicg_gram(n, m, mk, mk, v4, v12, hmat, pack, gram)
   !
-  IF(.NOT. (komega_bbicg_finite(m, m, delta) .AND. &
-  &         komega_bbicg_finite(m, m, hmat))) THEN
+  IF(.NOT. (komega_bbicg_finite_ld(m, mk, mk, delta) .AND. &
+  &         komega_bbicg_finite_ld(m, mk, mk, hmat))) THEN
      status(1) = - iterb
      status(2) = 5
      RETURN
   END IF
   !
-  dlu_new(1:m,1:m) = delta(1:m,1:m)
-  CALL zgetrf(m, m, dlu_new, m, piv, info)
+  dlu_new(1:mk,1:mk) = delta(1:mk,1:mk)
+  CALL zgetrf(mk, mk, dlu_new, m, piv, info)
   IF(info /= 0) THEN
      status(1) = - iterb
      status(2) = 4
@@ -725,23 +1249,23 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   !
   ! A_k = delta^{-1} hmat, At_k = delta^{-dagger} hmat^dagger
   !
-  amat(1:m,1:m) = hmat(1:m,1:m)
-  CALL zgetrs('N', m, m, dlu_new, m, piv, amat, m, info)
-  DO jj = 1, m
-     DO ii = 1, m
+  amat(1:mk,1:mk) = hmat(1:mk,1:mk)
+  CALL zgetrs('N', mk, mk, dlu_new, m, piv, amat, m, info)
+  DO jj = 1, mk
+     DO ii = 1, mk
         atmat(ii,jj) = CONJG(hmat(jj,ii))
      END DO
   END DO
-  CALL zgetrs('C', m, m, dlu_new, m, piv, atmat, m, info)
+  CALL zgetrs('C', mk, mk, dlu_new, m, piv, atmat, m, info)
   !
   ! B_k = delta_{k-1}^{-1} Ct_k^dagger delta_k,
-  ! Bt_k = delta_{k-1}^{-dagger} C_k^dagger delta_k^dagger
+  ! Bt_k = delta_{k-1}^{-dagger} C_k^dagger delta_k^dagger  (mp x mk)
   !
-  IF(iterb > 1) THEN
-     CALL zgemm('C', 'N', m, m, m, one, ctmat, m, delta, m, zero, bmat, m)
-     CALL zgetrs('N', m, m, dlu, m, dpiv, bmat, m, info)
-     CALL zgemm('C', 'C', m, m, m, one, cmat, m, delta, m, zero, btmat, m)
-     CALL zgetrs('C', m, m, dlu, m, dpiv, btmat, m, info)
+  IF(.NOT. lfirst) THEN
+     CALL zgemm('C', 'N', mp, mk, mk, one, ctmat, m, delta, m, zero, bmat, m)
+     CALL zgetrs('N', mp, mk, dlu, m, dpiv, bmat, m, info)
+     CALL zgemm('C', 'C', mp, mk, mk, one, cmat, m, delta, m, zero, btmat, m)
+     CALL zgetrs('C', mp, mk, dlu, m, dpiv, btmat, m, info)
   ELSE
      bmat(1:m,1:m) = zero
      btmat(1:m,1:m) = zero
@@ -750,15 +1274,15 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   ! V_{k+1} C_{k+1} = H V_k - V_k A_k - V_{k-1} B_k (in v12), and the same
   ! for W (in v14)
   !
-  DO jj = 1, m
+  DO jj = 1, mk
      scale(jj) = komega_bbicg_nrm2(n, v12(1,jj))
      scalet(jj) = komega_bbicg_nrm2(n, v14(1,jj))
   END DO
-  CALL zgemm('N', 'N', n, m, m, - one, v2, MAX(1,n), amat, m, one, v12, MAX(1,n))
-  CALL zgemm('N', 'N', n, m, m, - one, v4, MAX(1,n), atmat, m, one, v14, MAX(1,n))
-  IF(iterb > 1) THEN
-     CALL zgemm('N', 'N', n, m, m, - one, v3, MAX(1,n), bmat, m, one, v12, MAX(1,n))
-     CALL zgemm('N', 'N', n, m, m, - one, v5, MAX(1,n), btmat, m, one, v14, MAX(1,n))
+  CALL zgemm('N', 'N', n, mk, mk, - one, v2, MAX(1,n), amat, m, one, v12, MAX(1,n))
+  CALL zgemm('N', 'N', n, mk, mk, - one, v4, MAX(1,n), atmat, m, one, v14, MAX(1,n))
+  IF(.NOT. lfirst) THEN
+     CALL zgemm('N', 'N', n, mk, mp, - one, v3, MAX(1,n), bmat, m, one, v12, MAX(1,n))
+     CALL zgemm('N', 'N', n, mk, mp, - one, v5, MAX(1,n), btmat, m, one, v14, MAX(1,n))
   END IF
   !
   ! Second pass of the two-sided Gram-Schmidt process against the blocks k
@@ -768,32 +1292,49 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   ! The corrections are added to A_k and B_k, so that the recurrences above
   ! hold as they are.
   !
-  CALL zgramMPI(n, m, m, v4, v12, work, gram)
-  CALL zgetrs('N', m, m, dlu_new, m, piv, work, m, info)
-  CALL zgemm('N', 'N', n, m, m, - one, v2, MAX(1,n), work, m, one, v12, MAX(1,n))
-  amat(1:m,1:m) = amat(1:m,1:m) + work(1:m,1:m)
-  CALL zgramMPI(n, m, m, v2, v14, work, gram)
-  CALL zgetrs('C', m, m, dlu_new, m, piv, work, m, info)
-  CALL zgemm('N', 'N', n, m, m, - one, v4, MAX(1,n), work, m, one, v14, MAX(1,n))
-  atmat(1:m,1:m) = atmat(1:m,1:m) + work(1:m,1:m)
-  IF(iterb > 1) THEN
-     CALL zgramMPI(n, m, m, v5, v12, work, gram)
-     CALL zgetrs('N', m, m, dlu, m, dpiv, work, m, info)
-     CALL zgemm('N', 'N', n, m, m, - one, v3, MAX(1,n), work, m, one, v12, MAX(1,n))
-     bmat(1:m,1:m) = bmat(1:m,1:m) + work(1:m,1:m)
-     CALL zgramMPI(n, m, m, v3, v14, work, gram)
-     CALL zgetrs('C', m, m, dlu, m, dpiv, work, m, info)
-     CALL zgemm('N', 'N', n, m, m, - one, v5, MAX(1,n), work, m, one, v14, MAX(1,n))
-     btmat(1:m,1:m) = btmat(1:m,1:m) + work(1:m,1:m)
+  CALL komega_bbicg_gram(n, m, mk, mk, v4, v12, work, pack, gram)
+  CALL zgetrs('N', mk, mk, dlu_new, m, piv, work, m, info)
+  CALL zgemm('N', 'N', n, mk, mk, - one, v2, MAX(1,n), work, m, one, v12, MAX(1,n))
+  amat(1:mk,1:mk) = amat(1:mk,1:mk) + work(1:mk,1:mk)
+  CALL komega_bbicg_gram(n, m, mk, mk, v2, v14, work, pack, gram)
+  CALL zgetrs('C', mk, mk, dlu_new, m, piv, work, m, info)
+  CALL zgemm('N', 'N', n, mk, mk, - one, v4, MAX(1,n), work, m, one, v14, MAX(1,n))
+  atmat(1:mk,1:mk) = atmat(1:mk,1:mk) + work(1:mk,1:mk)
+  IF(.NOT. lfirst) THEN
+     CALL komega_bbicg_gram(n, m, mp, mk, v5, v12, work, pack, gram)
+     CALL zgetrs('N', mp, mk, dlu, m, dpiv, work, m, info)
+     CALL zgemm('N', 'N', n, mk, mp, - one, v3, MAX(1,n), work, m, one, v12, MAX(1,n))
+     bmat(1:mp,1:mk) = bmat(1:mp,1:mk) + work(1:mp,1:mk)
+     CALL komega_bbicg_gram(n, m, mp, mk, v3, v14, work, pack, gram)
+     CALL zgetrs('C', mp, mk, dlu, m, dpiv, work, m, info)
+     CALL zgemm('N', 'N', n, mk, mp, - one, v5, MAX(1,n), work, m, one, v14, MAX(1,n))
+     btmat(1:mp,1:mk) = btmat(1:mp,1:mk) + work(1:mp,1:mk)
   END IF
   !
-  IF(.NOT. (komega_bbicg_finite(m, m, amat) .AND. &
-  &         komega_bbicg_finite(m, m, atmat) .AND. &
-  &         komega_bbicg_finite(m, m, bmat) .AND. &
-  &         komega_bbicg_finite(m, m, btmat))) THEN
+  IF(.NOT. (komega_bbicg_finite_ld(m, mk, mk, amat) .AND. &
+  &         komega_bbicg_finite_ld(m, mk, mk, atmat) .AND. &
+  &         komega_bbicg_finite_ld(m, m, m, bmat) .AND. &
+  &         komega_bbicg_finite_ld(m, m, m, btmat))) THEN
      status(1) = - iterb
      status(2) = 5
      RETURN
+  END IF
+  !
+  ! With deflation the rank of the new blocks is decided relative to the
+  ! largest of the three terms of each column, H V_k, V_k A_k and
+  ! V_{k-1} B_k (the norms of the last two are those of the columns of A_k
+  ! and B_k): the rounding error of the column is of that size, also when
+  ! H V_k itself is small or delta_k is not well conditioned.
+  !
+  IF(ldefl) THEN
+     DO jj = 1, mk
+        scale(jj) = MAX(scale(jj), komega_bbicg_fnorm_ld(m, mk, 1, amat(1,jj)))
+        scalet(jj) = MAX(scalet(jj), komega_bbicg_fnorm_ld(m, mk, 1, atmat(1,jj)))
+        IF(.NOT. lfirst) THEN
+           scale(jj) = MAX(scale(jj), komega_bbicg_fnorm_ld(m, mp, 1, bmat(1,jj)))
+           scalet(jj) = MAX(scalet(jj), komega_bbicg_fnorm_ld(m, mp, 1, btmat(1,jj)))
+        END IF
+     END DO
   END IF
   !
   ! u_k = z - A_k - C_k u_{k-1}^{-1} B_k at each shift. Nothing of the state,
@@ -801,25 +1342,25 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   !
   DO iz = 1, nz
      !
-     ulu_new(1:m,1:m,iz) = - amat(1:m,1:m)
-     DO jj = 1, m
+     ulu_new(1:mk,1:mk,iz) = - amat(1:mk,1:mk)
+     DO jj = 1, mk
         ulu_new(jj,jj,iz) = ulu_new(jj,jj,iz) + zb(iz)
      END DO
-     IF(iterb > 1) THEN
-        work(1:m,1:m) = bmat(1:m,1:m)
-        CALL zgetrs('N', m, m, ulu(1,1,iz), m, upiv(1,iz), work, m, info)
-        CALL zgemm('N', 'N', m, m, m, - one, cmat, m, work, m, one, &
+     IF(.NOT. lfirst) THEN
+        work(1:mp,1:mk) = bmat(1:mp,1:mk)
+        CALL zgetrs('N', mp, mk, ulu(1,1,iz), m, upiv(1,iz), work, m, info)
+        CALL zgemm('N', 'N', mk, mk, mp, - one, cmat, m, work, m, one, &
         &          ulu_new(1,1,iz), m)
      END IF
      !
-     IF(.NOT. komega_bbicg_finite(m, m, ulu_new(1,1,iz))) THEN
+     IF(.NOT. komega_bbicg_finite_ld(m, mk, mk, ulu_new(1,1,iz))) THEN
         status(1) = - iterb
         status(2) = 5
         status(3) = iz
         RETURN
      END IF
      !
-     CALL zgetrf(m, m, ulu_new(1,1,iz), m, upiv_new(1,iz), info)
+     CALL zgetrf(mk, mk, ulu_new(1,1,iz), m, upiv_new(1,iz), info)
      IF(info /= 0) THEN
         status(1) = - iterb
         status(2) = 2
@@ -829,10 +1370,28 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
      !
   END DO
   !
-  CALL komega_bbicg_qr(n, m, v12, scale, cnew, ldep, lfin, cwork)
-  CALL komega_bbicg_qr(n, m, v14, scalet, ctnew, ldept, lfint, cwork)
-  IF(.NOT. (lfin .AND. lfint .AND. komega_finite_r(m, scale) &
-  &         .AND. komega_finite_r(m, scalet))) THEN
+  ! The new blocks. With deflation the columns which are dependent at the
+  ! rounding level are left out: the new right block has mn columns and the
+  ! new left block mtn; C_{k+1} is mn x mk.
+  !
+  ldep = .FALSE.
+  ldept = .FALSE.
+  IF(ldefl) THEN
+     lfint = .TRUE.
+     mtn = 0
+     CALL komega_bbicg_qr_rr(n, m, mk, v12, scale, 1d2 * DBLE(m) * EPSILON(1d0), &
+     &                       cnew, mn, rwork(1,3), rwork(1,4), lfin, cwork)
+     IF(lfin) CALL komega_bbicg_qr_rr(n, m, mk, v14, scalet, &
+     &                                1d2 * DBLE(m) * EPSILON(1d0), ctnew, mtn, &
+     &                                rwork(1,3), rwork(1,4), lfint, cwork)
+  ELSE
+     mn = mk
+     mtn = mk
+     CALL komega_bbicg_qr(n, m, v12, scale, cnew, ldep, lfin, cwork)
+     CALL komega_bbicg_qr(n, m, v14, scalet, ctnew, ldept, lfint, cwork)
+  END IF
+  IF(.NOT. (lfin .AND. lfint .AND. komega_finite_r(mk, scale) &
+  &         .AND. komega_finite_r(mk, scalet))) THEN
      status(1) = - iterb
      status(2) = 5
      RETURN
@@ -840,49 +1399,79 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   !
   ! Projected solutions and residuals
   !
+  gmax = 0d0
   DO iz = 1, nz
      !
      ! d_k = (r_l + d_{k-1} B_k) u_k^{-1}
      !
-     rhs(1:nl,1:m) = r_l(1:nl,1:m)
-     IF(iterb > 1) CALL zgemm('N', 'N', nl, m, m, one, dmat(1,1,iz), nl, bmat, m, &
-     &                        one, rhs, nl)
-     DO jj = 1, m
+     rhs(1:nl,1:mk) = r_l(1:nl,1:mk)
+     IF(.NOT. lfirst) CALL zgemm('N', 'N', nl, mk, mp, one, dmat(1,1,iz), nl, &
+     &                           bmat, m, one, rhs, nl)
+     DO jj = 1, mk
         DO ii = 1, nl
            rhst(jj,ii) = rhs(ii,jj)
         END DO
      END DO
-     CALL zgetrs('T', m, nl, ulu_new(1,1,iz), m, upiv_new(1,iz), rhst, m, info)
-     DO jj = 1, m
+     CALL zgetrs('T', mk, nl, ulu_new(1,1,iz), m, upiv_new(1,iz), rhst, m, info)
+     DO jj = 1, mk
         DO ii = 1, nl
            dmat(ii,jj,iz) = rhst(jj,ii)
         END DO
      END DO
      !
-     CALL zgemm('N', 'N', nl, m, m, one, dmat(1,1,iz), nl, gmat(1,1,iz), m, &
+     CALL zgemm('N', 'N', nl, m, mk, one, dmat(1,1,iz), nl, gmat(1,1,iz), m, &
      &          one, x(1,1,iz), nl)
      !
-     ! g_{k+1} = C_{k+1} u_k^{-1} g_k
+     ! g_{k+1} = C_{k+1} u_k^{-1} g_k  (mn x m)
      !
-     gnew(1:m,1:m) = gmat(1:m,1:m,iz)
-     CALL zgetrs('N', m, m, ulu_new(1,1,iz), m, upiv_new(1,iz), gnew, m, info)
-     CALL zgemm('N', 'N', m, m, m, one, cnew, m, gnew, m, zero, gmat(1,1,iz), m)
-     res(iz) = komega_bbicg_fnorm(m, m, gmat(1,1,iz))
+     gnew(1:mk,1:m) = gmat(1:mk,1:m,iz)
+     CALL zgetrs('N', mk, m, ulu_new(1,1,iz), m, upiv_new(1,iz), gnew, m, info)
+     CALL zgemm('N', 'N', mn, m, mk, one, cnew, m, gnew, m, zero, gmat(1,1,iz), m)
+     IF(ldefl) THEN
+        res(iz) = komega_bbicg_resnorm(m, mn, m, gmat(1,1,iz), drop, rwork(1,3))
+        gmax = MAX(gmax, komega_bbicg_fnorm_ld(m, mn, m, gmat(1,1,iz)))
+     ELSE
+        res(iz) = komega_bbicg_fnorm(m, m, gmat(1,1,iz))
+     END IF
      !
   END DO
   !
-  ! New state
+  ! New state. With deflation: if the two new blocks have the same width
+  ! the iteration goes on with it; otherwise it starts again from the new
+  ! right block, which is also the new left block. The columns of v2 and v4
+  ! beyond the width are zero.
   !
-  v3(1:n,1:m) = v2(1:n,1:m)
-  v2(1:n,1:m) = v12(1:n,1:m)
-  v5(1:n,1:m) = v4(1:n,1:m)
-  v4(1:n,1:m) = v14(1:n,1:m)
+  lrest = mn > 0 .AND. mtn /= mn
+  !
+  v3(1:n,1:mk) = v2(1:n,1:mk)
+  v5(1:n,1:mk) = v4(1:n,1:mk)
+  IF(ldefl) THEN
+     CALL komega_bbicg_copy(n, mn, m, v12, v2)
+     IF(lrest .OR. mn == 0) THEN
+        CALL komega_bbicg_copy(n, mn, m, v12, v4)
+     ELSE
+        CALL komega_bbicg_copy(n, mn, m, v14, v4)
+     END IF
+  ELSE
+     v2(1:n,1:m) = v12(1:n,1:m)
+     v4(1:n,1:m) = v14(1:n,1:m)
+  END IF
   cmat(1:m,1:m) = cnew(1:m,1:m)
   ctmat(1:m,1:m) = ctnew(1:m,1:m)
-  dlu(1:m,1:m) = dlu_new(1:m,1:m)
-  dpiv(1:m) = piv(1:m)
-  ulu(1:m,1:m,1:nz) = ulu_new(1:m,1:m,1:nz)
-  upiv(1:m,1:nz) = upiv_new(1:m,1:nz)
+  dlu(1:mk,1:mk) = dlu_new(1:mk,1:mk)
+  dpiv(1:mk) = piv(1:mk)
+  ulu(1:mk,1:mk,1:nz) = ulu_new(1:mk,1:mk,1:nz)
+  upiv(1:mk,1:nz) = upiv_new(1:mk,1:nz)
+  !
+  mwp = mk
+  mw = mn
+  kloc = kloc + 1
+  IF(mn /= mk .OR. lrest) itevent = iterb
+  ndefl = ndefl + mk - mn
+  IF(lrest) THEN
+     nrest = nrest + 1
+     kloc = 0
+  END IF
   !
   ! NaN or Inf: the residuals are the same on all the processes, the
   ! projected quantities need not be.
@@ -894,8 +1483,10 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   lfint = .TRUE.
   DO iz = 1, nz
      DO jj = 1, m
-        IF(.NOT. (komega_finite_c(nl, x(1:nl,jj,iz)) .AND. &
-        &         komega_finite_c(nl, dmat(1:nl,jj,iz)))) lfint = .FALSE.
+        IF(.NOT. komega_finite_c(nl, x(1:nl,jj,iz))) lfint = .FALSE.
+     END DO
+     DO jj = 1, mk
+        IF(.NOT. komega_finite_c(nl, dmat(1:nl,jj,iz))) lfint = .FALSE.
      END DO
   END DO
   lfint = komega_finite_all(lfint)
@@ -907,21 +1498,12 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   !
   ! Convergence (relative to the norm of the right-hand sides)
   !
-  ii = 1
-  DO iz = 2, nz
-     IF(res(iz) > res(ii)) ii = iz
-  END DO
-  resmax = res(ii)
-  status(3) = ii
+  CALL komega_bbicg_verdict(nz, gmax, status(3), lconv, lfloor)
   !
-  ! (both sides divided by a power of two, so that the product with the
-  ! threshold does not underflow for very small right-hand sides)
-  !
-  pow2 = komega_bbicg_pow2(bnorm)
-  IF(resmax / pow2 <= thresholdb * (bnorm / pow2)) THEN
+  IF(lconv) THEN
      status(1) = - iterb
      status(2) = 0
-  ELSE IF(ldep .OR. ldept) THEN
+  ELSE IF(ldep .OR. ldept .OR. mn == 0 .OR. (ldefl .AND. lfloor)) THEN
      status(1) = - iterb
      status(2) = 6
   ELSE IF(itermaxb > 0 .AND. iterb >= itermaxb) THEN
@@ -934,7 +1516,9 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
 END SUBROUTINE komega_bbicg_update_sub
 !>
 !! Frobenius norm of the residual block B - (z_k - H) X(z_k) at each shift,
-!! divided by that of B (the quantity compared with the threshold).
+!! divided by that of B (the quantity compared with the threshold). With
+!! deflation it includes what was dropped from the right-hand sides (an
+!! upper bound), and it is zero for B = 0.
 !!
 SUBROUTINE komega_bbicg_getresidual(res0) BIND(C)
   !
@@ -946,9 +1530,94 @@ SUBROUTINE komega_bbicg_getresidual(res0) BIND(C)
   REAL(C_DOUBLE),INTENT(OUT) :: res0(*)
   !
   IF(.NOT. linit) RETURN
-  res0(1:nzb) = res(1:nzb) / bnorm
+  IF(bnorm > 0d0) THEN
+     res0(1:nzb) = res(1:nzb) / bnorm
+  ELSE
+     res0(1:nzb) = 0d0
+  END IF
   !
 END SUBROUTINE komega_bbicg_getresidual
+!>
+!! Norm of the residual of each right-hand side at each shift, divided by
+!! the norm of that right-hand side: res0(b + nrhs*(k-1)) for the column b
+!! and the shift k (zero for a zero column). It is the norm of the column b
+!! of g_{k+1}, to which the norm of what was dropped from that right-hand
+!! side is added (an upper bound). Nothing is done if the solver is not
+!! initialized.
+!!
+SUBROUTINE komega_bbicg_getresidual_col(res0) BIND(C)
+  !
+  USE ISO_C_BINDING
+  USE komega_bbicg_vals, ONLY : linit, ns, nzb, mw, gmat, drop, cnorm
+  !
+  IMPLICIT NONE
+  !
+  REAL(C_DOUBLE),INTENT(OUT) :: res0(*)
+  !
+  INTEGER :: iz, jj
+  REAL(8) :: rcol
+  !
+  IF(.NOT. linit) RETURN
+  !
+  DO iz = 1, nzb
+     DO jj = 1, ns
+        rcol = komega_bbicg_fnorm_ld(ns, mw, 1, gmat(1,jj,iz)) + drop(jj)
+        IF(cnorm(jj) > 0d0) THEN
+           res0(jj + ns * (iz - 1)) = rcol / cnorm(jj)
+        ELSE
+           res0(jj + ns * (iz - 1)) = 0d0
+        END IF
+     END DO
+  END DO
+  !
+END SUBROUTINE komega_bbicg_getresidual_col
+!>
+!! Widths of the blocks and what was dropped from the right-hand sides.
+!!
+!! info(1): width of the current blocks: the number of the leading columns
+!!   of v2, v4, v12, v14 and r_l which komega_bbicg_update uses (the other
+!!   columns of v2 and v4 are zero); nrhs without deflation.
+!! info(2): width after the compression of the right-hand sides (the rank
+!!   of B found by komega_bbicg_init_defl).
+!! info(3): number of columns left out during the iterations.
+!! info(4): number of restarts from the new right block (the two new blocks
+!!   had lost different numbers of columns).
+!! info(5): 1 if the shadow block was replaced by V_1 at the start, else 0.
+!! info(6): iteration of the last change of the width or restart (0: none).
+!! drop0(b): norm of what was dropped from the right-hand side b, divided by
+!!   the norm of that right-hand side (zero for a zero column).
+!! Nothing is done if the solver is not initialized.
+!!
+SUBROUTINE komega_bbicg_getdefl(info, drop0) BIND(C)
+  !
+  USE ISO_C_BINDING
+  USE komega_bbicg_vals, ONLY : linit, ns, mw, minit, ndefl, nrest, ishadow, &
+  &                             itevent, drop, cnorm
+  !
+  IMPLICIT NONE
+  !
+  INTEGER(C_INT),INTENT(OUT) :: info(6)
+  REAL(C_DOUBLE),INTENT(OUT) :: drop0(*)
+  !
+  INTEGER :: jj
+  !
+  IF(.NOT. linit) RETURN
+  !
+  info(1) = mw
+  info(2) = minit
+  info(3) = ndefl
+  info(4) = nrest
+  info(5) = ishadow
+  info(6) = itevent
+  DO jj = 1, ns
+     IF(cnorm(jj) > 0d0) THEN
+        drop0(jj) = drop(jj) / cnorm(jj)
+     ELSE
+        drop0(jj) = 0d0
+     END IF
+  END DO
+  !
+END SUBROUTINE komega_bbicg_getdefl
 !>
 !! Deallocate the state. It can be called in any state.
 !!

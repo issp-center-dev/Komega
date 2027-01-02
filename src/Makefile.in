@@ -392,10 +392,12 @@ libkomega_block_la_SOURCES = komega_bbicg.F90
 # 2.0.0 had no -version-info, i.e. libkomega 0:0:0 (libkomega.so.0). 3.0.0
 # only adds routines to libkomega, so that its soname stays libkomega.so.0;
 # the three other libraries are new.
+# After 3.0.0: libkomega_block 1:0:1 (komega_bbicg_init_defl,
+# komega_bbicg_getdefl and komega_bbicg_getresidual_col were added).
 libkomega_la_LDFLAGS = -version-info 1:0:1
 libkomega_ss_la_LDFLAGS = -version-info 0:0:0
 libkomega_expm_la_LDFLAGS = -version-info 0:0:0
-libkomega_block_la_LDFLAGS = -version-info 0:0:0
+libkomega_block_la_LDFLAGS = -version-info 1:0:1
 
 # Files that let other projects find the installed libraries: pkg-config
 # files (komega.pc for the core library; komega-block.pc, komega-ss.pc and
