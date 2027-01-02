@@ -222,6 +222,7 @@
 <li class="toctree-l2"><a class="reference internal" href="green_c.html">鎖模型のグリーン関数 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="green_fortran.html">同じグリーン関数をFortranから計算する</a></li>
 <li class="toctree-l2"><a class="reference internal" href="green_mpi.html">MPIプロセスに分散したベクトル</a></li>
+<li class="toctree-l2"><a class="reference internal" href="objects.html">1つのプロセスで2つのグリーン関数を計算する(ソルバーオブジェクト)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ss.html">円の内側の固有値 (C, 櫻井・杉浦法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ss_rank.html">用いたベクトルから状態はいくつ見えるか (CとPython, 櫻井・杉浦法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="kpm.html">カーネル多項式法による状態密度 (C)</a></li>
@@ -242,6 +243,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../reference/solvers.html">シフト型ソルバー (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/workflow.html">プログラム内でのライブラリの動作イメージ</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/cwrapper.html">C/C++向けの補助ヘッダ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/objects.html">Shifted BiCG法のソルバーオブジェクト(試験的)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/ss.html">櫻井・杉浦法 (libkomega_ss)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/kpm.html">カーネル多項式法 (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/expm.html">クリロフ部分空間法による時間発展 (libkomega_expm)</a></li>
@@ -308,6 +310,7 @@
 最初のページは <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> (<a class="reference internal" href="../reference/cwrapper.html#cwrapper"><span class="std std-ref">C/C++向けの補助ヘッダ (komega_wrap.h)</span></a>)を通して本ライブラリを使うCプログラム,
 次のページは同じ計算をライブラリのルーチンを直接呼び出して行うFortranプログラムである.
 3番目のページでは, ベクトルをMPIプロセスに分散して同じ計算を行う.
+4番目のページでは, ソルバーオブジェクト(試験的)を使って1つのプロセスで2つのグリーン関数を計算する.
 その後のページでは手法を1つずつ扱う. 行列ベクトル積をGPU上で計算する例のページもある.
 続いてPythonからライブラリを試す方法,
 最後に既存のプログラムへライブラリを接続する方法(<a class="reference internal" href="integration.html#tutorialintegration"><span class="std std-ref">自分のプログラムへの組み込み</span></a>)を示す.</p>
@@ -317,6 +320,7 @@
 <li class="toctree-l1"><a class="reference internal" href="green_c.html">鎖模型のグリーン関数 (C)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="green_fortran.html">同じグリーン関数をFortranから計算する</a></li>
 <li class="toctree-l1"><a class="reference internal" href="green_mpi.html">MPIプロセスに分散したベクトル</a></li>
+<li class="toctree-l1"><a class="reference internal" href="objects.html">1つのプロセスで2つのグリーン関数を計算する(ソルバーオブジェクト)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ss.html">円の内側の固有値 (C, 櫻井・杉浦法)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ss_rank.html">用いたベクトルから状態はいくつ見えるか (CとPython, 櫻井・杉浦法)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="kpm.html">カーネル多項式法による状態密度 (C)</a></li>

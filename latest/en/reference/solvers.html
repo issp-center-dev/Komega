@@ -222,6 +222,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/green_c.html">Green’s function of a chain (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/green_fortran.html">The same Green’s function from Fortran</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/green_mpi.html">Vectors distributed over MPI processes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/objects.html">Two Green’s functions in one process (solver objects)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/ss_rank.html">How many states does a probe see? (C and Python, Sakurai-Sugiura method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">Density of states by the kernel polynomial method (C)</a></li>
@@ -242,6 +243,7 @@
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Shifted solvers (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="workflow.html">Schematic workflow of this library</a></li>
 <li class="toctree-l2"><a class="reference internal" href="cwrapper.html">Convenience layer for C/C++ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="objects.html">Solver objects of the shifted BiCG method (experimental)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ss.html">Sakurai-Sugiura method (libkomega_ss)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="kpm.html">Kernel polynomial method (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expm.html">Krylov-subspace time evolution (libkomega_expm)</a></li>
@@ -326,7 +328,9 @@ these routine must be called from the outside of the OpenMP-parallel region.
 If you want to call <span class="math notranslate nohighlight">\(K\omega\)</span> routine in the parallel region
 (i.e. plan to solve different equations among threads),
 please use <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> option of <code class="docutils literal notranslate"><span class="pre">configure</span></code>
-(<strong>Experimental</strong>).</p>
+(<strong>Experimental</strong>).
+For the shifted BiCG method, the solver objects of <a class="reference internal" href="objects.html#solverobjects"><span class="std std-ref">Solver objects of the shifted BiCG method (experimental)</span></a> (experimental)
+allow several solves at the same time in any build.</p>
 </div>
 <p>For FORTRAN, the modules can be called by</p>
 <div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">USE </span><span class="n">komega_cg_r</span><span class="w"> </span><span class="c">! Conjugate-gradient method for real vectors</span>
@@ -833,7 +837,7 @@ for every shift point.</p>
 </div></blockquote>
 </section>
 <section id="komega-bicg-getdiag">
-<h3>komega_bicg_getdiag<a class="headerlink" href="#komega-bicg-getdiag" title="Link to this heading">¶</a></h3>
+<span id="getdiag"></span><h3>komega_bicg_getdiag<a class="headerlink" href="#komega-bicg-getdiag" title="Link to this heading">¶</a></h3>
 <p>Get the scalars of the most recent call of <code class="docutils literal notranslate"><span class="pre">komega_bicg_update</span></code>
 (shifted BiCG only).
 It is meant for finding out where a breakdown (<code class="docutils literal notranslate"><span class="pre">status(2)</span></code> = 2, 3, 4)

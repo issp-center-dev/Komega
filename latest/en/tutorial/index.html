@@ -222,6 +222,7 @@
 <li class="toctree-l2"><a class="reference internal" href="green_c.html">Green’s function of a chain (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="green_fortran.html">The same Green’s function from Fortran</a></li>
 <li class="toctree-l2"><a class="reference internal" href="green_mpi.html">Vectors distributed over MPI processes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="objects.html">Two Green’s functions in one process (solver objects)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ss_rank.html">How many states does a probe see? (C and Python, Sakurai-Sugiura method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="kpm.html">Density of states by the kernel polynomial method (C)</a></li>
@@ -242,6 +243,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../reference/solvers.html">Shifted solvers (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/workflow.html">Schematic workflow of this library</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/cwrapper.html">Convenience layer for C/C++ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/objects.html">Solver objects of the shifted BiCG method (experimental)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/ss.html">Sakurai-Sugiura method (libkomega_ss)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/kpm.html">Kernel polynomial method (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/expm.html">Krylov-subspace time evolution (libkomega_expm)</a></li>
@@ -309,6 +311,7 @@ The first one is a C program which uses the library
 through <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> (<a class="reference internal" href="../reference/cwrapper.html#cwrapper"><span class="std std-ref">Convenience layer for C/C++ (komega_wrap.h)</span></a>), and the second one does the same calculation in Fortran,
 which calls the routines of the library directly.
 The third one runs it with the vectors distributed over MPI processes.
+The fourth one computes two Green’s functions in one process with the solver objects (experimental).
 The following pages take one method each; one shows a matrix-vector product computed on a GPU,
 then one shows how to try the library from Python,
 and the last one how to connect the library to an existing program (<a class="reference internal" href="integration.html#tutorialintegration"><span class="std std-ref">Integrating the library into your own program</span></a>).</p>
@@ -318,6 +321,7 @@ and the last one how to connect the library to an existing program (<a class="re
 <li class="toctree-l1"><a class="reference internal" href="green_c.html">Green’s function of a chain (C)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="green_fortran.html">The same Green’s function from Fortran</a></li>
 <li class="toctree-l1"><a class="reference internal" href="green_mpi.html">Vectors distributed over MPI processes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="objects.html">Two Green’s functions in one process (solver objects)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ss_rank.html">How many states does a probe see? (C and Python, Sakurai-Sugiura method)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="kpm.html">Density of states by the kernel polynomial method (C)</a></li>

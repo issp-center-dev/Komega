@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="索引" href="../genindex.html"><link rel="search" title="検索" href="../search.html"><link rel="next" title="櫻井・杉浦法 (libkomega_ss)" href="ss.html"><link rel="prev" title="プログラム内でのライブラリの動作イメージ" href="workflow.html">
+<link rel="index" title="索引" href="../genindex.html"><link rel="search" title="検索" href="../search.html"><link rel="next" title="Shifted BiCG法のソルバーオブジェクト(試験的)" href="objects.html"><link rel="prev" title="プログラム内でのライブラリの動作イメージ" href="workflow.html">
         <link rel="prefetch" href="../_static/komega.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/komega.svg"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
@@ -222,6 +222,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/green_c.html">鎖模型のグリーン関数 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/green_fortran.html">同じグリーン関数をFortranから計算する</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/green_mpi.html">MPIプロセスに分散したベクトル</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/objects.html">1つのプロセスで2つのグリーン関数を計算する(ソルバーオブジェクト)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/ss.html">円の内側の固有値 (C, 櫻井・杉浦法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/ss_rank.html">用いたベクトルから状態はいくつ見えるか (CとPython, 櫻井・杉浦法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">カーネル多項式法による状態密度 (C)</a></li>
@@ -242,6 +243,7 @@
 <li class="toctree-l2"><a class="reference internal" href="solvers.html">シフト型ソルバー (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="workflow.html">プログラム内でのライブラリの動作イメージ</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">C/C++向けの補助ヘッダ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="objects.html">Shifted BiCG法のソルバーオブジェクト(試験的)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ss.html">櫻井・杉浦法 (libkomega_ss)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="kpm.html">カーネル多項式法 (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expm.html">クリロフ部分空間法による時間発展 (libkomega_expm)</a></li>
@@ -442,7 +444,10 @@ C++ではこの型はコンパイラの拡張である(GCCおよびClangでは�
 これには <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> より前に <code class="docutils literal notranslate"><span class="pre">&lt;mpi.h&gt;</span></code> がインクルードされている必要がある.</p></li>
 <li><p>本ライブラリの計算は(4種類の解法のどれであっても)同時に1つしか実行できない
 (ライブラリが4種類の解法で共有される大域変数に状態を保持しているため).
-また, コールバックの中から本ライブラリのルーチンを呼んではならない.</p></li>
+また, コールバックの中から, この状態を使う本ライブラリのルーチン
+(<code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_*_init</span></code> など)を呼んではならない.
+<a class="reference internal" href="objects.html#solverobjects"><span class="std std-ref">Shifted BiCG法のソルバーオブジェクト(試験的)</span></a> のソルバーオブジェクト(試験的)にはこの制限がない.
+ソルバーオブジェクトと <code class="docutils literal notranslate"><span class="pre">komega_bicg_green</span></code> は, <code class="docutils literal notranslate"><span class="pre">komega_bicg_solve</span></code> の実行中でも, コールバックの中からでも使うことができる.</p></li>
 </ul>
 </section>
 
@@ -451,12 +456,12 @@ C++ではこの型はコンパイラの拡張である(GCCおよびClangでは�
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="ss.html">
+          <a class="next-page" href="objects.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">櫻井・杉浦法 (libkomega_ss)</div>
+                <div class="title">Shifted BiCG法のソルバーオブジェクト(試験的)</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>

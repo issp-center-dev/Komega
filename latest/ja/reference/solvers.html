@@ -222,6 +222,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/green_c.html">鎖模型のグリーン関数 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/green_fortran.html">同じグリーン関数をFortranから計算する</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/green_mpi.html">MPIプロセスに分散したベクトル</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/objects.html">1つのプロセスで2つのグリーン関数を計算する(ソルバーオブジェクト)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/ss.html">円の内側の固有値 (C, 櫻井・杉浦法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/ss_rank.html">用いたベクトルから状態はいくつ見えるか (CとPython, 櫻井・杉浦法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">カーネル多項式法による状態密度 (C)</a></li>
@@ -242,6 +243,7 @@
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">シフト型ソルバー (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="workflow.html">プログラム内でのライブラリの動作イメージ</a></li>
 <li class="toctree-l2"><a class="reference internal" href="cwrapper.html">C/C++向けの補助ヘッダ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="objects.html">Shifted BiCG法のソルバーオブジェクト(試験的)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ss.html">櫻井・杉浦法 (libkomega_ss)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="kpm.html">カーネル多項式法 (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expm.html">クリロフ部分空間法による時間発展 (libkomega_expm)</a></li>
@@ -328,7 +330,9 @@
 もしもパラレルリージョンの内側で <span class="math notranslate nohighlight">\(K\omega\)</span> を呼び出したい
 (それぞれのスレッドで異なる問題を解きたい)場合には,
 <code class="docutils literal notranslate"><span class="pre">configure</span></code> のオプション <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> を利用する
-(<a class="reference internal" href="../install.html#configoption"><span class="std std-ref">configureのオプション</span></a> 参照). ただしこのモードは試験的なものである.</p>
+(<a class="reference internal" href="../install.html#configoption"><span class="std std-ref">configureのオプション</span></a> 参照). ただしこのモードは試験的なものである.
+Shifted BiCG法については, <a class="reference internal" href="objects.html#solverobjects"><span class="std std-ref">Shifted BiCG法のソルバーオブジェクト(試験的)</span></a> のソルバーオブジェクト(試験的)を使うと,
+どのビルドでも複数の計算を同時に進めることができる.</p>
 </div>
 <p>fortran から呼び出すときには</p>
 <div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">USE </span><span class="n">komega_cg_r</span><span class="w"> </span><span class="c">! 実ベクトルに対する共役勾配法</span>
@@ -828,7 +832,7 @@ NaNもしくはInfが現れた場合(ユーザーが与えたベクトルに含�
 </div></blockquote>
 </section>
 <section id="komega-bicg-getdiag">
-<h3>komega_bicg_getdiag<a class="headerlink" href="#komega-bicg-getdiag" title="Link to this heading">¶</a></h3>
+<span id="getdiag"></span><h3>komega_bicg_getdiag<a class="headerlink" href="#komega-bicg-getdiag" title="Link to this heading">¶</a></h3>
 <p>直前の <code class="docutils literal notranslate"><span class="pre">komega_bicg_update</span></code> の呼び出しで計算されたスカラー量を取得する
 (Shifted BiCG法のみ).
 計算の破綻 (<code class="docutils literal notranslate"><span class="pre">status(2)</span></code> = 2, 3, 4) やNaN/Inf (<code class="docutils literal notranslate"><span class="pre">status(2)</span></code> = 5) が

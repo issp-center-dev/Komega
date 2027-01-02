@@ -222,6 +222,7 @@
 <li class="toctree-l2"><a class="reference internal" href="tutorial/green_c.html">鎖模型のグリーン関数 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/green_fortran.html">同じグリーン関数をFortranから計算する</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/green_mpi.html">MPIプロセスに分散したベクトル</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/objects.html">1つのプロセスで2つのグリーン関数を計算する(ソルバーオブジェクト)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/ss.html">円の内側の固有値 (C, 櫻井・杉浦法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/ss_rank.html">用いたベクトルから状態はいくつ見えるか (CとPython, 櫻井・杉浦法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/kpm.html">カーネル多項式法による状態密度 (C)</a></li>
@@ -242,6 +243,7 @@
 <li class="toctree-l2"><a class="reference internal" href="reference/solvers.html">シフト型ソルバー (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/workflow.html">プログラム内でのライブラリの動作イメージ</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/cwrapper.html">C/C++向けの補助ヘッダ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/objects.html">Shifted BiCG法のソルバーオブジェクト(試験的)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/ss.html">櫻井・杉浦法 (libkomega_ss)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/kpm.html">カーネル多項式法 (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/expm.html">クリロフ部分空間法による時間発展 (libkomega_expm)</a></li>
@@ -308,6 +310,21 @@
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>Experimental</strong> (names and arguments may change before the next release): solver objects of the
+shifted BiCG method. <code class="docutils literal notranslate"><span class="pre">komega_bicg_solver_create</span></code> / <code class="docutils literal notranslate"><span class="pre">_restart</span></code> / <code class="docutils literal notranslate"><span class="pre">_step</span></code> / <code class="docutils literal notranslate"><span class="pre">_getcoef</span></code> / <code class="docutils literal notranslate"><span class="pre">_getvec</span></code> /
+<code class="docutils literal notranslate"><span class="pre">_getresidual</span></code> / <code class="docutils literal notranslate"><span class="pre">_getdiag</span></code> / <code class="docutils literal notranslate"><span class="pre">_getstate</span></code> / <code class="docutils literal notranslate"><span class="pre">_agree</span></code> / <code class="docutils literal notranslate"><span class="pre">_destroy</span></code> do the iteration of
+<code class="docutils literal notranslate"><span class="pre">komega_bicg_update</span></code> on an object of the caller (C: an opaque handle in <code class="docutils literal notranslate"><span class="pre">komega.h</span></code>; Fortran:
+<code class="docutils literal notranslate"><span class="pre">TYPE(komega_bicg_solver)</span></code> of the module <code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code>), so that several solves can be in progress
+in one process, in any order and on several threads, and a failed one is simply destroyed and
+created again; no call ends the program (invalid arguments and failed allocations are reported by
+a code). <code class="docutils literal notranslate"><span class="pre">komega_bicg_green</span></code> runs a whole solve from functions for <code class="docutils literal notranslate"><span class="pre">H</span> <span class="pre">v</span></code>, <code class="docutils literal notranslate"><span class="pre">H^dagger</span> <span class="pre">v</span></code> and the
+projection which return an error code; with MPI an error on one process stops all of them.
+Examples <code class="docutils literal notranslate"><span class="pre">example/c/green_pair.c</span></code> and <code class="docutils literal notranslate"><span class="pre">example/fortran/green_pair.F90</span></code>, reference &quot;Solver objects
+of the shifted BiCG method&quot;, tutorial &quot;Two Green's functions in one process&quot;.
+The routines of 3.0.0 (<code class="docutils literal notranslate"><span class="pre">komega_bicg_init</span></code>, ...) keep their names, arguments, <code class="docutils literal notranslate"><span class="pre">status</span></code> and
+results; inside the library they act on one object kept by the module. <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code>, the other
+three shifted solvers and the block solver are unchanged. <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> gets <code class="docutils literal notranslate"><span class="pre">-version-info</span> <span class="pre">2:0:2</span></code>
+(routines added; the soname stays <code class="docutils literal notranslate"><span class="pre">libkomega.so.0</span></code>).</p></li>
 <li><p>New routine <code class="docutils literal notranslate"><span class="pre">komega_ss_diagnose</span></code> in <code class="docutils literal notranslate"><span class="pre">libkomega_ss</span></code> (C prototype in <code class="docutils literal notranslate"><span class="pre">komega.h</span></code>, Python
 <code class="docutils literal notranslate"><span class="pre">komega.ss_diagnose</span></code>): a post-processing step for the poles of <code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code>. It gathers the
 poles closer than a given distance into clusters, sums their residue matrices and returns the
@@ -342,8 +359,9 @@ The library itself is unchanged and has no GPU code.</p></li>
 templates with checks of the matrix-vector products of the host program, build files, a script
 that describes an installation. Tutorial &quot;Integrating the library into your own program&quot;.</p></li>
 <li><p>The manual has a section &quot;Development notes&quot; with a design note on the state of the solvers
-(what 3.0.0 keeps in module variables, and a proposal for solver objects). No code follows from
-it in this version.</p></li>
+(what 3.0.0 keeps in module variables, and a proposal for solver objects). Its first step, the
+solver objects of the shifted BiCG method, is the experimental interface of the first item above;
+the rest of the proposal is not implemented.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">*_getresidual</span></code> of the four shifted solvers returns the largest number of the type
 (<code class="docutils literal notranslate"><span class="pre">HUGE(1d0)</span></code>, <code class="docutils literal notranslate"><span class="pre">DBL_MAX</span></code>) as long as no residual vector has been computed since <code class="docutils literal notranslate"><span class="pre">*_init</span></code>, in
 particular after a first iteration which ended with an error before it computed one. Until now
