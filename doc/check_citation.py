@@ -11,7 +11,8 @@
 - There must be no .zenodo.json: Zenodo would use it instead of CITATION.cff.
 
 Only the top-level keys are read, with the little YAML that is needed for
-them (plain or quoted keys and scalars, comments).  A line at the top level
+them (plain or quoted keys and scalars, comments, lists with or without
+indentation).  A line at the top level
 that is written in another way (escapes in a quoted key, "? key", flow
 mappings, ...) is refused, so that a key can not pass unseen;
 test_check_citation.py holds the cases.
@@ -36,6 +37,8 @@ def top_level(cff):
         line = line.rstrip()
         if not line or line[0] in ' \t#' or line in ('---', '...'):
             continue
+        if out and (line == '-' or line.startswith('- ')):
+            continue     # item of a list written without indentation
         m = KEY.match(line)
         if not m or '\\' in (m.group(1) or ''):
             unknown.append(line)

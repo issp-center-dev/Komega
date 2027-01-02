@@ -169,8 +169,8 @@ newest release: on `master` between two releases it still names the last one.
 
 1. Merge these changes to `master` and wait for CI.
 2. Push the tag `vX.Y.Z` (the manuals `X.Y.Z/` and `stable/` are built from it, see above).
-3. Make `komega-X.Y.Z.tar.gz` with `make distcheck` in a clean checkout of the tag (the `touch`
-   lines above first), not from the tree used before the merge, and publish the GitHub release
+3. Make `komega-X.Y.Z.tar.gz` with `./configure && make distcheck` in a clean checkout of the tag
+   (the `touch` lines above first), not from the tree used before the merge, and publish the GitHub release
    of that tag with it attached. Zenodo reacts to the publication of a release (not a draft,
    not a pre-release), not to the tag alone.
 

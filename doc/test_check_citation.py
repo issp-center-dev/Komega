@@ -58,6 +58,11 @@ class Accepted(unittest.TestCase):
     def test_nested_doi_is_not_top_level(self):
         self.assertEqual(errors(), [])
 
+    def test_list_without_indentation(self):
+        cff = CFF.replace('  - type: article\n    doi:', '- type: article\n  doi:')
+        self.assertNotEqual(cff, CFF)
+        self.assertEqual(errors(cff=cff), [])
+
     def test_document_markers_and_leap_day(self):
         cff = '---\n' + CFF.replace('2026-12-28', '2028-02-29') + '...\n'
         self.assertEqual(errors(cff=cff, news=NEWS.replace('2026-12-28', '2028-02-29')), [])
@@ -120,6 +125,11 @@ class Refused(unittest.TestCase):
             with self.subTest(d=d):
                 self.one('calendar', cff=CFF.replace('2026-12-28', d),
                          news=NEWS.replace('2026-12-28', d))
+
+    def test_doi_after_list_without_indentation(self):
+        cff = CFF.replace('  - type: article\n    doi:', '- type: article\n  doi:')
+        self.one('top-level "doi"', cff=cff + 'doi: 10.5281/zenodo.2\n')
+        self.one('not understood', cff='- a\n' + CFF)
 
     def test_identifiers(self):
         for line in ('identifiers:', '"identifiers":', 'identifiers: # DOI'):
