@@ -1,0 +1,730 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Sakurai-Sugiura method (libkomega_ss)" href="ss.html"><link rel="prev" title="Solver objects of the shifted BiCG method (experimental)" href="objects.html">
+        <link rel="prefetch" href="../_static/komega.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/komega.svg"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
+        <title>Python interface (experimental) - Kω 3.0.0 (development) manual</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/komega.css?v=4b33e36c" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f8f8f8;
+  --color-code-foreground: black;
+  --color-brand-primary: #1b6b1f;
+  --color-brand-content: #17641b;
+  --color-brand-visited: #5b4a8a;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #0d1117;
+  --color-code-foreground: #e6edf3;
+  --color-brand-primary: #9bd45a;
+  --color-brand-content: #a6dc68;
+  --color-brand-visited: #c3b5ea;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">Kω 3.0.0 (development) manual</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo" src="../_static/komega.svg" alt="Logo"/>
+  </div>
+  
+  <span class="sidebar-brand-text">Kω 3.0.0 (development) manual</span>
+  
+</a><nav class="sidebar-language" aria-label="Language">
+  <a href="../../ja/reference/python.html"
+     hreflang="ja" lang="ja">日本語</a>
+</nav>
+<nav class="sidebar-language sidebar-version" aria-label="Version"
+     data-komega-versions data-lang="en" data-page="reference/python">
+  <a href="../../../index.html">All versions</a>
+</nav>
+<script defer src="../../../versions.js"></script><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tutorial/index.html">Tutorial</a><input aria-label="Toggle navigation of Tutorial" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_c.html">Green’s function of a chain (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_fortran.html">The same Green’s function from Fortran</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_mpi.html">Vectors distributed over MPI processes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/objects.html">Two Green’s functions in one process (solver objects)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/ss_rank.html">How many states does a probe see? (C and Python, Sakurai-Sugiura method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">Density of states by the kernel polynomial method (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/expm.html">Time evolution (C, Krylov-subspace method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/block.html">Degenerate eigenvalues with the block solver (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/block.html#dependent-right-hand-sides-with-the-block-solver-c-python">Dependent right-hand sides with the block solver (C, Python)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/gpu.html">A matrix-vector product on a GPU (C, OpenMP target)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/python.html">Green’s functions from Python</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/integration.html">Integrating the library into your own program</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_python.html">ShiftK from Python (shiftk.py)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_restart.html">ShiftK: example of restart and recalculation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/shiftk_c.html">ShiftK: calling the library from C</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">Library reference</a><input aria-label="Toggle navigation of Library reference" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="solvers.html">Shifted solvers (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="workflow.html">Schematic workflow of this library</a></li>
+<li class="toctree-l2"><a class="reference internal" href="cwrapper.html">Convenience layer for C/C++ (komega_wrap.h)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="objects.html">Solver objects of the shifted BiCG method (experimental)</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Python interface (experimental)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ss.html">Sakurai-Sugiura method (libkomega_ss)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="kpm.html">Kernel polynomial method (libkomega)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="expm.html">Krylov-subspace time evolution (libkomega_expm)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="block.html">Shifted block BiCG method (libkomega_block)</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../algorithm.html">Algorithm</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../app/index.html">Sample program ShiftK</a><input aria-label="Toggle navigation of Sample program ShiftK" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../app/prerequisite.html">Prerequisite</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/flow.html">Overall procedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/library.html">Library and Python front end</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../app/format.html">Format of files</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Development</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../development/index.html">Development notes</a><input aria-label="Toggle navigation of Development notes" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../development/solver_state.html">State of the solvers: design for separate states, MPI, memory and compatibility</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../release_notes.html">Release notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../license.html">Re-distribution of this library</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../contact.html">Contact</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">References</a></li>
+</ul>
+
+</div></div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          
+
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="python-interface-experimental">
+<span id="pythonapi"></span><h1>Python interface (experimental)<a class="headerlink" href="#python-interface-experimental" title="Link to this heading">¶</a></h1>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>The interface of this page is <strong>experimental</strong>, like the solver objects of the library
+(<a class="reference internal" href="objects.html#solverobjects"><span class="std std-ref">Solver objects of the shifted BiCG method (experimental)</span></a>) on which it is built: it was added after version 3.0.0,
+and its names and arguments may change before the next release.</p>
+</div>
+<p>The module <code class="docutils literal notranslate"><span class="pre">komega</span></code> (the file <code class="docutils literal notranslate"><span class="pre">python/komega.py</span></code>) calls the shared libraries through <code class="docutils literal notranslate"><span class="pre">ctypes</span></code>.
+It contains no compiled code of its own.
+Its supported part is the calculation of Green’s functions at many frequencies:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">komega</span>
+
+<span class="n">res</span> <span class="o">=</span> <span class="n">komega</span><span class="o">.</span><span class="n">green</span><span class="p">(</span><span class="n">H</span><span class="p">,</span> <span class="n">rhs</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">left</span><span class="o">=</span><span class="n">L</span><span class="p">)</span>    <span class="c1"># res.x[a, k] = &lt;l_a| (z_k - H)^-1 |rhs&gt;</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">komega.green</span></code> : one call for the whole calculation; the matrix is a NumPy array (or anything with <code class="docutils literal notranslate"><span class="pre">H</span> <span class="pre">&#64;</span> <span class="pre">v</span></code>) or a function;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">komega.BiCGObject</span></code> : the same iteration step by step, for programs which do the products themselves;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">komega.library_info</span></code>, <code class="docutils literal notranslate"><span class="pre">komega.has_solver_objects</span></code> : which library is in use and what it provides.</p></li>
+</ul>
+<p>The example is <code class="docutils literal notranslate"><span class="pre">example/python/green_chain.py</span></code> (<a class="reference internal" href="../tutorial/python.html#tutorialpython"><span class="std std-ref">Green’s functions from Python</span></a>).</p>
+<section id="what-it-is-built-on">
+<h2>What it is built on<a class="headerlink" href="#what-it-is-built-on" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">green</span></code> and <code class="docutils literal notranslate"><span class="pre">BiCGObject</span></code> use the solver objects <code class="docutils literal notranslate"><span class="pre">komega_bicg_solver_*</span></code> of <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> (<a class="reference internal" href="objects.html#solverobjects"><span class="std std-ref">Solver objects of the shifted BiCG method (experimental)</span></a>).
+The state of a calculation is therefore in an object and not in the library:
+several calculations can be in progress at once, a calculation can be started inside the product of another one,
+and after an error the object is destroyed and the library is as before.
+The iteration is driven from Python, one call of <code class="docutils literal notranslate"><span class="pre">komega_bicg_solver_step</span></code> for each iteration;
+<code class="docutils literal notranslate"><span class="pre">komega_bicg_green</span></code> of the C interface is not used, because an exception raised by a product in Python
+can not pass through a C function which is in the middle of a loop.
+The results are the same numbers as those of <code class="docutils literal notranslate"><span class="pre">komega_bicg_update</span></code>.</p>
+<p>The rest of the module is older and is kept as it is:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">komega.solve</span></code> / <code class="docutils literal notranslate"><span class="pre">komega.recalc</span></code> / <code class="docutils literal notranslate"><span class="pre">komega.Solver</span></code> : thin wrappers of <code class="docutils literal notranslate"><span class="pre">komega_&lt;method&gt;_init</span></code>, … for the four methods,
+with restart. They keep the state in the library (one solve at a time in a process) and are used by the tests;
+they return an unconverged result instead of raising an exception.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">komega.ss_points</span></code> / <code class="docutils literal notranslate"><span class="pre">ss_eig</span></code> / <code class="docutils literal notranslate"><span class="pre">ss_diagnose</span></code>, <code class="docutils literal notranslate"><span class="pre">kpm_*</span></code>, <code class="docutils literal notranslate"><span class="pre">expm</span></code>, <code class="docutils literal notranslate"><span class="pre">solve_block</span></code> : wrappers of the other libraries, used by the tests and the examples.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">shiftk.py</span></code> : the Python front end of the sample program ShiftK (<a class="reference internal" href="../app/library.html#shiftklib"><span class="std std-ref">Library and Python front end</span></a>); it reads the input files of <code class="docutils literal notranslate"><span class="pre">ShiftK.out</span></code>.
+It is a command for that program and not part of the interface of this page. It imports <code class="docutils literal notranslate"><span class="pre">komega</span></code> to load the libraries.</p></li>
+</ul>
+</section>
+<section id="requirements">
+<h2>Requirements<a class="headerlink" href="#requirements" title="Link to this heading">¶</a></h2>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 25.0%" />
+<col style="width: 75.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Component</p></th>
+<th class="head"><p>Version</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Komega</p></td>
+<td><p>a shared <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> with the solver objects, i.e. newer than release 3.0.0.
+With the library of 3.0.0 the module can be imported and <code class="docutils literal notranslate"><span class="pre">komega.solve</span></code> works, but <code class="docutils literal notranslate"><span class="pre">komega.green</span></code> raises <code class="docutils literal notranslate"><span class="pre">KomegaError</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Python</p></td>
+<td><p>3.8 or newer (tested with 3.12 and 3.13)</p></td>
+</tr>
+<tr class="row-even"><td><p>NumPy</p></td>
+<td><p>1.17 or newer (tested with 1.26 and 2.x)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Operating system</p></td>
+<td><p>Linux and macOS (<code class="docutils literal notranslate"><span class="pre">libkomega.so</span></code> / <code class="docutils literal notranslate"><span class="pre">libkomega.dylib</span></code>). Windows is not supported.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The library has no routine which returns its version number.
+The module therefore looks for the routines it needs (<code class="docutils literal notranslate"><span class="pre">komega.has_solver_objects()</span></code>) and says so when they are missing.
+<code class="docutils literal notranslate"><span class="pre">komega.__version__</span></code> (also the version of the pip package) is the version of the release the file belongs to;
+until the next release it stays 3.0.0, the version in <code class="docutils literal notranslate"><span class="pre">configure.ac</span></code>, also for the files with <code class="docutils literal notranslate"><span class="pre">komega.green</span></code>.
+It does not tell which library is loaded: <code class="docutils literal notranslate"><span class="pre">has_solver_objects()</span></code> does.</p>
+</section>
+<section id="installation">
+<h2>Installation<a class="headerlink" href="#installation" title="Link to this heading">¶</a></h2>
+<p>The module is a single file, and the libraries are found when it is used. There are three ways:</p>
+<ol class="arabic">
+<li><p><strong>Without installation.</strong> <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">install</span></code> puts <code class="docutils literal notranslate"><span class="pre">komega.py</span></code> into <code class="docutils literal notranslate"><span class="pre">PREFIX/share/komega/python</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="nv">PYTHONPATH</span><span class="o">=</span>PREFIX/share/komega/python
+$<span class="w"> </span>python3<span class="w"> </span>-m<span class="w"> </span>komega<span class="w">          </span><span class="c1"># prints what is found and runs a small test</span>
+</pre></div>
+</div>
+<p>From there the libraries in <code class="docutils literal notranslate"><span class="pre">PREFIX/lib</span></code> are found without any setting.
+In the source tree the directory is <code class="docutils literal notranslate"><span class="pre">python/</span></code> and the libraries are those of <code class="docutils literal notranslate"><span class="pre">src/.libs</span></code>.</p>
+</li>
+<li><p><strong>With pip, into a virtual environment.</strong> The same directory has a <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>venv
+$<span class="w"> </span>cp<span class="w"> </span>-r<span class="w"> </span>PREFIX/share/komega/python<span class="w"> </span>komega_py<span class="w">       </span><span class="c1"># pip builds inside the directory it is given</span>
+$<span class="w"> </span>venv/bin/python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>numpy<span class="w"> </span>./komega_py
+$<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="nv">PKG_CONFIG_PATH</span><span class="o">=</span>PREFIX/lib/pkgconfig<span class="si">${</span><span class="nv">PKG_CONFIG_PATH</span><span class="p">:+:</span><span class="si">${</span><span class="nv">PKG_CONFIG_PATH</span><span class="si">}}</span>
+$<span class="w"> </span>venv/bin/python<span class="w"> </span>-m<span class="w"> </span>komega
+</pre></div>
+</div>
+<p>pip writes its build files into the directory it is given; the copy keeps them out of the installation
+(and out of <code class="docutils literal notranslate"><span class="pre">python/</span></code> of the source tree, which can be used in the same way).
+Only <code class="docutils literal notranslate"><span class="pre">komega.py</span></code> is installed, so the libraries are no longer next to the module:
+they are found through <code class="docutils literal notranslate"><span class="pre">pkg-config</span></code>, the environment variable <code class="docutils literal notranslate"><span class="pre">KOMEGA_LIB</span></code>
+(the full path, <code class="docutils literal notranslate"><span class="pre">PREFIX/lib/libkomega.so</span></code>, on macOS <code class="docutils literal notranslate"><span class="pre">libkomega.dylib</span></code>) or the system loader (next section).
+pip downloads <code class="docutils literal notranslate"><span class="pre">setuptools</span></code> for the build, and NumPy if it is missing. Without a network connection use the first way,
+or, in an environment which already has NumPy and setuptools,
+<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">--no-build-isolation</span> <span class="pre">--no-deps</span> <span class="pre">./komega_py</span></code>.
+<code class="docutils literal notranslate"><span class="pre">python/test_install.sh</span></code> of the source tree does these steps in a temporary directory and compares the results
+with NumPy (<code class="docutils literal notranslate"><span class="pre">KOMEGA_LIB=$PWD/src/.libs/libkomega.so</span> <span class="pre">sh</span> <span class="pre">python/test_install.sh</span></code> in a built tree),
+and also with the C example when <code class="docutils literal notranslate"><span class="pre">KOMEGA_C_OUTPUT</span></code> names a file with the output of <code class="docutils literal notranslate"><span class="pre">example/c/green_chain</span></code>.</p>
+</li>
+<li><p><code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> runs the tests with the module of the source tree; nothing has to be installed for them.</p></li>
+</ol>
+<p>The package is not published on PyPI, and it contains no compiled extension:
+the Fortran library is built and installed by <code class="docutils literal notranslate"><span class="pre">configure</span></code> and <code class="docutils literal notranslate"><span class="pre">make</span></code> as before.</p>
+</section>
+<section id="where-the-libraries-are-looked-for">
+<span id="pythonlibs"></span><h2>Where the libraries are looked for<a class="headerlink" href="#where-the-libraries-are-looked-for" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">libkomega</span></code> is looked for in this order; the first file found is loaded:</p>
+<ol class="arabic simple">
+<li><p>the argument of <code class="docutils literal notranslate"><span class="pre">komega.load(path)</span></code>;</p></li>
+<li><p>the environment variable <code class="docutils literal notranslate"><span class="pre">KOMEGA_LIB</span></code> (the full path of <code class="docutils literal notranslate"><span class="pre">libkomega.so</span></code> or <code class="docutils literal notranslate"><span class="pre">libkomega.dylib</span></code>);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">../src/.libs</span></code> from the module (the source tree);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">../../../lib</span></code> and <code class="docutils literal notranslate"><span class="pre">../../../lib64</span></code> from the module (<code class="docutils literal notranslate"><span class="pre">PREFIX/lib</span></code> for the module in <code class="docutils literal notranslate"><span class="pre">PREFIX/share/komega/python</span></code>);</p></li>
+<li><p>the directory printed by <code class="docutils literal notranslate"><span class="pre">pkg-config</span> <span class="pre">--variable=libdir</span> <span class="pre">komega</span></code> (set <code class="docutils literal notranslate"><span class="pre">PKG_CONFIG_PATH</span></code> to <code class="docutils literal notranslate"><span class="pre">PREFIX/lib/pkgconfig</span></code>);</p></li>
+<li><p>the system loader (<code class="docutils literal notranslate"><span class="pre">ctypes.util.find_library</span></code>).</p></li>
+</ol>
+<p>A path which is given but can not be loaded is an error (<code class="docutils literal notranslate"><span class="pre">OSError</span></code>); the search does not go on to another library.
+<code class="docutils literal notranslate"><span class="pre">libkomega</span></code> does not record which BLAS it needs, so the module loads a BLAS library before it:
+the one of <code class="docutils literal notranslate"><span class="pre">KOMEGA_BLAS</span></code> (a full path) when that is set, otherwise <code class="docutils literal notranslate"><span class="pre">openblas</span></code> or <code class="docutils literal notranslate"><span class="pre">blas</span></code> as the system loader finds them.
+The other libraries (<code class="docutils literal notranslate"><span class="pre">libkomega_ss</span></code>, <code class="docutils literal notranslate"><span class="pre">libkomega_expm</span></code>, <code class="docutils literal notranslate"><span class="pre">libkomega_block</span></code>, which <code class="docutils literal notranslate"><span class="pre">green</span></code> does not need)
+are looked for next to <code class="docutils literal notranslate"><span class="pre">libkomega</span></code>; <code class="docutils literal notranslate"><span class="pre">KOMEGA_SS_LIB</span></code>, <code class="docutils literal notranslate"><span class="pre">KOMEGA_EXPM_LIB</span></code>, <code class="docutils literal notranslate"><span class="pre">KOMEGA_BLOCK_LIB</span></code> and <code class="docutils literal notranslate"><span class="pre">KOMEGA_LAPACK</span></code> override this.
+<code class="docutils literal notranslate"><span class="pre">komega.library_info()</span></code> returns a dictionary: <code class="docutils literal notranslate"><span class="pre">&quot;libkomega&quot;</span></code> is the path of the library in use,
+<code class="docutils literal notranslate"><span class="pre">&quot;solver_objects&quot;</span></code> tells whether it has the solver objects, and <code class="docutils literal notranslate"><span class="pre">&quot;module&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;python&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;numpy&quot;</span></code> are the versions
+of the module, of Python and of NumPy.</p>
+</section>
+<section id="komega-green">
+<h2><code class="docutils literal notranslate"><span class="pre">komega.green</span></code><a class="headerlink" href="#komega-green" title="Link to this heading">¶</a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">res</span> <span class="o">=</span> <span class="n">komega</span><span class="o">.</span><span class="n">green</span><span class="p">(</span><span class="n">H</span><span class="p">,</span> <span class="n">rhs</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">left</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">nl</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">Hdag</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">hermitian</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                   <span class="n">itermax</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="mf">1e-12</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>computes <span class="math notranslate nohighlight">\(x_{a k} = \langle l_a | (z_k - H)^{-1} | {\rm rhs} \rangle\)</span> for all the shifts <span class="math notranslate nohighlight">\(z_k\)</span> at once
+by the shifted BiCG method. <span class="math notranslate nohighlight">\(H\)</span> is a general complex matrix.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 18.0%" />
+<col style="width: 82.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Argument</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">H</span></code></p></td>
+<td><p>A matrix of shape <code class="docutils literal notranslate"><span class="pre">(ndim,</span> <span class="pre">ndim)</span></code> – anything for which <code class="docutils literal notranslate"><span class="pre">H</span> <span class="pre">&#64;</span> <span class="pre">v</span></code> is defined, for example a NumPy array or a SciPy sparse matrix –
+or a function <code class="docutils literal notranslate"><span class="pre">v</span> <span class="pre">-&gt;</span> <span class="pre">H</span> <span class="pre">v</span></code>. The function gets a <code class="docutils literal notranslate"><span class="pre">complex128</span></code> array of length <code class="docutils literal notranslate"><span class="pre">ndim</span></code> which belongs to <code class="docutils literal notranslate"><span class="pre">green</span></code>:
+it must not be changed or kept. It returns an array of shape <code class="docutils literal notranslate"><span class="pre">(ndim,)</span></code>, which is copied.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">rhs</span></code></p></td>
+<td><p>The right-hand side vector, one-dimensional, real or complex. Its length is <code class="docutils literal notranslate"><span class="pre">ndim</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">z</span></code></p></td>
+<td><p>The shifts (frequencies), one-dimensional, real or complex, at least one.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">left</span></code></p></td>
+<td><p>Array of shape <code class="docutils literal notranslate"><span class="pre">(ndim,</span> <span class="pre">nl)</span></code> whose columns are the vectors <span class="math notranslate nohighlight">\(l_a\)</span>, or of shape <code class="docutils literal notranslate"><span class="pre">(ndim,)</span></code> for one vector.
+Default: the first <code class="docutils literal notranslate"><span class="pre">nl</span></code> unit vectors, i.e. the first <code class="docutils literal notranslate"><span class="pre">nl</span></code> components of the solution vectors.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">nl</span></code></p></td>
+<td><p>Number of projections when <code class="docutils literal notranslate"><span class="pre">left</span></code> is not given (default <code class="docutils literal notranslate"><span class="pre">ndim</span></code>: the whole solution vectors).
+In both cases <span class="math notranslate nohighlight">\(1 \le\)</span> <code class="docutils literal notranslate"><span class="pre">nl</span></code> <span class="math notranslate nohighlight">\(\le\)</span> <code class="docutils literal notranslate"><span class="pre">ndim</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Hdag</span></code></p></td>
+<td><p><span class="math notranslate nohighlight">\(H^\dagger\)</span> as a matrix or a function. For a matrix <code class="docutils literal notranslate"><span class="pre">H</span></code> the default is <code class="docutils literal notranslate"><span class="pre">H.conj().T</span></code>.
+For a function <code class="docutils literal notranslate"><span class="pre">H</span></code> it is required, unless <code class="docutils literal notranslate"><span class="pre">hermitian=True</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">hermitian</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> : <code class="docutils literal notranslate"><span class="pre">H</span></code> is Hermitian and is used for both products.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">itermax</span></code></p></td>
+<td><p>Maximum number of iterations (at least 1). Each iteration does one product with <span class="math notranslate nohighlight">\(H\)</span> and one with <span class="math notranslate nohighlight">\(H^\dagger\)</span>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">threshold</span></code></p></td>
+<td><p>The iteration stops when the 2-norm of the residual vector of every shift is below this value.
+It is an absolute value (not relative to the norm of <code class="docutils literal notranslate"><span class="pre">rhs</span></code>), as in the library.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">strict</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> (default): a calculation which does not converge raises <code class="docutils literal notranslate"><span class="pre">komega.NotConverged</span></code>.
+<code class="docutils literal notranslate"><span class="pre">False</span></code> : the result is returned, and <code class="docutils literal notranslate"><span class="pre">res.converged</span></code> has to be looked at.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The result <code class="docutils literal notranslate"><span class="pre">res</span></code> is a named tuple:</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 18.0%" />
+<col style="width: 82.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">x</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">complex128</span></code> array of shape <code class="docutils literal notranslate"><span class="pre">(nl,</span> <span class="pre">nz)</span></code>: <strong>the first index is the projection, the second one the shift</strong>,
+<code class="docutils literal notranslate"><span class="pre">x[a,</span> <span class="pre">k]</span></code> <span class="math notranslate nohighlight">\(= x_{a k}\)</span>. It is stored in Fortran order (the layout <code class="docutils literal notranslate"><span class="pre">x[a</span> <span class="pre">+</span> <span class="pre">nl</span> <span class="pre">*</span> <span class="pre">k]</span></code> of the C interface).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">converged</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> when all the shifts are converged.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">code</span></code>, <code class="docutils literal notranslate"><span class="pre">message</span></code></p></td>
+<td><p>0 converged, 1 <code class="docutils literal notranslate"><span class="pre">itermax</span></code> reached, 2 to 4 breakdown of the method, 5 NaN or Inf appeared
+(the codes of <code class="docutils literal notranslate"><span class="pre">status[1]</span></code> in <a class="reference internal" href="solvers.html#usage"><span class="std std-ref">Shifted solvers (libkomega)</span></a>); <code class="docutils literal notranslate"><span class="pre">message</span></code> is the text of <code class="docutils literal notranslate"><span class="pre">komega.GREEN_STATUS_MESSAGE</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">iterations</span></code></p></td>
+<td><p>Number of iterations done.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">residual</span></code></p></td>
+<td><p>2-norm of the residual vector of each shift, shape <code class="docutils literal notranslate"><span class="pre">(nz,)</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> when there is none
+(a failure in the first iteration).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">status</span></code></p></td>
+<td><p>The three integers of the last iteration (<a class="reference internal" href="solvers.html#usage"><span class="std std-ref">Shifted solvers (libkomega)</span></a>), or <code class="docutils literal notranslate"><span class="pre">None</span></code> without an iteration.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Types and copies.</strong> All the arguments are copied and converted to <code class="docutils literal notranslate"><span class="pre">complex128</span></code>; none of them is changed,
+and the result shares no memory with them. Real input is accepted; the result is always complex.
+<code class="docutils literal notranslate"><span class="pre">res.x</span></code> is a new array which belongs to the caller.
+A matrix <code class="docutils literal notranslate"><span class="pre">H</span></code> is not copied: it is used through <code class="docutils literal notranslate"><span class="pre">H</span> <span class="pre">&#64;</span> <span class="pre">v</span></code>, so that a sparse matrix stays sparse.
+When <code class="docutils literal notranslate"><span class="pre">rhs</span></code> is zero, the result is zero and no product is done.</p>
+<p><strong>Errors.</strong></p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 30.0%" />
+<col style="width: 70.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Exception</p></th>
+<th class="head"><p>Raised when</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ValueError</span></code>, <code class="docutils literal notranslate"><span class="pre">TypeError</span></code></p></td>
+<td><p>the shapes do not fit; <code class="docutils literal notranslate"><span class="pre">rhs</span></code>, <code class="docutils literal notranslate"><span class="pre">z</span></code> or <code class="docutils literal notranslate"><span class="pre">left</span></code> contain NaN or Inf; a product returns an array of another shape;
+<code class="docutils literal notranslate"><span class="pre">itermax</span></code>, <code class="docutils literal notranslate"><span class="pre">nl</span></code> or <code class="docutils literal notranslate"><span class="pre">threshold</span></code> are not valid; a function <code class="docutils literal notranslate"><span class="pre">H</span></code> is given without <code class="docutils literal notranslate"><span class="pre">Hdag</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>the exception of the product</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">H</span></code> or <code class="docutils literal notranslate"><span class="pre">Hdag</span></code> raise an exception: it is passed on unchanged.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">komega.NotConverged</span></code></p></td>
+<td><p>the calculation stopped without convergence and <code class="docutils literal notranslate"><span class="pre">strict</span></code> is true. Its attribute <code class="docutils literal notranslate"><span class="pre">result</span></code> is the result described above
+(with <code class="docutils literal notranslate"><span class="pre">x</span></code> of the last iteration). It is a subclass of <code class="docutils literal notranslate"><span class="pre">komega.KomegaError</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">komega.KomegaError</span></code></p></td>
+<td><p>the library has no solver objects (release 3.0.0 or older), or it refused to create one
+(a library built with MPI in a process where MPI is initialized).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">OSError</span></code></p></td>
+<td><p>the library is not found or can not be loaded.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MemoryError</span></code></p></td>
+<td><p>the library could not allocate the object.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>In every case the object of the library is destroyed before the exception leaves <code class="docutils literal notranslate"><span class="pre">green</span></code>, and the next call works as usual.
+A NaN or Inf which a product returns during the iteration is not an exception of its own:
+<code class="docutils literal notranslate"><span class="pre">green</span></code> checks the two products of every iteration and stops with code 5 before that iteration is done,
+so that <code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">iterations</span></code>, <code class="docutils literal notranslate"><span class="pre">residual</span></code> and <code class="docutils literal notranslate"><span class="pre">status</span></code> are those of the iterations before
+(<code class="docutils literal notranslate"><span class="pre">residual</span></code> and <code class="docutils literal notranslate"><span class="pre">status</span></code> are <code class="docutils literal notranslate"><span class="pre">None</span></code> if it was the first one).
+The library itself also reports code 5, when a number overflows inside an iteration with finite products;
+<code class="docutils literal notranslate"><span class="pre">x</span></code> can then contain NaN or Inf.</p>
+</section>
+<section id="komega-bicgobject">
+<h2><code class="docutils literal notranslate"><span class="pre">komega.BiCGObject</span></code><a class="headerlink" href="#komega-bicgobject" title="Link to this heading">¶</a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">with</span> <span class="n">komega</span><span class="o">.</span><span class="n">BiCGObject</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span> <span class="n">nl</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">itermax</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="mf">1e-12</span><span class="p">)</span> <span class="k">as</span> <span class="n">s</span><span class="p">:</span>
+    <span class="n">v2</span> <span class="o">=</span> <span class="n">rhs</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">complex</span><span class="p">)</span>
+    <span class="n">v4</span> <span class="o">=</span> <span class="n">v2</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="n">r_l</span> <span class="o">=</span> <span class="n">L</span><span class="o">.</span><span class="n">conj</span><span class="p">()</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">v2</span>                       <span class="c1"># projection of v2, length nl</span>
+        <span class="n">status</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">H</span> <span class="o">@</span> <span class="n">v2</span><span class="p">,</span> <span class="n">v2</span><span class="p">,</span> <span class="n">Hdag</span> <span class="o">@</span> <span class="n">v4</span><span class="p">,</span> <span class="n">v4</span><span class="p">,</span> <span class="n">r_l</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">status</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">break</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">x</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>One object is one calculation (<code class="docutils literal notranslate"><span class="pre">komega_bicg_solver_create</span></code> … <code class="docutils literal notranslate"><span class="pre">komega_bicg_solver_destroy</span></code>).
+Any number of objects can exist at the same time and be advanced in any order.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">BiCGObject(ndim,</span> <span class="pre">nl,</span> <span class="pre">z,</span> <span class="pre">...)</span></code> needs <span class="math notranslate nohighlight">\(1 \le\)</span> <code class="docutils literal notranslate"><span class="pre">nl</span></code> <span class="math notranslate nohighlight">\(\le\)</span> <code class="docutils literal notranslate"><span class="pre">ndim</span></code>; <code class="docutils literal notranslate"><span class="pre">z</span></code> is copied.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">step(v12,</span> <span class="pre">v2,</span> <span class="pre">v14,</span> <span class="pre">v4,</span> <span class="pre">r_l)</span></code> : one iteration, as <code class="docutils literal notranslate"><span class="pre">komega_bicg_solver_step</span></code>.
+The vectors are contiguous <code class="docutils literal notranslate"><span class="pre">complex128</span></code> arrays (<code class="docutils literal notranslate"><span class="pre">ndim</span></code> and <code class="docutils literal notranslate"><span class="pre">nl</span></code> elements; the first four writable); they are not copied:
+<code class="docutils literal notranslate"><span class="pre">v2</span></code> and <code class="docutils literal notranslate"><span class="pre">v4</span></code> hold the next vectors to multiply on return, and <code class="docutils literal notranslate"><span class="pre">v12</span></code> and <code class="docutils literal notranslate"><span class="pre">v14</span></code> are overwritten as work space.
+Other arrays raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.
+It returns <code class="docutils literal notranslate"><span class="pre">status</span></code> (three integers, <a class="reference internal" href="solvers.html#usage"><span class="std std-ref">Shifted solvers (libkomega)</span></a>). Unlike <code class="docutils literal notranslate"><span class="pre">green</span></code> it does not look for NaN or Inf in the vectors;
+the library does what <a class="reference internal" href="solvers.html#usage"><span class="std std-ref">Shifted solvers (libkomega)</span></a> describes.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">x</span></code> : the array of shape <code class="docutils literal notranslate"><span class="pre">(nl,</span> <span class="pre">nz)</span></code> which every step updates. It belongs to the object; copy it to keep it
+(it stays valid after <code class="docutils literal notranslate"><span class="pre">close()</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">residual()</span></code> : the 2-norms of the residual vectors which the library has, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it has none
+(before the first iteration, or when the first one failed). After a step which failed,
+the values are not necessarily those of that step.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">iterations</span></code> : number of iterations done.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">close()</span></code> : releases the object of the library. The <code class="docutils literal notranslate"><span class="pre">with</span></code> statement calls it; an object which is only dropped is released
+when Python collects it. <code class="docutils literal notranslate"><span class="pre">closed</span></code> tells whether it was released.
+After it <code class="docutils literal notranslate"><span class="pre">step()</span></code> and <code class="docutils literal notranslate"><span class="pre">residual()</span></code> raise <code class="docutils literal notranslate"><span class="pre">KomegaError</span></code> and <code class="docutils literal notranslate"><span class="pre">iterations</span></code> is 0:
+read them inside the <code class="docutils literal notranslate"><span class="pre">with</span></code> block.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">itermax</span> <span class="pre">=</span> <span class="pre">0</span></code> (default): no limit and no history of the iterations. The restart routines of the library
+(<code class="docutils literal notranslate"><span class="pre">komega_bicg_solver_restart</span></code>, <code class="docutils literal notranslate"><span class="pre">_getcoef</span></code>, <code class="docutils literal notranslate"><span class="pre">_getvec</span></code>) are not available from Python in this version.</p></li>
+</ul>
+</section>
+<section id="limits">
+<h2>Limits<a class="headerlink" href="#limits" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><strong>Serial only.</strong> No communicator is passed. A library built with MPI can be used in a process which has not initialized MPI
+(it then works on one process); once MPI is initialized (for example by <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code>) the library refuses to create the object
+and <code class="docutils literal notranslate"><span class="pre">KomegaError</span></code> is raised. Support of MPI from Python is not decided.</p></li>
+<li><p><strong>Threads.</strong> The products are Python functions and run under the global interpreter lock; <code class="docutils literal notranslate"><span class="pre">green</span></code> does not make
+them parallel. Different calculations may run in different Python threads, each with its own object;
+one object must not be used by two threads at once. BLAS inside NumPy and OpenMP inside the products work as usual.</p></li>
+<li><p><strong>Methods.</strong> Only the shifted BiCG method has objects, so <code class="docutils literal notranslate"><span class="pre">green</span></code> always does the two products of that method,
+also for a Hermitian or a symmetric matrix. <code class="docutils literal notranslate"><span class="pre">komega.solve</span></code> gives access to the other three methods
+(one solve at a time).</p></li>
+<li><p><strong>Sizes.</strong> <code class="docutils literal notranslate"><span class="pre">ndim</span></code>, <code class="docutils literal notranslate"><span class="pre">nl</span> <span class="pre">*</span> <span class="pre">nz</span></code> and <code class="docutils literal notranslate"><span class="pre">nl</span> <span class="pre">*</span> <span class="pre">itermax</span></code> must fit in a C <code class="docutils literal notranslate"><span class="pre">int</span></code>.</p></li>
+<li><p><strong>Cost.</strong> Each iteration crosses from Python to the library once; its cost is negligible against a product
+for all but very small matrices.</p></li>
+</ul>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="ss.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Sakurai-Sugiura method (libkomega_ss)</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="objects.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Solver objects of the shifted BiCG method (experimental)</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2016- The University of Tokyo
+            </div>
+            Made with 
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Python interface (experimental)</a><ul>
+<li><a class="reference internal" href="#what-it-is-built-on">What it is built on</a></li>
+<li><a class="reference internal" href="#requirements">Requirements</a></li>
+<li><a class="reference internal" href="#installation">Installation</a></li>
+<li><a class="reference internal" href="#where-the-libraries-are-looked-for">Where the libraries are looked for</a></li>
+<li><a class="reference internal" href="#komega-green"><code class="docutils literal notranslate"><span class="pre">komega.green</span></code></a></li>
+<li><a class="reference internal" href="#komega-bicgobject"><code class="docutils literal notranslate"><span class="pre">komega.BiCGObject</span></code></a></li>
+<li><a class="reference internal" href="#limits">Limits</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=ceb27d55"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=b8bcef97"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    </body>
+</html>

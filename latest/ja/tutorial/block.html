@@ -230,7 +230,7 @@
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">ブロックソルバーによる縮退した固有値 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#c-python">ブロックソルバーによる線形従属な右辺ベクトル (C, Python)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gpu.html">GPU上での行列ベクトル積 (C, OpenMP target)</a></li>
-<li class="toctree-l2"><a class="reference internal" href="python.html">Pythonからライブラリを試す</a></li>
+<li class="toctree-l2"><a class="reference internal" href="python.html">Pythonからグリーン関数を計算する</a></li>
 <li class="toctree-l2"><a class="reference internal" href="integration.html">自分のプログラムへの組み込み</a></li>
 <li class="toctree-l2"><a class="reference internal" href="shiftk_python.html">PythonからShiftKを使う (shiftk.py)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="shiftk_restart.html">ShiftK: リスタートと再計算の例</a></li>
@@ -245,6 +245,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../reference/workflow.html">プログラム内でのライブラリの動作イメージ</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/cwrapper.html">C/C++向けの補助ヘッダ (komega_wrap.h)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/objects.html">Shifted BiCG法のソルバーオブジェクト(試験的)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/python.html">Pythonインターフェース(試験的)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/ss.html">櫻井・杉浦法 (libkomega_ss)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/kpm.html">カーネル多項式法 (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/expm.html">クリロフ部分空間法による時間発展 (libkomega_expm)</a></li>
@@ -594,7 +595,7 @@ max |G - G(separate)| = 8.4e-13 (largest |G| 1.00), max |sum_j G_ij| = 9.0e-16
 <h2>Pythonから<a class="headerlink" href="#python" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">python/spin_block.py</span></code> (<code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/python/</span></code> にインストールされる)は,
 同じ計算を <code class="docutils literal notranslate"><span class="pre">komega.solve_block(...,</span> <span class="pre">deflation=True)</span></code> で行い, 密行列の解と比較する
-(必要なライブラリについては <a class="reference internal" href="python.html#tutorialpython"><span class="std std-ref">Pythonからライブラリを試す</span></a> 参照).</p>
+(必要なライブラリについては <a class="reference internal" href="python.html#tutorialpython"><span class="std std-ref">Pythonからグリーン関数を計算する</span></a> 参照).</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>python3<span class="w"> </span>install_dir/share/komega/python/spin_block.py
 </pre></div>
 </div>

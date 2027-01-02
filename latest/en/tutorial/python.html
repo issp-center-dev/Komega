@@ -7,7 +7,7 @@
         <link rel="prefetch" href="../_static/komega.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/komega.svg"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
-        <title>Trying the library from Python - Kω 3.0.0 (development) manual</title>
+        <title>Green’s functions from Python - Kω 3.0.0 (development) manual</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -185,7 +185,7 @@
           <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
         </button>
       </div>
-      <label class="toc-overlay-icon toc-header-icon no-toc" for="__toc">
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
         <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
       </label>
     </div>
@@ -230,7 +230,7 @@
 <li class="toctree-l2"><a class="reference internal" href="block.html">Degenerate eigenvalues with the block solver (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="block.html#dependent-right-hand-sides-with-the-block-solver-c-python">Dependent right-hand sides with the block solver (C, Python)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gpu.html">A matrix-vector product on a GPU (C, OpenMP target)</a></li>
-<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Trying the library from Python</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Green’s functions from Python</a></li>
 <li class="toctree-l2"><a class="reference internal" href="integration.html">Integrating the library into your own program</a></li>
 <li class="toctree-l2"><a class="reference internal" href="shiftk_python.html">ShiftK from Python (shiftk.py)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="shiftk_restart.html">ShiftK: example of restart and recalculation</a></li>
@@ -245,6 +245,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../reference/workflow.html">Schematic workflow of this library</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/cwrapper.html">Convenience layer for C/C++ (komega_wrap.h)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/objects.html">Solver objects of the shifted BiCG method (experimental)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/python.html">Python interface (experimental)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/ss.html">Sakurai-Sugiura method (libkomega_ss)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/kpm.html">Kernel polynomial method (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/expm.html">Krylov-subspace time evolution (libkomega_expm)</a></li>
@@ -300,16 +301,108 @@
               <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
             </button>
           </div>
-          <label class="toc-overlay-icon toc-content-icon no-toc" for="__toc">
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
             <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
           </label>
         </div>
         <article role="main" id="furo-main-content">
-          <section id="trying-the-library-from-python">
-<span id="tutorialpython"></span><h1>Trying the library from Python<a class="headerlink" href="#trying-the-library-from-python" title="Link to this heading">¶</a></h1>
-<p>The directory <code class="docutils literal notranslate"><span class="pre">python/</span></code> of the source tree contains small tools for tests.
-They need Python 3 with NumPy and the shared library (<code class="docutils literal notranslate"><span class="pre">libkomega.so</span></code>).
-They are test tools, not a supported Python interface of the library
+          <section id="green-s-functions-from-python">
+<span id="tutorialpython"></span><h1>Green’s functions from Python<a class="headerlink" href="#green-s-functions-from-python" title="Link to this heading">¶</a></h1>
+<p>The module <code class="docutils literal notranslate"><span class="pre">komega</span></code> (<code class="docutils literal notranslate"><span class="pre">python/komega.py</span></code>, installed in <code class="docutils literal notranslate"><span class="pre">PREFIX/share/komega/python</span></code>) calls the library from Python.
+It needs Python 3 with NumPy and the shared library (<code class="docutils literal notranslate"><span class="pre">libkomega.so</span></code>).
+<code class="docutils literal notranslate"><span class="pre">komega.green</span></code> computes <span class="math notranslate nohighlight">\(\langle l_a|(z_k - H)^{-1}|{\rm rhs}\rangle\)</span> for many frequencies <span class="math notranslate nohighlight">\(z_k\)</span> at once.
+It is an experimental interface; its reference, with the ways to install the module and to find the libraries, is <a class="reference internal" href="../reference/python.html#pythonapi"><span class="std std-ref">Python interface (experimental)</span></a>.</p>
+<p>The example <code class="docutils literal notranslate"><span class="pre">example/python/green_chain.py</span></code> uses the model of the C tutorial (<a class="reference internal" href="green_c.html#tutorialgreen"><span class="std std-ref">Green’s function of a chain (C)</span></a>):
+a tight-binding chain of 100 sites whose last site absorbs, so that <span class="math notranslate nohighlight">\(H\)</span> is not Hermitian.
+The matrix can be given as an array or as two functions for <span class="math notranslate nohighlight">\(H v\)</span> and <span class="math notranslate nohighlight">\(H^\dagger v\)</span>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">NSITE</span> <span class="o">=</span> <span class="mi">100</span>           <span class="c1"># number of sites = dimension of the vectors</span>
+<span class="n">SITE0</span> <span class="o">=</span> <span class="n">NSITE</span> <span class="o">//</span> <span class="mi">2</span>    <span class="c1"># the site i0 of the Green's function</span>
+<span class="n">HOPPING</span> <span class="o">=</span> <span class="mf">1.0</span>         <span class="c1"># H[i, i+1] = H[i+1, i] = -hopping</span>
+<span class="n">GAMMA</span> <span class="o">=</span> <span class="mf">0.5</span>           <span class="c1"># H[N-1, N-1] = -i gamma: absorbing end, H is not Hermitian</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">hamiltonian</span><span class="p">():</span>
+    <span class="n">h</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">NSITE</span><span class="p">,</span> <span class="n">NSITE</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">complex</span><span class="p">)</span>
+    <span class="n">i</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">NSITE</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">h</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">h</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="n">HOPPING</span>
+    <span class="n">h</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span><span class="n">j</span> <span class="o">*</span> <span class="n">GAMMA</span>
+    <span class="k">return</span> <span class="n">h</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">matvec</span><span class="p">(</span><span class="n">v</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""H v without the matrix."""</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+    <span class="n">out</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="o">-=</span> <span class="n">HOPPING</span> <span class="o">*</span> <span class="n">v</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">out</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-=</span> <span class="n">HOPPING</span> <span class="o">*</span> <span class="n">v</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+    <span class="n">out</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-=</span> <span class="mi">1</span><span class="n">j</span> <span class="o">*</span> <span class="n">GAMMA</span> <span class="o">*</span> <span class="n">v</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">matvec_dagger</span><span class="p">(</span><span class="n">v</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""H^dagger v: the sign of the absorbing term changes."""</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+    <span class="n">out</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="o">-=</span> <span class="n">HOPPING</span> <span class="o">*</span> <span class="n">v</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">out</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-=</span> <span class="n">HOPPING</span> <span class="o">*</span> <span class="n">v</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+    <span class="n">out</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span><span class="n">j</span> <span class="o">*</span> <span class="n">GAMMA</span> <span class="o">*</span> <span class="n">v</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">out</span>
+</pre></div>
+</div>
+<p><strong>A local Green’s function.</strong> With the matrix, the right-hand side <span class="math notranslate nohighlight">\(|i_0\rangle\)</span> and <code class="docutils literal notranslate"><span class="pre">left</span></code> equal to it,
+the result has one row, <span class="math notranslate nohighlight">\(G(\omega_k) = \langle i_0|(\omega_k + i\eta - H)^{-1}|i_0\rangle\)</span>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="o">-</span><span class="mf">2.5</span><span class="p">,</span> <span class="mf">2.5</span><span class="p">,</span> <span class="mi">11</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.1</span><span class="n">j</span>
+<span class="n">res</span> <span class="o">=</span> <span class="n">komega</span><span class="o">.</span><span class="n">green</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="n">rhs</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">left</span><span class="o">=</span><span class="n">rhs</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">)</span>
+<span class="n">g</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>                                       <span class="c1"># x[a, k]: one projection</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">res.x</span></code> has the shape <code class="docutils literal notranslate"><span class="pre">(nl,</span> <span class="pre">nz)</span></code>: the first index is the projection and the second one the frequency.
+<code class="docutils literal notranslate"><span class="pre">res.residual</span></code> holds the norm of the residual vector of each frequency and <code class="docutils literal notranslate"><span class="pre">res.iterations</span></code> the number of iterations.
+A calculation which does not converge within <code class="docutils literal notranslate"><span class="pre">itermax</span></code> iterations raises <code class="docutils literal notranslate"><span class="pre">komega.NotConverged</span></code>
+(with <code class="docutils literal notranslate"><span class="pre">strict=False</span></code> the unconverged result is returned instead).</p>
+<p><strong>Several projections.</strong> The columns of <code class="docutils literal notranslate"><span class="pre">left</span></code> are the vectors <span class="math notranslate nohighlight">\(\langle l_a|\)</span>; here three sites.
+The matrix is given by the two functions, and the frequencies are arbitrary complex numbers:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">sites</span> <span class="o">=</span> <span class="p">[</span><span class="n">SITE0</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">SITE0</span><span class="p">,</span> <span class="n">NSITE</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span>
+<span class="n">left</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">NSITE</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">sites</span><span class="p">)))</span>
+<span class="n">left</span><span class="p">[</span><span class="n">sites</span><span class="p">,</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">sites</span><span class="p">))]</span> <span class="o">=</span> <span class="mf">1.0</span>               <span class="c1"># columns |i&gt;</span>
+<span class="n">z2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.5</span> <span class="o">+</span> <span class="mf">0.2</span><span class="n">j</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.3</span> <span class="o">+</span> <span class="mf">0.05</span><span class="n">j</span><span class="p">,</span> <span class="mf">0.1</span><span class="n">j</span><span class="p">,</span> <span class="mf">0.4</span> <span class="o">-</span> <span class="mf">0.3</span><span class="n">j</span><span class="p">,</span> <span class="mf">1.1</span> <span class="o">+</span> <span class="mf">0.5</span><span class="n">j</span><span class="p">,</span>
+               <span class="mf">2.2</span> <span class="o">+</span> <span class="mf">0.1</span><span class="n">j</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">])</span>
+<span class="n">res2</span> <span class="o">=</span> <span class="n">komega</span><span class="o">.</span><span class="n">green</span><span class="p">(</span><span class="n">matvec</span><span class="p">,</span> <span class="n">rhs</span><span class="p">,</span> <span class="n">z2</span><span class="p">,</span> <span class="n">left</span><span class="o">=</span><span class="n">left</span><span class="p">,</span> <span class="n">Hdag</span><span class="o">=</span><span class="n">matvec_dagger</span><span class="p">,</span>
+                    <span class="n">threshold</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">)</span>
+<span class="c1"># res2.x[a, k] = &lt;sites[a]| (z2[k] - H)^-1 |i0&gt;</span>
+</pre></div>
+</div>
+<p>Only the <code class="docutils literal notranslate"><span class="pre">nl</span></code> projected components are stored for each frequency, not the solution vectors.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ python3 example/python/green_chain.py
+1. local Green's function: converged (100 iterations)
+
+#    omega       Re G          Im G       residual
+   -2.5000 -6.561049e-01 -7.233591e-02   ...
+...
+max |G - G_direct| = ...
+
+2. 3 projections, 7 frequencies: converged (100 iterations)
+...
+max |x - x_direct| = ...
+OK
+</pre></div>
+</div>
+<p>The program compares both parts with <code class="docutils literal notranslate"><span class="pre">numpy.linalg.solve</span></code>. The first table has the format of the output of the C example;
+<code class="docutils literal notranslate"><span class="pre">python3</span> <span class="pre">example/python/green_chain.py</span> <span class="pre">--compare</span> <span class="pre">FILE</span></code> reads the output of <code class="docutils literal notranslate"><span class="pre">example/c/green_chain</span></code> from <code class="docutils literal notranslate"><span class="pre">FILE</span></code>
+and compares the numbers (<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> does this).
+The installed copy runs in the same way: <code class="docutils literal notranslate"><span class="pre">python3</span> <span class="pre">PREFIX/share/komega/example/python/green_chain.py</span></code>
+(it finds <code class="docutils literal notranslate"><span class="pre">komega.py</span></code> in <code class="docutils literal notranslate"><span class="pre">PREFIX/share/komega/python</span></code>).</p>
+<p><strong>Several calculations at once.</strong> <code class="docutils literal notranslate"><span class="pre">green</span></code> keeps nothing in the library between calls, so it can be called
+while another calculation is in progress, for example inside the function which multiplies by <span class="math notranslate nohighlight">\(H\)</span>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">matvec_with_self_energy</span><span class="p">(</span><span class="n">v</span><span class="p">):</span>
+    <span class="n">sigma</span> <span class="o">=</span> <span class="n">komega</span><span class="o">.</span><span class="n">green</span><span class="p">(</span><span class="n">H_bath</span><span class="p">,</span> <span class="n">coupling</span> <span class="o">@</span> <span class="n">v</span><span class="p">,</span> <span class="p">[</span><span class="n">omega</span><span class="p">])</span><span class="o">.</span><span class="n">x</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span>   <span class="c1"># an inner solve</span>
+    <span class="k">return</span> <span class="n">H</span> <span class="o">@</span> <span class="n">v</span> <span class="o">+</span> <span class="n">coupling</span><span class="o">.</span><span class="n">conj</span><span class="p">()</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">sigma</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">komega.BiCGObject</span></code> gives the same iteration step by step, for programs which advance several
+calculations in turn; see <a class="reference internal" href="../reference/python.html#pythonapi"><span class="std std-ref">Python interface (experimental)</span></a>.</p>
+<section id="other-wrappers-of-the-module">
+<h2>Other wrappers of the module<a class="headerlink" href="#other-wrappers-of-the-module" title="Link to this heading">¶</a></h2>
+<p>The rest of <code class="docutils literal notranslate"><span class="pre">komega.py</span></code> are small wrappers which the tests and the other tutorials use.
+They are tools to try the library, not a supported interface
 (<code class="docutils literal notranslate"><span class="pre">shiftk.py</span></code> in the same directory is the Python front end of the sample program;
 it is installed with <code class="docutils literal notranslate"><span class="pre">komega.py</span></code> and described in <a class="reference internal" href="../app/library.html#shiftklib"><span class="std std-ref">Library and Python front end</span></a>).</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -358,6 +451,7 @@ PASS:<span class="w"> </span><span class="nv">ndim</span><span class="o">=</span
 </div>
 <p>See <code class="docutils literal notranslate"><span class="pre">python/README.md</span></code> for the details.</p>
 </section>
+</section>
 
         </article>
       </div>
@@ -401,8 +495,27 @@ PASS:<span class="w"> </span><span class="nv">ndim</span><span class="o">=</span
         
       </footer>
     </div>
-    <aside class="toc-drawer no-toc">
+    <aside class="toc-drawer">
       
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Green’s functions from Python</a><ul>
+<li><a class="reference internal" href="#other-wrappers-of-the-module">Other wrappers of the module</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
       
       
     </aside>
@@ -414,5 +527,6 @@ PASS:<span class="w"> </span><span class="nv">ndim</span><span class="o">=</span
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="../_static/copybutton.js?v=b8bcef97"></script>
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     </body>
 </html>

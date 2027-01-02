@@ -230,7 +230,7 @@
 <li class="toctree-l2"><a class="reference internal" href="tutorial/block.html">Degenerate eigenvalues with the block solver (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/block.html#dependent-right-hand-sides-with-the-block-solver-c-python">Dependent right-hand sides with the block solver (C, Python)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/gpu.html">A matrix-vector product on a GPU (C, OpenMP target)</a></li>
-<li class="toctree-l2"><a class="reference internal" href="tutorial/python.html">Trying the library from Python</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/python.html">Green’s functions from Python</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/integration.html">Integrating the library into your own program</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/shiftk_python.html">ShiftK from Python (shiftk.py)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/shiftk_restart.html">ShiftK: example of restart and recalculation</a></li>
@@ -245,6 +245,7 @@
 <li class="toctree-l2"><a class="reference internal" href="reference/workflow.html">Schematic workflow of this library</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/cwrapper.html">Convenience layer for C/C++ (komega_wrap.h)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/objects.html">Solver objects of the shifted BiCG method (experimental)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/python.html">Python interface (experimental)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/ss.html">Sakurai-Sugiura method (libkomega_ss)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/kpm.html">Kernel polynomial method (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/expm.html">Krylov-subspace time evolution (libkomega_expm)</a></li>
@@ -347,8 +348,8 @@ pkg-config files of <a class="reference internal" href="#consumer"><span class="
 The header files for C/C++ (<code class="docutils literal notranslate"><span class="pre">komega.h</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_expm_wrap.h</span></code>) and the Fortran module files
 are stored in <code class="docutils literal notranslate"><span class="pre">install_dir/include</span></code>.
 The library of the sample program (<code class="docutils literal notranslate"><span class="pre">libshiftk</span></code>) and its header <code class="docutils literal notranslate"><span class="pre">shiftk.h</span></code> are stored with them,
-and its Python front end <code class="docutils literal notranslate"><span class="pre">shiftk.py</span></code> with <code class="docutils literal notranslate"><span class="pre">komega.py</span></code> to <code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/python</span></code>
-(see <a class="reference internal" href="app/library.html#shiftklib"><span class="std std-ref">Library and Python front end</span></a>).
+and its Python front end <code class="docutils literal notranslate"><span class="pre">shiftk.py</span></code> to <code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/python</span></code> (see <a class="reference internal" href="app/library.html#shiftklib"><span class="std std-ref">Library and Python front end</span></a>),
+together with <code class="docutils literal notranslate"><span class="pre">komega.py</span></code>, the Python interface of the library, and the <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> for pip (see <a class="reference internal" href="reference/python.html#pythonapi"><span class="std std-ref">Python interface (experimental)</span></a>).
 The sample inputs of the sample program (the directories in <code class="docutils literal notranslate"><span class="pre">app/sample</span></code>: <code class="docutils literal notranslate"><span class="pre">denovo</span></code>, <code class="docutils literal notranslate"><span class="pre">from_file</span></code>, <code class="docutils literal notranslate"><span class="pre">chain_real</span></code>, <code class="docutils literal notranslate"><span class="pre">chain_complex</span></code> and <code class="docutils literal notranslate"><span class="pre">restart</span></code>)
 are stored to <code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/sample</span></code>,
 and the example programs of <a class="reference internal" href="tutorial/index.html#tutorial"><span class="std std-ref">Tutorial</span></a> to <code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/example</span></code>.

@@ -230,7 +230,7 @@
 <li class="toctree-l2"><a class="reference internal" href="tutorial/block.html">ブロックソルバーによる縮退した固有値 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/block.html#c-python">ブロックソルバーによる線形従属な右辺ベクトル (C, Python)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/gpu.html">GPU上での行列ベクトル積 (C, OpenMP target)</a></li>
-<li class="toctree-l2"><a class="reference internal" href="tutorial/python.html">Pythonからライブラリを試す</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/python.html">Pythonからグリーン関数を計算する</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/integration.html">自分のプログラムへの組み込み</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/shiftk_python.html">PythonからShiftKを使う (shiftk.py)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/shiftk_restart.html">ShiftK: リスタートと再計算の例</a></li>
@@ -245,6 +245,7 @@
 <li class="toctree-l2"><a class="reference internal" href="reference/workflow.html">プログラム内でのライブラリの動作イメージ</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/cwrapper.html">C/C++向けの補助ヘッダ (komega_wrap.h)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/objects.html">Shifted BiCG法のソルバーオブジェクト(試験的)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/python.html">Pythonインターフェース(試験的)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/ss.html">櫻井・杉浦法 (libkomega_ss)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/kpm.html">カーネル多項式法 (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/expm.html">クリロフ部分空間法による時間発展 (libkomega_expm)</a></li>
@@ -326,6 +327,21 @@ The routines of 3.0.0 (<code class="docutils literal notranslate"><span class="p
 results; inside the library they act on one object kept by the module. <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code>, the other
 three shifted solvers and the block solver are unchanged. <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> gets <code class="docutils literal notranslate"><span class="pre">-version-info</span> <span class="pre">2:0:2</span></code>
 (routines added; the soname stays <code class="docutils literal notranslate"><span class="pre">libkomega.so.0</span></code>).</p></li>
+<li><p><strong>Experimental</strong> Python interface of the library: <code class="docutils literal notranslate"><span class="pre">komega.green(H,</span> <span class="pre">rhs,</span> <span class="pre">z,</span> <span class="pre">left=...)</span></code> computes
+the Green's functions <code class="docutils literal notranslate"><span class="pre">&lt;l_a|(z_k</span> <span class="pre">-</span> <span class="pre">H)^-1|rhs&gt;</span></code> at many frequencies from a NumPy array (or
+anything with <code class="docutils literal notranslate"><span class="pre">H</span> <span class="pre">&#64;</span> <span class="pre">v</span></code>) or from functions for <code class="docutils literal notranslate"><span class="pre">H</span> <span class="pre">v</span></code> and <code class="docutils literal notranslate"><span class="pre">H^dagger</span> <span class="pre">v</span></code>, and <code class="docutils literal notranslate"><span class="pre">komega.BiCGObject</span></code>
+does the same iteration step by step. Both work on the solver objects above, so several
+calculations can be in progress at once (also one inside the product of another); the result is
+a <code class="docutils literal notranslate"><span class="pre">complex128</span></code> array of shape <code class="docutils literal notranslate"><span class="pre">(nl,</span> <span class="pre">nz)</span></code>; a calculation which does not converge raises
+<code class="docutils literal notranslate"><span class="pre">komega.NotConverged</span></code>, an exception in a product is passed on, and the object of the library is
+released in every case. Serial only. <code class="docutils literal notranslate"><span class="pre">python/komega.py</span></code> stays a single file (ctypes, no compiled
+extension) installed in <code class="docutils literal notranslate"><span class="pre">share/komega/python</span></code>; a <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> next to it makes it
+installable with pip in a virtual environment, where <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> is found through <code class="docutils literal notranslate"><span class="pre">KOMEGA_LIB</span></code>
+or, new, <code class="docutils literal notranslate"><span class="pre">pkg-config</span></code>. The package is not published on PyPI. The existing functions of
+<code class="docutils literal notranslate"><span class="pre">komega.py</span></code>, <code class="docutils literal notranslate"><span class="pre">shiftk.py</span></code> and the environment variables are unchanged; no library changes.
+Example <code class="docutils literal notranslate"><span class="pre">example/python/green_chain.py</span></code> (compared with <code class="docutils literal notranslate"><span class="pre">numpy.linalg.solve</span></code> and with the output
+of <code class="docutils literal notranslate"><span class="pre">example/c/green_chain.c</span></code>), reference &quot;Python interface&quot;, tutorial &quot;Green's functions from
+Python&quot;, tests <code class="docutils literal notranslate"><span class="pre">python/test_green.py</span></code> and <code class="docutils literal notranslate"><span class="pre">python/test_install.sh</span></code> (new virtual environment).</p></li>
 <li><p>Shifted block BiCG solver: deflation. <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> accepts right-hand sides which are
 linearly dependent or zero (tolerance <code class="docutils literal notranslate"><span class="pre">deftol</span></code>, relative to each column) and returns the solutions
 of all the original columns; a block which loses rank during the iteration no longer ends it

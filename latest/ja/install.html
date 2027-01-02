@@ -230,7 +230,7 @@
 <li class="toctree-l2"><a class="reference internal" href="tutorial/block.html">ブロックソルバーによる縮退した固有値 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/block.html#c-python">ブロックソルバーによる線形従属な右辺ベクトル (C, Python)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/gpu.html">GPU上での行列ベクトル積 (C, OpenMP target)</a></li>
-<li class="toctree-l2"><a class="reference internal" href="tutorial/python.html">Pythonからライブラリを試す</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/python.html">Pythonからグリーン関数を計算する</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/integration.html">自分のプログラムへの組み込み</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/shiftk_python.html">PythonからShiftKを使う (shiftk.py)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/shiftk_restart.html">ShiftK: リスタートと再計算の例</a></li>
@@ -245,6 +245,7 @@
 <li class="toctree-l2"><a class="reference internal" href="reference/workflow.html">プログラム内でのライブラリの動作イメージ</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/cwrapper.html">C/C++向けの補助ヘッダ (komega_wrap.h)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/objects.html">Shifted BiCG法のソルバーオブジェクト(試験的)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/python.html">Pythonインターフェース(試験的)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/ss.html">櫻井・杉浦法 (libkomega_ss)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/kpm.html">カーネル多項式法 (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reference/expm.html">クリロフ部分空間法による時間発展 (libkomega_expm)</a></li>
@@ -345,8 +346,8 @@ Pythonインターフェースとミニアプリ <code class="docutils literal n
 C/C++用のヘッダファイル (<code class="docutils literal notranslate"><span class="pre">komega.h</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_expm_wrap.h</span></code>) とFortranのモジュールファイルは
 <code class="docutils literal notranslate"><span class="pre">install_dir/include</span></code> に置かれる.
 ミニアプリのライブラリ (<code class="docutils literal notranslate"><span class="pre">libshiftk</span></code>) とそのヘッダファイル <code class="docutils literal notranslate"><span class="pre">shiftk.h</span></code> も同じ場所に,
-ミニアプリのPythonフロントエンド <code class="docutils literal notranslate"><span class="pre">shiftk.py</span></code> と <code class="docutils literal notranslate"><span class="pre">komega.py</span></code> は <code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/python</span></code> に置かれる
-(<a class="reference internal" href="app/library.html#shiftklib"><span class="std std-ref">ライブラリとPythonフロントエンド</span></a> を参照).
+ミニアプリのPythonフロントエンド <code class="docutils literal notranslate"><span class="pre">shiftk.py</span></code> は <code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/python</span></code> に置かれる(<a class="reference internal" href="app/library.html#shiftklib"><span class="std std-ref">ライブラリとPythonフロントエンド</span></a> を参照).
+ライブラリのPythonインターフェース <code class="docutils literal notranslate"><span class="pre">komega.py</span></code> と, pip用の <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> も同じ場所に置かれる(<a class="reference internal" href="reference/python.html#pythonapi"><span class="std std-ref">Pythonインターフェース(試験的)</span></a> を参照).
 また, ミニアプリのサンプル入力 (<code class="docutils literal notranslate"><span class="pre">app/sample</span></code> 以下の <code class="docutils literal notranslate"><span class="pre">denovo</span></code>, <code class="docutils literal notranslate"><span class="pre">from_file</span></code>, <code class="docutils literal notranslate"><span class="pre">chain_real</span></code>, <code class="docutils literal notranslate"><span class="pre">chain_complex</span></code>, <code class="docutils literal notranslate"><span class="pre">restart</span></code>) が
 <code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/sample</span></code> に,
 <a class="reference internal" href="tutorial/index.html#tutorial"><span class="std std-ref">チュートリアル</span></a> のサンプルプログラムが <code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/example</span></code> に置かれる.

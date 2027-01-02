@@ -230,7 +230,7 @@
 <li class="toctree-l2"><a class="reference internal" href="block.html">ブロックソルバーによる縮退した固有値 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="block.html#c-python">ブロックソルバーによる線形従属な右辺ベクトル (C, Python)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gpu.html">GPU上での行列ベクトル積 (C, OpenMP target)</a></li>
-<li class="toctree-l2"><a class="reference internal" href="python.html">Pythonからライブラリを試す</a></li>
+<li class="toctree-l2"><a class="reference internal" href="python.html">Pythonからグリーン関数を計算する</a></li>
 <li class="toctree-l2"><a class="reference internal" href="integration.html">自分のプログラムへの組み込み</a></li>
 <li class="toctree-l2"><a class="reference internal" href="shiftk_python.html">PythonからShiftKを使う (shiftk.py)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="shiftk_restart.html">ShiftK: リスタートと再計算の例</a></li>
@@ -245,6 +245,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../reference/workflow.html">プログラム内でのライブラリの動作イメージ</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/cwrapper.html">C/C++向けの補助ヘッダ (komega_wrap.h)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/objects.html">Shifted BiCG法のソルバーオブジェクト(試験的)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/python.html">Pythonインターフェース(試験的)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/ss.html">櫻井・杉浦法 (libkomega_ss)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/kpm.html">カーネル多項式法 (libkomega)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/expm.html">クリロフ部分空間法による時間発展 (libkomega_expm)</a></li>
@@ -648,7 +649,7 @@ Hankel行列のランクがその大きさに等しいことが, 唯一の警告
 </pre></div>
 </div>
 <p>Python 3とNumPy, および共有ライブラリが必要である
-(<a class="reference internal" href="python.html#tutorialpython"><span class="std std-ref">Pythonからライブラリを試す</span></a> と同じく, <code class="docutils literal notranslate"><span class="pre">KOMEGA_LIB</span></code>, <code class="docutils literal notranslate"><span class="pre">KOMEGA_BLAS</span></code>, <code class="docutils literal notranslate"><span class="pre">KOMEGA_LAPACK</span></code> でライブラリを指定できる).
+(<a class="reference internal" href="python.html#tutorialpython"><span class="std std-ref">Pythonからグリーン関数を計算する</span></a> と同じく, <code class="docutils literal notranslate"><span class="pre">KOMEGA_LIB</span></code>, <code class="docutils literal notranslate"><span class="pre">KOMEGA_BLAS</span></code>, <code class="docutils literal notranslate"><span class="pre">KOMEGA_LAPACK</span></code> でライブラリを指定できる).
 このスクリプトは, 自身の位置からの相対パスで <code class="docutils literal notranslate"><span class="pre">install_dir/share/komega/python</span></code> の <code class="docutils literal notranslate"><span class="pre">komega.py</span></code> を読み込む.
 スクリプトを別の場所にコピーして使う場合は <code class="docutils literal notranslate"><span class="pre">PYTHONPATH=install_dir/share/komega/python</span></code> を設定すること.
 Cプログラムの2つの表と, 上の2つの表が出力される.</p>
