@@ -28,7 +28,8 @@ Python 3とNumPy, および共有ライブラリ(``libkomega.so``)が必要で�
    new = komega.recalc("cocg", res.restart, np.array([1.5 + 0.1j]), nl=n)
 
 第1引数で解法を選ぶ: ``"cg_r"``, ``"cg_c"``, ``"cocg"``, ``"bicg"``.
-``komega.solve_block(H, B, z)`` は右辺ベクトルのブロック ``B`` に対してShifted block BiCG法を呼び出し,
+``komega.solve_block(H, B, z)`` は右辺ベクトルのブロック ``B`` に対してShifted block BiCG法を呼び出し
+(線形従属な右辺ベクトルには ``deflation=True``. :ref:`tutorialblockdefl` 参照),
 ``komega.ss_points`` / ``komega.ss_eig`` / ``komega.ss_diagnose`` は櫻井・杉浦法のルーチンを呼び出す
 (:ref:`tutorialssrank` でPythonから使っている).
 ライブラリの場所は環境変数

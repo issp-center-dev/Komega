@@ -19,7 +19,8 @@
   callers; after `komega_bbicg_init_defl` the code 6 of `komega_bbicg_update` means that what was
   left out (of the right-hand sides or during the iterations) is above the threshold. For a block
   of full rank `komega_bbicg_init_defl` gives the numbers of `komega_bbicg_init` to the bit until
-  the first column is left out or the first restart; it costs one more Gram matrix of two blocks
+  the first column is left out or the first restart (if the shadow block was not replaced at the
+  start); it costs one more Gram matrix of two blocks
   in each iteration. `libkomega_block` is now `-version-info 1:0:1` (new routines, same soname).
 - New routine `komega_ss_diagnose` in `libkomega_ss` (C prototype in `komega.h`, Python
   `komega.ss_diagnose`): a post-processing step for the poles of `komega_ss_eig`. It gathers the

@@ -806,10 +806,13 @@ static void test_iteration(void) {
     check("eigenvector of the eigenvalue 0: solutions", e < 1e-8, e);
   }
 
-  /* a shadow block which is nearly orthogonal to B (W^dagger V of the order
-   * 1e-6): the terms V_k A_k are 1e6 times larger than H V_k, and so are
-   * the rounding errors of the new block; the column of the eigenvector
-   * must still be found dependent */
+  /* a shadow block which is nearly orthogonal to B. W^dagger V of the
+   * order 1e-6: it is replaced by V_1 at the start. Of the order 1e-3
+   * (below the limit of the replacement): it is used, the terms V_k A_k are
+   * 1e3 times larger than H V_k, and so are the rounding errors of the new
+   * block; the column of the eigenvector must still be found dependent in
+   * the first iteration. */
+  for (k = 0; k < 2; ++k) {
   q2 = q;
   q2.has_shadow = 1;
   {
@@ -834,17 +837,30 @@ static void test_iteration(void) {
           for (i = 0; i < n; ++i) sh[i] -= t2 / n2 * b2[i];
         }
       }
-      for (i = 0; i < n; ++i) sh[i] += 1e-6 * q.b[i + n * c];
+      for (i = 0; i < n; ++i) sh[i] += (k == 0 ? 1e-6 : 1e-3) * q.b[i + n * c];
     }
   }
   run(&q2, 1, 0.0, 400, thr, 1, &r1);
   e = error(&q2, q2.b, r1.x, 0, 2);
   ex = res_excess(&q2, &r1);
-  check("shadow block nearly orthogonal to B: the eigenvector is left out at iteration 1",
-        r1.st[1] == 0 && r1.info[2] == 1 && r1.info[3] >= 1 && r1.info[5] >= 1 && r1.same,
-        (double)r1.info[2]);
-  check("shadow block nearly orthogonal to B: solutions", e < 1e-6, e);
-  check("shadow block nearly orthogonal to B: reported residual bounds the true one", ex < 1e-8, ex);
+  run(&q2, 1, 0.0, 1, thr, 1, &r2);
+  if (k == 0) {
+    check("shadow block nearly orthogonal to B (1e-6): replaced, converged",
+          r1.st[1] == 0 && r1.info[4] == 1 && r1.info[2] == 1 && r1.same, (double)r1.info[4]);
+    check("shadow block nearly orthogonal to B (1e-6): solutions", e < 1e-8, e);
+    check("shadow block nearly orthogonal to B (1e-6): reported residual bounds the true one",
+          ex < 1e-9, ex);
+  } else {
+    check("shadow block nearly orthogonal to B (1e-3): used, converged",
+          r1.st[1] == 0 && r1.info[4] == 0 && r1.info[2] == 1 && r1.same, (double)r1.info[4]);
+    check("shadow block nearly orthogonal to B (1e-3): the eigenvector is left out at iteration 1",
+          r2.st[1] == 1 && r2.info[4] == 0 && r2.info[0] == 1 && r2.info[2] == 1 &&
+          r2.info[5] == 1, (double)r2.info[0]);
+    check("shadow block nearly orthogonal to B (1e-3): solutions", e < 1e-6, e);
+    check("shadow block nearly orthogonal to B (1e-3): reported residual bounds the true one",
+          ex < 1e-8, ex);
+  }
+  }
 
   /* the first column of the shadow block is a left eigenvector -> only
    * the left block loses a column -> restart, and the width stays */

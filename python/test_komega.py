@@ -1521,6 +1521,16 @@ class TestBlockBiCG(unittest.TestCase):
                               one.last_change), (1, 1, 1, restarts, 1))
             ref = self._dense(h, b, np.eye(n), self.Z)
             self.assertLess(np.abs(out.x - ref).max() / np.abs(ref).max(), 1e-8)
+            # the criterion of the solver, with the true residuals: Frobenius
+            # norm of the residual block relative to that of B (the Hermitian
+            # matrix is well conditioned: nothing but rounding errors is
+            # allowed in addition; the Schur form is non-normal, see below)
+            for iz, zk in enumerate(self.Z):
+                true = (np.linalg.norm(b - (zk * out.x[:, :, iz] - h @ out.x[:, :, iz]))
+                        / np.linalg.norm(b))
+                self.assertLess(true, 1e-11 + (1e-13 if restarts == 0 else 1e-10),
+                                (restarts, iz, true, out.residual[iz]))
+                self.assertLess(out.residual[iz], 1e-11)
             # H is called with the columns in use only
             self.assertEqual(calls, [2] + [1] * (out.iterations - 1))
             self.assertEqual(out.products, sum(calls))
@@ -1529,8 +1539,13 @@ class TestBlockBiCG(unittest.TestCase):
         """Strongly non-normal H (Schur form with a full upper triangle),
         dependent right-hand sides, some of them in a small invariant
         subspace: the directions end at different iterations and the two
-        blocks become nearly orthogonal now and then. A solve which reports
-        convergence must be right; a few may end with 1 or 6."""
+        blocks become nearly orthogonal now and then. This is a stress test
+        with acceptance limits above the threshold of 1e-10, which the
+        recurrences can not guarantee for such matrices: a solve which
+        reports convergence must have an error below 1e-7 and a true
+        residual of each column not more than 1e-8 above the reported one
+        (without the restart at a near breakdown the errors reach 1e-1);
+        a few may end with 1 or 6."""
         rs = np.random.RandomState(20270102)       # (a frozen stream)
 
         def cnormal(*shape):
@@ -1559,13 +1574,13 @@ class TestBlockBiCG(unittest.TestCase):
                 continue
             nconv += 1
             ref = self._dense(h, b, np.eye(n), z)
-            self.assertLess(np.abs(out.x - ref).max() / np.abs(ref).max(), 1e-6,
+            self.assertLess(np.abs(out.x - ref).max() / np.abs(ref).max(), 1e-7,
                             (trial, out.iterations, out.restarts, out.deflated))
             bn = np.linalg.norm(b, axis=0)
             for iz, zk in enumerate(z):
                 true = np.linalg.norm(b - (zk * out.x[:, :, iz] - h @ out.x[:, :, iz]),
                                       axis=0) / bn
-                self.assertLess((true - out.residual_col[:, iz]).max(), 1e-7,
+                self.assertLess((true - out.residual_col[:, iz]).max(), 1e-8,
                                 (trial, out.iterations, out.restarts, out.deflated))
         self.assertGreaterEqual(nconv, ntrial - 20)
 

@@ -320,7 +320,7 @@ komega_bbicg_getresidual
       ソルバーが初期化されていないときは何もしない.
       ``status(2)`` が ``2`` 以上になった後は使うべきではない.
       ただし ``komega_bbicg_init_defl`` で始めたソルバーの ``6`` の後では使ってよい( :ref:`blockdeflapi` ).
-      ``komega_bbicg_init_defl`` の後では, 右辺ベクトルから捨てられた部分を含む.
+      ``komega_bbicg_init_defl`` の後では, 右辺ベクトルから捨てられた部分と反復の途中で取り除かれた部分を含む.
       :math:`B = 0` のときは ``0`` である.
 
 .. _blockdeflapi:
@@ -436,7 +436,7 @@ komega_bbicg_init_defl
    このとき ``x`` はそれらの部分を除いた右辺ベクトルに対する解であり,
    ``komega_bbicg_getresidual`` と ``komega_bbicg_getresidual_col`` を使ってよい.
 -  幅が ``0`` のときは何も計算せず, ``status(1) < 0`` で戻る.
--  列が取り除かれておらず, 始め直しも起きていない間は, ``x`` と残差ノルムは
+-  列が取り除かれておらず, 始め直しも起きておらず, 影のブロックも置き換えられていない間は, ``x`` と残差ノルムは
    ``komega_bbicg_init`` のものとビット単位で一致する. それ以後は閾値の程度の違いが生じる.
 
 komega_bbicg_getdefl

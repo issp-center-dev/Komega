@@ -869,7 +869,8 @@ END SUBROUTINE komega_bbicg_init
 !!   the others are zero, m being the width (komega_bbicg_getdefl).
 !! v4 (ndim x nrhs): the shadow block on input (usually a copy of B). On
 !!   output the first m columns are W_1 and the others are zero. It is
-!!   replaced by V_1 when its rank, found in the same way, is not m.
+!!   replaced by V_1 when its rank, found in the same way, is not m, or
+!!   when the norm of the inverse of W_1^dagger V_1 is above dinvmax.
 !! x: the solutions for the nrhs columns of B in their order.
 !! status(2): as for komega_bbicg_init, but 6 is not returned (B = 0 gives
 !!   the width 0, x = 0, and the first komega_bbicg_update returns at once
@@ -1205,10 +1206,11 @@ END SUBROUTINE komega_bbicg_zero
 !! zero on output, so that a caller which multiplies all the nrhs columns
 !! by H gets the same result. x has nrhs columns in any case. A block which
 !! loses rank does not end the iteration: its dependent columns are left
-!! out, and the code 6 is returned only when the residual norms can not come
-!! below the threshold because of what was dropped from the right-hand
-!! sides (deftol too large for the threshold): when no column is left, or
-!! when the rest of the residual is below the threshold.
+!! out (or the process is started again from the new right block), and the
+!! code 6 is returned only when the residual norms can not come below the
+!! threshold because of what was left out (of the right-hand sides: deftol
+!! too large for the threshold; or during the iterations): when no column
+!! is left, or when the rest of the residual is below the threshold.
 !! With the width 0 nothing is computed.
 !!
 SUBROUTINE komega_bbicg_update(v12, v2, v14, v4, x, r_l, status) BIND(C)
@@ -1786,8 +1788,8 @@ END SUBROUTINE komega_bbicg_update_sub
 !>
 !! Frobenius norm of the residual block B - (z_k - H) X(z_k) at each shift,
 !! divided by that of B (the quantity compared with the threshold). With
-!! deflation it includes what was dropped from the right-hand sides (an
-!! upper bound), and it is zero for B = 0.
+!! deflation it includes what was left out of the right-hand sides and
+!! during the iterations (an upper bound), and it is zero for B = 0.
 !!
 SUBROUTINE komega_bbicg_getresidual(res0) BIND(C)
   !
@@ -1811,8 +1813,9 @@ END SUBROUTINE komega_bbicg_getresidual
 !! the norm of that right-hand side: res0(b + nrhs*(k-1)) for the column b
 !! and the shift k (zero for a zero column). It is the norm of the column b
 !! of g_{k+1}, to which the norm of what was dropped from that right-hand
-!! side is added (an upper bound). Nothing is done if the solver is not
-!! initialized.
+!! side and the part of the columns left out during the iterations in its
+!! residual at that shift are added (an upper bound). Nothing is done if
+!! the solver is not initialized.
 !!
 SUBROUTINE komega_bbicg_getresidual_col(res0) BIND(C)
   !
@@ -1849,9 +1852,11 @@ END SUBROUTINE komega_bbicg_getresidual_col
 !!   columns of v2 and v4 are zero); nrhs without deflation.
 !! info(2): width after the compression of the right-hand sides (the rank
 !!   of B found by komega_bbicg_init_defl).
-!! info(3): number of columns left out during the iterations.
+!! info(3): number of columns of the right blocks left out during the
+!!   iterations.
 !! info(4): number of restarts from the new right block (the two new blocks
-!!   had lost different numbers of columns).
+!!   had lost different numbers of columns, or the norm of the inverse of
+!!   W^dagger V was above dinvmax).
 !! info(5): 1 if the shadow block was replaced by V_1 at the start, else 0.
 !! info(6): iteration of the last change of the width or restart (0: none).
 !! drop0(b): norm of what was dropped from the right-hand side b, divided by

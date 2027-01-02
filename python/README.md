@@ -3,7 +3,8 @@
 Small tools to try the library and the sample program on small problems and to
 compare the results with dense direct solves. They are test tools, not a
 supported Python interface of the library; `shiftk.py`, the Python front end
-of the sample program, is the one installed by `make install`.
+of the sample program, is installed by `make install` with `komega.py`, and so
+is the example `spin_block.py`.
 Requirements: Python 3 and NumPy.
 
 | File | Purpose |

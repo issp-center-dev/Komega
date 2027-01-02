@@ -323,7 +323,7 @@ Parameters
       it does nothing if the solver is not initialized.
       It should not be used after ``status(2)`` of ``2`` or larger,
       except after ``6`` of a solver started with ``komega_bbicg_init_defl`` (:ref:`blockdeflapi`).
-      After ``komega_bbicg_init_defl`` it includes what was dropped from the right-hand sides,
+      After ``komega_bbicg_init_defl`` it includes what was left out of the right-hand sides and during the iterations,
       and it is ``0`` for :math:`B = 0`.
 
 .. _blockdeflapi:
@@ -440,7 +440,7 @@ With this initialization ``komega_bbicg_update`` differs as follows.
    ``x`` is then the solution for the right-hand sides without these parts,
    and ``komega_bbicg_getresidual`` and ``komega_bbicg_getresidual_col`` can be used.
 -  With the width ``0`` it computes nothing and returns with ``status(1) < 0``.
--  As long as no column has been left out and there was no restart, ``x`` and the residual norms
+-  As long as no column has been left out, there was no restart and the shadow block was not replaced, ``x`` and the residual norms
    are those of ``komega_bbicg_init``, to the bit. After that they differ at the level of the threshold.
 
 komega_bbicg_getdefl

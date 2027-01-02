@@ -1150,9 +1150,14 @@ else
 
   # The Python example of the block solver with deflation
   # (python/spin_block.py), checked against dense solutions in the script.
-  if [ -n "${komega_lib}" ] &&
-     KOMEGA_LIB="${komega_lib}" PYTHONPATH="${pydir}${PYTHONPATH:+:${PYTHONPATH}}" \
-       "${PYTHON}" -c "import komega; komega.load_block()" >python_load.log 2>&1; then
+  # (a missing libkomega was reported above; libkomega_block needs LAPACK)
+  if [ -z "${komega_lib}" ]; then
+    :
+  elif ! KOMEGA_LIB="${komega_lib}" PYTHONPATH="${pydir}${PYTHONPATH:+:${PYTHONPATH}}" \
+         "${PYTHON}" -c "import komega; komega.load_block()" >python_load.log 2>&1; then
+    tail -n 2 python_load.log
+    skip_or_fail "python/spin_block.py: cannot load libkomega_block (set KOMEGA_BLAS / KOMEGA_LAPACK?)"
+  else
     if out=$(KOMEGA_LIB="${komega_lib}" "${PYTHON}" "${pydir}/spin_block.py" 2>&1); then
       note "PASS python/spin_block.py: $(printf '%s\n' "${out}" | grep 'max |G')"
     else
@@ -1160,8 +1165,6 @@ else
       printf '%s\n' "${out}" | tail -n 30
       fail=1
     fi
-  else
-    skip_or_fail "python/spin_block.py: libkomega_block not loadable"
   fi
   rm -f python_load.log
 

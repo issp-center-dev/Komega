@@ -914,8 +914,8 @@ BLOCK_STATUS_MESSAGE = {
     2: "the Galerkin solution does not exist at this step for a shift",
     4: "W^dagger V is singular",
     5: "NaN or Inf",
-    6: "a block is linearly dependent (with deflation: what was dropped "
-       "from the right-hand sides is above the threshold)",
+    6: "a block is linearly dependent (with deflation: what was left out "
+       "is above the threshold)",
     7: "invalid argument, no memory, or the solver is not initialized or busy",
 }
 

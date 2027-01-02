@@ -14,6 +14,8 @@ solver returns the status 6, with ``deflation=True`` it returns G for the 8
 original columns. The result is compared with dense solutions.
 
 Run:  python3 spin_block.py     (exit status 1 on a mismatch)
+The script imports komega.py from its own directory; a copy elsewhere needs
+that directory (install_dir/share/komega/python) in PYTHONPATH.
 This is the Python version of example/c/spin_block.c.
 """
 import sys

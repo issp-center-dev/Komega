@@ -229,8 +229,8 @@ After the loop ``info`` tells what happened:
    :start-after: [solve]
    :end-before: [solve-end]
 
-``status[1]`` must still be tested. With deflation ``6`` means that what was dropped from the right-hand sides
-(``deftol`` too large) is above the threshold; ``komega_bbicg_getresidual_col`` gives the residual norm
+``status[1]`` must still be tested. With deflation ``6`` means that what was left out
+(of the right-hand sides with a ``deftol`` which is too large, or during the iterations) is above the threshold; ``komega_bbicg_getresidual_col`` gives the residual norm
 of each right-hand side at each shift. The solver does not switch to separate solves by itself.
 The example checks the result against separate solves of the 8 columns and against the sum rule
 :math:`\sum_j G_{ij} = 0`:

@@ -480,7 +480,8 @@ void komega_expm_update(double _Complex *hv, double _Complex *v, double _Complex
  *     when it is nearly orthogonal to a direction of V_1.
  *   x : the solutions for the nrhs columns of B in their order.
  *   status[1] : 6 is not returned (B = 0 gives the width 0 and x = 0);
- *     7 also for an invalid deftol.
+ *     7 also for an invalid deftol, or one which differs between the
+ *     processes of an MPI program.
  *   komega_bbicg_update then uses the first m columns of v2, v4, v12, v14
  *   and r_l only, m being the width before the call; the other columns of
  *   v2 and v4 are zero on output. A block which loses rank does not end the
@@ -498,8 +499,9 @@ void komega_expm_update(double _Complex *hv, double _Complex *v, double _Complex
  *   sides: deftol too large for the threshold; or during the iterations):
  *   when no column is left, or when the rest of the residual is below the
  *   threshold. x is then the solution for the right-hand sides without
- *   these parts. As long as no column has been left out and there was no
- *   restart, x and the residual norms are those of komega_bbicg_init.
+ *   these parts. As long as no column has been left out, there was no
+ *   restart and the shadow block was not replaced, x and the residual norms
+ *   are those of komega_bbicg_init.
  * komega_bbicg_getdefl:
  *   info[0] : width of the current blocks (nrhs without deflation);
  *   info[1] : width after the compression of the right-hand sides;

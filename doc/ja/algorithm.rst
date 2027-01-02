@@ -683,7 +683,8 @@ R. W. Freund and M. Malhotra, Linear Algebra Appl. **254**, 119 (1997) のブロ
 (b) 小さく, 結果に影響しない: :math:`\|{\boldsymbol e}_i\| \le \sqrt{\varepsilon}\, h` であり
     (:math:`h` はそれまでのすべての反復の :math:`{\hat H} V` と :math:`{\hat H}^\dagger W` の列のノルムの最大値で,
     :math:`{\hat H}` のノルムの下界である),
-    かつ :math:`\|{\boldsymbol e}_i\| \max_z \|y_k(i,:)\| \le 0.1\, {\tt threshold}\, \|B\|_F / s` である.
+    かつ :math:`\|{\boldsymbol e}_i\|\, \eta_i \le 0.1\, {\tt threshold}\, \|B\|_F / s` である.
+    :math:`\eta_i` は行 :math:`(\max_z |y_k(i,j)|)_{j=1,\dots,s}` のノルムである(要素ごとにシフトについての最大値をとる).
 
 ここには利用者が指定する許容値はない.
 (b) が必要なのは, 浮動小数点演算では, クリロフ部分空間が尽きた方向が,
@@ -704,10 +705,11 @@ R. W. Freund and M. Malhotra, Linear Algebra Appl. **254**, 119 (1997) のブロ
 
 .. math::
 
-   B - (z - {\hat H}) X_K = V_{K+1} g_{K+1} + E_1 + \sum_i {\boldsymbol e}_i\, c_i(:,z), \qquad
-   c_i \leftarrow c_i + \gamma_i\, y_K, \quad \gamma_i \leftarrow \gamma_i\, u_{K}^{-1} B_{K+1}.
+   B - (z - {\hat H}) X_K = V_{K+1} g_{K+1} + E + \sum_i {\boldsymbol e}_i\, c_i(:,z), \qquad
+   \gamma_i \leftarrow \gamma_i\, u_{K-1}^{-1} B_K, \quad c_i \leftarrow c_i + \gamma_i\, y_K \quad (K > k).
 
-行ベクトル :math:`\gamma_i` は, 列を取り除いた時点では :math:`i` 番目の単位ベクトルである.
+列を取り除いた反復 :math:`k` では, 行ベクトル :math:`\gamma_i` は :math:`i` 番目の単位ベクトル, :math:`c_i = y_k(i,:)` である.
+:math:`E` は右辺ベクトルから捨てた部分である.
 ソルバーはこれらの小さな量(取り除いた列とシフトごとに長さ :math:`m_K` の行が1本)を追跡し,
 右辺ベクトル :math:`j` の残差ノルムとして上界
 
@@ -756,5 +758,5 @@ R. W. Freund and M. Malhotra, Linear Algebra Appl. **254**, 119 (1997) のブロ
 反復は収束として終了するか, それだけで閾値を超えている場合はステータス ``6`` で終了する.
 
 判定はすべて, MPIプログラムの全プロセスについて集計した量(ノルムとグラム行列)から行うので, どのプロセスでも同じになる.
-列が取り除かれておらず, 始め直しも起きていない間は,
+列が取り除かれておらず, 始め直しも起きておらず, 開始時に影のブロックが置き換えられていない間は,
 :math:`x` と残差ノルムの演算はデフレーションなしのソルバーとビット単位で一致する.

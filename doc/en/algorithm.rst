@@ -691,7 +691,8 @@ A column :math:`i` is left out in two cases:
     (the column of :math:`{\hat H} V_k`, and the columns :math:`i` of :math:`A_k` and :math:`B_k`);
 (b) small and without effect on the result: :math:`\|{\boldsymbol e}_i\| \le \sqrt{\varepsilon}\, h`, where :math:`h` is the largest norm
     of a column of :math:`{\hat H} V` and :math:`{\hat H}^\dagger W` of all the iterations so far (a lower bound of the norm of :math:`{\hat H}`),
-    and :math:`\|{\boldsymbol e}_i\| \max_z \|y_k(i,:)\| \le 0.1\, {\tt threshold}\, \|B\|_F / s`.
+    and :math:`\|{\boldsymbol e}_i\|\, \eta_i \le 0.1\, {\tt threshold}\, \|B\|_F / s`, where :math:`\eta_i` is the norm of the row
+    :math:`(\max_z |y_k(i,j)|)_{j=1,\dots,s}` (the largest value over the shifts is taken for each element).
 
 There is no user tolerance here.
 The case (b) is needed because in floating-point arithmetic a direction in which the Krylov subspace has ended
@@ -710,10 +711,11 @@ In the later iterations :math:`{\boldsymbol e}_i` enters the residual of the rig
 
 .. math::
 
-   B - (z - {\hat H}) X_K = V_{K+1} g_{K+1} + E_1 + \sum_i {\boldsymbol e}_i\, c_i(:,z), \qquad
-   c_i \leftarrow c_i + \gamma_i\, y_K, \quad \gamma_i \leftarrow \gamma_i\, u_{K}^{-1} B_{K+1},
+   B - (z - {\hat H}) X_K = V_{K+1} g_{K+1} + E + \sum_i {\boldsymbol e}_i\, c_i(:,z), \qquad
+   \gamma_i \leftarrow \gamma_i\, u_{K-1}^{-1} B_K, \quad c_i \leftarrow c_i + \gamma_i\, y_K \quad (K > k),
 
-with the row vector :math:`\gamma_i` equal to the unit vector :math:`i` when the column is left out.
+where the row vector :math:`\gamma_i` is the unit vector :math:`i` and :math:`c_i = y_k(i,:)` in the iteration :math:`k`
+in which the column is left out, and :math:`E` is what was dropped from the right-hand sides.
 The solver follows these small quantities (one row of length :math:`m_K` for each column left out and each shift)
 and reports the upper bound
 
@@ -763,5 +765,5 @@ the iteration ends as converged or, if that alone is above the threshold, with t
 
 All the decisions are taken from quantities which are reduced over the processes of an MPI program
 (norms and Gram matrices), so that they are the same on all of them.
-As long as no column has been left out and there was no restart,
+As long as no column has been left out, there was no restart and the shadow block was not replaced at the start,
 the arithmetic of :math:`x` and of the residual norms is that of the solver without deflation, to the bit.
