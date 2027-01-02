@@ -17,6 +17,26 @@
   results; inside the library they act on one object kept by the module. `komega_wrap.h`, the other
   three shifted solvers and the block solver are unchanged. `libkomega` gets `-version-info 2:0:2`
   (routines added; the soname stays `libkomega.so.0`).
+- Shifted block BiCG solver: deflation. `komega_bbicg_init_defl` accepts right-hand sides which are
+  linearly dependent or zero (tolerance `deftol`, relative to each column) and returns the solutions
+  of all the original columns; a block which loses rank during the iteration no longer ends it
+  (narrower blocks when both blocks lose the same number of columns, a restart from the new right
+  block otherwise, and also at a near breakdown). A column is left out when it is dependent at the
+  rounding level, or small and without effect on the residuals at the level of the threshold; what
+  is left out is followed and is part of the reported residual norms. `komega_bbicg_getdefl`
+  returns the widths, the numbers of deflations and restarts and what was dropped from each
+  right-hand side, `komega_bbicg_getresidual_col` the
+  residual norm of each right-hand side at each shift. Python: `komega.solve_block(...,
+  deflation=True, deftol=...)`. Examples `example/c/spin_block.c` and `python/spin_block.py`;
+  tutorial "Dependent right-hand sides with the block solver".
+  `komega_bbicg_init` is unchanged: it still returns the status 6 for such blocks, and its results
+  for blocks of full rank are the same to the bit. No status code changed its meaning for existing
+  callers; after `komega_bbicg_init_defl` the code 6 of `komega_bbicg_update` means that what was
+  left out (of the right-hand sides or during the iterations) is above the threshold. For a block
+  of full rank `komega_bbicg_init_defl` gives the numbers of `komega_bbicg_init` to the bit until
+  the first column is left out or the first restart (if the shadow block was not replaced at the
+  start); it costs one more Gram matrix of two blocks
+  in each iteration. `libkomega_block` is now `-version-info 1:0:1` (new routines, same soname).
 - New routine `komega_ss_diagnose` in `libkomega_ss` (C prototype in `komega.h`, Python
   `komega.ss_diagnose`): a post-processing step for the poles of `komega_ss_eig`. It gathers the
   poles closer than a given distance into clusters, sums their residue matrices and returns the

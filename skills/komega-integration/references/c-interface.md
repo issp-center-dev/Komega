@@ -176,4 +176,4 @@ comment block of `komega.h` as the specification:
 | Sakurai-Sugiura | `eigen_ss.c`; `residue_rank.c` (`komega_ss_diagnose`: summed residues and their rank) |
 | KPM | `dos_kpm.c` |
 | time evolution | `evolve_chain.c` (`komega_expm_wrap.h`) |
-| block BiCG (+ SS) | `eigen_block.c` |
+| block BiCG (+ SS) | `eigen_block.c`; `spin_block.c` (`komega_bbicg_init_defl`: dependent right-hand sides) |

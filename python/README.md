@@ -3,7 +3,8 @@
 Small tools to try the library and the sample program on small problems and to
 compare the results with dense direct solves. They are test tools, not a
 supported Python interface of the library; `shiftk.py`, the Python front end
-of the sample program, is the one installed by `make install`.
+of the sample program, is installed by `make install` with `komega.py`, and so
+is the example `spin_block.py`.
 Requirements: Python 3 and NumPy.
 
 | File | Purpose |
@@ -13,8 +14,9 @@ Requirements: Python 3 and NumPy.
 | `shiftk_tool.py` | writes small inputs for `ShiftK.out` and checks its `dynamicalG.dat` |
 | `shiftk.py` | Python front end of the sample program: command and module over `libshiftk` (`app/src/shiftk.h`); installed with `komega.py` in `PREFIX/share/komega/python` |
 | `test_shiftk.py` | `unittest` tests of `libshiftk` and `shiftk.py` against `ShiftK.out`, dense solves and `komega.py` |
+| `spin_block.py` | example of `komega.solve_block(..., deflation=True)`: 8 dependent right-hand sides of a spin chain, checked against dense solves; installed in `PREFIX/share/komega/python`, run by `make check` |
 
-`make check` runs `test_komega.py`, `shiftk_tool.py check` on the
+`make check` runs `test_komega.py`, `spin_block.py`, `shiftk_tool.py check` on the
 `app/sample/chain_*` and `app/sample/from_file` samples, `test_shiftk.py` and the example
 `example/python/residue_rank.py` when Python 3 with NumPy is available (otherwise
 the step is skipped; set `KOMEGA_REQUIRE_PYTHON=1` to make a skip an error).
@@ -170,8 +172,33 @@ when the iteration ended with `out.status[1] >= 2`; `out.status[2]` is a
 shift index counted from 1 (0 if none).
 With `nrhs` right-hand sides an eigenvalue of multiplicity up to `nrhs` is
 returned that many times by `ss_eig`. `out.status[1]` is 0 when converged;
-6 means that the block became linearly dependent (the solver has no
-deflation; see `BLOCK_STATUS_MESSAGE` and the manual).
+6 means that the block became linearly dependent (see `BLOCK_STATUS_MESSAGE`
+and the manual).
+
+With `deflation=True` columns of `B` which are linearly dependent or zero are
+allowed, and a block which loses rank during the iteration does not end it
+(`komega_bbicg_init_defl`):
+
+```python
+out = komega.solve_block(H, B, z, threshold=1e-10, deflation=True, deftol=0.0)
+print(out.rank, out.width, out.deflated, out.restarts)  # rank of B, last width, ...
+print(out.dropped, out.residual_col, out.products)      # per column; columns multiplied by H
+```
+
+The result is then a `BlockDeflResult` (the fields of `BlockResult` and the
+ones above; see the docstring). `out.x` holds the solutions of all the original
+columns. A column is dropped when what is left of it after the
+orthogonalization against the columns before it is at most `deftol` times its
+norm (at least the rounding level); during the iterations a column of a block
+is left out when it is dependent at the rounding level, or small and without
+effect on the residuals at the level of `threshold` (`out.width` can be 0 at
+the end). What is left out is part of the reported residuals, and status 6
+then means that it is above `threshold`;
+`out.residual` and `out.residual_col` are given after status 0, 1 and 6 (NaN
+after the other codes of the iteration; `None`, like `out.dropped`, when the
+initialization itself failed). `H` is called with blocks of 1 to `nrhs` columns (the
+width at that iteration). `python/spin_block.py` is an example (8 dependent
+right-hand sides of a spin chain).
 
 ### Finding the shared libraries
 

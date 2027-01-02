@@ -107,7 +107,8 @@ BLASとLAPACKが別のライブラリの場合は ``BLAS_LIBS=-lblas LAPACK_LIBS
 
 ``status[1]`` を必ず調べること. ``0`` が収束を表す.
 ``6`` は収束前にブロックが線形従属になったことを表し,
-このソルバーでは扱えない(デフレーションを行わないため). :ref:`block` の注意を参照.
+``komega_bbicg_init`` では扱えない(デフレーションを行わないため. :ref:`block` の注意を参照.
+扱える ``komega_bbicg_init_defl`` については :ref:`tutorialblockdefl` を参照).
 ``komega_bbicg_getresidual`` は各シフトでの相対残差ノルムを返す.
 この値が意味を持つのは ``0`` と ``1`` (``itermax`` に到達)の後だけなので,
 ``2`` 以上のコードの後ではプログラムはこれを呼ばず, 残差も出力しない.
@@ -128,3 +129,132 @@ BLASとLAPACKが別のライブラリの場合は ``BLAS_LIBS=-lblas LAPACK_LIBS
 大きな行列では, それよりずっと前に反復が収束する場合にのみこの方法は役に立つ.
 そうなるかどうかは, 行列と, 点と固有値との距離に依存する.
 
+
+.. _tutorialblockdefl:
+
+ブロックソルバーによる線形従属な右辺ベクトル (C, Python)
+--------------------------------------------------------
+
+``example/c/spin_block.c`` は, 周期境界条件の8サイトのスピン1/2ハイゼンベルク鎖
+:math:`{\hat H} = \sum_i {\hat {\boldsymbol S}}_i \cdot {\hat {\boldsymbol S}}_{i+1}` (256状態)
+の動的スピン相関
+
+.. math::
+
+   G_{ij}(\omega) = \langle 0 | {\hat S}^z_i (E_0 + \omega + i \eta - {\hat H})^{-1} {\hat S}^z_j | 0 \rangle
+
+を, 8本の右辺ベクトル :math:`{\hat S}^z_j |0\rangle` に対する1回のブロック計算で,
+すべてのサイトの組について求める例である.
+基底状態は全 :math:`S^z = 0` なので, この8本のベクトルの和はゼロになる. つまりブロックのランクは7である.
+``komega_bbicg_init`` はこのようなブロックをステータス ``6`` で拒否する.
+``komega_bbicg_init_defl`` (リファレンス: :ref:`blockdeflapi`, アルゴリズム: :ref:`blockdeflation`)は
+従属な列を取り除き, 元の8本の右辺ベクトルに対する :math:`G` を返す.
+反復の途中でブロックが再びランクを失っても計算を続ける.
+この例では並進対称性のためにそれが起こる.
+
+.. code-block:: bash
+
+   $ cp -r install_dir/share/komega/example/c work
+   $ cd work
+   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas LAPACK_LIBS= run_spin_block
+
+リンク行は ``-lkomega_block -lkomega $(LAPACK_LIBS) $(BLAS_LIBS)`` である.
+ライブラリのビルドディレクトリでの ``make check`` でも, この例はビルドされ実行される.
+出力は次のようになる.
+
+.. code-block:: none
+
+   ground-state energy -3.6510934089 (residual 2.3e-15)
+   komega_bbicg_init:      status 6 (6: the columns are linearly dependent)
+   komega_bbicg_init_defl:
+     iteration   1: width 7
+     iteration   4: width 4
+     status 0, 4 iterations, 25 products with H
+     rank of the right-hand sides 7 of 8, 7 columns left out later, 0 restarts
+   8 separate solves:      124 iterations, 124 products with H
+   max |G - G(separate)| = 8.4e-13 (largest |G| 1.00), max |sum_j G_ij| = 9.0e-16
+   #  w      -Im G(pi, w) / pi
+      0.00      0.087891
+      0.40      0.989325
+      0.80      0.285923
+      ...
+
+これらの右辺ベクトルのブロッククリロフ部分空間は26次元しかない
+(基底状態から演算子 :math:`{\hat S}^z_j` で到達できる状態である).
+ブロックソルバーはその各次元を1回ずつ使う
+(最後のブロックの5方向のうち1つは, しきい値に対して意味がないほど小さくなった時点で取り除かれる).
+:math:`{\hat H}` との積は 7 + 7 + 7 + 4 回(:math:`{\hat H}^\dagger` との積も同数)である.
+最後の反復の後では部分空間が尽きており, すべての列が取り除かれて幅は0になる.
+8本を別々に解くと, それぞれが同じ部分空間の一部を作り直すので, 積は124回になる.
+この比は, 小さく対称性の高いこの問題のものである. そのような構造のない大きな行列では,
+ブロック計算による削減は小さいこともある( :ref:`block` 参照).
+部分空間が尽きる最後の数回の反復でどの列が取り除かれるかは, 丸め誤差の水準で決まる.
+そこでの幅, 取り除かれた列の数, 始め直しの回数はコンパイラやライブラリによって変わるが, 結果は変わらない.
+
+右辺ベクトルとシフト:
+
+.. literalinclude:: ../../../example/c/spin_block.c
+   :language: c
+   :start-after: [rhs]
+   :end-before: [rhs-end]
+
+初期化には引数 ``deftol`` が1つ増える. ``0`` とすると, 丸め誤差の水準で従属な列だけが取り除かれる.
+大きな値にすると従属に近い列も取り除かれ, そこから捨てられた部分は報告される残差ノルムに加えられる
+(収束のしきい値以下にすること).
+
+.. literalinclude:: ../../../example/c/spin_block.c
+   :language: c
+   :start-after: [init]
+   :end-before: [init-end]
+
+ループでは, ブロックの最初の ``width`` 列だけに :math:`{\hat H}` を掛け, 射影する.
+``komega_bbicg_getdefl`` は各更新の前の幅を返す.
+配列は8列のままであり, ``x`` は元の8本の右辺ベクトルに対する結果である.
+
+.. literalinclude:: ../../../example/c/spin_block.c
+   :language: c
+   :start-after: [loop]
+   :end-before: [loop-end]
+
+幅を追わないプログラムでは, ``komega_bbicg_init`` のループと同じようにすべての列に行列を掛けてもよい.
+幅より後ろの列はゼロであり, 結果は同じになる.
+
+ループの後, 何が起きたかは ``info`` でわかる.
+
+.. literalinclude:: ../../../example/c/spin_block.c
+   :language: c
+   :start-after: [solve]
+   :end-before: [solve-end]
+
+``status[1]`` の確認はここでも必要である. デフレーションありの場合の ``6`` は,
+取り除いた部分(``deftol`` が大きすぎて右辺ベクトルから捨てた部分, または反復の途中で取り除いた部分)が
+しきい値を超えていることを表す.
+``komega_bbicg_getresidual_col`` で, 各シフトにおける右辺ベクトルごとの残差ノルムが得られる.
+ソルバーが自動的に列ごとの計算に切り替えることはない.
+この例では, 8列を別々に解いた結果, および総和則 :math:`\sum_j G_{ij} = 0` と比較して結果を確認している.
+
+.. literalinclude:: ../../../example/c/spin_block.c
+   :language: c
+   :start-after: [check]
+   :end-before: [check-end]
+
+Pythonから
+~~~~~~~~~~
+
+``python/spin_block.py`` (``install_dir/share/komega/python/`` にインストールされる)は,
+同じ計算を ``komega.solve_block(..., deflation=True)`` で行い, 密行列の解と比較する
+(必要なライブラリについては :ref:`tutorialpython` 参照).
+
+.. code-block:: bash
+
+   $ python3 install_dir/share/komega/python/spin_block.py
+
+.. code-block:: python
+
+   out = komega.solve_block(h, b, z, threshold=1e-10, deflation=True)   # deftol=0.0
+   print(out.status, out.iterations, out.products)
+   print(out.rank, out.width, out.deflated, out.restarts, out.dropped)
+   print(out.residual_col.max())            # (nrhs, nz): 列ごとの残差
+
+``deflation=True`` のとき, 行列(またはそれを作用させる関数)は, 常に ``nrhs`` 列ではなく,
+1列から ``nrhs`` 列まで(その反復での幅)のブロックに対して呼び出される.

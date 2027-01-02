@@ -139,6 +139,7 @@ jobs:
             grep "^PASS test_solver_object_mpi (${{ matrix.nprocs }} processes)" check.log
             grep "^PASS test_expm_mpi (${{ matrix.nprocs }} processes)" check.log
             grep "^PASS test_block_mpi (${{ matrix.nprocs }} processes)" check.log
+            grep "^PASS test_block_defl (${{ matrix.nprocs }} processes)" check.log
             # libshiftk and ShiftK.out on several processes (a power of two,
             # which nprocs is): the step interface after MPI_Init, the restart
             # with output/RHSVec.dat<rank> of every process, and its refusal
@@ -305,7 +306,7 @@ jobs:
           cp -r "${prefix}/share/komega/example/c" "${RUNNER_TEMP}/ex_c"
           cp -r "${prefix}/share/komega/example/fortran" "${RUNNER_TEMP}/ex_fortran"
           cd "${RUNNER_TEMP}/ex_c"
-          for t in green_chain green_pair eigen_ss dos_kpm evolve_chain eigen_block shiftk_green green_square; do
+          for t in green_chain green_pair eigen_ss dos_kpm evolve_chain eigen_block spin_block shiftk_green green_square; do
             make KOMEGA="${prefix}" BLAS_LIBS=-lopenblas LAPACK_LIBS=-llapack "$t"
             "./$t"
           done
@@ -387,6 +388,8 @@ jobs:
           LD_LIBRARY_PATH="${prefix}/lib" "${prefix}/bin/ShiftK.out" step2.def | grep "  Converged in iteration"
           python3 "${prefix}/share/komega/python/shiftk.py" step3.def
           test "$(wc -l < output/dynamicalG.dat)" -eq 61
+          # the installed example of the block solver with deflation
+          python3 "${prefix}/share/komega/python/spin_block.py" | grep "with deflation:    status 0"
 
       # "make uninstall" removes what "make install" wrote.
       - name: make uninstall
