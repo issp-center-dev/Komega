@@ -49,6 +49,16 @@
 #      In an MPI build libshiftk (test_shiftk_mpi.c) and ShiftK.out (a
 #      restart with a generated vector) are also run on several processes.
 #
+#   3b. The public headers in a C++ program (test_cxx.cpp): komega.h,
+#      komega_wrap.h and komega_expm_wrap.h compile as C++, and the solvers
+#      called through them link and give the right numbers. Skipped when no
+#      C++ compiler is found (CXX, c++, g++, clang++).
+#
+#   3c. The other example programs of the tutorials: the three short Fortran
+#      programs example/fortran/green_cg_r.F90, green_cg_c.F90 and
+#      green_cocg.F90, and, in an MPI build, example/c/green_chain_mpi.c on
+#      one and on several processes.
+#
 #   4. Optional Python tests of the C interface, of the ShiftK.out sample
 #      program and of libshiftk driven from Python (python/test_shiftk.py)
 #      (see the section below; skipped without python3 + numpy).
@@ -319,6 +329,39 @@ else
   fail=1
 fi
 rm -f test_solver_guards.o test_solver_guards.x test_solver_guards_build.log
+
+# 3b. The public headers in a C++ program: komega.h, komega_wrap.h and
+# komega_expm_wrap.h are included in one translation unit, and shifted BiCG
+# and shifted CG are called with std::complex<double> data. The object needs
+# no C++ run-time library (no exceptions, no RTTI), so that it is linked by the
+# Fortran compiler like the tests in C; the communicator is not given, so
+# that it is a serial program also in an MPI build.
+TEST_CXX=${CXX:-}
+if [ -z "${TEST_CXX}" ]; then
+  for cand in c++ g++ clang++; do
+    if command -v "${cand}" >/dev/null 2>&1; then TEST_CXX=${cand}; break; fi
+  done
+fi
+if [ -z "${TEST_CXX}" ]; then
+  note "SKIP test_cxx: no C++ compiler found (set CXX)"
+elif ${TEST_CXX} ${CXXFLAGS:-} -fno-exceptions -fno-rtti -I"${srcdir}/../src" \
+       -c "${srcdir}/test_cxx.cpp" -o test_cxx.o >test_cxx_build.log 2>&1 &&
+     "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_cxx.x test_cxx.o \
+       "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
+       -lm >>test_cxx_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./test_cxx.x 2>&1); then
+    note "PASS test_cxx (${TEST_CXX}): $(printf '%s\n' "${out}" | tail -n 1)"
+  else
+    note "FAIL test_cxx (${TEST_CXX})"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL test_cxx (${TEST_CXX}): build failed"
+  cat test_cxx_build.log
+  fail=1
+fi
+rm -f test_cxx.o test_cxx.x test_cxx_build.log
 # Converged shifts stay frozen (all the four solvers, also at a restart).
 if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
      -c "${srcdir}/test_frozen_shift.c" -o test_frozen_shift.o >test_frozen_shift_build.log 2>&1 &&
@@ -573,6 +616,68 @@ else
   fail=1
 fi
 rm -f green_chain_f.x green_chain_f_build.log green_chain.o chain.mod chain.MOD
+
+# The short Fortran examples of the other three solvers (shifted CG for a
+# real symmetric and for a complex Hermitian matrix, shifted COCG): the
+# reverse-communication loop only, checked against a direct solution in the
+# program itself.
+for ex in green_cg_r green_cg_c green_cocg; do
+  if "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -I"${top_builddir}/src" \
+       -o ${ex}_f.x "${srcdir}/../example/fortran/${ex}.F90" \
+       "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
+       >${ex}_f_build.log 2>&1; then
+    if out=$("${LIBTOOL}" --mode=execute ./${ex}_f.x 2>&1); then
+      note "PASS example/fortran/${ex}: $(printf '%s\n' "${out}" | grep 'max |')"
+    else
+      note "FAIL example/fortran/${ex}"
+      printf '%s\n' "${out}" | tail -n 20
+      fail=1
+    fi
+  else
+    note "FAIL example/fortran/${ex}: build failed"
+    cat ${ex}_f_build.log
+    fail=1
+  fi
+  rm -f ${ex}_f.x ${ex}_f_build.log ${ex}.o
+done
+
+# The MPI example of the tutorial (example/c/green_chain_mpi.c; MPI build
+# only): the chain of green_chain.c distributed over the processes, on one
+# process and on KOMEGA_TEST_NPROCS of them (under "timeout" or "gtimeout"
+# when one of them exists: a hang is then a failure). The Green's function
+# must agree with the direct solution for every number of processes.
+if [ -n "${WRAP_DEFS}" ]; then
+  MPIRUN=${MPIRUN:-mpirun}
+  NPROCS=${KOMEGA_TEST_NPROCS:-2}
+  if ! command -v "${MPIRUN}" >/dev/null 2>&1; then
+    note "SKIP example/c/green_chain_mpi: ${MPIRUN} not found"
+  elif ${WRAP_CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/green_chain_mpi.c" \
+         -o green_chain_mpi.o >green_chain_mpi_build.log 2>&1 &&
+       "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o green_chain_mpi.x \
+         green_chain_mpi.o "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} \
+         ${BLAS_LIBS} -lm >>green_chain_mpi_build.log 2>&1; then
+    # "gtimeout" is the name of GNU timeout on macOS (Homebrew coreutils).
+    TIMEOUT=""
+    for cand in timeout gtimeout; do
+      if command -v "${cand}" >/dev/null 2>&1; then TIMEOUT="${cand} 120"; break; fi
+    done
+    for np in 1 "${NPROCS}"; do
+      if out=$(${TIMEOUT} "${LIBTOOL}" --mode=execute "${MPIRUN}" ${MPIRUN_FLAGS:-} \
+                 -np "${np}" ./green_chain_mpi.x 2>&1); then
+        note "PASS example/c/green_chain_mpi: $(printf '%s\n' "${out}" | grep 'max |G')"
+      else
+        note "FAIL example/c/green_chain_mpi (${np} processes; exit status 124 = timeout = hang)"
+        printf '%s\n' "${out}" | tail -n 20
+        fail=1
+      fi
+    done
+  else
+    note "FAIL example/c/green_chain_mpi: build failed"
+    cat green_chain_mpi_build.log
+    fail=1
+  fi
+  rm -f green_chain_mpi.o green_chain_mpi.x green_chain_mpi_build.log
+fi
 
 # The example of the Sakurai-Sugiura routines (example/c/eigen_ss.c), which
 # compares its results with the analytic eigenvalues of the chain.

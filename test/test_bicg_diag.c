@@ -51,6 +51,16 @@ static void check(const char *name, const double complex b[2], const double comp
     komega_bicg_update(hr, r, hs, s, x, &projection, status);
   }
   komega_bicg_finalize();
+  /* a breakdown of a shifted equation (code 3) names the shift, counted from
+   * 1; here it is found in the first update, before x is changed */
+  if (expected_status == 3 &&
+      (status[0] != -1 || status[2] != 2 || x[0] != 0.0 || x[1] != 0.0)) {
+    printf("FAILED %s: status (%d,%d,%d), expected (-1,3,2) and x = 0, got x = (%g,%g), (%g,%g)\n",
+           name, status[0], status[1], status[2], creal(x[0]), cimag(x[0]), creal(x[1]),
+           cimag(x[1]));
+    nfail++;
+    return;
+  }
   if (status[0] >= 0 || status[1] != expected_status) {
     printf("FAILED %s: expected terminal status %d, got (%d,%d)\n",
            name, expected_status, status[0], status[1]);
@@ -154,6 +164,9 @@ int main(int argc, char **argv) {
   double complex z[2] = {-18.4 + 0.08 * I, -1.99 + 0.08 * I};
   double complex eigen[2] = {1, 1}, near_pole[2] = {-2 + 1e-12 * I, -1 + 0.01 * I};
   double complex singular[2] = {-2, 1}, right[2] = {1, 0}, orthogonal[2] = {0, 1};
+  /* <right|H|right> = 0 is the Ritz value of the first iteration: the second
+   * shift sits on it, so that pi of that shift vanishes (exactly) */
+  double complex ritz[2] = {-4, 0};
 
 #ifdef KOMEGA_TEST_MPI
   MPI_Init(&argc, &argv);
@@ -167,6 +180,7 @@ int main(int argc, char **argv) {
   check("near pole", eigen, eigen, near_pole, 0);
   check("singular seed", eigen, eigen, singular, 2);
   check("orthogonal shadow", right, orthogonal, z, 4);
+  check("shift on a Ritz value", right, right, ritz, 3);
   check_diag();
   check_scaled();
   check_restart_overflow();

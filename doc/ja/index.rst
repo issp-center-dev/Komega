@@ -20,6 +20,7 @@ Kω マニュアル
 
       * :ref:`Cのチュートリアル <tutorialgreen>`
       * :ref:`Fortranのチュートリアル <tutorialfortran>`
+      * :ref:`MPIプロセスに分散したベクトル <tutorialmpi>`
       * :ref:`GPU上での積 (OpenMP target) <tutorialgpu>`
       * :ref:`シフト型ソルバーのリファレンス <usage>`
 
