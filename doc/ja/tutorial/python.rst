@@ -1,11 +1,85 @@
 .. _tutorialpython:
 
-Pythonからライブラリを試す
---------------------------
+Pythonからグリーン関数を計算する
+--------------------------------
 
-ソースツリーの ``python/`` ディレクトリにテスト用の小さなツールがある.
+モジュール ``komega`` (``python/komega.py``. ``PREFIX/share/komega/python`` にインストールされる)は, Pythonからライブラリを呼び出す.
 Python 3とNumPy, および共有ライブラリ(``libkomega.so``)が必要である.
-これらはテスト用のツールであり, ライブラリのサポートされたPythonインターフェースではない
+``komega.green`` は, 多数の周波数 :math:`z_k` について :math:`\langle l_a|(z_k - H)^{-1}|{\rm rhs}\rangle` を同時に計算する.
+これは試験的なインターフェースである. モジュールのインストール方法やライブラリの探し方を含むリファレンスは :ref:`pythonapi` にある.
+
+サンプル ``example/python/green_chain.py`` は, Cのチュートリアル(:ref:`tutorialgreen`)と同じ模型を使う.
+100サイトのタイトバインディング鎖で, 最後のサイトに吸収があるため :math:`H` はエルミートではない.
+行列は配列として与えることも, :math:`H v` と :math:`H^\dagger v` の2つの関数として与えることもできる.
+
+.. literalinclude:: ../../../example/python/green_chain.py
+   :language: python
+   :start-after: [model]
+   :end-before: [model-end]
+
+**局所グリーン関数.** 行列と右辺 :math:`|i_0\rangle` を与え, ``left`` も同じベクトルにすると,
+結果は1行で, :math:`G(\omega_k) = \langle i_0|(\omega_k + i\eta - H)^{-1}|i_0\rangle` である.
+
+.. literalinclude:: ../../../example/python/green_chain.py
+   :language: python
+   :start-after: [local]
+   :end-before: [local-end]
+   :dedent: 4
+
+``res.x`` の形状は ``(nl, nz)`` で, 1番目の添字が射影, 2番目の添字が周波数である.
+``res.residual`` は各周波数の残差ベクトルのノルム, ``res.iterations`` は反復回数である.
+``itermax`` 回の反復で収束しなかった計算は ``komega.NotConverged`` を送出する
+(``strict=False`` とすると, 代わりに未収束の結果が返る).
+
+**複数の射影.** ``left`` の列がベクトル :math:`\langle l_a|` である. ここでは3つのサイトを選ぶ.
+行列は2つの関数で与え, 周波数は任意の複素数である.
+
+.. literalinclude:: ../../../example/python/green_chain.py
+   :language: python
+   :start-after: [projections]
+   :end-before: [projections-end]
+   :dedent: 4
+
+各周波数について保存されるのは射影した ``nl`` 個の成分だけで, 解ベクトルは保存されない.
+
+.. code-block:: text
+
+   $ python3 example/python/green_chain.py
+   1. local Green's function: converged (100 iterations)
+
+   #    omega       Re G          Im G       residual
+      -2.5000 -6.561049e-01 -7.233591e-02   ...
+   ...
+   max |G - G_direct| = ...
+
+   2. 3 projections, 7 frequencies: converged (100 iterations)
+   ...
+   max |x - x_direct| = ...
+   OK
+
+このプログラムは両方の結果を ``numpy.linalg.solve`` と比較する. 最初の表はCのサンプルの出力と同じ書式である.
+``python3 example/python/green_chain.py --compare FILE`` は, ``example/c/green_chain`` の出力を ``FILE`` から読んで
+数値を比較する(``make check`` はこれを行う).
+インストールされたものも同じように実行できる: ``python3 PREFIX/share/komega/example/python/green_chain.py``
+(``komega.py`` は ``PREFIX/share/komega/python`` から見つかる).
+
+**複数の計算を同時に.** ``green`` は呼び出しの間ライブラリに何も残さないので, 別の計算の途中でも呼び出せる.
+たとえば :math:`H` を掛ける関数の中から呼ぶことができる.
+
+.. code-block:: python
+
+   def matvec_with_self_energy(v):
+       sigma = komega.green(H_bath, coupling @ v, [omega]).x[:, 0]   # 内側の計算
+       return H @ v + coupling.conj().T @ sigma
+
+``komega.BiCGObject`` は同じ反復を1ステップずつ進めるもので, 複数の計算を交互に進めるプログラムに向いている.
+:ref:`pythonapi` を参照.
+
+モジュールのその他のラッパー
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``komega.py`` の残りの部分は, テストと他のチュートリアルが使う小さなラッパーである.
+これらはライブラリを試すためのツールであり, サポートされたインターフェースではない
 (同じディレクトリの ``shiftk.py`` はミニアプリのPythonフロントエンドで,
 ``komega.py`` とともにインストールされる. :ref:`shiftklib` を参照).
 

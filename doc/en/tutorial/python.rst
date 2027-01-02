@@ -1,11 +1,85 @@
 .. _tutorialpython:
 
-Trying the library from Python
-------------------------------
+Green's functions from Python
+-----------------------------
 
-The directory ``python/`` of the source tree contains small tools for tests.
-They need Python 3 with NumPy and the shared library (``libkomega.so``).
-They are test tools, not a supported Python interface of the library
+The module ``komega`` (``python/komega.py``, installed in ``PREFIX/share/komega/python``) calls the library from Python.
+It needs Python 3 with NumPy and the shared library (``libkomega.so``).
+``komega.green`` computes :math:`\langle l_a|(z_k - H)^{-1}|{\rm rhs}\rangle` for many frequencies :math:`z_k` at once.
+It is an experimental interface; its reference, with the ways to install the module and to find the libraries, is :ref:`pythonapi`.
+
+The example ``example/python/green_chain.py`` uses the model of the C tutorial (:ref:`tutorialgreen`):
+a tight-binding chain of 100 sites whose last site absorbs, so that :math:`H` is not Hermitian.
+The matrix can be given as an array or as two functions for :math:`H v` and :math:`H^\dagger v`:
+
+.. literalinclude:: ../../../example/python/green_chain.py
+   :language: python
+   :start-after: [model]
+   :end-before: [model-end]
+
+**A local Green's function.** With the matrix, the right-hand side :math:`|i_0\rangle` and ``left`` equal to it,
+the result has one row, :math:`G(\omega_k) = \langle i_0|(\omega_k + i\eta - H)^{-1}|i_0\rangle`:
+
+.. literalinclude:: ../../../example/python/green_chain.py
+   :language: python
+   :start-after: [local]
+   :end-before: [local-end]
+   :dedent: 4
+
+``res.x`` has the shape ``(nl, nz)``: the first index is the projection and the second one the frequency.
+``res.residual`` holds the norm of the residual vector of each frequency and ``res.iterations`` the number of iterations.
+A calculation which does not converge within ``itermax`` iterations raises ``komega.NotConverged``
+(with ``strict=False`` the unconverged result is returned instead).
+
+**Several projections.** The columns of ``left`` are the vectors :math:`\langle l_a|`; here three sites.
+The matrix is given by the two functions, and the frequencies are arbitrary complex numbers:
+
+.. literalinclude:: ../../../example/python/green_chain.py
+   :language: python
+   :start-after: [projections]
+   :end-before: [projections-end]
+   :dedent: 4
+
+Only the ``nl`` projected components are stored for each frequency, not the solution vectors.
+
+.. code-block:: text
+
+   $ python3 example/python/green_chain.py
+   1. local Green's function: converged (100 iterations)
+
+   #    omega       Re G          Im G       residual
+      -2.5000 -6.561049e-01 -7.233591e-02   ...
+   ...
+   max |G - G_direct| = ...
+
+   2. 3 projections, 7 frequencies: converged (100 iterations)
+   ...
+   max |x - x_direct| = ...
+   OK
+
+The program compares both parts with ``numpy.linalg.solve``. The first table has the format of the output of the C example;
+``python3 example/python/green_chain.py --compare FILE`` reads the output of ``example/c/green_chain`` from ``FILE``
+and compares the numbers (``make check`` does this).
+The installed copy runs in the same way: ``python3 PREFIX/share/komega/example/python/green_chain.py``
+(it finds ``komega.py`` in ``PREFIX/share/komega/python``).
+
+**Several calculations at once.** ``green`` keeps nothing in the library between calls, so it can be called
+while another calculation is in progress, for example inside the function which multiplies by :math:`H`:
+
+.. code-block:: python
+
+   def matvec_with_self_energy(v):
+       sigma = komega.green(H_bath, coupling @ v, [omega]).x[:, 0]   # an inner solve
+       return H @ v + coupling.conj().T @ sigma
+
+``komega.BiCGObject`` gives the same iteration step by step, for programs which advance several
+calculations in turn; see :ref:`pythonapi`.
+
+Other wrappers of the module
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The rest of ``komega.py`` are small wrappers which the tests and the other tutorials use.
+They are tools to try the library, not a supported interface
 (``shiftk.py`` in the same directory is the Python front end of the sample program;
 it is installed with ``komega.py`` and described in :ref:`shiftklib`).
 

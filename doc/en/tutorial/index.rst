@@ -10,7 +10,7 @@ which calls the routines of the library directly.
 The third one runs it with the vectors distributed over MPI processes.
 The fourth one computes two Green's functions in one process with the solver objects (experimental).
 The following pages take one method each; one shows a matrix-vector product computed on a GPU,
-then one shows how to try the library from Python,
+then one computes Green's functions from Python (an experimental interface),
 and the last one how to connect the library to an existing program (:ref:`tutorialintegration`).
 
 .. toctree::

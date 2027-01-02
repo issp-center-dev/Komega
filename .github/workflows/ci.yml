@@ -391,6 +391,27 @@ jobs:
           # the installed example of the block solver with deflation
           python3 "${prefix}/share/komega/python/spin_block.py" | grep "with deflation:    status 0"
 
+      # The Python interface in a new virtual environment: the installed
+      # package directory (pyproject.toml + komega.py) is installed by pip
+      # together with the current NumPy, the installed libkomega is found
+      # through pkg-config alone (no KOMEGA_LIB, no LD_LIBRARY_PATH), and the
+      # results are compared with numpy.linalg.solve and with the output of
+      # the installed C example built above.
+      - name: Python module installed by pip in a new virtual environment
+        shell: bash
+        run: |
+          set -o pipefail
+          prefix="${RUNNER_TEMP}/prefix"
+          unset SHIFTK_LIB KOMEGA_LIB KOMEGA_BLAS KOMEGA_LAPACK PYTHONPATH
+          LD_LIBRARY_PATH="${prefix}/lib" "${RUNNER_TEMP}/ex_c/green_chain" > "${RUNNER_TEMP}/green_chain_c.out"
+          unset LD_LIBRARY_PATH
+          cd "${RUNNER_TEMP}"/rt/komega-*
+          PKG_CONFIG_PATH="${prefix}/lib/pkgconfig" KOMEGA_C_OUTPUT="${RUNNER_TEMP}/green_chain_c.out" \
+            sh python/test_install.sh "${prefix}/share/komega/python" \
+               "${prefix}/share/komega/example/python/green_chain.py" | tee venv.log
+          grep "^PASS python/test_install.sh" venv.log
+          grep "G_C" venv.log
+
       # "make uninstall" removes what "make install" wrote.
       - name: make uninstall
         run: |

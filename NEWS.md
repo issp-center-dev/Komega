@@ -17,6 +17,21 @@
   results; inside the library they act on one object kept by the module. `komega_wrap.h`, the other
   three shifted solvers and the block solver are unchanged. `libkomega` gets `-version-info 2:0:2`
   (routines added; the soname stays `libkomega.so.0`).
+- **Experimental** Python interface of the library: `komega.green(H, rhs, z, left=...)` computes
+  the Green's functions `<l_a|(z_k - H)^-1|rhs>` at many frequencies from a NumPy array (or
+  anything with `H @ v`) or from functions for `H v` and `H^dagger v`, and `komega.BiCGObject`
+  does the same iteration step by step. Both work on the solver objects above, so several
+  calculations can be in progress at once (also one inside the product of another); the result is
+  a `complex128` array of shape `(nl, nz)`; a calculation which does not converge raises
+  `komega.NotConverged`, an exception in a product is passed on, and the object of the library is
+  released in every case. Serial only. `python/komega.py` stays a single file (ctypes, no compiled
+  extension) installed in `share/komega/python`; a `pyproject.toml` next to it makes it
+  installable with pip in a virtual environment, where `libkomega` is found through `KOMEGA_LIB`
+  or, new, `pkg-config`. The package is not published on PyPI. The existing functions of
+  `komega.py`, `shiftk.py` and the environment variables are unchanged; no library changes.
+  Example `example/python/green_chain.py` (compared with `numpy.linalg.solve` and with the output
+  of `example/c/green_chain.c`), reference "Python interface", tutorial "Green's functions from
+  Python", tests `python/test_green.py` and `python/test_install.sh` (new virtual environment).
 - Shifted block BiCG solver: deflation. `komega_bbicg_init_defl` accepts right-hand sides which are
   linearly dependent or zero (tolerance `deftol`, relative to each column) and returns the solutions
   of all the original columns; a block which loses rank during the iteration no longer ends it

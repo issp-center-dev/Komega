@@ -712,6 +712,7 @@ fi
 # The example program of the tutorial (example/c/green_chain.c). It checks its
 # own results against a direct solution and exits non-zero on a mismatch.
 exdir="${srcdir}/../example/c"
+rm -f green_chain_c.out
 if ${CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/green_chain.c" \
      -o green_chain.o >green_chain_build.log 2>&1 &&
    "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o green_chain.x \
@@ -719,6 +720,9 @@ if ${CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/green_chain.c" \
      -lm >>green_chain_build.log 2>&1; then
   if out=$("${LIBTOOL}" --mode=execute ./green_chain.x 2>&1); then
     note "PASS example/c/green_chain: $(printf '%s\n' "${out}" | grep 'recalc')"
+    # kept for example/python/green_chain.py (section 4), which compares its
+    # numbers with this output
+    printf '%s\n' "${out}" >green_chain_c.out
   else
     note "FAIL example/c/green_chain"
     printf '%s\n' "${out}" | tail -n 20
@@ -1279,6 +1283,57 @@ else
   fi
   rm -f python_load.log python_test.log
 
+  # The Python interface of the Green's functions (komega.green and
+  # komega.BiCGObject, on the solver objects of the library): arguments,
+  # errors in the products, release of the objects (python/test_green.py),
+  # and its example (example/python/green_chain.py), which is compared with
+  # numpy and with the numbers printed by the C example above.
+  # (a missing libkomega was reported above)
+  if [ -z "${komega_lib}" ]; then
+    :
+  elif ! KOMEGA_LIB="${komega_lib}" PYTHONPATH="${pydir}${PYTHONPATH:+:${PYTHONPATH}}" \
+         "${PYTHON}" -c "import komega; komega.load()" >python_load.log 2>&1; then
+    tail -n 2 python_load.log
+    skip_or_fail "test_green.py: cannot load libkomega (set KOMEGA_BLAS?)"
+  else
+    if KOMEGA_LIB="${komega_lib}" "${PYTHON}" "${pydir}/test_green.py" \
+         >python_test.log 2>&1; then
+      note "PASS test_green.py: $(grep '^Ran ' python_test.log) $(grep '^OK' python_test.log)"
+    else
+      note "FAIL test_green.py"
+      tail -n 40 python_test.log
+      fail=1
+    fi
+    if [ ! -s green_chain_c.out ]; then
+      note "FAIL example/python/green_chain.py: no output of example/c/green_chain to compare with"
+      fail=1
+    elif out=$(KOMEGA_LIB="${komega_lib}" "${PYTHON}" \
+               "${srcdir}/../example/python/green_chain.py" --compare green_chain_c.out 2>&1) &&
+       [ "$(printf '%s\n' "${out}" | tail -n 1)" = "OK" ]; then
+      note "PASS example/python/green_chain.py: $(printf '%s\n' "${out}" | grep 'G_C')"
+    else
+      note "FAIL example/python/green_chain.py"
+      printf '%s\n' "${out}" | tail -n 20
+      fail=1
+    fi
+    # The same in a new virtual environment into which the module is
+    # installed by pip (python/test_install.sh). It downloads numpy and
+    # setuptools, so it runs on request only (KOMEGA_TEST_VENV=1).
+    if [ "${KOMEGA_TEST_VENV:-0}" = "1" ]; then
+      # (absolute paths: the script works in a directory of its own)
+      abs_lib="$(cd "$(dirname "${komega_lib}")" && pwd)/$(basename "${komega_lib}")"
+      if out=$(KOMEGA_LIB="${abs_lib}" KOMEGA_C_OUTPUT="$(pwd)/green_chain_c.out" \
+                 PYTHON="${PYTHON}" sh "${pydir}/test_install.sh" "${pydir}" \
+                 "${srcdir}/../example/python/green_chain.py" 2>&1); then
+        note "$(printf '%s\n' "${out}" | tail -n 1)"
+      else
+        note "FAIL python/test_install.sh (KOMEGA_TEST_VENV=1)"
+        printf '%s\n' "${out}" | tail -n 30
+        fail=1
+      fi
+    fi
+  fi
+  rm -f python_load.log python_test.log
   # The Python example of the block solver with deflation
   # (python/spin_block.py), checked against dense solutions in the script.
   # (a missing libkomega was reported above; libkomega_block needs LAPACK)
@@ -1366,6 +1421,8 @@ else
   fi
   rm -f python_load.log python_test.log
 fi
+
+rm -f green_chain_c.out
 
 note "==================================="
 if [ $fail -ne 0 ]; then

@@ -24,7 +24,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
 | 複数の右辺のGreen関数を1つのクリロフ過程で | Shifted block BiCG法 | `libkomega_block` | LAPACK | 対応 |
 
 それぞれについて, リファレンスの節, サンプルプログラム付きのチュートリアル
-(`example/c/`. シフト型ソルバーは `example/fortran/` にも, 櫻井・杉浦法の極の診断は `example/python/` にもある)があり, Pythonから試すこともできる(`python/README.md`).
+(`example/c/`. シフト型ソルバーは `example/fortran/` にも, 櫻井・杉浦法の極の診断と, 試験的なPythonインターフェース `komega.green` によるグリーン関数の計算は `example/python/` にある)があり, Pythonから使うこともできる(`python/README.md`).
 ミニアプリ `ShiftK.out` が使うのはシフト型ソルバー(COCGとBiCG)である. その計算部分はライブラリ `libshiftk`
 になっており, Pythonフロントエンド `python/shiftk.py` では同じ入力に対してカーネル多項式法と櫻井・杉浦法も使える
 (下の「ミニアプリのテスト」を参照).
@@ -77,7 +77,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
  * `example/c/`, `example/fortran/`, `example/python/`: ライブラリを使うプログラムの例(マニュアルのチュートリアルを参照)
  * `example/cmake/`: インストール済みのKωを使ってこれらの例をビルドするCMakeプロジェクト
  * `skills/komega-integration/`: 既存のアプリケーションへのライブラリの組み込みを案内する, コーディングエージェントClaude Code用のスキル(同ディレクトリの`README_ja.md`を参照)
- * `python/`: ライブラリを試す, テストするためのPythonの補助スクリプトと, ミニアプリのPythonフロントエンド`shiftk.py`(`python/README.md`を参照)
+ * `python/`: ライブラリのPythonインターフェース`komega.py`(試験的. ライブラリを試す, テストするための補助機能を含む)と, ミニアプリのPythonフロントエンド`shiftk.py`(`python/README.md`を参照)
  * `NEWS.md`: 各リリースの変更点(英語)
  * `doc/`: マニュアル(`doc/README.md`を参照)
    * `en/`, `ja/`: 英語・日本語のマニュアル(ライブラリとミニアプリ)
@@ -98,7 +98,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
     CMakeパッケージ(`cmake/Komega/`), pkg-configファイル(`pkgconfig/komega*.pc`)
    * `install_dir/include/`内: C/C++用ヘッダーファイル(`komega.h`, `komega_wrap.h`, `komega_expm_wrap.h`, および`libshiftk`の`shiftk.h`)とFortranのモジュールファイル
    * `install_dir/bin/ShiftK.out`: ミニアプリ
-   * `install_dir/share/komega/python/`: ミニアプリのPythonフロントエンド`shiftk.py`と, それが使う`komega.py`
+   * `install_dir/share/komega/python/`: ライブラリのPythonインターフェース`komega.py`(試験的. `pyproject.toml`によりpipでインストールできる)と, ミニアプリのPythonフロントエンド`shiftk.py`
    * `install_dir/share/komega/sample/`: ミニアプリのサンプル入力(`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`, `restart/`)
    * `install_dir/share/komega/example/`: ライブラリを使うプログラムの例(`c/`, `fortran/`, `python/`, `cmake/`)
    * `install_dir/share/komega/skills/`: スキル`komega-integration`(通常のファイルのみ. ホームディレクトリやClaude Codeの設定には何も書き込まない. 使うにはアプリケーションの`.claude/skills/`ディレクトリにコピーする)
