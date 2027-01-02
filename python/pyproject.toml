@@ -12,7 +12,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "komega"
-version = "3.0.0"
+dynamic = ["version"]        # komega.__version__
 description = "Python interface (ctypes) of the Komega library of shifted Krylov solvers"
 requires-python = ">=3.8"
 dependencies = ["numpy>=1.17"]
@@ -23,3 +23,6 @@ Homepage = "https://github.com/issp-center-dev/Komega"
 
 [tool.setuptools]
 py-modules = ["komega"]
+
+[tool.setuptools.dynamic]
+version = {attr = "komega.__version__"}

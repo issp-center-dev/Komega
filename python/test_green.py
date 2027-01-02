@@ -168,11 +168,42 @@ class TestGreen(GreenCase):
 
     def test_zero_right_hand_side(self):
         H, _ = system()
-        res = komega.green(H, np.zeros(NDIM), Z, nl=2)
-        self.assertTrue(res.converged)
-        self.assertEqual(res.iterations, 0)
-        self.assertFalse(np.any(res.x))
-        self.assertEqual(res.x.shape, (2, Z.size))
+        calls = []
+
+        def mv(v):
+            calls.append(1)
+            return H @ v
+
+        for h, kw in ((H, {}), (mv, dict(hermitian=True))):
+            res = komega.green(h, np.zeros(NDIM), Z, nl=2, **kw)
+            self.assertTrue(res.converged)
+            self.assertEqual(res.iterations, 0)
+            self.assertIsNone(res.status)
+            self.assertFalse(np.any(res.x))
+            self.assertFalse(np.any(res.residual))
+            self.assertEqual(res.x.shape, (2, Z.size))
+        self.assertEqual(calls, [])         # no product at all
+
+    def test_matrix_like_object(self):
+        """Anything with shape, ``@`` and ``conj().T`` is a matrix."""
+        H, rhs = system(seed=12)
+
+        class Op:
+            def __init__(self, a):
+                self.a, self.shape = a, a.shape
+
+            def __matmul__(self, v):
+                return self.a @ v
+
+            def conj(self):
+                return Op(self.a.conj())
+
+            @property
+            def T(self):
+                return Op(self.a.T)
+
+        res = komega.green(Op(H), rhs, Z, nl=3)
+        self.assertLess(np.abs(res.x - reference(H, rhs, Z)[:3]).max(), TOL)
 
     def test_threshold_is_respected(self):
         H, rhs = system(seed=4)
@@ -302,46 +333,68 @@ class TestFailures(GreenCase):
             komega.green(H, rhs, Z, itermax=full.iterations - 1)
 
     def test_non_finite_product(self):
+        """NaN / Inf from H or Hdag: code 5 and the result of the iterations
+        before, also when it happens in the last iteration allowed."""
         H, rhs = system()
-        for bad in (np.nan, np.inf):
-            for when in (1, 3):
-                n = [0]
+        Hd = H.conj().T
+        for which in (0, 1):                    # H, Hdag
+            for bad in (np.nan, np.inf, 1j * np.inf):
+                for when, itermax in ((1, 1000), (3, 1000), (1, 1), (4, 4)):
+                    n = [0]
 
-                def f(v, bad=bad, when=when, n=n):
-                    n[0] += 1
-                    hv = H @ v
-                    if n[0] == when:
-                        hv[2] = bad
-                    return hv
+                    def f(v, which=which, bad=bad, when=when, n=n):
+                        n[0] += 1
+                        hv = (Hd if which else H) @ v
+                        if n[0] == when:
+                            hv[2] = bad
+                        return hv
 
-                with Counter() as c:
-                    res = komega.green(f, rhs, Z, Hdag=H.conj().T, strict=False)
-                self.assertEqual((c.created, c.destroyed), (1, 1))
-                self.assertFalse(res.converged)
-                self.assertEqual(res.code, 5, "bad = %r at call %d" % (bad, when))
-                self.assertEqual(res.iterations, when)
-                self.assertEqual(n[0], when)      # stopped at once
-                self.assertTrue(np.all(np.isfinite(res.x)))
-                n[0] = 0
-                with self.assertRaises(komega.NotConverged) as cm:
-                    komega.green(f, rhs, Z, Hdag=H.conj().T)
-                self.assertEqual(cm.exception.result.code, 5)
+                    args = (H, rhs, Z) if which else (f, rhs, Z)
+                    kw = dict(Hdag=f if which else Hd, itermax=itermax)
+                    msg = "which %d, bad %r, call %d, itermax %d" % (which, bad, when, itermax)
+                    with Counter() as c:
+                        res = komega.green(*args, strict=False, **kw)
+                    self.assertEqual((c.created, c.destroyed), (1, 1), msg)
+                    self.assertFalse(res.converged, msg)
+                    self.assertEqual(res.code, 5, msg)
+                    self.assertIn("NaN", res.message)
+                    self.assertEqual(n[0], when, msg)         # stopped at once
+                    self.assertEqual(res.iterations, when - 1, msg)
+                    # x, residual and status of the iterations before
+                    if when == 1:
+                        self.assertFalse(np.any(res.x), msg)
+                        self.assertIsNone(res.residual, msg)
+                        self.assertIsNone(res.status, msg)
+                    else:
+                        before = komega.green(H, rhs, Z, itermax=when - 1, strict=False)
+                        self.assertTrue(np.array_equal(res.x, before.x), msg)
+                        self.assertTrue(np.array_equal(res.residual, before.residual), msg)
+                        self.assertEqual(res.status, before.status, msg)
+                    n[0] = 0
+                    with self.assertRaises(komega.NotConverged) as cm:
+                        komega.green(*args, **kw)
+                    self.assertEqual(cm.exception.result.code, 5, msg)
         self.assertTrue(komega.green(H, rhs, Z).converged)
 
     def test_breakdown_is_reported(self):
-        # shadow residual orthogonal to the residual at the first iteration:
-        # H maps rhs onto a vector orthogonal to it and z = 0 is a shift
+        # A nilpotent H (one Jordan block of size 2) and rhs = e_0: the
+        # second iteration of the method divides by zero (code 2).
         n = 6
         H = np.zeros((n, n), dtype=complex)
         H[1, 0] = 1.0
         rhs = np.zeros(n)
         rhs[0] = 1.0
-        res = komega.green(H, rhs, [0.5, 1.0], strict=False, itermax=50)
-        if not res.converged:
-            self.assertIn(res.code, (2, 3, 4))
-            self.assertIn(res.code, komega.GREEN_STATUS_MESSAGE)
-        else:
-            self.assertLess(np.abs(res.x - reference(H, rhs, np.array([0.5, 1.0]))).max(), TOL)
+        with Counter() as c:
+            res = komega.green(H, rhs, [0.5, 1.0], strict=False, itermax=50)
+            with self.assertRaises(komega.NotConverged) as cm:
+                komega.green(H, rhs, [0.5, 1.0], itermax=50)
+        self.assertEqual((c.created, c.destroyed), (2, 2))
+        self.assertFalse(res.converged)
+        self.assertEqual((res.code, res.iterations), (2, 2))
+        self.assertEqual(res.status[:2], (-2, 2))
+        self.assertEqual(res.message, komega.GREEN_STATUS_MESSAGE[2])
+        self.assertIn("alpha", str(cm.exception))
+        self.assertTrue(komega.green(np.eye(n), rhs, [0.5]).converged)
 
 
 class TestLibrary(GreenCase):
@@ -381,6 +434,22 @@ class TestLibrary(GreenCase):
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("OSError", r.stdout)
         self.assertIn("/nonexistent/libkomega.so", r.stdout)
+
+    def test_library_not_found_message(self):
+        """No library anywhere: the message names both ways to give one."""
+        real = komega._find_komega
+        komega._find_komega = lambda: None
+        old = os.environ.pop("KOMEGA_LIB", None)
+        try:
+            with self.assertRaises(OSError) as cm:
+                komega.load()
+        finally:
+            komega._find_komega = real
+            if old is not None:
+                os.environ["KOMEGA_LIB"] = old
+        self.assertIn("KOMEGA_LIB", str(cm.exception))
+        self.assertIn("PKG_CONFIG_PATH", str(cm.exception))
+        self.assertTrue(komega.green(np.eye(3), [1, 0, 0], [0.5]).converged)
 
     def test_self_test(self):
         r = self.run_python("import runpy; runpy.run_module('komega', "

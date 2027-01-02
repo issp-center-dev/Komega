@@ -18,13 +18,26 @@
 #                into it)
 #   EXAMPLE      path of green_chain.py (default: ../example/python/ from
 #                this script)
-# The libraries are found as usual: KOMEGA_LIB / KOMEGA_BLAS, or pkg-config
-# (PKG_CONFIG_PATH), or the system loader. PYTHON selects the interpreter.
+# The installed module is no longer next to the libraries, so one of these
+# is needed: KOMEGA_LIB (path of libkomega.so / .dylib, e.g. src/.libs/ of a
+# built tree), PKG_CONFIG_PATH (PREFIX/lib/pkgconfig of an installation), or
+# a libkomega which the system loader finds. KOMEGA_BLAS as usual.
+# KOMEGA_LIB, KOMEGA_BLAS and KOMEGA_C_OUTPUT may be relative to the current
+# directory. PYTHON selects the interpreter.
 # The last line of the output is "PASS ..." or "FAIL ...".
 here=$(cd "$(dirname "$0")" && pwd) || exit 1
 pkg=${1:-${here}}
 example=${2:-${here}/../example/python/green_chain.py}
 PYTHON=${PYTHON:-python3}
+
+# the script changes its directory below
+for var in KOMEGA_LIB KOMEGA_BLAS KOMEGA_C_OUTPUT; do
+  eval "val=\${${var}:-}"
+  case "${val}" in
+    ''|/*) ;;
+    */*) eval "${var}=\$(pwd)/\${val}"; export "${var}" ;;
+  esac
+done
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/komega_venv.XXXXXX") || exit 1
 trap 'rm -rf "${tmp}"' EXIT

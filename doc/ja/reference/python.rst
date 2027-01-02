@@ -67,7 +67,9 @@ Cインターフェースの ``komega_bicg_green`` は使わない. Pythonの行
 
 ライブラリにはバージョン番号を返すルーチンがない.
 そのためモジュールは必要なルーチンがあるかどうかを調べ(``komega.has_solver_objects()``), ない場合はその旨を伝える.
-``komega.__version__`` は, このファイルが属するリリースのバージョンである.
+``komega.__version__`` (pipのパッケージのバージョンでもある)は, このファイルが属するリリースのバージョンである.
+次のリリースまでは, ``komega.green`` を含むファイルでも ``configure.ac`` のバージョンと同じ3.0.0のままである.
+この値からは, 読み込まれているライブラリがどれかは分からない. それを調べるのは ``has_solver_objects()`` である.
 
 インストール
 ------------
@@ -89,14 +91,21 @@ Cインターフェースの ``komega_bicg_green`` は使わない. Pythonの行
    .. code-block:: bash
 
       $ python3 -m venv venv
-      $ venv/bin/python -m pip install numpy PREFIX/share/komega/python
-      $ export PKG_CONFIG_PATH=PREFIX/lib/pkgconfig      # または KOMEGA_LIB=PREFIX/lib/libkomega.so
+      $ cp -r PREFIX/share/komega/python komega_py       # pipは与えられたディレクトリの中でビルドする
+      $ venv/bin/python -m pip install numpy ./komega_py
+      $ export PKG_CONFIG_PATH=PREFIX/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}
       $ venv/bin/python -m komega
 
-   pipは与えられたディレクトリの中でビルドするので, 書き込めない場合は先にディレクトリをコピーする.
+   pipは与えられたディレクトリにビルド用のファイルを書き込む. コピーを使えば, それらがインストール先に残らない
+   (ソースツリーの ``python/`` も同じ方法で使え, そこにも残らない).
    インストールされるのは ``komega.py`` だけなので, ライブラリはモジュールの隣にはない.
-   ``pkg-config``, 環境変数 ``KOMEGA_LIB``, またはシステムのローダーを通して探される(次の節).
-   ソースツリーの ``python/test_install.sh`` はこの手順を行い, 結果をNumPyおよびCのサンプルと比較する.
+   ``pkg-config``, 環境変数 ``KOMEGA_LIB``
+   (フルパス. ``PREFIX/lib/libkomega.so``, macOSでは ``libkomega.dylib``), またはシステムのローダーを通して探される(次の節).
+   pipはビルドのために ``setuptools`` を, またNumPyがなければNumPyをダウンロードする. ネットワークに接続できない場合は1番目の方法を使うか,
+   NumPyとsetuptoolsがすでにある環境で
+   ``pip install --no-build-isolation --no-deps ./komega_py`` とする.
+   ソースツリーの ``python/test_install.sh`` はこの手順を一時ディレクトリで行い, 結果をNumPyおよびCのサンプルと比較する
+   (ビルド済みのツリーでは ``KOMEGA_LIB=$PWD/src/.libs/libkomega.so sh python/test_install.sh``).
 
 3. ``make check`` はソースツリーのモジュールでテストを実行する. そのために何かをインストールする必要はない.
 
@@ -118,10 +127,13 @@ Fortranのライブラリは, これまでどおり ``configure`` と ``make`` �
 6. システムのローダー(``ctypes.util.find_library``)
 
 パスが指定されていて読み込めない場合はエラー(``OSError``)であり, 他のライブラリを探しにいくことはない.
-``KOMEGA_BLAS`` でパスが与えられていれば, 先にBLASを読み込む(``libkomega`` がBLASなしでリンクされている場合にのみ必要).
+``libkomega`` には必要なBLASが記録されていないので, モジュールはその前にBLASのライブラリを読み込む.
+``KOMEGA_BLAS`` (フルパス)が設定されていればそのライブラリを, なければシステムのローダーが見つける ``openblas`` または ``blas`` を読み込む.
 他のライブラリ(``libkomega_ss``, ``libkomega_expm``, ``libkomega_block``. ``green`` には不要)は ``libkomega`` の隣で探される.
 ``KOMEGA_SS_LIB``, ``KOMEGA_EXPM_LIB``, ``KOMEGA_BLOCK_LIB``, ``KOMEGA_LAPACK`` で変更できる.
-``komega.library_info()`` は使用中のライブラリのパスを返す.
+``komega.library_info()`` は辞書を返す. ``"libkomega"`` が使用中のライブラリのパス,
+``"solver_objects"`` がソルバーオブジェクトの有無で, ``"module"``, ``"python"``, ``"numpy"`` は
+モジュール, Python, NumPyのバージョンである.
 
 ``komega.green``
 ----------------
@@ -153,6 +165,7 @@ Shifted BiCG法で同時に計算する. :math:`H` は一般の複素行列で�
        デフォルトは最初の ``nl`` 個の単位ベクトル, すなわち解ベクトルの最初の ``nl`` 成分.
    * - ``nl``
      - ``left`` を与えないときの射影の数(デフォルトは ``ndim`` で, 解ベクトル全体).
+       どちらの場合も :math:`1 \le` ``nl`` :math:`\le` ``ndim`` でなければならない.
    * - ``Hdag``
      - 行列または関数としての :math:`H^\dagger`. ``H`` が行列の場合のデフォルトは ``H.conj().T``.
        ``H`` が関数の場合は, ``hermitian=True`` でない限り必須.
@@ -186,7 +199,7 @@ Shifted BiCG法で同時に計算する. :math:`H` は一般の複素行列で�
    * - ``iterations``
      - 実行した反復の回数.
    * - ``residual``
-     - 各シフトの残差ベクトルの2-ノルム. 形状 ``(nz,)``. ライブラリが残差を持たないとき(最初の反復での失敗)は ``None``.
+     - 各シフトの残差ベクトルの2-ノルム. 形状 ``(nz,)``. 残差がないとき(最初の反復での失敗)は ``None``.
    * - ``status``
      - 最後の反復の3つの整数(:ref:`usage`). 反復をしなかった場合は ``None``.
 
@@ -222,7 +235,11 @@ Shifted BiCG法で同時に計算する. :math:`H` は一般の複素行列で�
 
 どの場合も, 例外が ``green`` を出る前にライブラリのオブジェクトは破棄され, 次の呼び出しは通常どおり動作する.
 反復の途中で行列ベクトル積が返したNaNやInfは, それ自体は例外にならない.
-ライブラリはコード5で止まり, ``x`` はその前の反復の有限な値を保つ.
+``green`` は各反復の2つの積を調べ, その反復を行う前にコード5で止まる.
+したがって ``x``, ``iterations``, ``residual``, ``status`` はそれまでの反復のものである
+(最初の反復だった場合, ``residual`` と ``status`` は ``None``).
+積が有限でも反復の中で数値がオーバーフローした場合は, ライブラリ自身がコード5を報告する.
+そのとき ``x`` にはNaNやInfが含まれることがある.
 
 ``komega.BiCGObject``
 ---------------------
@@ -242,15 +259,22 @@ Shifted BiCG法で同時に計算する. :math:`H` は一般の複素行列で�
 1つのオブジェクトが1つの計算である(``komega_bicg_solver_create`` ... ``komega_bicg_solver_destroy``).
 オブジェクトは同時にいくつあってもよく, 任意の順序で進めることができる.
 
+- ``BiCGObject(ndim, nl, z, ...)`` では :math:`1 \le` ``nl`` :math:`\le` ``ndim`` でなければならない. ``z`` はコピーされる.
 - ``step(v12, v2, v14, v4, r_l)`` : ``komega_bicg_solver_step`` と同じ1回の反復.
   ベクトルは連続した ``complex128`` 配列(要素数 ``ndim`` と ``nl``. 最初の4つは書き込み可能)で, コピーされない.
-  戻ったとき ``v2`` と ``v4`` には次に掛けるベクトルが入っている. それ以外の配列は ``ValueError`` になる.
-  ``status`` (3つの整数, :ref:`usage`)を返す.
-- ``x`` : 各ステップで更新される形状 ``(nl, nz)`` の配列. オブジェクトのものなので, 残しておくにはコピーする.
-- ``residual()`` : 残差ベクトルの2-ノルム. 最初の反復の前は ``None``.
+  戻ったとき ``v2`` と ``v4`` には次に掛けるベクトルが入っており, ``v12`` と ``v14`` は作業領域として上書きされている.
+  それ以外の配列は ``ValueError`` になる.
+  ``status`` (3つの整数, :ref:`usage`)を返す. ``green`` と違い, ベクトルの中のNaNやInfは調べない.
+  ライブラリの動作は :ref:`usage` に書かれているとおりである.
+- ``x`` : 各ステップで更新される形状 ``(nl, nz)`` の配列. オブジェクトのものなので, 残しておくにはコピーする
+  (``close()`` の後も有効である).
+- ``residual()`` : 残差ベクトルの2-ノルム. ライブラリが残差を持たないとき
+  (最初の反復の前, および新しい残差を得る前に失敗した反復の後)は ``None``.
 - ``iterations`` : 実行した反復の回数.
 - ``close()`` : ライブラリのオブジェクトを解放する. ``with`` 文が呼び出す. 単に捨てられたオブジェクトは,
   Pythonが回収するときに解放される. ``closed`` で解放済みかどうかが分かる.
+  解放の後は ``step()`` と ``residual()`` が ``KomegaError`` を送出し, ``iterations`` は0になる.
+  これらは ``with`` ブロックの中で読むこと.
 - ``itermax = 0`` (デフォルト): 上限なしで, 反復の履歴を保存しない. ライブラリのリスタート用ルーチン
   (``komega_bicg_solver_restart``, ``_getcoef``, ``_getvec``)は, このバージョンではPythonから使えない.
 

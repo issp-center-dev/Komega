@@ -67,8 +67,10 @@ Requirements
      - Linux and macOS (``libkomega.so`` / ``libkomega.dylib``). Windows is not supported.
 
 The library has no routine which returns its version number.
-The module therefore looks for the routines it needs (``komega.has_solver_objects()``) and says so when they are missing;
-``komega.__version__`` is the version of the release the file belongs to.
+The module therefore looks for the routines it needs (``komega.has_solver_objects()``) and says so when they are missing.
+``komega.__version__`` (also the version of the pip package) is the version of the release the file belongs to;
+until the next release it stays 3.0.0, the version in ``configure.ac``, also for the files with ``komega.green``.
+It does not tell which library is loaded: ``has_solver_objects()`` does.
 
 Installation
 ------------
@@ -90,14 +92,21 @@ The module is a single file, and the libraries are found when it is used. There 
    .. code-block:: bash
 
       $ python3 -m venv venv
-      $ venv/bin/python -m pip install numpy PREFIX/share/komega/python
-      $ export PKG_CONFIG_PATH=PREFIX/lib/pkgconfig      # or KOMEGA_LIB=PREFIX/lib/libkomega.so
+      $ cp -r PREFIX/share/komega/python komega_py       # pip builds inside the directory it is given
+      $ venv/bin/python -m pip install numpy ./komega_py
+      $ export PKG_CONFIG_PATH=PREFIX/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}
       $ venv/bin/python -m komega
 
-   pip builds inside the directory it is given; copy the directory first if it can not be written.
+   pip writes its build files into the directory it is given; the copy keeps them out of the installation
+   (and out of ``python/`` of the source tree, which can be used in the same way).
    Only ``komega.py`` is installed, so the libraries are no longer next to the module:
-   they are found through ``pkg-config``, the environment variable ``KOMEGA_LIB`` or the system loader (next section).
-   ``python/test_install.sh`` of the source tree does these steps and compares the results with NumPy and with the C example.
+   they are found through ``pkg-config``, the environment variable ``KOMEGA_LIB``
+   (the full path, ``PREFIX/lib/libkomega.so``, on macOS ``libkomega.dylib``) or the system loader (next section).
+   pip downloads ``setuptools`` for the build, and NumPy if it is missing. Without a network connection use the first way,
+   or, in an environment which already has NumPy and setuptools,
+   ``pip install --no-build-isolation --no-deps ./komega_py``.
+   ``python/test_install.sh`` of the source tree does these steps in a temporary directory and compares the results
+   with NumPy and with the C example (``KOMEGA_LIB=$PWD/src/.libs/libkomega.so sh python/test_install.sh`` in a built tree).
 
 3. ``make check`` runs the tests with the module of the source tree; nothing has to be installed for them.
 
@@ -119,10 +128,13 @@ Where the libraries are looked for
 6. the system loader (``ctypes.util.find_library``).
 
 A path which is given but can not be loaded is an error (``OSError``); the search does not go on to another library.
-BLAS is loaded first when ``KOMEGA_BLAS`` gives its path (needed only when ``libkomega`` was linked without it).
+``libkomega`` does not record which BLAS it needs, so the module loads a BLAS library before it:
+the one of ``KOMEGA_BLAS`` (a full path) when that is set, otherwise ``openblas`` or ``blas`` as the system loader finds them.
 The other libraries (``libkomega_ss``, ``libkomega_expm``, ``libkomega_block``, which ``green`` does not need)
 are looked for next to ``libkomega``; ``KOMEGA_SS_LIB``, ``KOMEGA_EXPM_LIB``, ``KOMEGA_BLOCK_LIB`` and ``KOMEGA_LAPACK`` override this.
-``komega.library_info()`` returns the path of the library in use.
+``komega.library_info()`` returns a dictionary: ``"libkomega"`` is the path of the library in use,
+``"solver_objects"`` tells whether it has the solver objects, and ``"module"``, ``"python"`` and ``"numpy"`` are the versions
+of the module, of Python and of NumPy.
 
 ``komega.green``
 ----------------
@@ -154,6 +166,7 @@ by the shifted BiCG method. :math:`H` is a general complex matrix.
        Default: the first ``nl`` unit vectors, i.e. the first ``nl`` components of the solution vectors.
    * - ``nl``
      - Number of projections when ``left`` is not given (default ``ndim``: the whole solution vectors).
+       In both cases :math:`1 \le` ``nl`` :math:`\le` ``ndim``.
    * - ``Hdag``
      - :math:`H^\dagger` as a matrix or a function. For a matrix ``H`` the default is ``H.conj().T``.
        For a function ``H`` it is required, unless ``hermitian=True``.
@@ -187,7 +200,7 @@ The result ``res`` is a named tuple:
    * - ``iterations``
      - Number of iterations done.
    * - ``residual``
-     - 2-norm of the residual vector of each shift, shape ``(nz,)``; ``None`` when the library has no residual
+     - 2-norm of the residual vector of each shift, shape ``(nz,)``; ``None`` when there is none
        (a failure in the first iteration).
    * - ``status``
      - The three integers of the last iteration (:ref:`usage`), or ``None`` without an iteration.
@@ -224,7 +237,11 @@ When ``rhs`` is zero, the result is zero and no product is done.
 
 In every case the object of the library is destroyed before the exception leaves ``green``, and the next call works as usual.
 A NaN or Inf which a product returns during the iteration is not an exception of its own:
-the library stops with code 5 and ``x`` keeps the finite values of the iteration before.
+``green`` checks the two products of every iteration and stops with code 5 before that iteration is done,
+so that ``x``, ``iterations``, ``residual`` and ``status`` are those of the iterations before
+(``residual`` and ``status`` are ``None`` if it was the first one).
+The library itself also reports code 5, when a number overflows inside an iteration with finite products;
+``x`` can then contain NaN or Inf.
 
 ``komega.BiCGObject``
 ---------------------
@@ -244,15 +261,22 @@ the library stops with code 5 and ``x`` keeps the finite values of the iteration
 One object is one calculation (``komega_bicg_solver_create`` ... ``komega_bicg_solver_destroy``).
 Any number of objects can exist at the same time and be advanced in any order.
 
+- ``BiCGObject(ndim, nl, z, ...)`` needs :math:`1 \le` ``nl`` :math:`\le` ``ndim``; ``z`` is copied.
 - ``step(v12, v2, v14, v4, r_l)`` : one iteration, as ``komega_bicg_solver_step``.
   The vectors are contiguous ``complex128`` arrays (``ndim`` and ``nl`` elements; the first four writable); they are not copied:
-  ``v2`` and ``v4`` hold the next vectors to multiply on return. Other arrays raise ``ValueError``.
-  It returns ``status`` (three integers, :ref:`usage`).
-- ``x`` : the array of shape ``(nl, nz)`` which every step updates. It belongs to the object; copy it to keep it.
-- ``residual()`` : the 2-norms of the residual vectors, or ``None`` before the first iteration.
+  ``v2`` and ``v4`` hold the next vectors to multiply on return, and ``v12`` and ``v14`` are overwritten as work space.
+  Other arrays raise ``ValueError``.
+  It returns ``status`` (three integers, :ref:`usage`). Unlike ``green`` it does not look for NaN or Inf in the vectors;
+  the library does what :ref:`usage` describes.
+- ``x`` : the array of shape ``(nl, nz)`` which every step updates. It belongs to the object; copy it to keep it
+  (it stays valid after ``close()``).
+- ``residual()`` : the 2-norms of the residual vectors, or ``None`` when the library has none
+  (before the first iteration, and after an iteration which failed before it had a new residual).
 - ``iterations`` : number of iterations done.
 - ``close()`` : releases the object of the library. The ``with`` statement calls it; an object which is only dropped is released
   when Python collects it. ``closed`` tells whether it was released.
+  After it ``step()`` and ``residual()`` raise ``KomegaError`` and ``iterations`` is 0:
+  read them inside the ``with`` block.
 - ``itermax = 0`` (default): no limit and no history of the iterations. The restart routines of the library
   (``komega_bicg_solver_restart``, ``_getcoef``, ``_getvec``) are not available from Python in this version.
 

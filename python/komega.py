@@ -145,7 +145,8 @@ def load(path=None, blas=None):
         ctypes.CDLL(blas, mode=ctypes.RTLD_GLOBAL)
     path = path or os.environ.get("KOMEGA_LIB") or _find_komega()
     if not path:
-        raise OSError("libkomega not found; set KOMEGA_LIB")
+        raise OSError("libkomega not found; set KOMEGA_LIB (its full path) "
+                      "or PKG_CONFIG_PATH (the directory of komega.pc)")
     _lib = ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL)
     _lib_path = path
     return _lib
@@ -1154,7 +1155,8 @@ def has_solver_objects(lib=None):
 
 
 def library_info():
-    """Paths of the libraries loaded so far and what libkomega provides."""
+    """A dict: version of this module, path of the libkomega in use, whether
+    it has the solver objects, and the versions of Python and NumPy."""
     lib = _lib or load()
     return {"module": __version__,
             "libkomega": _lib_path,
@@ -1387,7 +1389,11 @@ def green(H, rhs, z, left=None, nl=None, Hdag=None, hermitian=False,
     NaN or Inf in ``rhs``, ``z`` or ``left``), `KomegaError` when the library
     can not be used, and whatever ``H`` or ``Hdag`` raise. In every case the
     object in the library is released and the library can be used again.
-    A NaN or Inf produced by ``H`` during the iteration ends it with code 5.
+    A NaN or Inf returned by ``H`` or ``Hdag`` ends the calculation with
+    code 5 before that iteration is done: ``x``, ``iterations``, ``residual``
+    and ``status`` are those of the iterations before (``residual`` and
+    ``status`` are None without one). Code 5 from the library itself (an
+    overflow inside an iteration) can leave NaN or Inf in ``x``.
     """
     rhs = np.asarray(rhs)
     if rhs.ndim != 1 or rhs.size < 1:
@@ -1436,19 +1442,26 @@ def green(H, rhs, z, left=None, nl=None, Hdag=None, hermitian=False,
         v14 = np.zeros(ndim, dtype=np.complex128)
         r_l = np.zeros(nl, dtype=np.complex128)
         status = None
+        # the object has no limit of its own (itermax = 0 keeps no history):
+        # leaving the loop without a stop of the library is "itermax reached"
+        code = 1
         for _ in range(itermax):
             r_l[:] = v2[:nl] if Lh is None else Lh @ v2
             mv(v2, v12)
             mvh(v4, v14)
+            # The library looks at the reduced scalars only, and at the
+            # shadow residual only when it stops: a NaN or Inf in a product
+            # is caught here, before it reaches x.
+            if not (np.all(np.isfinite(v12)) and np.all(np.isfinite(v14))):
+                code = 5
+                break
             status = s.step(v12, v2, v14, v4, r_l)
             if status[0] < 0:
+                code = status[1]
                 break
-        # the object has no limit of its own (itermax = 0 keeps no history):
-        # leaving the loop without a stop of the library is "itermax reached"
-        code = status[1] if status[0] < 0 else 1
         res = GreenResult(s.x.copy(order="F"), code == 0, code,
                           GREEN_STATUS_MESSAGE.get(code, "code %d" % code),
-                          abs(status[0]), s.residual(), status)
+                          s.iterations, s.residual(), status)
     if strict and not res.converged:
         raise NotConverged(res)
     return res

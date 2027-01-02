@@ -660,6 +660,7 @@ fi
 # The example program of the tutorial (example/c/green_chain.c). It checks its
 # own results against a direct solution and exits non-zero on a mismatch.
 exdir="${srcdir}/../example/c"
+rm -f green_chain_c.out
 if ${CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/green_chain.c" \
      -o green_chain.o >green_chain_build.log 2>&1 &&
    "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o green_chain.x \

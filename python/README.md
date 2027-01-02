@@ -68,8 +68,10 @@ print(res.x[0], res.iterations, res.residual.max())
 * A calculation which does not converge within `itermax` (default 1000) raises
   `komega.NotConverged` (its `result` holds the unconverged result);
   `strict=False` returns that result instead. Shapes that do not fit and NaN or
-  Inf in the input raise `ValueError`; an exception of `H` is passed on. In all
-  cases the object of the library is released and the next call works.
+  Inf in the input raise `ValueError`; an exception of `H` is passed on. A NaN
+  or Inf returned by a product stops the calculation with code 5 and the result
+  of the iterations before. In all cases the object of the library is released
+  and the next call works.
 * `komega.green` can be called while another calculation is in progress (also
   inside `H`), and from several threads. `komega.BiCGObject` does the same
   iteration step by step (`step`, `x`, `residual()`, `close()`).
@@ -87,15 +89,28 @@ For a virtual environment:
 
 ```sh
 python3 -m venv venv
-venv/bin/python -m pip install numpy PREFIX/share/komega/python   # or ./python of the source tree
-export PKG_CONFIG_PATH=PREFIX/lib/pkgconfig      # or KOMEGA_LIB=PREFIX/lib/libkomega.so
+cp -r PREFIX/share/komega/python komega_py       # or python/ of the source tree; pip builds inside it
+venv/bin/python -m pip install numpy ./komega_py
+export PKG_CONFIG_PATH=PREFIX/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}
+                                                 # or KOMEGA_LIB=PREFIX/lib/libkomega.so (.dylib on macOS)
 venv/bin/python -m komega                        # which library is found + a small test
 ```
 
 pip installs the single file `komega.py`; there is no compiled extension, and the
-libraries are still those built by `configure` / `make`. pip builds inside the
-directory it is given: copy it first if it is not writable. `sh python/test_install.sh`
-does all of this in a temporary directory.
+libraries are still those built by `configure` / `make`. pip writes its build
+files into the directory it is given, hence the copy. It downloads setuptools
+(and NumPy if missing); offline, use `PYTHONPATH` as above, or
+`pip install --no-build-isolation --no-deps ./komega_py` in an environment
+which has NumPy and setuptools.
+
+`python/test_install.sh` does all of this in a temporary directory and runs the
+self test, the example and `test_green.py` there. The installed module is not
+next to the libraries, so tell it where they are:
+
+```sh
+KOMEGA_LIB=$PWD/src/.libs/libkomega.so sh python/test_install.sh          # built source tree
+PKG_CONFIG_PATH=PREFIX/lib/pkgconfig sh python/test_install.sh PREFIX/share/komega/python   # installation
+```
 
 ## Trying the library
 

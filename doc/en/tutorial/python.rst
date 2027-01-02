@@ -56,8 +56,10 @@ Only the ``nl`` projected components are stored for each frequency, not the solu
    OK
 
 The program compares both parts with ``numpy.linalg.solve``. The first table has the format of the output of the C example;
-``python3 green_chain.py --compare FILE`` reads the output of ``example/c/green_chain`` from ``FILE`` and compares the numbers
-(``make check`` does this).
+``python3 example/python/green_chain.py --compare FILE`` reads the output of ``example/c/green_chain`` from ``FILE``
+and compares the numbers (``make check`` does this).
+The installed copy runs in the same way: ``python3 PREFIX/share/komega/example/python/green_chain.py``
+(it finds ``komega.py`` in ``PREFIX/share/komega/python``).
 
 **Several calculations at once.** ``green`` keeps nothing in the library between calls, so it can be called
 while another calculation is in progress, for example inside the function which multiplies by :math:`H`:

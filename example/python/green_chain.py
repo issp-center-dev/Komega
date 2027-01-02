@@ -105,6 +105,10 @@ def c_table(path):
 
 
 def main(argv):
+    if len(argv) not in (1, 3) or (len(argv) == 3 and argv[1] != "--compare"):
+        print("usage: green_chain.py [--compare OUTPUT_OF_THE_C_EXAMPLE]",
+              file=sys.stderr)
+        return 2
     ok = True
     h = hamiltonian()
     rhs = np.zeros(NSITE)
@@ -122,7 +126,7 @@ def main(argv):
         print("%10.4f %13.6e %13.6e %9.1e" % (zk.real, gk.real, gk.imag, rk))
     print("max |G - G_direct| = %.2e" % err)
     ok = ok and err < 1e-8
-    if len(argv) == 3 and argv[1] == "--compare":
+    if len(argv) == 3:
         tab = c_table(argv[2])
         if tab.shape != (z.size, 4) or np.abs(tab[:, 0] - z.real).max() > 1e-12:
             print("FAILED: %s is not the output of green_chain.c" % argv[2])

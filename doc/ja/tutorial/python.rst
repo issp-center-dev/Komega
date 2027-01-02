@@ -56,8 +56,10 @@ Python 3とNumPy, および共有ライブラリ(``libkomega.so``)が必要で�
    OK
 
 このプログラムは両方の結果を ``numpy.linalg.solve`` と比較する. 最初の表はCのサンプルの出力と同じ書式である.
-``python3 green_chain.py --compare FILE`` は, ``example/c/green_chain`` の出力を ``FILE`` から読んで数値を比較する
-(``make check`` はこれを行う).
+``python3 example/python/green_chain.py --compare FILE`` は, ``example/c/green_chain`` の出力を ``FILE`` から読んで
+数値を比較する(``make check`` はこれを行う).
+インストールされたものも同じように実行できる: ``python3 PREFIX/share/komega/example/python/green_chain.py``
+(``komega.py`` は ``PREFIX/share/komega/python`` から見つかる).
 
 **複数の計算を同時に.** ``green`` は呼び出しの間ライブラリに何も残さないので, 別の計算の途中でも呼び出せる.
 たとえば :math:`H` を掛ける関数の中から呼ぶことができる.
