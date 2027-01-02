@@ -314,6 +314,32 @@ We show a part of them as follows:
    (i.e. plan to solve different equations among threads),
    please use this option (**Experimental**).
 
+   The state of the solvers then belongs to the OpenMP thread (``!$OMP THREADPRIVATE``).
+   Each thread can have at most one calculation among the four shifted solvers and the block solver together
+   and, independently of it, one set of moments of the kernel polynomial method, at a time.
+   All the routines of a calculation (``*_init`` or ``*_restart``, ``*_update``, ``*_get...``, ``*_finalize``)
+   must be called by the same OpenMP thread.
+
+   The library must be compiled with OpenMP: do not combine this option with ``--with-openmp=no``
+   (the directives would be ignored, and the library would not be thread-safe although the option was given;
+   ``make check`` then reports the test below as skipped).
+   The BLAS library must be thread-safe.
+   In an MPI build, a thread that passes a communicator calls MPI from the library.
+   ``MPI_THREAD_FUNNELED`` is enough only if the thread that initialised MPI is the only one that calls MPI
+   (in the library or elsewhere); if other threads call MPI too, ``MPI_THREAD_MULTIPLE`` is needed,
+   and threads whose calculations run at the same time must pass different communicators
+   (for instance from ``MPI_Comm_dup``): two threads must not call a reduction on one communicator at the same time.
+
+   With this option ``make check`` also runs one calculation per thread (``test/test_threadsafe.F90``):
+   the four shifted solvers on four threads at the same time and, in an MPI build,
+   a calculation with a communicator and one without on two threads of each process.
+   The block solver and the moments are not part of that test.
+
+   Up to version 3.0.0 the choice "with or without a communicator" was shared by the threads
+   in spite of this option: a thread that passed a communicator and one that did not
+   disturbed the inner products of each other (wrong results, or MPI called with an invalid communicator).
+   Threads that all made the same choice were not affected.
+
 ``FC``
 
    Default: The fortran compiler chosen automatically from those in the system.

@@ -46,7 +46,7 @@ MODULE komega_parameter
   !
 #if defined(__KOMEGA_THREAD)
   !$OMP THREADPRIVATE(comm, iz_seed, ndim, nl, nz, itermax, &
-  !$OMP &             iter, threshold, resnorm, lz_conv)
+  !$OMP &             iter, lmpi, threshold, resnorm, lz_conv)
 #endif
   !
 END MODULE komega_parameter

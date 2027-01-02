@@ -33,6 +33,10 @@
 #   2. The komega_CG_R lz_conv itermax==0 lifecycle regression (test_lzconv),
 #      compiled with -fcheck=all and required to run to completion.
 #
+#   2b. Only when the library is built with --enable-threadsafe
+#      (-D__KOMEGA_THREAD in FCFLAGS): one solve per thread
+#      (test_threadsafe.F90), also on several processes in an MPI build.
+#
 #   3. The C convenience layer komega_wrap.h (test_wrap.c), compared with a
 #      direct solution, and the example programs
 #      example/fortran/green_chain.F90, example/c/green_chain.c,
@@ -182,6 +186,60 @@ else
   fail=1
 fi
 rm -f test_lzconv.x test_lzconv_build.log
+
+# 2b. One solve per thread (library built with --enable-threadsafe only):
+# the four shifted solvers on four threads at the same time and, in an MPI
+# build, a solve with a communicator and one without on two threads (under
+# "timeout": a hang would be a failure). See test_threadsafe.F90.
+case " ${FCFLAGS} " in
+  *" -D__KOMEGA_THREAD "*)
+    note "----- one solve per thread (--enable-threadsafe) -----"
+    if "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} ${CHECK_FCFLAGS} \
+         -I"${top_builddir}/src" -o test_threadsafe.x "${srcdir}/test_threadsafe.F90" \
+         "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
+         >test_threadsafe_build.log 2>&1; then
+      TS_TIMEOUT=""
+      if command -v timeout >/dev/null 2>&1; then TS_TIMEOUT="timeout 120"; fi
+      ts_fail=0
+      if out=$(${TS_TIMEOUT} "${LIBTOOL}" --mode=execute ./test_threadsafe.x 2>&1); then
+        case "${out}" in
+          *SKIPPED:*) note "SKIP test_threadsafe: $(printf '%s\n' "${out}" | tail -n 1)" ;;
+          *) note "PASS test_threadsafe: $(printf '%s\n' "${out}" | tail -n 1)" ;;
+        esac
+      else
+        note "FAIL test_threadsafe (exit status 124 = timeout = hang)"
+        printf '%s\n' "${out}"
+        ts_fail=1
+      fi
+      case " ${FCFLAGS} " in
+        *" -D__MPI "*)
+          TS_MPIRUN=${MPIRUN:-mpirun}
+          TS_NPROCS=${KOMEGA_TEST_NPROCS:-2}
+          if ! command -v "${TS_MPIRUN}" >/dev/null 2>&1; then
+            note "SKIP test_threadsafe on several processes: ${TS_MPIRUN} not found"
+          elif out=$(${TS_TIMEOUT} "${LIBTOOL}" --mode=execute "${TS_MPIRUN}" ${MPIRUN_FLAGS:-} \
+                       -np "${TS_NPROCS}" ./test_threadsafe.x 2>&1); then
+            case "${out}" in
+              *SKIPPED:*) note "SKIP test_threadsafe (${TS_NPROCS} processes): $(printf '%s\n' "${out}" | tail -n 1)" ;;
+              *) note "PASS test_threadsafe (${TS_NPROCS} processes): $(printf '%s\n' "${out}" | tail -n 1)" ;;
+            esac
+          else
+            note "FAIL test_threadsafe (${TS_NPROCS} processes; exit status 124 = timeout = hang)"
+            printf '%s\n' "${out}"
+            ts_fail=1
+          fi
+          ;;
+      esac
+      [ "${ts_fail}" -eq 0 ] || fail=1
+    else
+      note "FAIL test_threadsafe: build failed"
+      cat test_threadsafe_build.log
+      fail=1
+    fi
+    rm -f test_threadsafe.x test_threadsafe.o test_threadsafe_build.log \
+          test_threadsafe_mod.mod test_threadsafe_mod.MOD TEST_THREADSAFE_MOD.mod
+    ;;
+esac
 
 # 3. C convenience layer (komega_wrap.h).
 # The object is compiled with the C compiler and linked with the Fortran

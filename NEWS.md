@@ -54,6 +54,14 @@
     "converged in 0 iterations" with G = 0).
 - Japanese manual: `Convfactor` is the threshold of the 2-norm of the residual vector, as in the
   English manual and in the code (it said the squared norm divided by the dimension).
+- `--enable-threadsafe` (experimental): the flag "use MPI or not" of the shifted solvers and of the
+  block solver (`lmpi`) is now a value of the thread, like the rest of their state. Until now the
+  threads shared it: in an MPI build, a thread that passed a communicator and one that did not
+  disturbed the inner products of each other (wrong results, or `MPI_Allreduce` with an invalid
+  communicator). Threads that all made the same choice were not affected. `make check` of such a
+  build runs one calculation per thread (`test/test_threadsafe.F90`), and CI builds the option,
+  with and without MPI. See `--enable-threadsafe` in the installation page of the manual for what
+  the option needs (OpenMP, a thread-safe BLAS, the thread level of MPI).
 
 ## 3.0.0 (2026-12-28)
 

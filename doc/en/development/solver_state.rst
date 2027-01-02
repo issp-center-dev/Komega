@@ -77,8 +77,9 @@ Inventory of the state
 
 Every module variable of ``src/*.F90`` is in the following table.
 All of them have the ``SAVE`` attribute (explicitly, or through an initial value), and with
-``--enable-threadsafe`` all of them are ``!$OMP THREADPRIVATE``, except ``lmpi`` of ``komega_parameter``,
-which is missing from the directive and stays shared by the threads.
+``--enable-threadsafe`` all of them are ``!$OMP THREADPRIVATE``
+(in 3.0.0 ``lmpi`` of ``komega_parameter`` was missing from the directive and stayed shared by the threads;
+it was added after 3.0.0).
 "Life" is the interval in which the value is meaningful.
 The last column is where the variable goes in the design proposed below.
 
@@ -256,11 +257,14 @@ Threads
 
 - Default build: the module variables are shared by all the threads.
   Calls of the five solvers of ``komega_parameter`` from two threads are a data race (source).
-- ``--enable-threadsafe`` (experimental, not built in CI): the module variables are ``THREADPRIVATE``,
-  except ``lmpi`` of ``komega_parameter`` (:ref:`the list above <solverstate_inventory>`), which stays shared (source).
-  One solve per thread is then possible as long as all the threads make the same choice about the communicator:
-  every ``*_init`` writes ``lmpi``, so that a solve with a communicator and one without on two threads disturb the reductions of each other,
-  and two ``*_init`` at the same moment are formally a data race on it.
+- ``--enable-threadsafe`` (experimental; not built in CI at 3.0.0): the module variables are ``THREADPRIVATE``,
+  in 3.0.0 except ``lmpi`` of ``komega_parameter`` (:ref:`the list above <solverstate_inventory>`), which stayed shared (source).
+  One solve per thread was then possible as long as all the threads made the same choice about the communicator:
+  every ``*_init`` writes ``lmpi``, so that a solve with a communicator and one without on two threads disturbed the reductions of each other
+  (measured after 3.0.0: a wrong solution, or ``MPI_Allreduce`` with an invalid communicator, depending on the order of the two ``*_init``),
+  and two ``*_init`` at the same moment were formally a data race on it.
+  After 3.0.0 ``lmpi`` was added to the directive, and CI builds this option and runs one solve per thread
+  (``test/test_threadsafe.F90``; the four shifted solvers, and a solve with a communicator next to one without).
   The state is bound to the thread: ``init``, ``update`` and ``finalize`` of a solve must run on the same thread.
   Two solves on one thread remain impossible.
 
@@ -358,7 +362,7 @@ Constraints of the present design
 4. **The communicator is a property of the process**, not of a calculation: the last ``*_init`` decides
    which communicator the reductions of the shifted and block solvers use.
 5. **Threads.** The default build cannot be called from two threads; the thread-safe build binds each solve to a thread
-   and is not tested.
+   and was not tested in 3.0.0 (after 3.0.0, CI runs the four shifted solvers on several threads).
 6. **Callbacks cannot report an error.** ``komega_matvec_fn`` and ``komega_project_fn`` return ``void``;
    an application whose product fails can only produce NaN on purpose, or end the program.
 7. **A handle alone would not help.** If an object were added which only points to the module variables,

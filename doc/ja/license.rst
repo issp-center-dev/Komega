@@ -70,7 +70,7 @@ Autoconfの使用に支障がある場合には, 以下の簡易版のMakefile�
    komega_math.o:komega_vals.o
 
 プリプロセッサマクロ ``__MPI``, ``__NO_ZDOT``, ``__KOMEGA_THREAD`` はそれぞれ
-``configure`` のオプション ``--with-mpi=yes``, ``--disable-zdot``, ``--enable-thread``
+``configure`` のオプション ``--with-mpi=yes``, ``--disable-zdot``, ``--enable-threadsafe``
 に対応する.
    
 .. _lgplicense:
