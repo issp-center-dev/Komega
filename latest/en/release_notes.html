@@ -360,6 +360,14 @@ rewrites the restart files nor <code class="docutils literal notranslate"><span 
 </li>
 <li><p>Japanese manual: <code class="docutils literal notranslate"><span class="pre">Convfactor</span></code> is the threshold of the 2-norm of the residual vector, as in the
 English manual and in the code (it said the squared norm divided by the dimension).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> (experimental): the flag “use MPI or not” of the shifted solvers and of the
+block solver (<code class="docutils literal notranslate"><span class="pre">lmpi</span></code>) is now a value of the thread, like the rest of their state. Until now the
+threads shared it: in an MPI build, a thread that passed a communicator and one that did not
+disturbed the inner products of each other (wrong results, or <code class="docutils literal notranslate"><span class="pre">MPI_Allreduce</span></code> with an invalid
+communicator). Threads that all made the same choice were not affected. <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> of such a
+build runs one calculation per thread (<code class="docutils literal notranslate"><span class="pre">test/test_threadsafe.F90</span></code>), and CI builds the option,
+with and without MPI. See <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> in the installation page of the manual for what
+the option needs (OpenMP, a thread-safe BLAS, the thread level of MPI).</p></li>
 </ul>
 </section>
 <section id="id1">

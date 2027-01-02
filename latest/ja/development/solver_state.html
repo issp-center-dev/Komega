@@ -392,8 +392,9 @@
 <span id="id4"></span><h3>状態の一覧<a class="headerlink" href="#solverstate-inventory" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">src/*.F90</span></code> のモジュール変数はすべて次の表に含まれる.
 どれも <code class="docutils literal notranslate"><span class="pre">SAVE</span></code> 属性を持つ(明示的に, もしくは初期値によって).
-<code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> を付けると, <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> の <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> を除くすべてが <code class="docutils literal notranslate"><span class="pre">!$OMP</span> <span class="pre">THREADPRIVATE</span></code> になる.
-<code class="docutils literal notranslate"><span class="pre">lmpi</span></code> は指示行から漏れており, スレッド間で共有されたままになる.
+<code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> を付けると, すべてが <code class="docutils literal notranslate"><span class="pre">!$OMP</span> <span class="pre">THREADPRIVATE</span></code> になる
+(3.0.0では <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> の <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> が指示行から漏れており, スレッド間で共有されたままだった.
+3.0.0のあとで追加された).
 「寿命」は値が意味を持つ区間である.
 最後の列は, 以下で提案する設計での移行先である.</p>
 <div class="table-wrapper colwidths-given docutils container">
@@ -625,11 +626,14 @@
 <ul class="simple">
 <li><p>既定のビルド: モジュール変数は全スレッドで共有される.
 <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> を使う5つのソルバーを2つのスレッドから呼ぶとデータ競合になる (ソース).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> (実験的, CIではビルドしていない): モジュール変数が <code class="docutils literal notranslate"><span class="pre">THREADPRIVATE</span></code> になる.
-ただし <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> の <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> は例外で (<a class="reference internal" href="#solverstate-inventory"><span class="std std-ref">上の一覧</span></a>), 共有されたままである (ソース).
-コミュニケーターを渡すかどうかが全スレッドで同じであれば, スレッドごとに1つの求解が可能になる.
-どの <code class="docutils literal notranslate"><span class="pre">*_init</span></code> も <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> に書き込むので, コミュニケーターを渡す求解と渡さない求解を2つのスレッドで行うと互いの縮約を乱し,
-2つの <code class="docutils literal notranslate"><span class="pre">*_init</span></code> が同時に実行されると, 形式上は <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> についてのデータ競合になる.
+<li><p><code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> (実験的. 3.0.0の時点ではCIでビルドしていない): モジュール変数が <code class="docutils literal notranslate"><span class="pre">THREADPRIVATE</span></code> になる.
+ただし3.0.0では <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> の <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> が例外で (<a class="reference internal" href="#solverstate-inventory"><span class="std std-ref">上の一覧</span></a>), 共有されたままだった (ソース).
+コミュニケーターを渡すかどうかが全スレッドで同じであれば, スレッドごとに1つの求解が可能だった.
+どの <code class="docutils literal notranslate"><span class="pre">*_init</span></code> も <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> に書き込むので, コミュニケーターを渡す求解と渡さない求解を2つのスレッドで行うと互いの縮約を乱し
+(3.0.0のあとで実測: 2つの <code class="docutils literal notranslate"><span class="pre">*_init</span></code> の順序によって, 誤った解になるか, 無効なコミュニケーターで <code class="docutils literal notranslate"><span class="pre">MPI_Allreduce</span></code> が呼ばれる),
+2つの <code class="docutils literal notranslate"><span class="pre">*_init</span></code> が同時に実行されると, 形式上は <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> についてのデータ競合だった.
+3.0.0のあとで <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> を指示行に追加し, CIでこのオプションをビルドして, スレッドごとに1つの求解を実行している
+(<code class="docutils literal notranslate"><span class="pre">test/test_threadsafe.F90</span></code>. 4つのシフトソルバーと, コミュニケーターを渡す求解と渡さない求解の組).
 状態はスレッドに結び付く. 1つの求解の <code class="docutils literal notranslate"><span class="pre">init</span></code>, <code class="docutils literal notranslate"><span class="pre">update</span></code>, <code class="docutils literal notranslate"><span class="pre">finalize</span></code> は同じスレッドで実行しなければならない.
 1つのスレッドで2つの求解を持つことは, やはりできない.</p></li>
 </ul>
@@ -737,7 +741,8 @@ ShiftKの <code class="docutils literal notranslate"><span class="pre">TriDiagCo
 シフトソルバーの <code class="docutils literal notranslate"><span class="pre">*_init</span></code> には, それを報告するための <code class="docutils literal notranslate"><span class="pre">status</span></code> 引数がない.</p></li>
 <li><p><strong>コミュニケーターが計算ではなくプロセスの属性になっている.</strong> シフトソルバーとブロックソルバーの縮約がどのコミュニケーターを使うかは,
 最後に呼ばれた <code class="docutils literal notranslate"><span class="pre">*_init</span></code> で決まる.</p></li>
-<li><p><strong>スレッド.</strong> 既定のビルドは2つのスレッドから呼べない. スレッドセーフのビルドは求解をスレッドに結び付け, テストもされていない.</p></li>
+<li><p><strong>スレッド.</strong> 既定のビルドは2つのスレッドから呼べない. スレッドセーフのビルドは求解をスレッドに結び付け, 3.0.0ではテストもされていなかった
+(3.0.0のあとで, 4つのシフトソルバーを複数のスレッドで実行するテストをCIに加えた).</p></li>
 <li><p><strong>コールバックがエラーを報告できない.</strong> <code class="docutils literal notranslate"><span class="pre">komega_matvec_fn</span></code> と <code class="docutils literal notranslate"><span class="pre">komega_project_fn</span></code> の戻り値は <code class="docutils literal notranslate"><span class="pre">void</span></code> である.
 積の計算に失敗したアプリケーションは, わざとNaNを作るか, プログラムを終了させるしかない.</p></li>
 <li><p><strong>ハンドルだけを足しても解決しない.</strong> モジュール変数を指すだけのオブジェクトを追加しても,

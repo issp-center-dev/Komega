@@ -393,8 +393,9 @@ they have no static variable, and all their data are in structures and arrays of
 <span id="solverstate-inventory"></span><h3>Inventory of the state<a class="headerlink" href="#inventory-of-the-state" title="Link to this heading">¶</a></h3>
 <p>Every module variable of <code class="docutils literal notranslate"><span class="pre">src/*.F90</span></code> is in the following table.
 All of them have the <code class="docutils literal notranslate"><span class="pre">SAVE</span></code> attribute (explicitly, or through an initial value), and with
-<code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> all of them are <code class="docutils literal notranslate"><span class="pre">!$OMP</span> <span class="pre">THREADPRIVATE</span></code>, except <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> of <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code>,
-which is missing from the directive and stays shared by the threads.
+<code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> all of them are <code class="docutils literal notranslate"><span class="pre">!$OMP</span> <span class="pre">THREADPRIVATE</span></code>
+(in 3.0.0 <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> of <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> was missing from the directive and stayed shared by the threads;
+it was added after 3.0.0).
 “Life” is the interval in which the value is meaningful.
 The last column is where the variable goes in the design proposed below.</p>
 <div class="table-wrapper colwidths-given docutils container">
@@ -626,11 +627,14 @@ a failure there ends one process while the others go on.</p></li>
 <ul class="simple">
 <li><p>Default build: the module variables are shared by all the threads.
 Calls of the five solvers of <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> from two threads are a data race (source).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> (experimental, not built in CI): the module variables are <code class="docutils literal notranslate"><span class="pre">THREADPRIVATE</span></code>,
-except <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> of <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> (<a class="reference internal" href="#solverstate-inventory"><span class="std std-ref">the list above</span></a>), which stays shared (source).
-One solve per thread is then possible as long as all the threads make the same choice about the communicator:
-every <code class="docutils literal notranslate"><span class="pre">*_init</span></code> writes <code class="docutils literal notranslate"><span class="pre">lmpi</span></code>, so that a solve with a communicator and one without on two threads disturb the reductions of each other,
-and two <code class="docutils literal notranslate"><span class="pre">*_init</span></code> at the same moment are formally a data race on it.
+<li><p><code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> (experimental; not built in CI at 3.0.0): the module variables are <code class="docutils literal notranslate"><span class="pre">THREADPRIVATE</span></code>,
+in 3.0.0 except <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> of <code class="docutils literal notranslate"><span class="pre">komega_parameter</span></code> (<a class="reference internal" href="#solverstate-inventory"><span class="std std-ref">the list above</span></a>), which stayed shared (source).
+One solve per thread was then possible as long as all the threads made the same choice about the communicator:
+every <code class="docutils literal notranslate"><span class="pre">*_init</span></code> writes <code class="docutils literal notranslate"><span class="pre">lmpi</span></code>, so that a solve with a communicator and one without on two threads disturbed the reductions of each other
+(measured after 3.0.0: a wrong solution, or <code class="docutils literal notranslate"><span class="pre">MPI_Allreduce</span></code> with an invalid communicator, depending on the order of the two <code class="docutils literal notranslate"><span class="pre">*_init</span></code>),
+and two <code class="docutils literal notranslate"><span class="pre">*_init</span></code> at the same moment were formally a data race on it.
+After 3.0.0 <code class="docutils literal notranslate"><span class="pre">lmpi</span></code> was added to the directive, and CI builds this option and runs one solve per thread
+(<code class="docutils literal notranslate"><span class="pre">test/test_threadsafe.F90</span></code>; the four shifted solvers, and a solve with a communicator next to one without).
 The state is bound to the thread: <code class="docutils literal notranslate"><span class="pre">init</span></code>, <code class="docutils literal notranslate"><span class="pre">update</span></code> and <code class="docutils literal notranslate"><span class="pre">finalize</span></code> of a solve must run on the same thread.
 Two solves on one thread remain impossible.</p></li>
 </ul>
@@ -741,7 +745,7 @@ without calling <code class="docutils literal notranslate"><span class="pre">*_f
 <li><p><strong>The communicator is a property of the process</strong>, not of a calculation: the last <code class="docutils literal notranslate"><span class="pre">*_init</span></code> decides
 which communicator the reductions of the shifted and block solvers use.</p></li>
 <li><p><strong>Threads.</strong> The default build cannot be called from two threads; the thread-safe build binds each solve to a thread
-and is not tested.</p></li>
+and was not tested in 3.0.0 (after 3.0.0, CI runs the four shifted solvers on several threads).</p></li>
 <li><p><strong>Callbacks cannot report an error.</strong> <code class="docutils literal notranslate"><span class="pre">komega_matvec_fn</span></code> and <code class="docutils literal notranslate"><span class="pre">komega_project_fn</span></code> return <code class="docutils literal notranslate"><span class="pre">void</span></code>;
 an application whose product fails can only produce NaN on purpose, or end the program.</p></li>
 <li><p><strong>A handle alone would not help.</strong> If an object were added which only points to the module variables,

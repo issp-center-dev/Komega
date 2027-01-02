@@ -591,6 +591,28 @@ fallback (<code class="docutils literal notranslate"><span class="pre">--disable
 If you want to call <span class="math notranslate nohighlight">\(K\omega\)</span> routine in the parallel region
 (i.e. plan to solve different equations among threads),
 please use this option (<strong>Experimental</strong>).</p>
+<p>The state of the solvers then belongs to the OpenMP thread (<code class="docutils literal notranslate"><span class="pre">!$OMP</span> <span class="pre">THREADPRIVATE</span></code>).
+Each thread can have at most one calculation among the four shifted solvers and the block solver together
+and, independently of it, one set of moments of the kernel polynomial method, at a time.
+All the routines of a calculation (<code class="docutils literal notranslate"><span class="pre">*_init</span></code> or <code class="docutils literal notranslate"><span class="pre">*_restart</span></code>, <code class="docutils literal notranslate"><span class="pre">*_update</span></code>, <code class="docutils literal notranslate"><span class="pre">*_get...</span></code>, <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code>)
+must be called by the same OpenMP thread.</p>
+<p>The library must be compiled with OpenMP: do not combine this option with <code class="docutils literal notranslate"><span class="pre">--with-openmp=no</span></code>
+(the directives would be ignored, and the library would not be thread-safe although the option was given;
+<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> then reports the test below as skipped).
+The BLAS library must be thread-safe.
+In an MPI build, a thread that passes a communicator calls MPI from the library.
+<code class="docutils literal notranslate"><span class="pre">MPI_THREAD_FUNNELED</span></code> is enough only if the thread that initialised MPI is the only one that calls MPI
+(in the library or elsewhere); if other threads call MPI too, <code class="docutils literal notranslate"><span class="pre">MPI_THREAD_MULTIPLE</span></code> is needed,
+and threads whose calculations run at the same time must pass different communicators
+(for instance from <code class="docutils literal notranslate"><span class="pre">MPI_Comm_dup</span></code>): two threads must not call a reduction on one communicator at the same time.</p>
+<p>With this option <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> also runs one calculation per thread (<code class="docutils literal notranslate"><span class="pre">test/test_threadsafe.F90</span></code>):
+the four shifted solvers on four threads at the same time and, in an MPI build,
+a calculation with a communicator and one without on two threads of each process.
+The block solver and the moments are not part of that test.</p>
+<p>Up to version 3.0.0 the choice “with or without a communicator” was shared by the threads
+in spite of this option: a thread that passed a communicator and one that did not
+disturbed the inner products of each other (wrong results, or MPI called with an invalid communicator).
+Threads that all made the same choice were not affected.</p>
 </div></blockquote>
 <p><code class="docutils literal notranslate"><span class="pre">FC</span></code></p>
 <blockquote>

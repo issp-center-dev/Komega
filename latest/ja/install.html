@@ -589,6 +589,28 @@ BLASの関数が使われる.
 もしもOpenMPのパラレルリージョンの内側で <span class="math notranslate nohighlight">\(K\omega\)</span> を呼び出したい
 (それぞれのスレッドで異なる問題を解きたい)場合には,
 このオプションを用いる (<strong>試験的</strong>).</p>
+<p>このときソルバーの状態はOpenMPのスレッドごとのものになる (<code class="docutils literal notranslate"><span class="pre">!$OMP</span> <span class="pre">THREADPRIVATE</span></code>).
+各スレッドは, 4つのシフト型ソルバーとブロックソルバーを合わせて同時に1つまでの計算と,
+それとは独立に, カーネル多項式法のモーメントの組を同時に1つ持つことができる.
+1つの計算のすべてのルーチン (<code class="docutils literal notranslate"><span class="pre">*_init</span></code> または <code class="docutils literal notranslate"><span class="pre">*_restart</span></code>, <code class="docutils literal notranslate"><span class="pre">*_update</span></code>, <code class="docutils literal notranslate"><span class="pre">*_get...</span></code>, <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code>) は,
+同じOpenMPスレッドから呼ばなければならない.</p>
+<p>ライブラリはOpenMPを有効にしてコンパイルする必要がある. このオプションを <code class="docutils literal notranslate"><span class="pre">--with-openmp=no</span></code> と組み合わせてはならない
+(指示行が無視され, オプションを付けたのにスレッドセーフでないライブラリになる.
+このとき <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> は下記のテストをスキップと表示する).
+BLASライブラリはスレッドセーフでなければならない.
+MPI版では, コミュニケーターを渡したスレッドはライブラリの中からMPIを呼ぶ.
+<code class="docutils literal notranslate"><span class="pre">MPI_THREAD_FUNNELED</span></code> で足りるのは, MPIを(ライブラリの中でも外でも)呼ぶのが, MPIを初期化したスレッドだけの場合に限られる.
+他のスレッドもMPIを呼ぶ場合は <code class="docutils literal notranslate"><span class="pre">MPI_THREAD_MULTIPLE</span></code> が必要で,
+同時に進む計算のスレッドには異なるコミュニケーターを渡さなければならない
+(たとえば <code class="docutils literal notranslate"><span class="pre">MPI_Comm_dup</span></code> で作る). 2つのスレッドが1つのコミュニケーターで同時に縮約を呼んではならない.</p>
+<p>このオプションを付けると, <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> はスレッドごとに1つの計算を行うテストも実行する (<code class="docutils literal notranslate"><span class="pre">test/test_threadsafe.F90</span></code>).
+4つのシフト型ソルバーを4つのスレッドで同時に実行し, MPI版ではさらに,
+各プロセスの2つのスレッドで, コミュニケーターを渡す計算と渡さない計算を実行する.
+ブロックソルバーとモーメントは, このテストに含まれない.</p>
+<p>バージョン3.0.0までは, このオプションを付けても「コミュニケーターを渡すかどうか」がスレッド間で共有されていた.
+そのため, コミュニケーターを渡すスレッドと渡さないスレッドがあると, 互いの内積を乱した
+(誤った結果になるか, 無効なコミュニケーターでMPIが呼ばれる).
+全スレッドが同じ選択をしている場合には影響しなかった.</p>
 </div></blockquote>
 <p><code class="docutils literal notranslate"><span class="pre">FC</span></code></p>
 <blockquote>
