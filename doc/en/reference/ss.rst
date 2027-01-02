@@ -358,9 +358,10 @@ Parameters
       COMPLEX(8),INTENT(OUT) :: ceig(neig)
    ..
 
-      The positions of the clusters: the average of the poles of the cluster,
-      each with the Frobenius norm of its residue as the weight
-      (the plain average if all the residues of the cluster vanish).
+      The positions of the clusters. The position of a cluster is its pole with the largest residue
+      (Frobenius norm of ``weight(:,:,i)``; the first one among equal ones, hence the first pole
+      if all the residues of the cluster vanish). It is a copy of that element of ``eig``:
+      no average is taken, and ``spread`` tells how far the other poles of the cluster are from it at most.
       The clusters are numbered in the order of their first poles.
 
    .. code-block:: fortran

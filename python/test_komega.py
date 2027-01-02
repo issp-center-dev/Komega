@@ -700,7 +700,7 @@ class TestSakuraiSugiura(unittest.TestCase):
         self.assertLess(np.abs(dg.weight - [1.0, 2.0]).max(), 1e-15)
         self.assertEqual(dg.member.tolist(), [0, 0, 1])
         self.assertEqual(dg.rank.tolist(), [1, 1])
-        self.assertLess(abs(dg.eig[0] - (0.3 + 0.75e-9)), 1e-16)
+        self.assertEqual(dg.eig[0], eig[1])         # the pole of the largest residue
         self.assertLess(np.abs(dg.gap - (0.5 - 0.3 - 1e-9)).max(), 1e-15)
         self.assertEqual(dg.nchain, 0)
         chain = komega.ss_diagnose(np.array([0.0, 0.6, 1.2]), np.ones(3), 1.0)

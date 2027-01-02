@@ -28,6 +28,7 @@ Where to start
       Sakurai-Sugiura method.
 
       * :ref:`Tutorial of the Sakurai-Sugiura method <tutorialss>`
+      * :ref:`Rank of the residue of a degenerate eigenvalue <tutorialssrank>`
       * :ref:`Reference of libkomega_ss <ss>`
 
    .. grid-item-card:: Density of states

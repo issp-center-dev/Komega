@@ -96,7 +96,8 @@ the singular values and the rank of the sum:
 
 ```python
 dg = komega.ss_diagnose(out.eig, out.weight, dist=1e-6, tol=1e-6)
-print(dg.eig, dg.rank, dg.sv, dg.spread, dg.gap)   # one entry per cluster
+print(dg.eig, dg.rank, dg.spread, dg.gap)          # one entry per cluster
+print(dg.sv)                                       # (nl, ncl): one column per cluster
 ```
 
 `dist` (poles closer than this are one cluster) and `tol` (relative cut-off of

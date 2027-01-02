@@ -178,14 +178,17 @@ static void test_diagnose(void) {
   check("diagnose: singular values of the sums", ok && x < 1e-14, x);
   x = fabs(d.spread[0]) + fabs(d.spread[1] - 1e-9) + fabs(d.gap[0] - 0.7) + fabs(d.gap[1] - 0.7);
   check("diagnose: spread and gap", ok && x < 1e-15, x);
-  /* position: weights |piece1|_F : |piece2|_F */
-  {
-    double f1 = 0.0, f2 = 0.0;
-    for (a = 0; a < 4; ++a) { f1 += pow(cabs(piece1[a]), 2); f2 += pow(cabs(piece2[a]), 2); }
-    f1 = sqrt(f1); f2 = sqrt(f2);
-    x = cabs(d.ceig[1] - (0.3 + 1e-9 * f2 / (f1 + f2))) + cabs(d.ceig[0] + 0.4);
-    check("diagnose: position of a cluster", ok && x < 1e-16, x);
-  }
+  /* position: the pole with the largest residue (|piece1|_F = 2.25 at
+   * eig[1], |piece2|_F = 0.75 at eig[2]), copied without arithmetic */
+  check("diagnose: position of a cluster is its pole with the largest residue",
+        ok && d.ceig[1] == eig[1] && d.ceig[0] == eig[0], cabs(d.ceig[1] - eig[1]));
+  /* ... also when that pole is not the first one of the cluster */
+  for (a = 0; a < 4; ++a) { w[4 + a] = piece2[a]; w[8 + a] = piece1[a]; }
+  diagnose2(3, eig, w, 1e-6, 1e-8, &d);
+  check("diagnose: position when the largest residue is at the last pole",
+        d.status[0] == 0 && d.ncl == 2 && d.ceig[1] == eig[2] && d.rank[1] == 2,
+        cabs(d.ceig[1] - eig[2]));
+  for (a = 0; a < 4; ++a) { w[4 + a] = piece1[a]; w[8 + a] = piece2[a]; }
 
   /* without the sum each copy has the rank 1: dist = 0 keeps them apart */
   diagnose2(3, eig, w, 0.0, 1e-8, &d);
@@ -256,28 +259,48 @@ static void test_diagnose(void) {
   check("diagnose: overflow of a sum", d.status[0] == 2 && d.ncl == 0 && d.rank[0] == 0 &&
         d.member[0] == 0 && d.cweight[0] == 0.0, (double)d.status[0]);
 
-  /* vanishing residues: rank 0, plain average of the positions */
+  /* vanishing residues: rank 0, the position is the first pole */
   eig[0] = 0.3; eig[1] = 0.3 + 2e-9;
   for (a = 0; a < 8; ++a) w[a] = 0.0;
   diagnose2(2, eig, w, 1e-6, 1e-8, &d);
   check("diagnose: vanishing residues have the rank 0",
         d.status[0] == 0 && d.ncl == 1 && d.rank[0] == 0 && d.sv[0] == 0.0 &&
-        cabs(d.ceig[0] - (0.3 + 1e-9)) < 1e-16, cabs(d.ceig[0] - (0.3 + 1e-9)));
+        d.ceig[0] == eig[0], cabs(d.ceig[0] - eig[0]));
 
-  /* poles near the largest number: the position is an average inside their
-   * range and must stay finite (a plain sum of 0, 1.2e308, 1.5e308 is not) */
-  eig[0] = 0.0; eig[1] = 1.2e308; eig[2] = 1.5e308;
-  for (a = 0; a < 12; ++a) w[a] = 0.0;
-  diagnose2(3, eig, w, 1.3e308, 1e-8, &d);
-  x = cabs(d.ceig[0] / 1e308 - 0.9);
-  check("diagnose: position of finite poles up to 1.5e308 is finite",
-        d.status[0] == 0 && d.ncl == 1 && x < 1e-15 && fabs(d.spread[0] / 1e308 - 1.5) < 1e-15, x);
+  /* poles and residues over the whole range of the numbers: the position
+   * is a copy of a pole, whatever the sizes. Residues 1 and 1e-200 (the
+   * square of their ratio underflows), in both orders */
+  eig[0] = 0.0; eig[1] = 1e308;
+  for (a = 0; a < 4; ++a) { w[a] = simple[a]; w[4 + a] = 1e-200 * simple[a]; }
+  diagnose2(2, eig, w, 1e308, 1e-8, &d);
+  check("diagnose: position with residues 1 and 1e-200 at 0 and 1e308",
+        d.status[0] == 0 && d.ncl == 1 && d.ceig[0] == 0.0 && d.spread[0] == 1e308, creal(d.ceig[0]));
+  for (a = 0; a < 4; ++a) { w[a] = 1e-200 * simple[a]; w[4 + a] = simple[a]; }
+  diagnose2(2, eig, w, 1e308, 1e-8, &d);
+  check("diagnose: position with residues 1e-200 and 1 at 0 and 1e308",
+        d.status[0] == 0 && d.ncl == 1 && d.ceig[0] == 1e308, creal(d.ceig[0]));
+  /* residues near the smallest and the largest number */
+  eig[0] = 0.25; eig[1] = 0.5; eig[2] = 0.75;
+  for (a = 0; a < 4; ++a) {
+    w[a] = 3e-320 * simple[a]; w[4 + a] = 6e-320 * simple[a]; w[8 + a] = 2e-320 * simple[a];
+  }
+  diagnose2(3, eig, w, 1.0, 1e-8, &d);
+  check("diagnose: position with subnormal residues",
+        d.status[0] == 0 && d.ncl == 1 && d.ceig[0] == 0.5 && d.sv[0] > 0.0, creal(d.ceig[0]));
+  for (a = 0; a < 4; ++a) {
+    w[a] = 2e307 * simple[a]; w[4 + a] = 1e307 * simple[a]; w[8 + a] = 4e307 * simple[a];
+  }
+  diagnose2(3, eig, w, 1.0, 1e-8, &d);
+  check("diagnose: position with residues near the largest number",
+        d.status[0] == 0 && d.ncl == 1 && d.ceig[0] == 0.75 && d.rank[0] == 1, creal(d.ceig[0]));
+  /* poles which differ by the smallest numbers, equal residues: the first */
+  eig[0] = 0.0; eig[1] = 2.0 * nextafter(0.0, 1.0);
+  for (a = 0; a < 8; ++a) w[a] = simple[a % 4];
+  diagnose2(2, eig, w, 2.0 * nextafter(0.0, 1.0), 1e-8, &d);
+  check("diagnose: cluster of poles which differ by subnormal numbers",
+        d.status[0] == 0 && d.ncl == 1 && d.ceig[0] == 0.0 &&
+        d.spread[0] == 2.0 * nextafter(0.0, 1.0), d.spread[0]);
   for (a = 0; a < 12; ++a) w[a] = simple[a % 4];
-  eig[0] = -1.5e308 * I; eig[1] = 1e308 - 1.5e308 * I; eig[2] = 1.6e308 - 1.5e308 * I;
-  diagnose2(3, eig, w, 1.1e308, 1e-8, &d);
-  x = cabs(d.ceig[0] / 1e308 - (2.6 / 3.0 - 1.5 * I));
-  check("diagnose: weighted position of finite poles up to 1.6e308 is finite",
-        d.status[0] == 0 && d.ncl == 1 && x < 1e-15, x);
   /* a cluster wider than the largest number: its spread overflows */
   eig[0] = -1e308; eig[1] = 0.0; eig[2] = 1e308;
   diagnose2(3, eig, w, 1e308, 1e-8, &d);

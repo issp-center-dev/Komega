@@ -197,8 +197,8 @@ void komega_ss_eig(int *nq, int *nl, double _Complex *center, double *radius,
  *     summed, the other the rank of the sum.
  *   ncl : number of clusters. The arrays below need room for neig clusters;
  *     their first ncl entries are set (the others are zero).
- *   ceig[c] : position of the cluster c (average of its poles, each with
- *     the Frobenius norm of its residue as the weight).
+ *   ceig[c] : position of the cluster c: its pole with the largest residue
+ *     (Frobenius norm; the first one among equal ones).
  *   cweight[a + nl*(b + nl*c)] : sum of the residues of the cluster c
  *     (U^dagger P_c V for a Hermitian H, P_c projecting onto the
  *     eigenspaces of the cluster).

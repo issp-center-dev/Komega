@@ -137,8 +137,8 @@ for restart data. `itermax = 0` means no limit **and** no restart data
   check of `r_l` / the residual), and `status[2]` is the seed. A code bundled
   inside another program (e.g. HPhi's copy) may differ again: read its
   source.
-- `komega_bbicg_*`, `komega_kpm_*`, `komega_expm_*` and `komega_ss_eig`
-  each define their own `status`; none of the meanings above carries over.
+- `komega_bbicg_*`, `komega_kpm_*`, `komega_expm_*`, `komega_ss_eig` and
+  `komega_ss_diagnose` each define their own `status`; none of the meanings above carries over.
 
 ## Restart with the low-level routines
 

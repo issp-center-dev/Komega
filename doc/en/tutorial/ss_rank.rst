@@ -49,8 +49,8 @@ The output is
 
    # sites {0,1}:  nq nmom    tol  Hankel rank  poles  rank   |E - E_ref|   |tr R - tr R_ref|
                    8    2  1e-12            4      2   (2 clusters)
-                   8    4  1e-12            8      2     2       1.0e-07             2.7e-08
-                  16    4  1e-12            7      2     2       2.4e-14             2.8e-15
+                   8    4  1e-12            8      2     2       3.9e-12             2.7e-08
+                  16    4  1e-12            7      2     2       2.6e-14             2.8e-15
                   32    8  1e-12            4      2     2       2.7e-14             1.1e-15
                   64   16  1e-12            2      2     2       2.6e-14             8.6e-16
                   32    8  1e-06            2      2     2       2.7e-14             1.1e-15
@@ -141,9 +141,10 @@ and of moments ``nmom`` and other cut-offs ``tol`` of ``komega_ss_eig``.
    The visible levels outside the circle (1.5059450 and 0.5226743, at 3.2 and 6.7 radii from the center)
    are not damped enough by 8 points, and the Hankel matrix of size 4 has no room for them:
    its rank equals its size, which is the only warning.
--  ``nq = 8, nmom = 4``: one cluster of rank 2, but the position is wrong by :math:`10^{-7}`
-   and the weight by :math:`3 \times 10^{-8}`, and the two poles are :math:`7 \times 10^{-7}` apart,
-   just below ``dist``; the rank of the Hankel matrix again equals its size (8).
+-  ``nq = 8, nmom = 4``: one cluster of rank 2, but only just. Its position (the pole with the largest residue)
+   agrees with the reference to :math:`4 \times 10^{-12}`, while the second pole is :math:`7 \times 10^{-7}` away,
+   just below ``dist`` (this is ``spread``), and the weight is wrong by :math:`3 \times 10^{-8}`;
+   the rank of the Hankel matrix again equals its size (8).
 -  From ``nq = 16`` on, position and weight agree with the reference to :math:`10^{-13}` or better,
    and the rank of the Hankel matrix falls towards 2 as the poles outside are damped.
 -  The cut-off ``tol`` of ``komega_ss_eig`` between :math:`10^{-12}` and :math:`10^{-2}` changed nothing here:

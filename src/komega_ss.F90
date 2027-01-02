@@ -486,9 +486,9 @@ END SUBROUTINE komega_ss_eig
 !! tolerances are separate: dist decides which poles are summed, tol
 !! decides the rank of the sum.
 !!
-!! ceig(c): average of the poles of the cluster c, each with the Frobenius
-!! norm of its residue as the weight (the plain average if all the
-!! residues vanish).
+!! ceig(c): position of the cluster c, which is its pole with the largest
+!! residue (Frobenius norm; the first one among equal ones, so the first
+!! pole if all the residues vanish). It is a copy of that pole.
 !! spread(c): the largest distance between two poles of c (it exceeds dist
 !! if the cluster was formed through a chain).
 !! gap(c): the smallest distance between a pole of c and a pole of another
@@ -524,11 +524,11 @@ SUBROUTINE komega_ss_diagnose(nl, neig, eig, weight, dist, tol, ncl, ceig, cweig
   REAL(C_DOUBLE),INTENT(OUT) :: spread(*), gap(*)
   INTEGER(C_INT),INTENT(OUT) :: status(2)
   !
-  INTEGER :: ii, jj, kk, ll, ic, ir, jr, ifirst, iexp, info, lwork
+  INTEGER :: ii, jj, kk, ll, ic, ir, jr, iexp, info, lwork
   INTEGER,ALLOCATABLE :: root(:)
-  REAL(8) :: d, smax, fsum, rquery
-  REAL(8),ALLOCATABLE :: rwork(:), fnorm(:), svc(:)
-  COMPLEX(8) :: wquery(1), dummy(1,1), esum
+  REAL(8) :: d, smax, sown, fnorm, fbest, rquery
+  REAL(8),ALLOCATABLE :: rwork(:), svc(:)
+  COMPLEX(8) :: wquery(1), dummy(1,1)
   COMPLEX(8),ALLOCATABLE :: rmat(:,:), work(:)
   !
   ncl = 0
@@ -567,7 +567,7 @@ SUBROUTINE komega_ss_diagnose(nl, neig, eig, weight, dist, tol, ncl, ceig, cweig
   ! Clusters (single linkage): root(i) is the smallest index of the cluster
   ! of the pole i.
   !
-  ALLOCATE(root(neig), fnorm(neig), rmat(nl,nl), svc(nl), rwork(5*nl))
+  ALLOCATE(root(neig), rmat(nl,nl), svc(nl), rwork(5*nl))
   DO ii = 1, neig
      root(ii) = ii
   END DO
@@ -622,10 +622,8 @@ SUBROUTINE komega_ss_diagnose(nl, neig, eig, weight, dist, tol, ncl, ceig, cweig
      ! Largest element of the residues of this cluster
      !
      smax = 0d0
-     ifirst = 0
      DO ii = 1, neig
         IF(member(ii) /= ic) CYCLE
-        IF(ifirst == 0) ifirst = ii
         DO jj = 1, nl
            DO kk = 1, nl
               smax = MAX(smax, ABS(DBLE(weight(kk,jj,ii))), ABS(AIMAG(weight(kk,jj,ii))))
@@ -633,23 +631,38 @@ SUBROUTINE komega_ss_diagnose(nl, neig, eig, weight, dist, tol, ncl, ceig, cweig
         END DO
      END DO
      !
-     ! Frobenius norms relative to it, sum of the residues, spread and gap
+     ! Sum of the residues, spread and gap; the position of the cluster is
+     ! its pole with the largest residue (Frobenius norm), the first one
+     ! among equal ones. A pole is copied and no arithmetic is done on the
+     ! positions. The norms are compared relative to smax, each computed from
+     ! elements divided by the largest one of its residue: the norm of the
+     ! largest residue is between 1 and 2 nl, and a norm which underflows
+     ! belongs to a residue which is not the largest.
      !
-     fsum = 0d0
+     fbest = -1d0
      gap(ic) = HUGE(1d0)
      DO ii = 1, neig
         IF(member(ii) /= ic) CYCLE
-        fnorm(ii) = 0d0
-        IF(smax > 0d0) THEN
+        sown = 0d0
+        DO jj = 1, nl
+           DO kk = 1, nl
+              sown = MAX(sown, ABS(DBLE(weight(kk,jj,ii))), ABS(AIMAG(weight(kk,jj,ii))))
+           END DO
+        END DO
+        fnorm = 0d0
+        IF(sown > 0d0) THEN
            DO jj = 1, nl
               DO kk = 1, nl
-                 fnorm(ii) = fnorm(ii) + (DBLE(weight(kk,jj,ii)) / smax)**2 &
-                 &                     + (AIMAG(weight(kk,jj,ii)) / smax)**2
+                 fnorm = fnorm + (DBLE(weight(kk,jj,ii)) / sown)**2 &
+                 &             + (AIMAG(weight(kk,jj,ii)) / sown)**2
               END DO
            END DO
-           fnorm(ii) = SQRT(fnorm(ii))
+           fnorm = (sown / smax) * SQRT(fnorm)
         END IF
-        fsum = fsum + fnorm(ii)
+        IF(fnorm > fbest) THEN
+           fbest = fnorm
+           ceig(ic) = eig(ii)
+        END IF
         cweight(1:nl,1:nl,ic) = cweight(1:nl,1:nl,ic) + weight(1:nl,1:nl,ii)
         DO jj = 1, neig
            d = komega_ss_diagnose_dist(eig(ii), eig(jj))
@@ -662,27 +675,9 @@ SUBROUTINE komega_ss_diagnose(nl, neig, eig, weight, dist, tol, ncl, ceig, cweig
      END DO
      IF(spread(ic) > dist) status(2) = status(2) + 1
      !
-     ! Position: the first pole plus the weighted average of the differences.
-     ! The average is taken of the halves of the differences, with weights
-     ! whose sum is one, and added twice: no intermediate result is outside
-     ! the range of the poles, so that finite poles give a finite position.
+     ! A spread beyond the largest number is an overflow
      !
-     kk = COUNT(member(1:neig) == ic)
-     esum = CMPLX(0d0, 0d0, KIND(0d0))
-     DO ii = 1, neig
-        IF(member(ii) /= ic) CYCLE
-        IF(fsum > 0d0) THEN
-           esum = esum + (fnorm(ii) / fsum) * (0.5d0 * eig(ii) - 0.5d0 * eig(ifirst))
-        ELSE
-           esum = esum + (0.5d0 * eig(ii) - 0.5d0 * eig(ifirst)) / DBLE(kk)
-        END IF
-     END DO
-     ceig(ic) = (eig(ifirst) + esum) + esum
-     !
-     ! A spread or a position beyond the largest number is an overflow
-     !
-     IF(.NOT. (spread(ic) <= HUGE(0d0) .AND. ABS(DBLE(ceig(ic))) <= HUGE(0d0) .AND. &
-     &         ABS(AIMAG(ceig(ic))) <= HUGE(0d0))) THEN
+     IF(.NOT. spread(ic) <= HUGE(0d0)) THEN
         status(1) = 2
         EXIT
      END IF

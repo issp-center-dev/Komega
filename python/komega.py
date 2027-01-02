@@ -541,8 +541,8 @@ def ss_diagnose(eig, weight, dist, tol=1e-6, lib=None):
 
     Returns `SSDiagnosis`:
 
-    eig    : (ncl,) positions of the clusters (average of their poles, each
-             with the Frobenius norm of its residue as the weight).
+    eig    : (ncl,) positions of the clusters: the pole of each cluster with
+             the largest residue (Frobenius norm; the first among equal ones).
     weight : (nl, nl, ncl) summed residues (``U^dagger P_c V`` for a
              Hermitian H, ``P_c`` projecting onto the eigenspaces of the
              cluster); (ncl,) when ``weight`` was 1-d.
