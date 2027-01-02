@@ -860,7 +860,8 @@ SAMPLE_FILES = denovo/namelist.def \
                chain_complex/zvo_Excited.dat \
                chain_complex/zvo_Ham.dat \
                restart/step1.def restart/step2.def restart/step3.def \
-               restart/zvo_Excited.dat restart/zvo_Ham.dat
+               restart/zvo_Excited.dat restart/zvo_Ham.dat \
+               denovo/output/RHSVec.dat0
 SAMPLE_DIRS = denovo/output denovo from_file/output from_file \
               chain_real chain_complex restart
 
@@ -871,7 +872,10 @@ exampledir = $(pkgdatadir)/example
 EXAMPLE_FILES = example/c/green_chain.c example/c/eigen_ss.c example/c/dos_kpm.c \
                 example/c/evolve_chain.c example/c/eigen_block.c example/c/green_square.c \
                 example/c/Makefile \
-                example/fortran/green_chain.F90 example/fortran/Makefile
+                example/fortran/green_chain.F90 example/fortran/Makefile \
+                example/c/green_chain_mpi.c \
+                example/fortran/green_cg_r.F90 example/fortran/green_cg_c.F90 \
+                example/fortran/green_cocg.F90
 
 # Front ends of libshiftk (the library of ShiftK.out): the Python command and
 # module with the loader of libkomega it uses, installed to

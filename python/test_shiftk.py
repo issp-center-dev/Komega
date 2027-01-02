@@ -177,6 +177,104 @@ class FrontEnds(unittest.TestCase):
         self.assertLess(np.abs(ref - g2).max(), DIGIT * scale)
 
 
+class ReferenceOutputs(unittest.TestCase):
+    """The files shipped in output/ of a sample are what its input gives.
+
+    "denovo" generates its right-hand side vector from unseeded random
+    numbers: G is reproduced up to the convergence (the last digit of the
+    file), the restart files (TriDiagComp.dat, ResVec.dat0, RHSVec.dat0) are
+    those of one run and differ from run to run, also in the number of
+    iterations. What is tested for them is that they are a complete set: a
+    restart from them gives the shipped G. "from_file" is deterministic.
+    """
+
+    def run_sample(self, sample, calctype=None):
+        """Run ShiftK.out in a copy of the sample; with calctype, on the shipped output/."""
+        need_exe(self)
+        refdir = os.path.join(SAMPLE, sample, "output")
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        copy_sample(sample, work.name)
+        if calctype:
+            copy_sample(os.path.join(sample, "output"), os.path.join(work.name, "output"))
+            with open(os.path.join(work.name, "namelist.def")) as f:
+                text = f.read()
+            self.assertIn('"normal"', text)
+            with open(os.path.join(work.name, "namelist.def"), "w") as f:
+                f.write(text.replace('"normal"', '"%s"' % calctype))
+        out = run_front("exe", work.name, "namelist.def")
+        self.assertIn("Converged in iteration", out)
+        self.assertNotIn("Not Converged", out)
+        return work.name, refdir, out
+
+    def check_g(self, work, refdir):
+        z, g = read_g(os.path.join(work, "output", "dynamicalG.dat"))
+        zref, gref = read_g(os.path.join(refdir, "dynamicalG.dat"))
+        self.assertEqual(g.shape, gref.shape)
+        self.assertTrue(np.all(np.isfinite(gref.real)) and np.all(np.isfinite(gref.imag)))
+        # the files have 5 significant digits
+        self.assertLess(np.abs(z - zref).max(), DIGIT * max(1.0, np.abs(zref).max()))
+        self.assertLess(np.abs(g - gref).max(), DIGIT * np.abs(gref).max())
+        return zref, gref
+
+    def test_denovo(self):
+        work, refdir, _ = self.run_sample("denovo")
+        self.check_g(work, refdir)
+
+    def test_from_file(self):
+        work, refdir, _ = self.run_sample("from_file")
+        self.check_g(work, refdir)
+        # no random numbers here: the restart files are reproduced as well
+        for name in ("TriDiagComp.dat", "ResVec.dat0"):
+            with open(os.path.join(work, "output", name)) as f:
+                new = np.array([float(v) for v in f.read().split()])
+            with open(os.path.join(refdir, name)) as f:
+                ref = np.array([float(v) for v in f.read().split()])
+            self.assertEqual(new.shape, ref.shape, name)
+            self.assertLess(np.abs(new - ref).max(), 1e-9 * max(1.0, np.abs(ref).max()), name)
+
+    def test_from_file_restart(self):
+        work, refdir, out = self.run_sample("from_file", "restart")
+        self.assertIn("Input Restart Vector", out)
+        self.check_g(work, refdir)
+
+    def test_denovo_restart(self):
+        # the shipped RHSVec.dat0 is the vector of the shipped run
+        work, refdir, out = self.run_sample("denovo", "restart")
+        self.assertIn("Input Restart RHS Vector", out)
+        zref, gref = self.check_g(work, refdir)
+        b = shiftk_tool.read_vector(os.path.join(refdir, "RHSVec.dat0"))
+        with workdir("denovo") as tmp:
+            shiftk.init(os.path.join(tmp, "log"))
+            shiftk.setup("namelist.def")
+            n = shiftk.info().ndim
+            self.assertEqual(b.shape, (n,))
+            z = shiftk.get_z()
+            H = dense_h(n)
+            shiftk.finalize()
+        # G of the shipped file is <b|(z - H)^-1|b> of the shipped vector ...
+        self.assertLess(np.abs(z - zref).max(), DIGIT * max(1.0, np.abs(z).max()))
+        self.assertLess(np.abs(dense_g(H, b, z) - gref).max(), DIGIT * np.abs(gref).max())
+        # ... which is S_z of the first site applied to a normalized vector
+        self.assertLess(abs(np.linalg.norm(b) - 0.5), 1e-10)
+
+    def test_denovo_restart_needs_rhs(self):
+        """Without RHSVec.dat0 the restart is refused (a regenerated vector would differ)."""
+        need_exe(self)
+        with tempfile.TemporaryDirectory() as work:
+            copy_sample("denovo", work)
+            copy_sample(os.path.join("denovo", "output"), os.path.join(work, "output"))
+            os.remove(os.path.join(work, "output", "RHSVec.dat0"))
+            with open(os.path.join(work, "namelist.def")) as f:
+                text = f.read()
+            with open(os.path.join(work, "namelist.def"), "w") as f:
+                f.write(text.replace('"normal"', '"restart"'))
+            r = subprocess.run([EXE, "namelist.def"], cwd=work, text=True,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("Cannot read output/RHSVec.dat0", r.stdout)
+
+
 class Restart(unittest.TestCase):
     """restart / recalc (sample "restart") against an uninterrupted run."""
 

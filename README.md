@@ -111,6 +111,12 @@ For more details, please see the manual.
  * Type the command `$ install_dir/bin/ShiftK.out namelist.def`
    (add `install_dir/lib` to the environment variable `LD_LIBRARY_PATH` beforehand).
  * When the software works well, the files such as `dynamicalG.dat` will be generated.
+ * `output/` of these two sample directories holds the files of a reference run.
+   `dynamicalG.dat` of your run must agree with the reference up to the last digit.
+   In `denovo/` the right-hand side vector is generated from random numbers, so that its
+   restart files (`TriDiagComp.dat`, `ResVec.dat0`, `RHSVec.dat0`) and the number of iterations
+   differ from run to run; the reference files are a complete set of one run
+   (`calctype = "restart"` continues from them). `make check` tests all of this.
  * The details of the file format of `namelist.def` is written in the manual.
  * The computational part of the sample program is the library `libshiftk` (C header `shiftk.h`).
    In that sample directory, `python3 ../../../python/shiftk.py namelist.def`

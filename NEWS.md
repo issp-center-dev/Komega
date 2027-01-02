@@ -62,6 +62,26 @@
   build runs one calculation per thread (`test/test_threadsafe.F90`), and CI builds the option,
   with and without MPI. See `--enable-threadsafe` in the installation page of the manual for what
   the option needs (OpenMP, a thread-safe BLAS, the thread level of MPI).
+- New examples: `example/fortran/green_cg_r.F90`, `green_cg_c.F90` and `green_cocg.F90` (one
+  short program for each of the other three shifted solvers; `make solvers` / `make run_solvers`
+  in the installed directory) and `example/c/green_chain_mpi.c` (shifted BiCG with the vectors
+  distributed over MPI processes: local dimension, exchange of boundary values, a projection
+  reduced over the processes, the communicator; `make green_chain_mpi` / `make run_mpi`). The
+  Fortran tutorial has a section on the three programs and there is a new tutorial page
+  "Vectors distributed over MPI processes". `make check` and the CMake project of the examples
+  run them (the MPI one in MPI builds, on one and on several processes).
+- `make check` compiles a C++ program which includes `komega.h`, `komega_wrap.h` and
+  `komega_expm_wrap.h` and calls the solvers with `std::complex<double>` data
+  (`test/test_cxx.cpp`; skipped when there is no C++ compiler), tests `status(2) = 3` (a shift on
+  a Ritz value: the `pi` of that shift vanishes) for all the four solvers, and compares
+  `dynamicalG.dat` of the samples `denovo` and `from_file` with the reference files shipped in
+  their `output` directories (`python/test_shiftk.py`), which it also uses for a restart.
+- `app/sample/denovo/output`: the restart files are now a complete set of one run.
+  `RHSVec.dat0` (needed by `calctype = "restart"` since 3.0.0 when the right-hand side vector is
+  generated) was missing, so that a restart from the shipped files was refused; `TriDiagComp.dat`
+  and `ResVec.dat0` are replaced by those of the run that wrote it. `dynamicalG.dat` is unchanged.
+  These three files depend on the random start vector of the run and are not reproduced by
+  another run (see `README.md`).
 
 ## 3.0.0 (2026-12-28)
 

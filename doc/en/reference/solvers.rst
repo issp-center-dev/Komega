@@ -57,6 +57,16 @@ transformed from the C/C++'s one to the fortran's one as follows.
 
       comm_f = MPI_Comm_c2f(comm_c);
 
+A complete program with vectors distributed over MPI processes is described in :ref:`tutorialmpi`.
+
+``komega.h`` can be included from C (C99) and from C++.
+The complex arguments have the C type ``double _Complex``, which GCC and Clang also accept in C++;
+an array of ``std::complex<double>`` has the same layout (real part, imaginary part)
+and is passed with ``reinterpret_cast<double _Complex *>``.
+``make check`` compiles and runs such a program (``test/test_cxx.cpp``, which also includes
+``komega_wrap.h`` and ``komega_expm_wrap.h``) when it finds a C++ compiler
+(``CXX``, or ``c++``, ``g++``, ``clang++``).
+
 Details of each routines
 ------------------------
 

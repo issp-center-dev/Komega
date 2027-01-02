@@ -28,6 +28,13 @@ target_link_libraries(dos_kpm PRIVATE Komega::komega m)
 add_executable(green_chain_f ../fortran/green_chain.F90)
 target_link_libraries(green_chain_f PRIVATE Komega::komega)
 
+# The other three shifted solvers in Fortran (shifted CG for a real symmetric
+# and for a complex Hermitian matrix, shifted COCG).
+foreach(example green_cg_r green_cg_c green_cocg)
+  add_executable(${example} ../fortran/${example}.F90)
+  target_link_libraries(${example} PRIVATE Komega::komega)
+endforeach()
+
 # Sakurai-Sugiura method, time evolution, shifted block BiCG.
 add_executable(eigen_ss ../c/eigen_ss.c)
 target_link_libraries(eigen_ss PRIVATE Komega::ss Komega::komega m)
@@ -47,8 +54,21 @@ if(OpenMP_C_FOUND)
   target_link_libraries(green_square PRIVATE OpenMP::OpenMP_C)
 endif()
 
+# Vectors distributed over MPI processes (tutorial "Vectors distributed over
+# MPI processes"): only with a library built with MPI. The test runs it as
+# one process; for more, start it with the launcher of the MPI library.
+# (Komega::komega carries the MPI targets of the enabled languages.)
+if(Komega_WITH_MPI)
+  add_executable(green_chain_mpi ../c/green_chain_mpi.c)
+  target_link_libraries(green_chain_mpi PRIVATE Komega::komega m)
+endif()
+
 enable_testing()
-foreach(example green_chain dos_kpm green_chain_f eigen_ss evolve_chain eigen_block)
+foreach(example green_chain dos_kpm green_chain_f green_cg_r green_cg_c green_cocg
+                eigen_ss evolve_chain eigen_block)
   add_test(NAME ${example} COMMAND ${example})
 endforeach()
 add_test(NAME green_square COMMAND green_square cpu 8)
+if(Komega_WITH_MPI)
+  add_test(NAME green_chain_mpi COMMAND green_chain_mpi)
+endif()

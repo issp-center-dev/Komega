@@ -8,6 +8,9 @@
 #   make KOMEGA=/path/to/install_dir shiftk_green   (libshiftk; needs LAPACK as well)
 #   make KOMEGA=/path/to/install_dir green_square   (product H v with OpenMP target;
 #                                                    for a GPU see OFFLOAD_FLAGS below)
+#   make KOMEGA=/path/to/install_dir MPICC=mpicc FC=mpif90 green_chain_mpi
+#                                                   (vectors distributed over MPI
+#                                                    processes; library built with MPI)
 #
 # The object is compiled with the C compiler and linked with the Fortran
 # compiler that built libkomega, which adds the Fortran run-time libraries.
@@ -22,6 +25,11 @@ BLAS_LIBS = -lblas
 # eigen_ss, evolve_chain, eigen_block and shiftk_green only (libkomega_ss,
 # libkomega_expm, libkomega_block and libshiftk need LAPACK)
 LAPACK_LIBS = -llapack
+# green_chain_mpi only: the MPI C compiler, the launcher and the number of
+# processes of "make run_mpi". Link with the MPI Fortran compiler (FC=mpif90).
+MPICC = mpicc
+MPIRUN = mpirun
+NPROCS = 2
 # green_square only: options of the C compiler and of the link step which
 # enable OpenMP offloading to a GPU.  Empty: the product H v runs on the host
 # and "green_square gpu" is refused.  Examples (see the tutorial):
@@ -122,9 +130,21 @@ run_square_gpu: green_square
 	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH OMP_TARGET_OFFLOAD=MANDATORY \
 	  ./green_square gpu $(SQUARE_L)
 
+# Shifted BiCG with vectors distributed over MPI processes (the library must
+# have been built with --with-mpi): "make FC=mpif90 green_chain_mpi" /
+# "make FC=mpif90 run_mpi"
+green_chain_mpi: green_chain_mpi.o
+	$(FC) $(FCFLAGS) -o $@ green_chain_mpi.o -L$(KOMEGA)/lib -lkomega $(BLAS_LIBS) -lm
+
+green_chain_mpi.o: green_chain_mpi.c
+	$(MPICC) $(CFLAGS) -I$(KOMEGA)/include -c green_chain_mpi.c
+
+run_mpi: green_chain_mpi
+	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH $(MPIRUN) -np $(NPROCS) ./green_chain_mpi
+
 clean:
-	rm -f green_chain green_chain.o eigen_ss eigen_ss.o dos_kpm dos_kpm.o \
+	rm -f green_chain_mpi green_chain_mpi.o green_chain green_chain.o eigen_ss eigen_ss.o dos_kpm dos_kpm.o \
 	  evolve_chain evolve_chain.o eigen_block eigen_block.o \
 	  shiftk_green shiftk_green.o shiftk_green.log green_square green_square.o
 
-.PHONY: run run_ss run_kpm run_expm run_block run_shiftk run_square run_square_gpu clean
+.PHONY: run run_ss run_kpm run_expm run_block run_shiftk run_square run_square_gpu run_mpi clean

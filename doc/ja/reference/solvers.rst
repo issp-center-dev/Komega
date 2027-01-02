@@ -64,6 +64,16 @@ C/C++で書かれたプログラムから呼び出すときには,
 
    comm_f = MPI_Comm_c2f(comm_c);
 
+ベクトルをMPIプロセスに分散したプログラムの全体は :ref:`tutorialmpi` で説明する.
+
+``komega.h`` はC(C99)からもC++からもインクルードできる.
+複素数の引数の型はCの ``double _Complex`` であり, GCCとClangはC++でもこの型を受け付ける.
+``std::complex<double>`` の配列は同じメモリ配置(実部, 虚部の順)を持つので,
+``reinterpret_cast<double _Complex *>`` で渡すことができる.
+``make check`` は, C++コンパイラ(``CXX``, または ``c++``, ``g++``, ``clang++``)が見つかれば,
+そのようなプログラム(``test/test_cxx.cpp``. ``komega_wrap.h`` と ``komega_expm_wrap.h`` もインクルードする)を
+コンパイルして実行する.
+
 各ルーチンの説明
 ----------------
 
