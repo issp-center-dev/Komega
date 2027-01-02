@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `CITATION.cff` (in the release tarball from the next release on) and a section "How to cite" in the
+  READMEs and in the references page of the manual: cite the version of the software that was used and
+  the article in Comput. Phys. Commun. No DOI has been issued for the software yet.
 - `configure` also compares the values of BLAS `zdotc`/`zdotu` with sums written in Fortran and chooses
   `--disable-zdot` when they differ. OpenBLAS 0.3.26 and 0.3.27 return a wrong real part with their
   kernel `armv8sve` on aarch64 (Ubuntu 24.04 packages 0.3.26; the kernel is selected at run time, on

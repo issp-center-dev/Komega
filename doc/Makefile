@@ -2,7 +2,8 @@
 #
 #   make html        HTML of both languages in _build/html/{en,ja}
 #   make pdf         PDF of both languages in _build/latex/{en,ja}/komega.pdf
-#   make check       the two languages have the same pages and labels
+#   make check       the two languages have the same pages and labels;
+#                    CITATION.cff agrees with NEWS.md and configure.ac
 #   make redirects   stubs at the addresses of the manuals before 3.0.0
 #   make site-test   test of the assembly of the published site (publish_site.py)
 #   make clean
@@ -38,6 +39,8 @@ pdf: latex
 
 check:
 	$(PYTHON) check_parity.py
+	$(PYTHON) test_check_citation.py
+	$(PYTHON) check_citation.py
 
 redirects:
 	$(PYTHON) make_redirects.py $(BUILDDIR)/html

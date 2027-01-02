@@ -41,6 +41,25 @@ The changes since version 2.0.0, and what a program written for 2.0.0 has to kno
  
    https://github.com/issp-center-dev/Komega/releases
    
+# How to cite
+
+Please cite both the software, with the version you used, and the article that describes the method and the library.
+
+ * Software (version 3.0.0; no DOI has been issued for the software yet):
+
+   Kω, version 3.0.0 (2026), https://github.com/issp-center-dev/Komega/releases/tag/v3.0.0
+
+ * Article:
+
+   T. Hoshi, M. Kawamura, K. Yoshimi, Y. Motoyama, T. Misawa, Y. Yamaji, S. Todo, N. Kawashima, and T. Sogabe,
+   "Kω — Open-source library for the shifted Krylov subspace method of the form (zI−H)x=b",
+   Comput. Phys. Commun. **258**, 107536 (2021). https://doi.org/10.1016/j.cpc.2020.107536
+
+The DOI of the article, and the DOI of the older program files on Mendeley Data (version 2.0.0-r1b), do not refer to version 3.0.0.
+The same data are in [CITATION.cff](CITATION.cff); "Cite this repository" on GitHub gives BibTeX for the software only: the article is cited separately.
+A program that bundles Kω (HΦ, for example) fixes the version: cite the version that program contains
+(other versions: https://github.com/issp-center-dev/Komega/releases).
+
 # Prerequisite
 
  * fortran compiler
@@ -77,6 +96,7 @@ How the manual is built and published: [doc/README.md](doc/README.md).
  * `skills/komega-integration/`: A skill for the coding agent Claude Code which guides the integration of the library into an existing application (see its `README.md`)
  * `python/`: Python helpers to try the library and to test it, and `shiftk.py`, the Python front end of the sample program (see `python/README.md`)
  * `NEWS.md`: Changes of each release
+ * `CITATION.cff`: How to cite the software (Citation File Format)
  * `doc/`: The manual (see `doc/README.md`)
    * `en/`, `ja/`: The manual in English and in Japanese (library and sample program)
    * `Makefile`, `conf_common.py`: Build of the manual (`make docs` at the top level)
