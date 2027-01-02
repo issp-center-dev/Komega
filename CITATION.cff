@@ -3,8 +3,8 @@
 # "version" and "date-released" describe the newest release. They are changed
 # in the commit that prepares a release, together with configure.ac and
 # NEWS.md (doc/check_citation.py compares the three; "make -C doc check").
-# The DOI of one version is issued after its tag exists, so it is never
-# written in this file: see "Release procedure" in doc/README.md.
+# The DOI of one version is not written in this file (it would stay in the
+# next version): see "Release procedure" in doc/README.md.
 cff-version: 1.2.0
 message: >-
   If you use this software, please cite the version you used and the

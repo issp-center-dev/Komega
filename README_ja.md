@@ -57,8 +57,10 @@ Kωを用いた成果を発表する際は, 使用したバージョンのソフ
    "Kω — Open-source library for the shifted Krylov subspace method of the form (zI−H)x=b",
    Comput. Phys. Commun. **258**, 107536 (2021). https://doi.org/10.1016/j.cpc.2020.107536
 
-同じ情報は [CITATION.cff](CITATION.cff) にある(GitHubの "Cite this repository" からソフトウェアのBibTeXを取得できる).
-Kωを同梱するプログラム(HΦなど)を使った場合は, そのプログラムが含むKωのバージョンを引用する.
+論文のDOIと, Mendeley Dataにある旧版(バージョン2.0.0-r1b)のプログラムのDOIは, バージョン3.0.0を指すものではない.
+同じ情報は [CITATION.cff](CITATION.cff) にある. GitHubの "Cite this repository" で得られるBibTeXはソフトウェアのものだけなので, 論文は別に引用する.
+Kωを同梱するプログラム(HΦなど)を使った場合は, そのプログラムが含むKωのバージョンを引用する
+(ほかのバージョン: https://github.com/issp-center-dev/Komega/releases).
 
 # Prerequisite
 
@@ -96,6 +98,7 @@ Kωを同梱するプログラム(HΦなど)を使った場合は, そのプロ�
  * `skills/komega-integration/`: 既存のアプリケーションへのライブラリの組み込みを案内する, コーディングエージェントClaude Code用のスキル(同ディレクトリの`README_ja.md`を参照)
  * `python/`: ライブラリを試す, テストするためのPythonの補助スクリプトと, ミニアプリのPythonフロントエンド`shiftk.py`(`python/README.md`を参照)
  * `NEWS.md`: 各リリースの変更点(英語)
+ * `CITATION.cff`: ソフトウェアの引用情報(Citation File Format)
  * `doc/`: マニュアル(`doc/README.md`を参照)
    * `en/`, `ja/`: 英語・日本語のマニュアル(ライブラリとミニアプリ)
    * `Makefile`, `conf_common.py`: マニュアルのビルド(トップディレクトリで`make docs`)

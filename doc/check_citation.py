@@ -1,78 +1,141 @@
 #!/usr/bin/env python3
 """CITATION.cff against configure.ac and NEWS.md ("make -C doc check").
 
-The version of CITATION.cff must be the newest release listed in NEWS.md
-("## X.Y.Z (YYYY-MM-DD)"), with the date of that heading, and it must not be
-newer than the version of configure.ac.  A DOI of the software itself must
-not be in the file with a version it was not issued for: the file has no
-"doi:" and no "identifiers:" at its top level unless the line carries the
-comment "# concept DOI".
+- "version" (X.Y.Z) and "date-released" (YYYY-MM-DD) of CITATION.cff must be
+  those of the newest release listed in NEWS.md ("## X.Y.Z (YYYY-MM-DD)"),
+  and the version must not be newer than the one of configure.ac.
+- A DOI of one version of the software must not be in the file (it would be
+  carried into the next version): no top-level "doi", and "identifiers" only
+  on a line marked "# concept DOI".  DOIs inside "references" are not
+  looked at.
+- There must be no .zenodo.json: Zenodo would use it instead of CITATION.cff.
+
+Only the top-level keys are read, with the little YAML that is needed for
+them (plain or quoted keys and scalars, comments); test_check_citation.py
+holds the cases.
 """
 import os
 import re
 import sys
 
-top = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+KEY = re.compile(r'''^(?:"([^"]*)"|'([^']*)'|([A-Za-z0-9_-]+))[ \t]*:(?:[ \t]+(.*))?$''')
+VERSION = re.compile(r'[0-9]+\.[0-9]+\.[0-9]+$')
+DATE = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+MARK = '# concept DOI'
 
 
-def read(name):
-    with open(os.path.join(top, name), encoding='utf-8') as f:
-        return f.read()
+def top_level(cff):
+    """[(key, value, comment)] of the lines that start a top-level key."""
+    out = []
+    for line in cff.splitlines():
+        m = KEY.match(line.rstrip())
+        if not m:
+            continue
+        key = m.group(1) or m.group(2) or m.group(3)
+        rest = (m.group(4) or '').strip()
+        comment = ''
+        if rest[:1] in ('"', "'"):
+            end = rest.find(rest[0], 1)
+            if end < 0:
+                value, tail = None, ''
+            else:
+                value, tail = rest[1:end], rest[end + 1:].strip()
+            if tail[:1] == '#':
+                comment = tail
+            elif tail:
+                value = None
+        elif rest[:1] == '#':
+            value, comment = '', rest
+        else:
+            parts = re.split(r'[ \t]+(?=#)', rest, maxsplit=1)
+            value = parts[0].strip()
+            comment = parts[1] if len(parts) > 1 else ''
+        out.append((key, value, comment))
+    return out
 
 
 def number(v):
     return tuple(int(x) for x in v.split('.'))
 
 
-errors = []
-cff = read('CITATION.cff')
+def check(cff, configure_ac, news, zenodo_json=False):
+    """Return (errors, version, date, version of configure.ac)."""
+    errors = []
+    keys = top_level(cff)
+
+    def scalar(name, pattern, what):
+        found = [v for k, v, _ in keys if k == name]
+        if len(found) != 1:
+            errors.append('CITATION.cff: "%s" must be given once at the top '
+                          'level (found %d times)' % (name, len(found)))
+            return ''
+        if found[0] is None or not pattern.match(found[0]):
+            errors.append('CITATION.cff: "%s" is not %s' % (name, what))
+            return ''
+        return found[0]
+
+    version = scalar('version', VERSION, 'a version X.Y.Z')
+    date = scalar('date-released', DATE, 'a date YYYY-MM-DD')
+
+    m = re.search(r'^AC_INIT\(\[komega\],\s*\[([0-9]+\.[0-9]+\.[0-9]+)\]',
+                  configure_ac, re.M)
+    conf = m.group(1) if m else ''
+    if not conf:
+        errors.append('configure.ac: version not found')
+
+    releases = re.findall(
+        r'^## ([0-9]+\.[0-9]+\.[0-9]+) \(([0-9]{4}-[0-9]{2}-[0-9]{2})\)[ \t]*\r?$',
+        news, re.M)
+    if not releases:
+        errors.append('NEWS.md: no heading "## X.Y.Z (YYYY-MM-DD)"')
+    elif version:
+        news_version, news_date = releases[0]
+        if version != news_version:
+            errors.append('CITATION.cff has version %s, the newest release in '
+                          'NEWS.md is %s' % (version, news_version))
+        elif date and date != news_date:
+            errors.append('CITATION.cff has date-released %s, NEWS.md gives '
+                          '%s for %s' % (date, news_date, version))
+    if version and conf and number(version) > number(conf):
+        errors.append('CITATION.cff has version %s, configure.ac %s'
+                      % (version, conf))
+
+    for key, _, comment in keys:
+        if key == 'doi':
+            errors.append('CITATION.cff: top-level "doi" (it names one '
+                          'version; the concept DOI goes under "identifiers")')
+        elif key == 'identifiers' and not comment.startswith(MARK):
+            errors.append('CITATION.cff: "identifiers" without the mark "%s" '
+                          'on its line (no DOI of one version there)' % MARK)
+
+    if zenodo_json:
+        errors.append('.zenodo.json exists: Zenodo would use it instead of '
+                      'CITATION.cff')
+    return errors, version, date, conf
 
 
-def top_level(key):
-    m = re.search(r'^%s:[ \t]*(.*)$' % re.escape(key), cff, re.M)
-    if not m:
-        errors.append('CITATION.cff: no top-level "%s"' % key)
-        return ''
-    return m.group(1).split(' #')[0].strip().strip('"\'')
+def main():
+    top = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+
+    def read(name):
+        with open(os.path.join(top, name), encoding='utf-8') as f:
+            return f.read()
+
+    try:
+        texts = [read(n) for n in ('CITATION.cff', 'configure.ac', 'NEWS.md')]
+    except OSError as e:
+        print('check_citation: %s' % e, file=sys.stderr)
+        return 1
+    errors, version, date, conf = check(
+        *texts, zenodo_json=os.path.exists(os.path.join(top, '.zenodo.json')))
+    for e in errors:
+        print('check_citation: ' + e, file=sys.stderr)
+    if errors:
+        return 1
+    print('check_citation: CITATION.cff %s (%s) agrees with NEWS.md; '
+          'configure.ac has %s' % (version, date, conf))
+    return 0
 
 
-version = top_level('version')
-date = top_level('date-released')
-
-m = re.search(r'^AC_INIT\(\[komega\],\s*\[([0-9.]+)\]', read('configure.ac'), re.M)
-if not m:
-    errors.append('configure.ac: version not found')
-conf = m.group(1) if m else ''
-
-releases = re.findall(r'^## ([0-9]+\.[0-9]+\.[0-9]+) \((\d{4}-\d{2}-\d{2})\)',
-                      read('NEWS.md'), re.M)
-if not releases:
-    errors.append('NEWS.md: no heading "## X.Y.Z (YYYY-MM-DD)"')
-elif version:
-    news_version, news_date = releases[0]
-    if version != news_version:
-        errors.append('CITATION.cff has version %s, the newest release in '
-                      'NEWS.md is %s' % (version, news_version))
-    elif date != news_date:
-        errors.append('CITATION.cff has date-released %s, NEWS.md gives %s '
-                      'for %s' % (date, news_date, version))
-if version and conf and number(version) > number(conf):
-    errors.append('CITATION.cff has version %s, configure.ac %s'
-                  % (version, conf))
-
-for line in cff.splitlines():
-    if re.match(r'(doi|identifiers):', line) and '# concept DOI' not in line:
-        errors.append('CITATION.cff: top-level "%s" (only the concept DOI may '
-                      'be written there, marked "# concept DOI")'
-                      % line.split(':')[0])
-
-if os.path.exists(os.path.join(top, '.zenodo.json')):
-    errors.append('.zenodo.json exists: Zenodo would use it instead of '
-                  'CITATION.cff')
-
-for e in errors:
-    print('check_citation: ' + e, file=sys.stderr)
-if errors:
-    sys.exit(1)
-print('check_citation: CITATION.cff %s (%s) agrees with NEWS.md; '
-      'configure.ac has %s' % (version, date, conf))
+if __name__ == '__main__':
+    sys.exit(main())

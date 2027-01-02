@@ -21,7 +21,7 @@ For maintainers. The manual itself is in `en/` and `ja/` (reStructuredText, Sphi
 python3 -m pip install -r doc/requirements.txt
 make -C doc html          # HTML, warnings are errors: doc/_build/html/{en,ja}
 make -C doc pdf           # PDF: doc/_build/latex/{en,ja}/komega.pdf
-make -C doc check         # en and ja have the same structure
+make -C doc check         # en and ja have the same structure; CITATION.cff agrees with NEWS.md
 make -C doc site-test     # test of the assembly of the published site
 make docs                 # at the top level, after ./configure: the same as "make -C doc html pdf"
 ```
@@ -133,41 +133,69 @@ python3 -m http.server -d /tmp/kw/site        # the switch needs http, not file:
 
 ## Release procedure (maintainers)
 
-The version is written in `configure.ac` (and the committed `configure`), `NEWS.md` and
+The version is written in `configure.ac`, in the committed `configure`, in `NEWS.md` and in
 `CITATION.cff`; the `conf.py` files read it from `configure.ac`. `CITATION.cff` describes the
 newest release: on `master` between two releases it still names the last one.
 
-Before the tag:
+### Before the tag
 
-1. Set the version in `configure.ac` and the committed `configure`, in the download links of
-   `README.md` / `README_ja.md` and in `doc/komega.doxygen`
-   (`git grep -n 'X\.Y\.Z'` with the old number shows the other places that name a version).
+1. Set the version in `configure.ac` and in the committed `configure` (every place where
+   `configure` has the old number; `configure` was made by autoconf 2.69 and is otherwise edited
+   by hand in step with `configure.ac`, because a newer autoconf rewrites the whole file), in the
+   download links of `README.md` / `README_ja.md` and in `doc/komega.doxygen`.
+   `git grep -n 'X\.Y\.Z'` with the old number shows the other places that name a version.
 2. In `NEWS.md`, turn "Unreleased" into `## X.Y.Z (YYYY-MM-DD)` with the date of the release.
-3. In `CITATION.cff`, set `version` and `date-released` to the same two values. Do not write a
-   DOI of one version there: it is issued only after the tag exists, and the file would carry it
-   into the next version. Only the concept DOI (all versions) may be written at the top level,
-   on a line that ends with `# concept DOI`.
+3. In `CITATION.cff`, set `version` and `date-released` to the same two values. Do not write the
+   DOI of one version there (no top-level `doi`): with the GitHub–Zenodo link it is issued only
+   when the release is published, and the file would carry it into the next version.
 4. In the citation examples (`README.md`, `README_ja.md`, `doc/{en,ja}/references.rst`), set the
-   version, the year and the address of the release; remove a version DOI of the previous
-   release from them (`git grep -n 'zenodo' -- README.md README_ja.md doc CITATION.cff` shows what
-   is there).
+   version, the year and the address of the release, and remove the version DOI of the previous
+   release (`git grep -n -i 'zenodo' -- README.md README_ja.md doc/en doc/ja CITATION.cff` shows
+   what is there). The badge with the concept DOI stays.
 5. `make -C doc check` (it runs `check_citation.py`: `CITATION.cff` against `NEWS.md` and
-   `configure.ac`, no version DOI, no `.zenodo.json`) and `make distcheck`; the tarball must
-   contain `CITATION.cff`.
+   `configure.ac`, no version DOI, no `.zenodo.json`), then `./configure && make distcheck`;
+   `tar tzf komega-X.Y.Z.tar.gz | grep CITATION.cff` must show the file.
 6. Do not add `.zenodo.json`: Zenodo would take its metadata from that file instead of
    `CITATION.cff`.
 
-After the release is published (tag `vX.Y.Z`, tarball `komega-X.Y.Z.tar.gz` attached):
+### Publishing
+
+1. Merge these changes to `master` and wait for CI.
+2. Push the tag `vX.Y.Z` (the manuals `X.Y.Z/` and `stable/` are built from it, see above).
+3. Publish the GitHub release of that tag with `komega-X.Y.Z.tar.gz` of `make distcheck`
+   attached. Zenodo reacts to the publication of the release, not to the tag alone.
+
+### After the release is published
 
 1. Once the GitHub–Zenodo link is enabled, look at the record Zenodo made: title, authors and
-   their order, version, date, licence, the files it holds (compare the checksum of the tarball
-   with the one of the GitHub release), and that the version DOI and the concept DOI resolve to
-   that record and to the newest version.
-2. Add the version DOI to the citation examples of that version, and the concept DOI to the
-   README badge, in a commit on `master` (the tag is not moved, the release is not re-published).
+   their order, version, date, licence, that it was made from the tag `vX.Y.Z`, and that the
+   version DOI and the concept DOI resolve to that record and to the newest version.
+   The link archives the snapshot of the repository at the tag that GitHub makes, not the
+   attached `komega-X.Y.Z.tar.gz`: the file on Zenodo is therefore not the distribution tarball
+   (no checksum to compare), and it has `CITATION.cff` because the file is in the repository.
+   If the distribution tarball itself is to be archived, that is an upload by hand.
+2. In a commit on `master` (the tag is not moved, the release is not re-published):
+   add the version DOI to the citation examples of that version; when the concept DOI is new,
+   add its badge to `README.md` and `README_ja.md` and write it in `CITATION.cff` as
+
+   ```yaml
+   identifiers:  # concept DOI
+     - type: doi
+       value: 10.5281/zenodo.NNNNNNN
+       description: All versions of the software
+   ```
+
+   (`check_citation.py` accepts `identifiers` only with this mark on its line.)
    No placeholder DOI and no empty badge before the DOI exists.
-3. Raise the version in `configure.ac` on `master` (see "Layout of the site and rules").
+   The manuals `X.Y.Z/` and `stable/` were built from the tag and keep the citation without a
+   DOI (version and address of the release); `latest/` shows the DOI. To put it into `X.Y.Z/`
+   as well, run "Publish the manuals" by hand with this commit as ref and `X.Y.Z` as version
+   before the next step; `X.Y.Z/` then shows the pages of that commit, so do it only while
+   `master` differs from the tag by this commit alone.
+3. Raise the version in `configure.ac` and `configure` on `master`
+   (see "Layout of the site and rules").
 
-Zenodo does not archive releases made before the link was enabled; a release published earlier
-(3.0.0) has to be registered by hand, from the official tarball, if it is to be in the same series.
-
+Zenodo does not archive releases that were published before the link was enabled, so 3.0.0 is
+not registered by enabling it. Whether and how 3.0.0 is registered, and whether a record made
+by hand can be in one series (one concept DOI) with the records the link makes later, has to be
+settled with Zenodo before anything is published there; this procedure does not assume it.

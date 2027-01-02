@@ -32,7 +32,10 @@ Article
     Comput. Phys. Commun. **258**, 107536 (2021).
     https://doi.org/10.1016/j.cpc.2020.107536
 
-The same data are in the file ``CITATION.cff`` at the top of the source tree
-(`on GitHub <https://github.com/issp-center-dev/Komega/blob/master/CITATION.cff>`_).
+The same data are in the file ``CITATION.cff`` at the top of the repository
+(`on GitHub <https://github.com/issp-center-dev/Komega/blob/master/CITATION.cff>`_,
+where it describes the newest release; the release tarballs contain it after version 3.0.0).
+"Cite this repository" on GitHub gives BibTeX for the software only: the article is cited separately.
 A program that bundles :math:`K\omega` fixes the version:
-cite the version which that program contains.
+cite the version that program contains.
+The releases are listed at https://github.com/issp-center-dev/Komega/releases.
