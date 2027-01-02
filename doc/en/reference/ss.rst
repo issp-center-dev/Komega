@@ -464,7 +464,7 @@ Remarks
    Look at the singular values themselves: a clear gap between those kept and those dropped is needed.
 -  **The routine inherits every error of** ``komega_ss_eig``.
    Too few quadrature points or moments give wrong poles and wrong residues with a status of 0
-   (an example with ``status(2) = nl*nmom`` is in :ref:`tutorialssrank`: two clusters of rank 1 in place of one of rank 2).
+   (an example with ``status(2) = nl*nmom`` of ``komega_ss_eig`` is in :ref:`tutorialssrank`: two clusters of rank 1 in place of one of rank 2).
    Repeat the calculation with other ``nq``, ``nmom`` and ``tol`` and compare positions, summed residues and ranks;
    the loss of accuracy with the number of eigenvalues in the circle described above applies as well.
 -  **Sum rules.** The trace of ``cweight`` summed over the clusters is the weight inside the circle only.

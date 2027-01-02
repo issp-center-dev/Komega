@@ -117,8 +117,10 @@ Reading the first table
    The fall of the rank comes from this pole, not from a dependence of the input.
    The last but one column of the output separates the two cases.
 -  The rank is a lower bound of the degeneracy (1, 2, 1 for the degeneracy 2).
-   With other probes it could also be 0: the level at :math:`E - E_0 = 0.9514653` does not appear
-   in any of these calculations, because :math:`{\hat S}^z_i | {\rm gs} \rangle` has no component in it.
+   With other probes it could also be 0. An example is the level at :math:`E - E_0 = 0.9514653`:
+   it lies outside the circle used here, but it would not be found with a circle around it either,
+   and it does not enter the moments from outside, because :math:`{\hat S}^z_i | {\rm gs} \rangle`
+   has no component in it (in the reference diagonalization).
 -  **Sum rule.** The last column is :math:`{\rm tr}\, R / {\rm tr}\, V^\dagger V = 0.0739`:
    the doublet carries 7.4 % of the total weight
    :math:`\sum_a \langle {\rm gs} | ({\hat S}^z_{i_a})^2 | {\rm gs} \rangle = n_l / 4`. The number refers to the circle :math:`|E - E_0 - 1.19| < 0.1`;
