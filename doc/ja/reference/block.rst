@@ -316,9 +316,12 @@ komega_bbicg_getresidual
 
       最後の反復の後の, 各シフトでの残差ブロックのフロベニウスノルムを :math:`B` のそれで割ったもの
       (``threshold`` と比較される量).
-      ``komega_bbicg_init`` と ``komega_bbicg_finalize`` の間であればいつ呼び出してもよい.
+      初期化と ``komega_bbicg_finalize`` の間であればいつ呼び出してもよい.
       ソルバーが初期化されていないときは何もしない.
       ``status(2)`` が ``2`` 以上になった後は使うべきではない.
+      ただし ``komega_bbicg_init_defl`` で始めたソルバーの ``6`` の後では使ってよい( :ref:`blockdeflapi` ).
+      ``komega_bbicg_init_defl`` の後では, 右辺ベクトルから捨てられた部分を含む.
+      :math:`B = 0` のときは ``0`` である.
 
 .. _blockdeflapi:
 
@@ -345,7 +348,8 @@ komega_bbicg_init_defl
       CALL komega_bbicg_update(v12, v2, v14, v4, x, r_l, status)
       IF(status(1) < 0) EXIT
    END DO
-   CALL komega_bbicg_getresidual_col(rescol)  ! 右辺ベクトルごとの残差
+   IF(status(2) < 2 .OR. status(2) == 6) &
+   &  CALL komega_bbicg_getresidual_col(rescol)  ! 右辺ベクトルごとの残差
    CALL komega_bbicg_finalize()
 
 配列の列数は ``nrhs`` のままである. ``v2`` と ``v4`` の幅より後ろの列はゼロなので,
@@ -453,7 +457,8 @@ komega_bbicg_getdefl
       ``info(2)``: 右辺ベクトルを圧縮した後の幅
       (許容値 ``deftol`` での :math:`B` のランク).
 
-      ``info(3)``: 反復の途中で取り除かれた列の数.
+      ``info(3)``: 反復の途中で右のブロックから取り除かれた列の数(``info(2) - info(1)``).
+      左のブロックだけが失った列はここには数えない. その場合は始め直しになる.
 
       ``info(4)``: 新しい右のブロックから始め直した回数
       (新しい2つのブロックが失った列の数が異なっていた).
@@ -501,12 +506,12 @@ komega_bbicg_getresidual_col
 
       最後の反復の後の, 各シフトにおける各右辺ベクトルの残差のノルムを,
       その右辺ベクトルのノルムで割ったもの(ゼロの列では ``0``).
-      :math:`g_{k+1}` の列のノルムに, その列の ``drop`` を加えた値である.
+      :math:`g_{k+1}` の列のノルムをその右辺ベクトルのノルムで割ったものに, その列の ``drop`` を加えた値である.
       反復が ``status(2)`` ``1`` または ``6`` で終わったとき,
       どの右辺ベクトルのどのシフトが収束していないかがわかる.
       C/C++では, 列 ``b``, シフト ``k`` の要素は ``rescol[b + nrhs*k]`` である.
       ``komega_bbicg_getresidual`` と同じく漸化式による残差であり,
-      ``status(2)`` が ``2``, ``4``, ``5``, ``7`` の後では使わないこと.
+      ``status(2)`` が ``2``, ``4``, ``5``, ``7`` の後, および ``komega_bbicg_init`` で始めたソルバーの ``6`` の後では使わないこと.
       ``komega_bbicg_init`` の後でも使える. ソルバーが初期化されていなければ何もしない.
 
 反復を続けられないときの対処:
@@ -531,7 +536,7 @@ komega_bbicg_getresidual_col
    * - ``6`` (デフレーションあり)
      - 右辺ベクトルから捨てた部分が ``threshold`` を超えている.
        ``drop`` :math:`> 0` の列が該当する. ``x`` は捨てた部分を除いた解である.
-     - ``deftol`` を小さくする.
+     - ``deftol`` を小さくする. あるいは, ``rescol`` の残差ノルムが目的に対して十分小さければ ``x`` をそのまま使う.
 
 ソルバーが自動的に列ごとの計算に切り替えることはない.
 これらのコードの後でプログラムがそうする場合

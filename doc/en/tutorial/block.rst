@@ -256,4 +256,4 @@ compared with dense solutions:
    print(out.residual_col.max())            # (nrhs, nz): residual of each column
 
 With ``deflation=True`` the matrix (or the function which applies it) is called with blocks of
-``out.width`` or more columns, not always ``nrhs``.
+1 to ``nrhs`` columns (the width at that iteration), not always ``nrhs``.

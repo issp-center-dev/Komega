@@ -20,7 +20,7 @@ CFLAGS = -O2
 FC = gfortran
 FCFLAGS = -fopenmp
 BLAS_LIBS = -lblas
-# eigen_ss, evolve_chain, eigen_block and shiftk_green only (libkomega_ss,
+# eigen_ss, evolve_chain, eigen_block, spin_block and shiftk_green only (libkomega_ss,
 # libkomega_expm, libkomega_block and libshiftk need LAPACK)
 LAPACK_LIBS = -llapack
 # green_square only: options of the C compiler and of the link step which
@@ -140,4 +140,4 @@ clean:
 	  evolve_chain evolve_chain.o eigen_block eigen_block.o spin_block spin_block.o \
 	  shiftk_green shiftk_green.o shiftk_green.log green_square green_square.o
 
-.PHONY: run run_ss run_kpm run_expm run_block run_shiftk run_square run_square_gpu clean
+.PHONY: run run_ss run_kpm run_expm run_block run_spin_block run_shiftk run_square run_square_gpu clean

@@ -13,6 +13,7 @@ Requirements: Python 3 and NumPy.
 | `shiftk_tool.py` | writes small inputs for `ShiftK.out` and checks its `dynamicalG.dat` |
 | `shiftk.py` | Python front end of the sample program: command and module over `libshiftk` (`app/src/shiftk.h`); installed with `komega.py` in `PREFIX/share/komega/python` |
 | `test_shiftk.py` | `unittest` tests of `libshiftk` and `shiftk.py` against `ShiftK.out`, dense solves and `komega.py` |
+| `spin_block.py` | example of `komega.solve_block(..., deflation=True)`: 8 dependent right-hand sides of a spin chain, checked against dense solves; installed in `PREFIX/share/komega/python`, run by `make check` |
 
 `make check` runs `test_komega.py`, `shiftk_tool.py check` on the
 `app/sample/chain_*` and `app/sample/from_file` samples, and `test_shiftk.py` when Python 3 with NumPy is available (otherwise
@@ -169,9 +170,11 @@ ones above; see the docstring). `out.x` holds the solutions of all the original
 columns. A column is dropped when what is left of it after the
 orthogonalization against the columns before it is at most `deftol` times its
 norm (at least the rounding level); what is dropped is part of the reported
-residuals, and status 6 then means that it is above `threshold`. `H` is called
-with blocks of `out.width` or more columns. `python/spin_block.py` is an
-example (8 dependent right-hand sides of a spin chain).
+residuals, and status 6 then means that it is above `threshold`;
+`out.residual` and `out.residual_col` are given after status 0, 1 and 6 (NaN
+after the other codes). `H` is called with blocks of 1 to `nrhs` columns (the
+width at that iteration). `python/spin_block.py` is an example (8 dependent
+right-hand sides of a spin chain).
 
 ### Finding the shared libraries
 

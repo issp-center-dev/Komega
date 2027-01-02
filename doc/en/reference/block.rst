@@ -319,9 +319,12 @@ Parameters
 
       The Frobenius norm of the residual block at each shift divided by that of :math:`B`,
       i.e. the quantity compared with ``threshold``, after the last iteration.
-      It can be called at any time between ``komega_bbicg_init`` and ``komega_bbicg_finalize``;
+      It can be called at any time between the initialization and ``komega_bbicg_finalize``;
       it does nothing if the solver is not initialized.
-      It should not be used after ``status(2)`` of ``2`` or larger.
+      It should not be used after ``status(2)`` of ``2`` or larger,
+      except after ``6`` of a solver started with ``komega_bbicg_init_defl`` (:ref:`blockdeflapi`).
+      After ``komega_bbicg_init_defl`` it includes what was dropped from the right-hand sides,
+      and it is ``0`` for :math:`B = 0`.
 
 .. _blockdeflapi:
 
@@ -348,7 +351,8 @@ The loop differs in one point: only the first ``m`` columns of the blocks are us
       CALL komega_bbicg_update(v12, v2, v14, v4, x, r_l, status)
       IF(status(1) < 0) EXIT
    END DO
-   CALL komega_bbicg_getresidual_col(rescol)  ! residual of each right-hand side
+   IF(status(2) < 2 .OR. status(2) == 6) &
+   &  CALL komega_bbicg_getresidual_col(rescol)  ! residual of each right-hand side
    CALL komega_bbicg_finalize()
 
 The arrays keep their ``nrhs`` columns. The columns of ``v2`` and ``v4`` beyond the width are zero,
@@ -460,7 +464,8 @@ Parameters
       ``info(2)``: the width after the compression of the right-hand sides
       (the rank of :math:`B` at the tolerance ``deftol``).
 
-      ``info(3)``: the number of the columns left out during the iterations.
+      ``info(3)``: the number of the columns of the right blocks left out during the iterations
+      (``info(2) - info(1)``). A column lost by the left block only is not counted here; it causes a restart.
 
       ``info(4)``: the number of the restarts from the new right block
       (the two new blocks had lost different numbers of columns).
@@ -508,12 +513,14 @@ Parameters
 
       The norm of the residual of each right-hand side at each shift,
       divided by the norm of that right-hand side (``0`` for a zero column), after the last iteration:
-      the norm of the column of :math:`g_{k+1}`, to which ``drop`` of that column is added.
+      the norm of the column of :math:`g_{k+1}` divided by the norm of that right-hand side,
+      to which ``drop`` of that column is added.
       It tells which right-hand sides and which shifts are not converged
       when the iteration ends with ``status(2)`` of ``1`` or ``6``.
       In C/C++ the element of the column ``b`` and the shift ``k`` is ``rescol[b + nrhs*k]``.
       Like ``komega_bbicg_getresidual`` it is the residual of the recurrences and should not be used after
-      ``status(2)`` of ``2``, ``4``, ``5`` or ``7``. It can be used after ``komega_bbicg_init`` as well;
+      ``status(2)`` of ``2``, ``4``, ``5`` or ``7``, nor after ``6`` of a solver started with ``komega_bbicg_init``.
+      It can be used after ``komega_bbicg_init`` as well;
       it does nothing if the solver is not initialized.
 
 What to do when the iteration cannot go on:
@@ -538,7 +545,7 @@ What to do when the iteration cannot go on:
    * - ``6`` (with deflation)
      - What was dropped from the right-hand sides is above ``threshold``:
        the columns with ``drop`` :math:`> 0`. ``x`` is the solution without the dropped parts.
-     - A smaller ``deftol``.
+     - A smaller ``deftol``; or use ``x`` as it is, if the residual norms in ``rescol`` are small enough for the purpose.
 
 The solver never switches to separate solves of the columns by itself.
 A program which does so after one of these codes (with ``komega_bicg_*`` or with blocks of one column)

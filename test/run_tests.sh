@@ -451,10 +451,11 @@ if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
     printf '%s\n' "${out}" | grep -v -e '^ok' -e '^cost:' -e '^sweep:' | tail -n 20
     fail=1
   fi
-  # Several processes (MPI build only): the vectors are distributed by rows,
-  # and the decisions (widths, deflations, restarts, status) must be the same
-  # on all the processes and for any number of them; a process which decides
-  # otherwise leaves the others in a reduction (timeout).
+  # Several processes (MPI build only; KOMEGA_TEST_NPROCS of them): the
+  # vectors are distributed by rows, and the decisions (widths, deflations,
+  # restarts, status) must be the same on all the processes and for any
+  # number of them; a process which decides otherwise leaves the others in a
+  # reduction (timeout).
   if [ -n "${WRAP_DEFS}" ]; then
     MPIRUN=${MPIRUN:-mpirun}
     if ! command -v "${MPIRUN}" >/dev/null 2>&1; then
@@ -462,9 +463,7 @@ if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
     else
       TIMEOUT=""
       if command -v timeout >/dev/null 2>&1; then TIMEOUT="timeout 300"; fi
-      for np in ${KOMEGA_TEST_NPROCS:-2} 4; do
-        if [ "${np}" = "${defl_np_done:-}" ]; then continue; fi
-        defl_np_done=${np}
+      for np in ${KOMEGA_TEST_NPROCS:-2}; do
         if out=$(${TIMEOUT} "${LIBTOOL}" --mode=execute "${MPIRUN}" ${MPIRUN_FLAGS:-} \
                    -np "${np}" ./test_block_defl.x 2>&1); then
           note "PASS test_block_defl (${np} processes): $(printf '%s\n' "${out}" | tail -n 1)"

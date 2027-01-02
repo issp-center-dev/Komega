@@ -776,6 +776,67 @@ static void test_iteration(void) {
         ex < 1e-9, ex);
   cost("non-Hermitian, rank lost at iteration 2, restart", &r1);
 
+  /* an eigenvector of the eigenvalue 0 as the first column: H v is nothing
+   * but rounding errors, which must not be taken for a new direction */
+  {
+    static cplx t0[NMAX * NMAX];
+    int j;
+    unitary(n, u2);
+    for (j = 0; j < n; ++j)
+      for (i = 0; i < n; ++i) t0[i + n * j] = (i < j) ? 0.3 * crnd() : (i == j ? 0.1 * i : 0.0);
+    rotate(n, u2, t0, q2.h);
+    for (i = 0; i < n; ++i) {
+      q2.b[i] = (0.8 - 0.6 * I) * u2[i];
+      q2.b[i + n] = crnd();
+    }
+    run(&q2, 1, 0.0, 400, thr, 1, &r1);
+    e = error(&q2, q2.b, r1.x, 0, 2);
+    check("eigenvector of the eigenvalue 0: left out at iteration 1",
+          r1.st[1] == 0 && r1.info[0] == 1 && r1.info[2] == 1 && r1.info[5] == 1 && r1.same,
+          (double)r1.info[2]);
+    check("eigenvector of the eigenvalue 0: solutions", e < 1e-8, e);
+  }
+
+  /* a shadow block which is nearly orthogonal to B (W^dagger V of the order
+   * 1e-6): the terms V_k A_k are 1e6 times larger than H V_k, and so are
+   * the rounding errors of the new block; the column of the eigenvector
+   * must still be found dependent */
+  q2 = q;
+  q2.has_shadow = 1;
+  {
+    int c, pass;
+    for (c = 0; c < 2; ++c) {
+      cplx *sh = q2.shadow + n * c;
+      for (i = 0; i < n; ++i) sh[i] = crnd();
+      for (pass = 0; pass < 2; ++pass) {
+        /* orthogonal to b_1 (unit vector) and to b_2 */
+        cplx t1 = 0.0, t2 = 0.0;
+        double n2 = 0.0;
+        for (i = 0; i < n; ++i) t1 += conj(q.b[i]) * sh[i];
+        for (i = 0; i < n; ++i) sh[i] -= t1 * q.b[i];
+        /* b_2 made orthogonal to b_1 */
+        {
+          static cplx b2[NMAX];
+          cplx t3 = 0.0;
+          for (i = 0; i < n; ++i) t3 += conj(q.b[i]) * q.b[i + n];
+          for (i = 0; i < n; ++i) b2[i] = q.b[i + n] - t3 * q.b[i];
+          for (i = 0; i < n; ++i) n2 += creal(conj(b2[i]) * b2[i]);
+          for (i = 0; i < n; ++i) t2 += conj(b2[i]) * sh[i];
+          for (i = 0; i < n; ++i) sh[i] -= t2 / n2 * b2[i];
+        }
+      }
+      for (i = 0; i < n; ++i) sh[i] += 1e-6 * q.b[i + n * c];
+    }
+  }
+  run(&q2, 1, 0.0, 400, thr, 1, &r1);
+  e = error(&q2, q2.b, r1.x, 0, 2);
+  ex = res_excess(&q2, &r1);
+  check("shadow block nearly orthogonal to B: the eigenvector is left out at iteration 1",
+        r1.st[1] == 0 && r1.info[2] == 1 && r1.info[3] >= 1 && r1.info[5] >= 1 && r1.same,
+        (double)r1.info[2]);
+  check("shadow block nearly orthogonal to B: solutions", e < 1e-6, e);
+  check("shadow block nearly orthogonal to B: reported residual bounds the true one", ex < 1e-8, ex);
+
   /* the first column of the shadow block is a left eigenvector -> only
    * the left block loses a column -> restart, and the width stays */
   for (i = 0; i < 2 * n; ++i) q.b[i] = crnd();
@@ -986,6 +1047,32 @@ static void test_misc(void) {
   check("the last process owns no row: width 2 of 3, solutions", r2.st[1] == 0 &&
         r2.info[1] == 2 && r2.same && e < 1e-9, e);
   empty_last = 0;
+
+#ifdef KOMEGA_TEST_MPI
+  /* one process calls komega_bbicg_init and the others
+   * komega_bbicg_init_defl, for a block with a zero column before another
+   * one (the two routines would not make the same reductions): 7 on all */
+  if (nprocs > 1) {
+    set_dist(n);
+    nloc = cnt[myrank];
+    s = 3;
+    nl = 2;
+    nz = 2;
+    to_local(n, 3, q.b, l2);
+    for (i = 0; i < nloc; ++i) l2[i] = 0.0;
+    memcpy(l4, l2, sizeof(cplx) * (size_t)(nloc * 3));
+    x[0] = 777.0;
+    deftol = 0.0;
+    if (myrank == 0)
+      komega_bbicg_init(&nloc, &s, &nl, &nz, x, q.z, &itermax, &thr, l2, l4, st, comm_ptr);
+    else
+      komega_bbicg_init_defl(&nloc, &s, &nl, &nz, x, q.z, &itermax, &thr, &deftol, l2, l4, st,
+                             comm_ptr);
+    check("komega_bbicg_init on one process, _init_defl on the others: 7 on all",
+          st[0] == -1 && st[1] == 7 && agree(3, st) && x[0] == 777.0, (double)st[1]);
+    if (st[1] == 0) komega_bbicg_finalize();
+  }
+#endif
 
   /* invalid deftol: 7, nothing allocated, nothing touched */
   set_dist(n);

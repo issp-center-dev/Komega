@@ -253,4 +253,4 @@ Pythonから
    print(out.residual_col.max())            # (nrhs, nz): 列ごとの残差
 
 ``deflation=True`` のとき, 行列(またはそれを作用させる関数)は, 常に ``nrhs`` 列ではなく,
-``out.width`` 列以上のブロックに対して呼び出される.
+1列から ``nrhs`` 列まで(その反復での幅)のブロックに対して呼び出される.

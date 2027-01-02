@@ -415,7 +415,8 @@ void komega_expm_update(double _Complex *hv, double _Complex *v, double _Complex
  * komega_bbicg_getresidual: res[k] = Frobenius norm of B - (z[k] - H) X_k
  *   divided by that of B, as given by the recurrences after the last
  *   iteration (the quantity compared with threshold; not a computed true
- *   residual). Not to be used after status[1] >= 2.
+ *   residual). Not to be used after status[1] >= 2, except after 6 of a
+ *   solver started with komega_bbicg_init_defl.
  * komega_bbicg_finalize: releases the solver (can be called in any state).
  *
  * Deflation (right-hand sides which are linearly dependent or zero, and
@@ -457,7 +458,8 @@ void komega_expm_update(double _Complex *hv, double _Complex *v, double _Complex
  * komega_bbicg_getresidual_col: res[b + nrhs*k] = norm of the residual of
  *   the right-hand side b at the shift z[k], divided by the norm of that
  *   right-hand side (0 for a zero column), as given by the recurrences,
- *   plus drop[b] (an upper bound). Also without deflation.
+ *   plus drop[b] (an upper bound). Also without deflation. Not to be used
+ *   after status[1] = 2, 4, 5 or 7, nor after 6 without deflation.
  * Both do nothing if the solver is not initialized.
  */
 void komega_bbicg_init(int *ndim, int *nrhs, int *nl, int *nz, double _Complex *x,

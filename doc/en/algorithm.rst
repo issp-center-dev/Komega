@@ -634,7 +634,7 @@ Because :math:`g_1 = C_1` has one column for each original right-hand side,
 :math:`x` is the result for the original columns in their order, and no step of restoration is needed:
 a dependent column gets the corresponding combination of the solutions, a zero column gets zero.
 What is lost is :math:`(z - {\hat H})^{-1} E`.
-The true residual of the column :math:`j` is :math:`V_{k+1} g_{k+1} {\boldsymbol 1}_j + {\boldsymbol e}_j`,
+The true residual of the column :math:`j` is :math:`V_{k+1} g_{k+1}(:,j) + {\boldsymbol e}_j`,
 and the solver reports the upper bound :math:`\|g_{k+1}(:,j)\| + \|{\boldsymbol e}_j\|` of its norm;
 the residual norm of the block, which is compared with the threshold, is the root of the sum of the squares of these bounds,
 relative to the Frobenius norm of the original :math:`B`.
@@ -649,8 +649,13 @@ only :math:`A_k` and :math:`B_k` depend on :math:`W`.
 A column of :math:`{\hat H} V_k - V_k A_k - V_{k-1} B_k` which is linearly dependent on the columns before it
 at the level of the rounding errors is left out, which makes :math:`C_{k+1}` rectangular
 and loses nothing but the rounding error of the column itself.
-The level is :math:`100\, s\, \varepsilon` times the largest of the norms of the column
-before the orthogonalization within the block and of its three terms :math:`{\hat H} V_k`, :math:`V_k A_k` and :math:`V_{k-1} B_k`
+The level is :math:`100\, s\, \varepsilon` times an estimate of the size of the terms of the column:
+the largest norm of a column of :math:`{\hat H} V` and :math:`{\hat H}^\dagger W` of all the iterations so far
+(a lower bound of the norm of :math:`{\hat H}`, which sets the rounding error of a product with it
+also when the product itself is small), multiplied by the Frobenius norm of :math:`\delta_k^{-1}`
+if it is larger than one (:math:`A_k` and its rounding error grow by this factor
+when :math:`W_k` is nearly orthogonal to :math:`V_k`);
+the norm of the column before the orthogonalization within the block is used if it is larger
 (there is no user tolerance here: the error made by dropping a column which is not small is multiplied
 by the coefficients of the later iterations and cannot be bounded cheaply).
 If the new left block loses the same number of columns, :math:`\delta_{k+1}` is square again,

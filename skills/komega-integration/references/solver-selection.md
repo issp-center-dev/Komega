@@ -107,9 +107,12 @@ After any of 2-4, `adjoint_err` must be at rounding level.
   `x[a + nl*(b + nrhs*k)]`. One block product `H V` (and `H^dagger W`) per
   iteration, i.e. `nrhs` products each; the gain is in the number of
   iterations and in the full matrix `G_ab(z)`.
-- The right-hand sides must be **linearly independent**: there is no
-  deflation. Dependent columns give status 6 at `init`; a block that
+- With `komega_bbicg_init` the right-hand sides must be **linearly
+  independent**: dependent columns give status 6 at `init`; a block that
   becomes dependent during the iteration gives status 6 in `update`.
+  Versions after 3.0.0 have `komega_bbicg_init_defl`, which accepts
+  dependent or zero columns and goes on when a block loses rank (only the
+  first `info[0]` columns of `komega_bbicg_getdefl` are then in use).
 - The threshold is **relative** to the norm of the right-hand sides.
 - No restart or recalculation routines.
 - Its `status` differs from that of the four solvers: `status[2]` is the

@@ -96,6 +96,8 @@ zero. Remove the dependent ones in the host (QR / SVD of the block) and
 reconstruct the missing columns of `G` by linearity; 3.0.0 has no
 deflation. In `update`: the block lost rank during the iteration; solve
 the right-hand sides in smaller groups or one by one with `komega_bicg`.
+Versions after 3.0.0: start the solver with `komega_bbicg_init_defl`
+instead, which handles both cases.
 
 ## Version mismatch
 

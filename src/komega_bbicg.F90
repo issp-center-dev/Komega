@@ -100,8 +100,10 @@
 !!    dependent at the rounding level is left out (nothing but the rounding
 !!    error of its own computation is lost). The level is 100 nrhs epsilon
 !!    times the largest of the norms of the column before the
-!!    orthogonalization within the block and of its three terms H V_k,
-!!    V_k A_k and V_{k-1} B_k. If the new left block loses the
+!!    orthogonalization within the block and of the columns of H V and
+!!    H^dagger W of all the iterations so far (a lower bound of the norm of
+!!    H), the latter times the Frobenius norm of the inverse of delta_k if
+!!    that is above one. If the new left block loses the
 !!    same number of columns, both recurrences stay exact and the iteration
 !!    goes on as the block Lanczos process with narrower blocks (deflation).
 !!    Otherwise the process is started again from the new right block, with
@@ -152,7 +154,8 @@ MODULE komega_bbicg_vals
   REAL(8),SAVE :: &
   & thresholdb,  & !< Convergence threshold (relative to bnorm)
   & bnorm,       & !< Frobenius norm of the right-hand sides
-  & deftolb        !< Tolerance of the compression of the right-hand sides
+  & deftolb,     & !< Tolerance of the compression of the right-hand sides
+  & hscale         !< Largest norm of a column of H V_k or H^dagger W_k so far
   !
   INTEGER,ALLOCATABLE,SAVE :: &
   & dpiv(:),     & !< Pivots of dlu
@@ -188,7 +191,7 @@ MODULE komega_bbicg_vals
   !$OMP &             cmat, ctmat, dlu, ulu, dmat, gmat, ulu_new, upiv_new, &
   !$OMP &             rhs, rhst, wmat, iwork, rwork, cwork, mw, mwp, kloc, &
   !$OMP &             minit, ndefl, nrest, ishadow, itevent, ldefl, deftolb, &
-  !$OMP &             drop, cnorm)
+  !$OMP &             drop, cnorm, hscale)
 #endif
   !
 END MODULE komega_bbicg_vals
@@ -812,7 +815,7 @@ SUBROUTINE komega_bbicg_init_common(ldefl0, deftol0, ndim0, nrhs0, nl0, nz0, x, 
   &                             ulu_new, upiv_new, rhs, rhst, wmat, iwork, &
   &                             rwork, cwork, mw, mwp, kloc, minit, ndefl, &
   &                             nrest, ishadow, itevent, ldefl, deftolb, drop, &
-  &                             cnorm
+  &                             cnorm, hscale
   !
   IMPLICIT NONE
   !
@@ -829,7 +832,7 @@ SUBROUTINE komega_bbicg_init_common(ldefl0, deftol0, ndim0, nrhs0, nl0, nz0, x, 
   INTEGER,PARAMETER :: nchunk = 32
   INTEGER :: iz, jj, ierr, nc, comm_new, mt
   LOGICAL :: ldep, ldept, lfin, lfint, lvalid, lmpi_new
-  REAL(8) :: agree(13), zagree(4*nchunk), tol
+  REAL(8) :: agree(15), zagree(4*nchunk), tol
   !
   status(1:3) = 0
   !
@@ -863,7 +866,11 @@ SUBROUTINE komega_bbicg_init_common(ldefl0, deftol0, ndim0, nrhs0, nl0, nz0, x, 
   ! each and of its negative are compared); otherwise a process could leave
   ! here while the others wait in a reduction.
   !
-  agree(1:13) = 0d0
+  ! (also the routine which was called, with or without deflation: the
+  ! two do not make the same reductions for a block which is not of full
+  ! rank)
+  !
+  agree(1:15) = 0d0
   IF(lvalid) THEN
      agree(2) = DBLE(nrhs0)
      agree(3) = DBLE(nl0)
@@ -871,12 +878,13 @@ SUBROUTINE komega_bbicg_init_common(ldefl0, deftol0, ndim0, nrhs0, nl0, nz0, x, 
      agree(5) = DBLE(itermax0)
      agree(6) = threshold0
      agree(7) = deftol0
-     agree(8:13) = - agree(2:7)
+     IF(ldefl0) agree(8) = 1d0
+     agree(9:15) = - agree(2:8)
   ELSE
      agree(1) = 1d0
   END IF
-  CALL komega_dmax_comm(13, agree, lmpi_new, comm_new)
-  IF(agree(1) /= 0d0 .OR. ANY(agree(2:7) /= - agree(8:13))) THEN
+  CALL komega_dmax_comm(15, agree, lmpi_new, comm_new)
+  IF(agree(1) /= 0d0 .OR. ANY(agree(2:8) /= - agree(9:15))) THEN
      status(1) = -1
      status(2) = 7
      RETURN
@@ -921,6 +929,7 @@ SUBROUTINE komega_bbicg_init_common(ldefl0, deftol0, ndim0, nrhs0, nl0, nz0, x, 
   nrest = 0
   ishadow = 0
   itevent = 0
+  hscale = 0d0
   !
   ! Everything this solver holds is allocated here, in one statement and
   ! with one decision for all the processes: komega_bbicg_update and what it
@@ -1162,7 +1171,7 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   &                             dpiv, upiv, res, zb, v3, v5, cmat, ctmat, &
   &                             dlu, ulu, dmat, gmat, ulu_new, upiv_new, &
   &                             rhs, rhst, wmat, iwork, rwork, cwork, mw, mwp, &
-  &                             kloc, ndefl, nrest, itevent, ldefl, drop
+  &                             kloc, ndefl, nrest, itevent, ldefl, drop, hscale
   !
   IMPLICIT NONE
   !
@@ -1177,7 +1186,7 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
   !
   INTEGER :: iz, ii, jj, info, mk, mp, mn, mtn
   LOGICAL :: ldep, ldept, lfin, lfint, lfirst, lrest, lconv, lfloor
-  REAL(8) :: gmax
+  REAL(8) :: gmax, dinv, fac
   !
   ! The small matrices of this iteration (in the work space of the module,
   ! not on the stack)
@@ -1320,19 +1329,55 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
      RETURN
   END IF
   !
-  ! With deflation the rank of the new blocks is decided relative to the
-  ! largest of the three terms of each column, H V_k, V_k A_k and
-  ! V_{k-1} B_k (the norms of the last two are those of the columns of A_k
-  ! and B_k): the rounding error of the column is of that size, also when
-  ! H V_k itself is small or delta_k is not well conditioned.
+  ! With deflation the rank of the new blocks is decided relative to an
+  ! estimate of the rounding error of each column: the norm of the column of
+  ! H V_k, or the largest norm of a column of H V or H^dagger W met so far
+  ! if that is larger (a lower bound of the norm of H: the rounding error of
+  ! a product with H is of that size also when the product itself is small,
+  ! as for an eigenvector of a very small eigenvalue), times the Frobenius
+  ! norm of the inverse of delta_k if it is above one (A_k is the solution
+  ! of an equation with this matrix: it, and its rounding error, grow by
+  ! this factor when W_k is nearly orthogonal to V_k).
+  ! All of them are the same on all the processes.
+  ! The state is changed here (hscale), before the point of no return
+  ! below: a return between the two is a failure which is final.
   !
   IF(ldefl) THEN
+     work(1:mk,1:mk) = zero
      DO jj = 1, mk
-        scale(jj) = MAX(scale(jj), komega_bbicg_fnorm_ld(m, mk, 1, amat(1,jj)))
-        scalet(jj) = MAX(scalet(jj), komega_bbicg_fnorm_ld(m, mk, 1, atmat(1,jj)))
-        IF(.NOT. lfirst) THEN
-           scale(jj) = MAX(scale(jj), komega_bbicg_fnorm_ld(m, mp, 1, bmat(1,jj)))
-           scalet(jj) = MAX(scalet(jj), komega_bbicg_fnorm_ld(m, mp, 1, btmat(1,jj)))
+        work(jj,jj) = one
+     END DO
+     CALL zgetrs('N', mk, mk, dlu_new, m, piv, work, m, info)
+     dinv = komega_bbicg_fnorm_ld(m, mk, mk, work)
+     IF(.NOT. komega_isfinite(dinv)) THEN
+        status(1) = - iterb
+        status(2) = 4
+        RETURN
+     END IF
+     fac = MAX(1d0, dinv)
+     DO jj = 1, mk
+        IF(komega_isfinite(scale(jj))) hscale = MAX(hscale, scale(jj))
+        IF(komega_isfinite(scalet(jj))) hscale = MAX(hscale, scalet(jj))
+     END DO
+     !
+     ! (a norm which is not finite is left as it is: it is reported below)
+     !
+     DO jj = 1, mk
+        IF(komega_isfinite(scale(jj))) THEN
+           scale(jj) = MAX(scale(jj), hscale)
+           IF(scale(jj) < HUGE(1d0) / fac) THEN
+              scale(jj) = scale(jj) * fac
+           ELSE
+              scale(jj) = HUGE(1d0)
+           END IF
+        END IF
+        IF(komega_isfinite(scalet(jj))) THEN
+           scalet(jj) = MAX(scalet(jj), hscale)
+           IF(scalet(jj) < HUGE(1d0) / fac) THEN
+              scalet(jj) = scalet(jj) * fac
+           ELSE
+              scalet(jj) = HUGE(1d0)
+           END IF
         END IF
      END DO
   END IF
@@ -1456,8 +1501,9 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
      v2(1:n,1:m) = v12(1:n,1:m)
      v4(1:n,1:m) = v14(1:n,1:m)
   END IF
-  cmat(1:m,1:m) = cnew(1:m,1:m)
-  ctmat(1:m,1:m) = ctnew(1:m,1:m)
+  ! (C_{k+1} and Ct_{k+1} have mk columns)
+  cmat(1:m,1:mk) = cnew(1:m,1:mk)
+  ctmat(1:m,1:mk) = ctnew(1:m,1:mk)
   dlu(1:mk,1:mk) = dlu_new(1:mk,1:mk)
   dpiv(1:mk) = piv(1:mk)
   ulu(1:mk,1:mk,1:nz) = ulu_new(1:mk,1:mk,1:nz)
