@@ -24,6 +24,7 @@ Python 3とNumPy, および共有ライブラリ(``libkomega.so``)が必要で�
    :language: python
    :start-after: [local]
    :end-before: [local-end]
+   :dedent: 4
 
 ``res.x`` の形状は ``(nl, nz)`` で, 1番目の添字が射影, 2番目の添字が周波数である.
 ``res.residual`` は各周波数の残差ベクトルのノルム, ``res.iterations`` は反復回数である.
@@ -37,6 +38,7 @@ Python 3とNumPy, および共有ライブラリ(``libkomega.so``)が必要で�
    :language: python
    :start-after: [projections]
    :end-before: [projections-end]
+   :dedent: 4
 
 各周波数について保存されるのは射影した ``nl`` 個の成分だけで, 解ベクトルは保存されない.
 

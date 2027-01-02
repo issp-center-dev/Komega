@@ -24,6 +24,7 @@ the result has one row, :math:`G(\omega_k) = \langle i_0|(\omega_k + i\eta - H)^
    :language: python
    :start-after: [local]
    :end-before: [local-end]
+   :dedent: 4
 
 ``res.x`` has the shape ``(nl, nz)``: the first index is the projection and the second one the frequency.
 ``res.residual`` holds the norm of the residual vector of each frequency and ``res.iterations`` the number of iterations.
@@ -37,6 +38,7 @@ The matrix is given by the two functions, and the frequencies are arbitrary comp
    :language: python
    :start-after: [projections]
    :end-before: [projections-end]
+   :dedent: 4
 
 Only the ``nl`` projected components are stored for each frequency, not the solution vectors.
 

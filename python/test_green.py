@@ -466,7 +466,11 @@ class TestLibrary(GreenCase):
     def test_library_info(self):
         info = komega.library_info()
         self.assertTrue(info["solver_objects"])
-        self.assertTrue(os.path.exists(info["libkomega"]))
+        # a path, or the name under which the system loader found the library
+        self.assertEqual(info["libkomega"], komega._lib_path)
+        self.assertIn("komega", os.path.basename(info["libkomega"]))
+        if os.sep in info["libkomega"]:
+            self.assertTrue(os.path.exists(info["libkomega"]))
         self.assertEqual(info["numpy"], np.__version__)
 
 
