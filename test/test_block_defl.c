@@ -886,8 +886,8 @@ static void test_iteration(void) {
       for (i = 0; i < nn; ++i)
         q2.h[i + nn * j] += tiny * (u2[i + nn * 2] * conj(u2[j]) + u2[i] * conj(u2[j + nn * 2]));
     q2.nz = 2;
-    q2.z[0] = 2.0 + 16.0 * I;
-    q2.z[1] = 2.0 + 2.5 * I;
+    q2.z[0] = 2.0 + 3.0 * I;
+    q2.z[1] = 2.0 + 0.2 * I;
     set_proj(&q2, nn);
     q2.s = 3;
     q2.has_shadow = 0;
@@ -910,7 +910,7 @@ static void test_iteration(void) {
     check("nearly invariant subspace: what was left out is far above the rounding level",
           least > 1e-14, least);
     check("nearly invariant subspace: reported residuals = true ones at the far shift",
-          first < 2e-3, first);
+          first < 1e-3, first);
     check("nearly invariant subspace: reported residuals bound the true ones", worst < 1e-9,
           worst);
   }
