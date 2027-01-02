@@ -17,6 +17,7 @@
    green_c
    green_fortran
    ss
+   ss_rank
    kpm
    expm
    block

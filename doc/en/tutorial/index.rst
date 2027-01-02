@@ -18,6 +18,7 @@ and the last one how to connect the library to an existing program (:ref:`tutori
    green_c
    green_fortran
    ss
+   ss_rank
    kpm
    expm
    block
