@@ -185,7 +185,9 @@ class ReferenceOutputs(unittest.TestCase):
     file), the restart files (TriDiagComp.dat, ResVec.dat0, RHSVec.dat0) are
     those of one run and differ from run to run, also in the number of
     iterations. What is tested for them is that they are a complete set: a
-    restart from them gives the shipped G. "from_file" is deterministic.
+    restart from them gives the shipped G, and the calculation repeated with
+    the shipped vector gives the shipped coefficients and residual vectors.
+    "from_file" is deterministic.
     """
 
     def run_sample(self, sample, calctype=None):
@@ -259,6 +261,54 @@ class ReferenceOutputs(unittest.TestCase):
         self.assertLess(np.abs(dense_g(H, b, z) - gref).max(), DIGIT * np.abs(gref).max())
         # ... which is S_z of the first site applied to a normalized vector
         self.assertLess(abs(np.linalg.norm(b) - 0.5), 1e-10)
+
+    def test_denovo_files_of_one_run(self):
+        """TriDiagComp.dat, ResVec.dat0 and RHSVec.dat0 of "denovo" belong together.
+
+        With the shipped vector as InVec and the saved seed frequency as the
+        only frequency the calculation has no random numbers: it must give
+        the coefficients and the residual vectors of the shipped files. (The
+        restart tests above can not see a wrong ResVec.dat0: the shipped run
+        has converged, and G is rebuilt from the coefficients.)
+        """
+        need_exe(self)
+        refdir = os.path.join(SAMPLE, "denovo", "output")
+        with open(os.path.join(refdir, "TriDiagComp.dat")) as f:
+            lines = f.read().split("\n")
+        niter, zseed = int(lines[0]), lines[1].split()
+        with tempfile.TemporaryDirectory() as work:
+            copy_sample("denovo", work)
+            shutil.copyfile(os.path.join(refdir, "RHSVec.dat0"), os.path.join(work, "RHSVec.dat0"))
+            with open(os.path.join(work, "namelist.def")) as f:
+                text = f.read()
+            for old, new in (('invec = ""', 'invec = "RHSVec.dat0"'),
+                             ("nomega = 100", "nomega = 1"),
+                             ("!  omegamin = (-2d0, 0.1d0)", "  omegamin = (%s, %s)" % tuple(zseed)),
+                             ("!  omegamax = ( 1d0, 0.1d0)", "  omegamax = (%s, %s)" % tuple(zseed))):
+                self.assertIn(old, text)
+                text = text.replace(old, new)
+            with open(os.path.join(work, "namelist.def"), "w") as f:
+                f.write(text)
+            out = run_front("exe", work, "namelist.def")
+            self.assertIn("Converged in iteration", out)
+            self.assertNotIn("Not Converged", out)
+            files = {}
+            for name in ("TriDiagComp.dat", "ResVec.dat0"):
+                with open(os.path.join(work, "output", name)) as f:
+                    new = np.array([float(v) for v in f.read().split()])
+                with open(os.path.join(refdir, name)) as f:
+                    ref = np.array([float(v) for v in f.read().split()])
+                self.assertEqual(new.shape, ref.shape, name)
+                files[name] = (new, ref)
+        new, ref = files["TriDiagComp.dat"]
+        self.assertEqual(int(new[0]), niter)
+        # the coefficients of the last iterations are sensitive to rounding
+        self.assertTrue(np.all(np.abs(new - ref) <= 1e-5 * np.maximum(1.0, np.abs(ref))),
+                        "TriDiagComp.dat: max difference %g" % np.abs(new - ref).max())
+        new, ref = files["ResVec.dat0"]
+        self.assertLess(np.abs(new - ref).max(), 1e-9)
+        # ... and this comparison would see a file of zeros
+        self.assertGreater(np.abs(ref[1:]).max(), 1e-6)
 
     def test_denovo_restart_needs_rhs(self):
         """Without RHSVec.dat0 the restart is refused (a regenerated vector would differ)."""

@@ -39,7 +39,7 @@ for example ``MPIRUN="mpirun --oversubscribe"`` with Open MPI on a machine with 
 ``make check`` in the build directory of a library built with MPI runs the example on one process and on
 ``KOMEGA_TEST_NPROCS`` (default 2) processes; the CMake project ``install_dir/share/komega/example/cmake``
 builds it when the package reports ``Komega_WITH_MPI``
-(its test starts the program without the launcher, as a single process).
+(its test starts one process with the launcher that CMake found).
 
 The output on four processes is
 
@@ -108,7 +108,8 @@ obtained with ``MPI_Comm_c2f``.
    each process then iterates with the inner products of its own part of the vectors.
    The library can not notice this. On more than one process the results are wrong,
    or the iteration breaks down on some of the processes only
-   (this example then stops on a process which holds no part of the right-hand side vector with ``status[1] = 2``).
+   (this example then stops on a process which holds no part of the right-hand side vector with ``status[1] = 2``,
+   while the others go on: the program fails or hangs).
    A library built without ``--with-mpi=yes`` ignores the communicator, with the same consequences;
    ``pkg-config --variable=with_mpi komega`` and ``Komega_WITH_MPI`` of the CMake package tell
    how an installed library was built (:ref:`consumer`).

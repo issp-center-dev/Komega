@@ -113,7 +113,7 @@ For more details, please see the manual.
  * When the software works well, the files such as `dynamicalG.dat` will be generated.
  * `output/` of these two sample directories holds the files of a reference run, which your run
    overwrites: keep a copy of `output/` to compare with (in a git checkout, `git diff` shows the changes).
-   `dynamicalG.dat` of your run must agree with the reference up to the last digit.
+   `dynamicalG.dat` of your run should agree with the reference up to rounding in the last digit.
    In `denovo/` the right-hand side vector is generated from random numbers, so that its
    restart files (`TriDiagComp.dat`, `ResVec.dat0`, `RHSVec.dat0`) and the number of iterations
    differ from run to run; the reference files are a complete set of one run

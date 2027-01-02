@@ -260,6 +260,8 @@ Parameters
       Third component(``status(3)``)
       
          The index of the seed point is returned.
+         When the routine stops because of a breakdown or NaN/Inf found
+         for a particular shift point, the index of that shift point is returned instead.
 
    .. code-block:: fortran
                    

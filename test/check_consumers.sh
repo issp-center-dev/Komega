@@ -33,6 +33,8 @@
 # reported as SKIP (the CI does not allow a SKIP line). Environment: srcdir, top_builddir, FC, FCFLAGS,
 # CC, CFLAGS, LAPACK_LIBS, MAKE (set by test/Makefile.am); CMAKE, PKG_CONFIG
 # choose the commands. KOMEGA_CONSUMER_KEEP=1 keeps the temporary directory.
+# Step 10 also uses BLAS_LIBS, MPICC, MPIRUN, MPIRUN_FLAGS and
+# KOMEGA_TEST_NPROCS, as test/run_tests.sh does.
 #
 srcdir=${srcdir:-.}
 top_builddir=${top_builddir:-..}
@@ -472,7 +474,7 @@ if [ "${with_mpi}" = yes ]; then
     command -v timeout >/dev/null 2>&1 && TIMEOUT="timeout 120"
     (cd "$d" &&
      ${MAKE} KOMEGA="${root}" MPICC="${MPICC}" FC="${FC}" FCFLAGS="${FCFLAGS}" CFLAGS="${CFLAGS}" \
-       BLAS_LIBS="${BLAS_LIBS}" MPIRUN="${TIMEOUT} ${MPIRUN} ${MPIRUN_FLAGS:-}" \
+       ${BLAS_LIBS:+"BLAS_LIBS=${BLAS_LIBS}"} MPIRUN="${TIMEOUT} ${MPIRUN} ${MPIRUN_FLAGS:-}" \
        NPROCS="${KOMEGA_TEST_NPROCS:-2}" run_mpi) >"$d/log" 2>&1
     pass_or_fail $? "10. example/c/Makefile, make run_mpi: $(grep 'max |G - G_direct|' "$d/log" | tail -n 1)" "$d/log"
   fi

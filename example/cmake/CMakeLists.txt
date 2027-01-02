@@ -55,9 +55,9 @@ if(OpenMP_C_FOUND)
 endif()
 
 # Vectors distributed over MPI processes (tutorial "Vectors distributed over
-# MPI processes"): only with a library built with MPI. The test starts it
-# without the launcher of the MPI library, i.e. as one process (where the
-# MPI library does not allow this, run it by hand: mpirun -np 4 ./green_chain_mpi).
+# MPI processes"): only with a library built with MPI. The test starts one
+# process with the launcher CMake found (MPIEXEC_EXECUTABLE); for more
+# processes run it by hand: mpirun -np 4 ./green_chain_mpi
 # (Komega::komega carries the MPI targets of the enabled languages.)
 if(Komega_WITH_MPI)
   add_executable(green_chain_mpi ../c/green_chain_mpi.c)
@@ -71,5 +71,12 @@ foreach(example green_chain dos_kpm green_chain_f green_cg_r green_cg_c green_co
 endforeach()
 add_test(NAME green_square COMMAND green_square cpu 8)
 if(Komega_WITH_MPI)
-  add_test(NAME green_chain_mpi COMMAND green_chain_mpi)
+  if(MPIEXEC_EXECUTABLE)
+    add_test(NAME green_chain_mpi
+             COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 1 ${MPIEXEC_PREFLAGS}
+                     $<TARGET_FILE:green_chain_mpi> ${MPIEXEC_POSTFLAGS})
+  else()
+    add_test(NAME green_chain_mpi COMMAND green_chain_mpi)
+  endif()
+  set_tests_properties(green_chain_mpi PROPERTIES TIMEOUT 120)
 endif()
