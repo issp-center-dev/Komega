@@ -641,9 +641,9 @@ done
 
 # The MPI example of the tutorial (example/c/green_chain_mpi.c; MPI build
 # only): the chain of green_chain.c distributed over the processes, on one
-# process and on KOMEGA_TEST_NPROCS of them (under "timeout": a hang is a
-# failure). The Green's function must agree with the direct solution for
-# every number of processes.
+# process and on KOMEGA_TEST_NPROCS of them (under "timeout" or "gtimeout"
+# when one of them exists: a hang is then a failure). The Green's function
+# must agree with the direct solution for every number of processes.
 if [ -n "${WRAP_DEFS}" ]; then
   MPIRUN=${MPIRUN:-mpirun}
   NPROCS=${KOMEGA_TEST_NPROCS:-2}
@@ -654,8 +654,11 @@ if [ -n "${WRAP_DEFS}" ]; then
        "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o green_chain_mpi.x \
          green_chain_mpi.o "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} \
          ${BLAS_LIBS} -lm >>green_chain_mpi_build.log 2>&1; then
+    # "gtimeout" is the name of GNU timeout on macOS (Homebrew coreutils).
     TIMEOUT=""
-    if command -v timeout >/dev/null 2>&1; then TIMEOUT="timeout 120"; fi
+    for cand in timeout gtimeout; do
+      if command -v "${cand}" >/dev/null 2>&1; then TIMEOUT="${cand} 120"; break; fi
+    done
     for np in 1 "${NPROCS}"; do
       if out=$(${TIMEOUT} "${LIBTOOL}" --mode=execute "${MPIRUN}" ${MPIRUN_FLAGS:-} \
                  -np "${np}" ./green_chain_mpi.x 2>&1); then

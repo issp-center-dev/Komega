@@ -275,7 +275,7 @@ EOF
   pass_or_fail $? "6. CMake components block, ss, expm (eigen_ss, evolve_chain, eigen_block)" "$d/log"
 
   # The CMake project installed with the examples (example/cmake): all
-  # the example programs in C and the Fortran one, run by ctest.
+  # the example programs in C and in Fortran, run by ctest.
   d="${work}/cmake_example"; mkdir -p "$d/build"
   cp -R "${srcdir}/../example" "$d/example"
   (cd "$d/build" &&
@@ -458,7 +458,8 @@ fi
 # The command of the tutorial "Vectors distributed over MPI processes", in a
 # copy of example/c: "make ... run_mpi" builds green_chain_mpi.c with the MPI C
 # compiler, links it with the MPI Fortran compiler (FC) and starts it on
-# KOMEGA_TEST_NPROCS processes (under "timeout": a hang is a failure). The
+# KOMEGA_TEST_NPROCS processes (under "timeout" or "gtimeout" when one of
+# them exists: a hang is then a failure). The
 # Makefile needs the layout prefix/include and prefix/lib.
 if [ "${with_mpi}" = yes ]; then
   MPICC=${MPICC:-mpicc}
@@ -470,8 +471,11 @@ if [ "${with_mpi}" = yes ]; then
   else
     d="${work}/make_mpi"; mkdir -p "$d"
     cp "${exc}/green_chain_mpi.c" "${exc}/Makefile" "$d"
+    # "gtimeout" is the name of GNU timeout on macOS (Homebrew coreutils).
     TIMEOUT=""
-    command -v timeout >/dev/null 2>&1 && TIMEOUT="timeout 120"
+    for cand in timeout gtimeout; do
+      if command -v "${cand}" >/dev/null 2>&1; then TIMEOUT="${cand} 120"; break; fi
+    done
     (cd "$d" &&
      ${MAKE} KOMEGA="${root}" MPICC="${MPICC}" FC="${FC}" FCFLAGS="${FCFLAGS}" CFLAGS="${CFLAGS}" \
        ${BLAS_LIBS:+"BLAS_LIBS=${BLAS_LIBS}"} MPIRUN="${TIMEOUT} ${MPIRUN} ${MPIRUN_FLAGS:-}" \

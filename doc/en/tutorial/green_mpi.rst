@@ -88,7 +88,7 @@ Step 3: the projection
 
 Only one process holds the site :math:`i_0`, but every process must give the same ``r_l`` to the library:
 ``x`` is accumulated from ``r_l`` on each process separately.
-With a ``r_l`` that differs between the processes the values of ``x`` differ as well,
+With an ``r_l`` that differs between the processes the values of ``x`` differ as well,
 and only the process with the right ``r_l`` has the right result.
 
 Step 4: initialization with the communicator

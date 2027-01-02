@@ -255,7 +255,7 @@ Parameters
          which only replays the saved coefficients.)
          If ``itermax`` is positive and smaller than ``iter_old``, the limit of the iterations
          is regarded as ``iter_old``; that is, ``1`` is returned unless the calculation is converged
-         (or ``5`` applies).
+         (or ``3`` or ``5`` applies).
 
       Third component(``status(3)``)
       
