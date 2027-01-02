@@ -116,7 +116,7 @@ MODULE komega_bicg
   ! Number of values compared between the processes at the creation of an
   ! object (komega_BICG_agree_init)
   !
-  INTEGER,PARAMETER :: BICG_AGREE_COUNT = 12
+  INTEGER,PARAMETER :: BICG_AGREE_COUNT = 5
   REAL(8),PARAMETER :: almost0 = 1d-50
   !
   ! States of a solver object
@@ -600,8 +600,9 @@ END SUBROUTINE komega_BICG_comm_rule
 !>
 !! The agreement of the processes when an object is created: the largest
 !! |code| among them, and a comparison of the arguments which must be the
-!! same on all of them (vals: sizes, itermax, threshold, sums over the
-!! shifts and over the scalars of the restart data). info = minus the
+!! same on all of them (vals: nl, nz, itermax, threshold, iter_old; the
+!! arrays are compared afterwards by komega_BICG_agree_values, once their
+!! sizes are known to be the same). info = minus the
 !! largest |code|, or -1 if the codes are 0 and vals differ.
 !! It is the only reduction before the solve, and every path of a creation
 !! makes it exactly once with the same number of elements (a process which
@@ -634,6 +635,48 @@ SUBROUTINE komega_BICG_agree_init(code, vals, lmpi0, comm0, info)
   END IF
   !
 END SUBROUTINE komega_BICG_agree_init
+!>
+!! Are n complex numbers the same on all the processes? Collective: called
+!! by all of them with the same n, which komega_BICG_agree_init has
+!! established. A number which is not finite counts as 0 (NaN must not
+!! enter the reduction); it is found later as code 5.
+!!
+FUNCTION komega_BICG_agree_values(n, c, lmpi0, comm0) RESULT(lsame)
+  !
+  USE komega_math, ONLY : komega_dmax_comm
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: n, comm0
+  COMPLEX(8),INTENT(IN) :: c(*)
+  LOGICAL,INTENT(IN) :: lmpi0
+  LOGICAL :: lsame
+  !
+  REAL(8),ALLOCATABLE :: x(:)
+  INTEGER :: ii
+  !
+  lsame = .TRUE.
+  IF(.NOT. lmpi0 .OR. n < 1) RETURN
+  !
+  ALLOCATE(x(4*n))
+  DO ii = 1, n
+     IF(komega_BICG_isfinite_c(c(ii))) THEN
+        x(4*ii-3) = DBLE(c(ii))
+        x(4*ii-2) = AIMAG(c(ii))
+     ELSE
+        x(4*ii-3) = 0d0
+        x(4*ii-2) = 0d0
+     END IF
+     x(4*ii-1) = - x(4*ii-3)
+     x(4*ii) = - x(4*ii-2)
+  END DO
+  CALL komega_dmax_comm(4*n, x, lmpi0, comm0)
+  DO ii = 1, n
+     IF(x(4*ii-3) /= - x(4*ii-1) .OR. x(4*ii-2) /= - x(4*ii)) lsame = .FALSE.
+  END DO
+  DEALLOCATE(x)
+  !
+END FUNCTION komega_BICG_agree_values
 !>
 !! A call which this process refuses before the object is touched (code =
 !! -1: object already created, function missing, ...; -2: the object could
@@ -717,10 +760,11 @@ SUBROUTINE komega_BICG_init_core(s, ndim0, nl0, nz0, x, z0, itermax0, threshold0
   COMPLEX(8),INTENT(IN) :: z0(*)
   COMPLEX(8),INTENT(INOUT) :: x(*)
   LOGICAL,INTENT(IN) :: lmpi0, lcheck
-  REAL(8),INTENT(IN) :: rvals(4)
+  REAL(8),INTENT(IN) :: rvals(1)
   INTEGER,INTENT(OUT) :: info
   !
-  INTEGER :: ierr, iz
+  INTEGER :: ierr
+  INTEGER(8) :: i8
   REAL(8) :: vals(BICG_AGREE_COUNT)
   !
   info = info0
@@ -737,9 +781,15 @@ SUBROUTINE komega_BICG_init_core(s, ndim0, nl0, nz0, x, z0, itermax0, threshold0
         &  .NOT. komega_finite_c(nz0, z0)) info = KOMEGA_SOLVER_ERR_ARG
      END IF
      !
+     ! The sizes must fit a default integer where they are multiplied
+     !
+     IF(info == 0) THEN
+        IF(INT(nl0, 8) * INT(nz0, 8) > INT(HUGE(nl0), 8) .OR. &
+        &  INT(nl0, 8) * INT(MAX(itermax0, 1), 8) > INT(HUGE(nl0), 8)) info = KOMEGA_SOLVER_ERR_ARG
+     END IF
+     !
      ! What must be the same on all the processes (komega_BICG_agree_init):
-     ! nl, nz, itermax, threshold, two sums over the shifts (the second one
-     ! depends on their order), and the values of the restart (rvals)
+     ! nl, nz, itermax, threshold and iter_old of a restart (rvals)
      !
      vals(1:BICG_AGREE_COUNT) = 0d0
      IF(info == 0) THEN
@@ -747,17 +797,7 @@ SUBROUTINE komega_BICG_init_core(s, ndim0, nl0, nz0, x, z0, itermax0, threshold0
         vals(2) = DBLE(nz0)
         vals(3) = DBLE(itermax0)
         vals(4) = threshold0
-        DO iz = 1, nz0
-           vals(5) = vals(5) + DBLE(z0(iz))
-           vals(6) = vals(6) + AIMAG(z0(iz))
-           vals(7) = vals(7) + DBLE(iz) * DBLE(z0(iz))
-           vals(8) = vals(8) + DBLE(iz) * AIMAG(z0(iz))
-        END DO
-        vals(9:12) = rvals(1:4)
-        IF(.NOT. ALL(ABS(vals(1:BICG_AGREE_COUNT)) <= HUGE(0d0))) THEN
-           info = KOMEGA_SOLVER_ERR_ARG
-           vals(1:BICG_AGREE_COUNT) = 0d0
-        END IF
+        vals(5) = rvals(1)
      END IF
      !
      IF(info == 0) THEN
@@ -775,6 +815,12 @@ SUBROUTINE komega_BICG_init_core(s, ndim0, nl0, nz0, x, z0, itermax0, threshold0
      IF(info /= 0) vals(1:BICG_AGREE_COUNT) = 0d0
      ierr = info
      CALL komega_BICG_agree_init(ierr, vals, lmpi0, comm0, info)
+     !
+     ! nz is now the same everywhere: the shifts themselves
+     !
+     IF(info == 0) THEN
+        IF(.NOT. komega_BICG_agree_values(nz0, z0, lmpi0, comm0)) info = KOMEGA_SOLVER_ERR_ARG
+     END IF
      IF(info /= 0) THEN
         CALL komega_BICG_free(s)
         RETURN
@@ -802,7 +848,9 @@ SUBROUTINE komega_BICG_init_core(s, ndim0, nl0, nz0, x, z0, itermax0, threshold0
   s%v3(1:s%ndim) = CMPLX(0d0, 0d0, KIND(0d0))
   s%v5(1:s%ndim) = CMPLX(0d0, 0d0, KIND(0d0))
   s%p(1:s%nl,1:s%nz) = CMPLX(0d0, 0d0, KIND(0d0))
-  x(1:s%nl*s%nz) = CMPLX(0d0, 0d0, KIND(0d0))
+  DO i8 = 1_8, INT(s%nl, 8) * INT(s%nz, 8)
+     x(i8) = CMPLX(0d0, 0d0, KIND(0d0))
+  END DO
   s%pi(1:s%nz) = CMPLX(1d0, 0d0, KIND(0d0))
   s%pi_old(1:s%nz) = CMPLX(1d0, 0d0, KIND(0d0))
   s%rho = CMPLX(1d0, 0d0, KIND(0d0))
@@ -862,7 +910,7 @@ SUBROUTINE komega_BICG_restart_core(s, ndim0, nl0, nz0, x, z0, itermax0, thresho
   !
   INTEGER :: iz, jter, info1, istop
   INTEGER :: itermax_alloc
-  REAL(8) :: rvals(4)
+  REAL(8) :: rvals(1)
   LOGICAL :: lfinite
   REAL(8) :: pi_min
   REAL(8),PARAMETER :: pi_ratio_max = 1d150
@@ -881,30 +929,29 @@ SUBROUTINE komega_BICG_restart_core(s, ndim0, nl0, nz0, x, z0, itermax0, thresho
   !
   IF(lcheck .AND. info1 == 0 .AND. iter_old < 1) info1 = KOMEGA_SOLVER_ERR_ARG
   !
-  ! The scalars of the restart data are the same on all the processes in a
-  ! correct program: iter_old, a sum over alpha and beta which depends on
-  ! their order, and z_seed are compared at the creation of an object.
-  ! (A value which is not finite counts as 0 there: it is reported as
-  ! code 5 after the replay.)
+  ! iter_old is compared between the processes at the creation of an object
   !
-  rvals(1:4) = 0d0
-  IF(lcheck .AND. info1 == 0) THEN
-     rvals(1) = DBLE(iter_old)
-     DO jter = 1, iter_old
-        IF(komega_BICG_isfinite_c(alpha_save0(jter))) rvals(2) = rvals(2) + DBLE(jter) * &
-        &  (DBLE(alpha_save0(jter)) + 2d0 * AIMAG(alpha_save0(jter)))
-        IF(komega_BICG_isfinite_c(beta_save0(jter))) rvals(2) = rvals(2) + DBLE(jter) * &
-        &  (3d0 * DBLE(beta_save0(jter)) + 5d0 * AIMAG(beta_save0(jter)))
-     END DO
-     IF(komega_BICG_isfinite_c(z_seed0)) THEN
-        rvals(3) = DBLE(z_seed0)
-        rvals(4) = AIMAG(z_seed0)
-     END IF
-  END IF
+  rvals(1) = 0d0
+  IF(lcheck .AND. info1 == 0) rvals(1) = DBLE(iter_old)
   !
   CALL komega_BICG_init_core(s, ndim0, nl0, nz0, x, z0, itermax_alloc, threshold0, &
   &                          lmpi0, comm0, lcheck, info1, rvals, info)
   IF(info /= 0) RETURN
+  !
+  ! Objects: the scalars of the restart data must be the same on all the
+  ! processes (iter_old is, by now). All the processes make the three
+  ! comparisons, whatever the result of the first ones.
+  !
+  IF(lcheck) THEN
+     lfinite = komega_BICG_agree_values(iter_old, alpha_save0, lmpi0, comm0)
+     lfinite = komega_BICG_agree_values(iter_old, beta_save0, lmpi0, comm0) .AND. lfinite
+     lfinite = komega_BICG_agree_values(1, (/z_seed0/), lmpi0, comm0) .AND. lfinite
+     IF(.NOT. lfinite) THEN
+        CALL komega_BICG_free(s)
+        info = KOMEGA_SOLVER_ERR_ARG
+        RETURN
+     END IF
+  END IF
   !
   s%z_seed = z_seed0
   s%iz_seed = 0
@@ -1392,7 +1439,7 @@ SUBROUTINE komega_BICG_init(ndim0, nl0, nz0, x, z0, itermax0, threshold0, comm0)
   lz_conv(1:nz0) = .FALSE.
   !
   CALL komega_BICG_init_core(bicg_default, ndim0, nl0, nz0, x, z0, itermax0, threshold0, &
-  &                          lmpi1, comm1, .FALSE., 0, (/0d0, 0d0, 0d0, 0d0/), info)
+  &                          lmpi1, comm1, .FALSE., 0, (/0d0/), info)
   !
 END SUBROUTINE komega_BICG_init
 !
@@ -1602,7 +1649,7 @@ SUBROUTINE komega_bicg_solver_create(s, ndim0, nl0, nz0, x, z0, itermax0, thresh
   END IF
   !
   CALL komega_BICG_init_core(s, ndim1, nl0, nz0, x, z0, itermax0, threshold0, &
-  &                          lmpi1, comm1, .TRUE., info1, (/0d0, 0d0, 0d0, 0d0/), info)
+  &                          lmpi1, comm1, .TRUE., info1, (/0d0/), info)
   !
 END SUBROUTINE komega_bicg_solver_create
 !>
@@ -1895,7 +1942,7 @@ SUBROUTINE komega_BICG_green_core(ndim0, nl0, nz0, z0, rhs, x, itermax0, thresho
   ! own, so that this is the only reduction before the solve)
   !
   CALL komega_BICG_init_core(s, ndim1, nl0, nz0, x, z0, itermax0, threshold0, &
-  &                          lmpi1, comm1, .TRUE., info, (/0d0, 0d0, 0d0, 0d0/), ierr)
+  &                          lmpi1, comm1, .TRUE., info, (/0d0/), ierr)
   IF(ierr /= 0) THEN
      status(2) = ierr
      RETURN

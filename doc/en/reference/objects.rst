@@ -179,6 +179,7 @@ whose components are private. A variable which was never given to ``create`` is 
    INTEGER :: info, status(3)
 
    CALL komega_bicg_solver_create(s, INT(ndim, C_INT64_T), nl, nz, x, z, itermax, threshold, info)
+   IF(info /= 0) STOP "create failed"   ! -1 or -2
    status(1:3) = 0
    DO WHILE(status(1) >= 0)
       ! r_l = projection of v2,  v12 = H v2,  v14 = H^dagger v4
@@ -260,7 +261,7 @@ so that it can be called while other solves are in progress, also from inside a 
    * - ``project``
      - ``r_l[i]`` :math:`= \langle l_i | {\boldsymbol v} \rangle`; with MPI the value reduced over the processes.
        ``NULL`` (absent in Fortran): the first ``nl`` components of ``v``, which is allowed only without a communicator
-       and needs ``nl <= ndim``.
+       (not with ``MPI_COMM_SELF`` either) and needs ``nl <= ndim``.
    * - ``ctx``
      - A pointer which is passed to the three functions as it is (``TYPE(C_PTR)`` in Fortran, for example ``C_LOC`` of a variable with ``TARGET``).
        May be ``NULL`` / absent (the functions then receive ``NULL`` / ``C_NULL_PTR``).
@@ -291,7 +292,24 @@ The return value of the C function, and ``status(2)`` in both languages, is
      - Invalid argument, memory; ``status`` is ``(-1, code, 0)`` and no iteration was done.
 
 In Fortran the three functions are ``BIND(C)`` functions with the interfaces ``komega_matvec_cb`` and ``komega_project_cb``
-of the module (see ``example/fortran/green_pair.F90``).
+of the module (see ``example/fortran/green_pair.F90``):
+
+.. code-block:: fortran
+
+   FUNCTION matvec(ctx, ndim, v, hv) RESULT(ierr) BIND(C)      ! komega_matvec_cb
+     TYPE(C_PTR),VALUE :: ctx
+     INTEGER(C_INT64_T),VALUE :: ndim
+     COMPLEX(C_DOUBLE_COMPLEX),INTENT(IN) :: v(*)
+     COMPLEX(C_DOUBLE_COMPLEX),INTENT(INOUT) :: hv(*)
+     INTEGER(C_INT) :: ierr
+
+   FUNCTION project(ctx, ndim, nl, v, r_l) RESULT(ierr) BIND(C)   ! komega_project_cb
+     TYPE(C_PTR),VALUE :: ctx
+     INTEGER(C_INT64_T),VALUE :: ndim
+     INTEGER(C_INT),VALUE :: nl
+     COMPLEX(C_DOUBLE_COMPLEX),INTENT(IN) :: v(*)
+     COMPLEX(C_DOUBLE_COMPLEX),INTENT(INOUT) :: r_l(*)
+     INTEGER(C_INT) :: ierr
 
 The three functions are called **on every process in every iteration**, in the order ``project``, ``matvec``, ``matvec_adj``,
 also when one of them already returned an error in that iteration:
@@ -322,11 +340,11 @@ MPI and threads
   the process which finds the error takes part in the reduction in which the others agree on the code.
   The local dimension may differ between the processes.
 - ``nl``, ``nz``, ``itermax``, ``threshold``, the shifts ``z`` and, for ``restart``, ``iter_old``, ``alpha_save``, ``beta_save``
-  and ``z_seed`` must be the same on all the processes. They are compared when the object is created
-  (the numbers, and sums over the shifts and over the restart scalars), and a difference gives -1 on all the processes.
+  and ``z_seed`` must be the same on all the processes. They are compared, element by element, when the object is created,
+  and a difference gives -1 on all the processes. ``nl * nz`` and ``nl * itermax`` must not exceed ``INT_MAX`` (-1).
   ``komega_bicg_restart`` compares nothing; NaN or Inf in its scalars on one process is reported on all of them as code 5.
 - Two things can not be agreed on and must be the same everywhere: whether a communicator is given (and which),
-  and whether the handle given to ``step`` is ``NULL``.
+  and whether the handle given to ``step`` is ``NULL`` (in Fortran: an object in the state ``KOMEGA_SOLVER_NONE``).
 - Two objects may use the same communicator when they are used by one thread.
 - One object must not be used by two threads at the same time.
   Different objects can be used by different threads in any build of the library,

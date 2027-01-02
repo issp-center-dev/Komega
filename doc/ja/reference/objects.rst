@@ -177,6 +177,7 @@ Fortranのインターフェース
    INTEGER :: info, status(3)
 
    CALL komega_bicg_solver_create(s, INT(ndim, C_INT64_T), nl, nz, x, z, itermax, threshold, info)
+   IF(info /= 0) STOP "create failed"   ! -1 or -2
    status(1:3) = 0
    DO WHILE(status(1) >= 0)
       ! r_l = projection of v2,  v12 = H v2,  v14 = H^dagger v4
@@ -257,8 +258,8 @@ Fortranのインターフェース
        ``hv`` は上書きすること(加算してはならない). 成功なら0, エラーならそれ以外の値を返す.
    * - ``project``
      - ``r_l[i]`` :math:`= \langle l_i | {\boldsymbol v} \rangle`. MPIではプロセスについて集計した値.
-       ``NULL`` (Fortranでは省略)の場合は ``v`` の最初の ``nl`` 成分で, コミュニケーターを渡さない場合に限り許され,
-       ``nl <= ndim`` でなければならない.
+       ``NULL`` (Fortranでは省略)の場合は ``v`` の最初の ``nl`` 成分で, コミュニケーターを渡さない場合に限り許され
+       (``MPI_COMM_SELF`` を渡す場合も不可), ``nl <= ndim`` でなければならない.
    * - ``ctx``
      - 3つの関数にそのまま渡されるポインター(Fortranでは ``TYPE(C_PTR)``. たとえば ``TARGET`` 属性を持つ変数の ``C_LOC``).
        ``NULL`` / 省略可(関数は ``NULL`` / ``C_NULL_PTR`` を受け取る).
@@ -289,7 +290,24 @@ Cの関数の戻り値, および両方の言語での ``status(2)`` は次の�
      - 引数が不正, メモリ不足. ``status`` は ``(-1, コード, 0)`` で, 反復は行われていない.
 
 Fortranでは, 3つの関数はモジュールのインターフェース ``komega_matvec_cb``, ``komega_project_cb`` を持つ
-``BIND(C)`` の関数である(``example/fortran/green_pair.F90`` を参照).
+``BIND(C)`` の関数である(``example/fortran/green_pair.F90`` を参照):
+
+.. code-block:: fortran
+
+   FUNCTION matvec(ctx, ndim, v, hv) RESULT(ierr) BIND(C)      ! komega_matvec_cb
+     TYPE(C_PTR),VALUE :: ctx
+     INTEGER(C_INT64_T),VALUE :: ndim
+     COMPLEX(C_DOUBLE_COMPLEX),INTENT(IN) :: v(*)
+     COMPLEX(C_DOUBLE_COMPLEX),INTENT(INOUT) :: hv(*)
+     INTEGER(C_INT) :: ierr
+
+   FUNCTION project(ctx, ndim, nl, v, r_l) RESULT(ierr) BIND(C)   ! komega_project_cb
+     TYPE(C_PTR),VALUE :: ctx
+     INTEGER(C_INT64_T),VALUE :: ndim
+     INTEGER(C_INT),VALUE :: nl
+     COMPLEX(C_DOUBLE_COMPLEX),INTENT(IN) :: v(*)
+     COMPLEX(C_DOUBLE_COMPLEX),INTENT(INOUT) :: r_l(*)
+     INTEGER(C_INT) :: ierr
 
 3つの関数は, **すべてのプロセスで, すべての反復で**, ``project``, ``matvec``, ``matvec_adj`` の順に呼ばれる.
 その反復でいずれかがすでにエラーを返していても呼ばれる.
@@ -320,11 +338,11 @@ MPIとスレッド
   誤りを見つけたプロセスも, 他のプロセスがコードを一致させる集計に加わるためである.
   プロセスごとの次元は異なってよい.
 - ``nl``, ``nz``, ``itermax``, ``threshold``, シフト ``z``, および ``restart`` での ``iter_old``, ``alpha_save``, ``beta_save``,
-  ``z_seed`` は, すべてのプロセスで同じでなければならない. これらはオブジェクトの作成時に比較され
-  (数値そのものと, シフトおよびリスタート用スカラーについての和), 違いがあればすべてのプロセスで-1になる.
+  ``z_seed`` は, すべてのプロセスで同じでなければならない. これらはオブジェクトの作成時に要素ごとに比較され,
+  違いがあればすべてのプロセスで-1になる. ``nl * nz`` と ``nl * itermax`` は ``INT_MAX`` を超えてはならない(-1).
   ``komega_bicg_restart`` は何も比較しない. そのスカラーに1つのプロセスでNaNやInfがあれば, すべてのプロセスでコード5として報告される.
 - 一致させることができず, すべてのプロセスで同じでなければならないものが2つある:
-  コミュニケーターを渡すかどうか(とどれを渡すか), ``step`` に渡すハンドルが ``NULL`` かどうかである.
+  コミュニケーターを渡すかどうか(とどれを渡すか), ``step`` に渡すハンドルが ``NULL`` かどうか(Fortranでは状態が ``KOMEGA_SOLVER_NONE`` のオブジェクトかどうか)である.
 - 1つのスレッドから使うのであれば, 2つのオブジェクトが同じコミュニケーターを使ってよい.
 - 1つのオブジェクトを2つのスレッドから同時に使ってはならない.
   別々のオブジェクトは, BLASライブラリがスレッドセーフであれば, ライブラリのビルド方法によらず別々のスレッドから使うことができる.

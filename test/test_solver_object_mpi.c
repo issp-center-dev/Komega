@@ -345,6 +345,13 @@ static void run(MPI_Comm comm, const char *name) {
       if (a.rank == last) zz[1] += 1e-9;
       code = komega_bicg_solver_create(&extra, a.n, NL, NZ, a.x, zz, 300, 1e-12, &a.fcomm);
       CHECK(code == KOMEGA_SOLVER_ERR_ARG && extra == NULL, "%s: a shift differs: %d", name, code);
+      /* a change which keeps the sum and the index-weighted sum of the shifts */
+      memcpy(zz, a.z, sizeof(zz));
+      if (a.rank == last) { zz[0] += 0.25; zz[1] -= 0.5; zz[2] += 0.25; }
+      code = komega_bicg_solver_create(&extra, a.n, NL, NZ, a.x, zz, 300, 1e-12, &a.fcomm);
+      CHECK(code == KOMEGA_SOLVER_ERR_ARG && extra == NULL, "%s: three shifts differ: %d", name,
+            code);
+      memcpy(zz, a.z, sizeof(zz));
       if (a.rank == last) { zz[1] = a.z[0]; zz[0] = a.z[1]; }
       code = komega_bicg_green(a.n, NL, NZ, zz, a.b, a.x, 300, 1e-12, g_matvec, g_matvec_adj,
                                g_project, &a, NULL, st, &cb, &a.fcomm);
@@ -433,6 +440,13 @@ static void run(MPI_Comm comm, const char *name) {
                                         alpha, beta, &zs, rl, &b.fcomm);
       CHECK(code == KOMEGA_SOLVER_ERR_ARG && b.s == NULL, "%s: restart, iter_old differs: %d",
             name, code);
+      alpha[1] = alpha_good;
+      if (a.rank == last) beta[0] += 1e-9;
+      code = komega_bicg_solver_restart(&b.s, b.n, NL, NZ, b.x, b.z, 300, 1e-12, b.status, n1,
+                                        b.v2, b.v12, b.v4, b.v14, alpha, beta, &zs, rl, &b.fcomm);
+      CHECK(code == KOMEGA_SOLVER_ERR_ARG && b.s == NULL, "%s: restart, beta differs: %d", name,
+            code);
+      if (a.rank == last) beta[0] -= 1e-9;
     }
 
     /* the undamaged data restart an object, and the solve ends as the reference */

@@ -27,7 +27,7 @@ jobs:
           # MPI leg: builds and links the library with -D__MPI and runs
           # "make check". The Fortran drivers do not pass an MPI communicator
           # (serial code paths of the MPI build); the C tests test_kpm,
-          # test_wrap_mpi, test_expm_mpi, test_block_mpi and test_shiftk_mpi
+          # test_wrap_mpi, test_solver_object_mpi, test_expm_mpi, test_block_mpi and test_shiftk_mpi
           # and ShiftK.out are run on KOMEGA_TEST_NPROCS processes, and none of them may be skipped
           # (see the "no test was skipped" step).
           # -fallow-argument-mismatch is required because komega_math.F90 calls

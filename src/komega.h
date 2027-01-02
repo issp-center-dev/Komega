@@ -467,7 +467,8 @@ void komega_bbicg_finalize();
  *     together, and obtain the same return value and status, also when
  *     an argument is invalid on one of them only. nl, nz, itermax,
  *     threshold, z and the scalars of the restart data must be the same
- *     on all of them (-1 otherwise); z and threshold must be finite.
+ *     on all of them (-1 otherwise); z and threshold must be finite,
+ *     nl * nz and nl * itermax at most INT_MAX.
  *
  * komega_bicg_solver_create: *s must be NULL. On an error nothing is left
  *   allocated, *s stays NULL and x is not touched.
@@ -555,7 +556,8 @@ void komega_bicg_solver_destroy(komega_bicg_solver **s);
  *   matvec(ctx, ndim, v, hv):     hv = H v; hv must be overwritten, not added to
  *   matvec_adj(ctx, ndim, v, hv): hv = H^dagger v
  *   project(ctx, ndim, nl, v, r_l): r_l[i] = <l_i|v>; with MPI the reduced
- *     value. NULL: the first nl components (not allowed with comm).
+ *     value. NULL: the first nl components (not allowed with comm, also
+ *     not with MPI_COMM_SELF).
  *   ctx: passed to the functions as it is.
  *
  * itermax >= 1. res (NULL or [nz]): residual norms. status (NULL or [3]):

@@ -1,4 +1,4 @@
-# Builds the example against an installed Komega:
+# Builds the examples against an installed Komega:
 #
 #   make KOMEGA=/path/to/install_dir
 #   make KOMEGA=/path/to/install_dir run

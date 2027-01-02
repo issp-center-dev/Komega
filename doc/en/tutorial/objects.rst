@@ -42,7 +42,7 @@ Building and running
    green_pair: OK
 
 The last digits depend on the compiler and the BLAS library.
-The Fortran program is built in the same way in ``install_dir/share/komega/example/fortran``
+The Fortran program is built in the same way in a copy of ``install_dir/share/komega/example/fortran``
 (``make KOMEGA=install_dir BLAS_LIBS=-lopenblas run_pair``) and prints the first two lines and ``green_pair: OK``.
 ``make check`` in the build directory of the library also builds and runs both.
 For a library built with MPI, or with another compiler, give ``FC`` (and ``CC``) to ``make`` as in :ref:`tutorialgreen` and :ref:`tutorialfortran`

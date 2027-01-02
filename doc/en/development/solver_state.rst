@@ -1225,7 +1225,7 @@ The 3.0.0 routines, the object routines and ``komega_bicg_green`` are thin layer
 
 Tests of :ref:`solverstate_tests` which exist for this step
 (``test/test_solver_object.c``, ``test/test_solver_object_f.F90``, ``test/test_solver_object_mpi.c``, all in ``make check``):
-T1, T2, T3, T4 without the simulated allocation failure, T6 without the recalculation at new shifts, T7, T8 (no thread sanitizer).
+T1, T2, T3, T4 and T7 without the simulated allocation failure, T6 without the recalculation at new shifts, T8 (no thread sanitizer).
 T5 was run by hand against a build of the tag ``v3.0.0`` and is not in the CI; T9 is covered by the C test in every job of the CI.
 The allocation failures of T4 were simulated by hand (an ``LD_PRELOAD`` replacement of ``malloc`` which refuses every request from the *k*-th on, *k* = 0 ... 39):
 ``create``, ``restart`` and ``komega_bicg_green`` returned -2 with nothing left allocated; this is not in ``make check``.
