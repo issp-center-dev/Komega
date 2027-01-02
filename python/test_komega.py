@@ -630,6 +630,95 @@ class TestSakuraiSugiura(unittest.TestCase):
         self.assertLess(worst(6, 1, 64, 16), 1e-10)
         self.assertLess(worst(16, 4, 64, 16), 1e-9)
 
+    def test_diagnose_sums_the_copies_of_a_degenerate_pole(self):
+        h, lam, q, rng = self._hermitian()
+        nl = 2
+        v = rng.standard_normal((NDIM, nl)) + 1j * rng.standard_normal((NDIM, nl))
+        center, radius = lam[8], 0.1
+        z = komega.ss_points(32, center, radius)
+        g = np.zeros((nl, nl, z.size), dtype=complex)
+        for ib in range(nl):
+            g[:, ib, :] = komega.solve("bicg", h, v[:, ib], z, left=v, threshold=1e-13).x
+        out = komega.ss_eig(g, center, radius, 8)
+        self.assertEqual(out.eig.size, 3)
+        dg = komega.ss_diagnose(out.eig, out.weight, 1e-6, 1e-6)
+        inside = np.flatnonzero(np.abs(lam - center) < radius)
+        values = np.unique(lam[inside])
+        self.assertEqual(dg.eig.size, values.size)            # 2 clusters
+        self.assertEqual(dg.nchain, 0)
+        self.assertEqual(sorted(np.bincount(dg.member).tolist()), [1, 2])
+        for value in values:
+            c = int(np.argmin(np.abs(dg.eig - value)))
+            self.assertLess(abs(dg.eig[c] - value), 1e-8)
+            sel = np.abs(lam - value) < 1e-12
+            proj = (v.conj().T @ q[:, sel]) @ (q[:, sel].conj().T @ v)
+            self.assertLess(np.abs(dg.weight[:, :, c] - proj).max(), 1e-8)
+            self.assertEqual(dg.rank[c], sel.sum())            # 2 and 1
+            sv = np.linalg.svd(dg.weight[:, :, c], compute_uv=False)
+            self.assertLess(np.abs(dg.sv[:, c] - sv).max(), 1e-13 * sv[0])
+            self.assertLess(dg.spread[c], 1e-7)
+            self.assertGreater(dg.gap[c], 1e-3)
+        # without the sum each copy has the rank 1
+        apart = komega.ss_diagnose(out.eig, out.weight, 0.0, 1e-6)
+        self.assertEqual(apart.eig.size, 3)
+        self.assertEqual(apart.rank.tolist(), [1, 1, 1])
+        # a distance larger than the separation merges different eigenvalues
+        merged = komega.ss_diagnose(out.eig, out.weight, 2 * radius, 1e-6)
+        self.assertEqual(merged.eig.size, 1)
+        self.assertEqual(merged.rank.tolist(), [2])
+        self.assertTrue(np.isinf(merged.gap[0]))
+        self.assertGreater(merged.spread[0], 1e-3)
+
+    def test_diagnose_rank_of_vectors_seeing_one_combination(self):
+        """Two independent vectors with the same components in a degenerate
+        pair: rank 1, although the pair is two-dimensional."""
+        h, lam, q, rng = self._hermitian()
+        v = rng.standard_normal((NDIM, 2)) + 1j * rng.standard_normal((NDIM, 2))
+        pair = q[:, 8:10]
+        # the second vector gets the components of the first one in the pair
+        v[:, 1] += pair @ (pair.conj().T @ (v[:, 0] - v[:, 1]))
+        self.assertGreater(np.linalg.svd(v, compute_uv=False)[1], 1.0)
+        center, radius = lam[8], 0.02
+        self.assertEqual(int(np.sum(np.abs(lam - center) < radius)), 2)
+        z = komega.ss_points(32, center, radius)
+        g = np.zeros((2, 2, z.size), dtype=complex)
+        for ib in range(2):
+            g[:, ib, :] = komega.solve("bicg", h, v[:, ib], z, left=v, threshold=1e-13).x
+        out = komega.ss_eig(g, center, radius, 8)
+        dg = komega.ss_diagnose(out.eig, out.weight, 1e-6, 1e-6)
+        self.assertEqual(dg.eig.size, 1)
+        self.assertEqual(dg.rank.tolist(), [1])
+        proj = (v.conj().T @ pair) @ (pair.conj().T @ v)
+        self.assertLess(np.abs(dg.weight[:, :, 0] - proj).max(), 1e-8)
+        self.assertLess(dg.sv[1, 0], 1e-8 * dg.sv[0, 0])
+
+    def test_diagnose_scalar_and_arguments(self):
+        eig = np.array([0.3, 0.3 + 1e-9, 0.5])
+        w = np.array([0.25, 0.75, 2.0])
+        dg = komega.ss_diagnose(eig, w, 1e-6)
+        self.assertEqual(dg.weight.shape, (2,))
+        self.assertLess(np.abs(dg.weight - [1.0, 2.0]).max(), 1e-15)
+        self.assertEqual(dg.member.tolist(), [0, 0, 1])
+        self.assertEqual(dg.rank.tolist(), [1, 1])
+        self.assertLess(abs(dg.eig[0] - (0.3 + 0.75e-9)), 1e-16)
+        self.assertLess(np.abs(dg.gap - (0.5 - 0.3 - 1e-9)).max(), 1e-15)
+        self.assertEqual(dg.nchain, 0)
+        chain = komega.ss_diagnose(np.array([0.0, 0.6, 1.2]), np.ones(3), 1.0)
+        self.assertEqual((chain.eig.size, chain.nchain), (1, 1))
+        empty = komega.ss_diagnose(np.zeros(0), np.zeros((2, 2, 0)), 1e-6)
+        self.assertEqual(empty.eig.size, 0)
+        self.assertEqual(empty.weight.shape, (2, 2, 0))
+        with self.assertRaises(ValueError):
+            komega.ss_diagnose(eig, w, -1.0)
+        with self.assertRaises(ValueError):
+            komega.ss_diagnose(eig, w, 1e-6, tol=1.0)
+        with self.assertRaises(ValueError):
+            komega.ss_diagnose(eig, w[:2], 1e-6)
+        with self.assertRaises(ValueError):
+            komega.ss_diagnose(eig, np.array([0.25, np.nan, 2.0]), 1e-6)
+        with self.assertRaises(ValueError):
+            komega.ss_diagnose(eig, w, np.nan)
+
     def test_argument_checks(self):
         g = np.ones(8, dtype=complex)
         with self.assertRaises(ValueError):

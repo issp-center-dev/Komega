@@ -137,7 +137,7 @@ void komega_cg_r_finalize();
 void komega_cg_c_finalize();
 
 /* Sakurai-Sugiura method: eigenvalues inside a circle and their weights.
- * These two routines are in libkomega_ss (link it in addition to libkomega;
+ * These routines are in libkomega_ss (link it in addition to libkomega;
  * it needs LAPACK). They keep no state and do not communicate.
  *
  * komega_ss_points: quadrature points z[j] = center + radius exp(i theta_j),
@@ -181,6 +181,52 @@ void komega_ss_points(int *nq, double _Complex *center, double *radius, double _
 void komega_ss_eig(int *nq, int *nl, double _Complex *center, double *radius,
                    double _Complex *g, int *nmom, double *tol, int *neig,
                    double _Complex *eig, double _Complex *weight, int *status);
+
+/* Diagnosis of the result of komega_ss_eig (libkomega_ss as well; no state,
+ * no communication): poles which lie together are gathered into clusters,
+ * the residues of each cluster are summed, and the singular values and the
+ * numerical rank of each sum are returned.
+ *
+ *   nl, neig, eig[neig], weight[nl*nl*neig] : as returned by komega_ss_eig
+ *     (neig = 0 is allowed: no cluster).
+ *   dist : two poles belong to the same cluster if |eig[i] - eig[j]| <= dist
+ *     or if a chain of such pairs joins them (dist >= 0; in the units of H).
+ *   tol : the rank of a cluster is the number of singular values of its
+ *     summed residue above max(tol, nl * DBL_EPSILON) * (the largest one)
+ *     (0 <= tol < 1). dist and tol are separate: one decides what is
+ *     summed, the other the rank of the sum.
+ *   ncl : number of clusters. The arrays below need room for neig clusters;
+ *     their first ncl entries are set (the others are zero).
+ *   ceig[c] : position of the cluster c (average of its poles, each with
+ *     the Frobenius norm of its residue as the weight).
+ *   cweight[a + nl*(b + nl*c)] : sum of the residues of the cluster c
+ *     (U^dagger P_c V for a Hermitian H, P_c projecting onto the
+ *     eigenspaces of the cluster).
+ *   member[i] : cluster of the pole i, counted from 1 (1, ..., ncl).
+ *   sv[k + nl*c] : singular values of cweight(:,:,c), largest first. They
+ *     are those of the weights as given and depend on the lengths of u_a
+ *     and v_b.
+ *   rank[c] : numerical rank of cweight(:,:,c): the number of states of the
+ *     cluster which the vectors u_a and v_b see together. It is a lower
+ *     bound of the degeneracy and never exceeds nl; a state to which the
+ *     vectors are orthogonal is not counted.
+ *   spread[c] : largest distance between two poles of the cluster c.
+ *   gap[c] : smallest distance from a pole of c to a pole of another
+ *     cluster; DBL_MAX if there is no other cluster. dist is a safe choice
+ *     only if spread << dist << gap for every cluster: two different
+ *     eigenvalues closer than dist are summed as one, and the rank is then
+ *     that of both together.
+ *   status[0] : 0 success, 1 invalid argument, 2 LAPACK failed or a result
+ *     overflowed, 3 NaN or Inf in the input. Unless it is 0, ncl is 0 and
+ *     the arrays are zero (they are not written if nl < 1 or neig < 0).
+ *   status[1] : number of clusters whose spread exceeds dist (formed
+ *     through a chain of poles).
+ */
+void komega_ss_diagnose(int *nl, int *neig, double _Complex *eig,
+                        double _Complex *weight, double *dist, double *tol,
+                        int *ncl, double _Complex *ceig, double _Complex *cweight,
+                        int *member, double *sv, int *rank, double *spread,
+                        double *gap, int *status);
 
 /* Kernel polynomial method (in libkomega; only BLAS is needed).
  *

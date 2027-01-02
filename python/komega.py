@@ -517,6 +517,99 @@ def ss_eig(g, center, radius, nmom, tol=1e-12, lib=None):
                     int(status[1]))
 
 
+SSDiagnosis = namedtuple("SSDiagnosis",
+                         "eig weight member sv rank spread gap nchain")
+
+
+def ss_diagnose(eig, weight, dist, tol=1e-6, lib=None):
+    """Clusters of the poles of `ss_eig`, their summed residues and ranks.
+
+    The copies of a degenerate eigenvalue returned by `ss_eig` share its
+    residue; this routine sums the residues of the poles which lie together
+    and gives the singular values and the numerical rank of each sum.
+
+    eig, weight : ``eig`` (neig,) and ``weight`` (nl, nl, neig) of `ss_eig`
+             (``weight`` of shape (neig,) is taken as nl = 1).
+    dist   : two poles belong to the same cluster if their distance is not
+             larger than ``dist``, or if a chain of such pairs joins them
+             (in the units of H; dist >= 0).
+    tol    : the rank of a cluster is the number of singular values of its
+             summed residue above ``max(tol, nl * eps)`` times the largest
+             one (0 <= tol < 1). ``dist`` and ``tol`` are separate: one
+             decides what is summed, the other the rank of the sum.
+
+    Returns `SSDiagnosis`:
+
+    eig    : (ncl,) positions of the clusters (average of their poles, each
+             with the Frobenius norm of its residue as the weight).
+    weight : (nl, nl, ncl) summed residues (``U^dagger P_c V`` for a
+             Hermitian H, ``P_c`` projecting onto the eigenspaces of the
+             cluster); (ncl,) when ``weight`` was 1-d.
+    member : (neig,) index of the cluster of each pole, counted from 0.
+    sv     : (nl, ncl) singular values of the summed residues, largest
+             first. They depend on the lengths of the vectors u_a and v_b.
+    rank   : (ncl,) numerical ranks: the number of states of the cluster
+             which the vectors see together. A lower bound of the
+             degeneracy, never more than nl; a state to which the vectors
+             are orthogonal is not counted.
+    spread : (ncl,) largest distance between two poles of a cluster.
+    gap    : (ncl,) smallest distance from a pole of the cluster to a pole
+             of another one (``inf`` if there is no other cluster). ``dist``
+             is a safe choice only if spread << dist << gap everywhere: two
+             different eigenvalues closer than ``dist`` are summed as one.
+    nchain : number of clusters whose spread exceeds ``dist`` (formed
+             through a chain of poles).
+
+    Needs a libkomega_ss later than that of release 3.0.0.
+    """
+    lib = lib or _ss or load_ss()
+    try:
+        func = lib.komega_ss_diagnose
+    except AttributeError:
+        raise RuntimeError("this libkomega_ss has no komega_ss_diagnose "
+                           "(it was added after release 3.0.0)")
+    eig = np.asarray(eig)
+    weight = np.asarray(weight)
+    scalar = weight.ndim == 1
+    if scalar:
+        weight = weight.reshape(1, 1, -1)
+    if eig.ndim != 1 or weight.ndim != 3 or weight.shape[0] != weight.shape[1] \
+       or weight.shape[2] != eig.size:
+        raise ValueError("eig must have the shape (neig,) and weight "
+                         "(nl, nl, neig) or (neig,)")
+    nl, neig = _ss_int("nl", weight.shape[0]), int(eig.size)
+    if neig > _INT_MAX or nl * nl * max(neig, 1) > _INT_MAX:
+        raise ValueError("problem too large for C int")
+    eig = np.ascontiguousarray(eig, dtype=np.complex128)
+    weight = np.asfortranarray(weight, dtype=np.complex128)
+    m = max(neig, 1)
+    ceig = np.zeros(m, dtype=np.complex128)
+    cweight = np.zeros((nl, nl, m), dtype=np.complex128, order="F")
+    member = np.zeros(m, dtype=np.intc)
+    sv = np.zeros((nl, m), dtype=np.float64, order="F")
+    rank = np.zeros(m, dtype=np.intc)
+    spread = np.zeros(m, dtype=np.float64)
+    gap = np.zeros(m, dtype=np.float64)
+    ncl = ctypes.c_int(0)
+    status = (ctypes.c_int * 2)(0, 0)
+    func(_i(nl), _i(neig), _p(eig), _p(weight),
+         ctypes.byref(ctypes.c_double(dist)), ctypes.byref(ctypes.c_double(tol)),
+         ctypes.byref(ncl), _p(ceig), _p(cweight), _p(member), _p(sv), _p(rank),
+         _p(spread), _p(gap), status)
+    if status[0] != 0:
+        err = ValueError if status[0] in (1, 3) else RuntimeError
+        raise err("komega_ss_diagnose: " + SS_STATUS_MESSAGE.get(
+            status[0], "status %d" % status[0]))
+    n = ncl.value
+    g = gap[:n].copy()
+    g[g >= np.finfo(np.float64).max] = np.inf
+    w = cweight[:, :, :n].copy()
+    return SSDiagnosis(ceig[:n].copy(), w[0, 0] if scalar else w,
+                       member[:neig].astype(np.int64) - 1, sv[:, :n].copy(),
+                       rank[:n].astype(np.int64), spread[:n].copy(), g,
+                       int(status[1]))
+
+
 # ---------------------------------------------------------------------------
 # Kernel polynomial method (in libkomega)
 # ---------------------------------------------------------------------------

@@ -25,7 +25,10 @@
 !! The resolvent is not computed here. The quadrature points given by
 !! komega_ss_points are used as the shifts of one of the shifted solvers
 !! (komega_bicg, komega_cocg), whose projected solutions x are the input of
-!! komega_ss_eig. This module has no state and does not communicate.
+!! komega_ss_eig. komega_ss_diagnose post-processes its result: it sums the
+!! residues of the poles which lie together and gives the singular values
+!! and the numerical rank of each sum.
+!! This module has no state and does not communicate.
 !! It needs LAPACK (zgesvd, zgeev, zgesv, dgelss) and is built into a library of
 !! its own (libkomega_ss).
 !!
@@ -35,7 +38,7 @@ MODULE komega_ss
   !
   PRIVATE
   !
-  PUBLIC komega_ss_points, komega_ss_eig
+  PUBLIC komega_ss_points, komega_ss_eig, komega_ss_diagnose
   !
   REAL(8),PARAMETER :: pi = 3.14159265358979323846d0
   !
@@ -465,6 +468,268 @@ SUBROUTINE komega_ss_eig(nq, nl, center, radius, g, nmom, tol, neig, eig, weight
   END IF
   !
 END SUBROUTINE komega_ss_eig
+!>
+!! Diagnosis of the result of komega_ss_eig: the poles which lie together
+!! are gathered into clusters, and the residues of each cluster are summed
+!! before their singular values and numerical rank are computed.
+!!
+!! A degenerate eigenvalue is returned by komega_ss_eig as several copies
+!! whose residues are meaningful only as a sum. The sum over a cluster,
+!! R_c(a,b) = sum_i weight(a,b,i), is for a Hermitian H
+!! U^dagger P_c V (P_c: projector onto the eigenspaces of the cluster), and
+!! its rank is the number of states of the cluster which the vectors u_a
+!! and v_b see together: a lower bound of the degeneracy, never more
+!! than nl.
+!!
+!! Clusters: two poles belong to the same cluster if |eig(i) - eig(j)| <=
+!! dist, or if a chain of such pairs joins them (single linkage). The two
+!! tolerances are separate: dist decides which poles are summed, tol
+!! decides the rank of the sum.
+!!
+!! ceig(c): average of the poles of the cluster c, each with the Frobenius
+!! norm of its residue as the weight (the plain average if all the
+!! residues vanish).
+!! spread(c): the largest distance between two poles of c (it exceeds dist
+!! if the cluster was formed through a chain).
+!! gap(c): the smallest distance between a pole of c and a pole of another
+!! cluster; HUGE(1d0) (DBL_MAX) if there is no other cluster. dist is a
+!! safe choice only if spread << dist << gap for all the clusters.
+!!
+!! sv(1:nl,c): singular values of R_c, largest first. rank(c): number of
+!! them above MAX(tol, nl * epsilon) * (the largest one); 0 if R_c = 0.
+!! They are those of the weights as they are given, and depend on the
+!! lengths of u_a and v_b.
+!!
+!! status(1): 0 success; 1 invalid argument; 2 LAPACK failed or a result
+!!            overflowed; 3 NaN or Inf in the input.
+!! status(2): number of clusters whose spread exceeds dist.
+!! Unless status(1) is 0, ncl is 0 and the output arrays are zero (they are
+!! not written if nl < 1 or neig < 0).
+!!
+SUBROUTINE komega_ss_diagnose(nl, neig, eig, weight, dist, tol, ncl, ceig, cweight, &
+&                             member, sv, rank, spread, gap, status) BIND(C)
+  !
+  USE ISO_C_BINDING
+  !
+  IMPLICIT NONE
+  !
+  INTEGER(C_INT),INTENT(IN) :: nl, neig
+  COMPLEX(C_DOUBLE_COMPLEX),INTENT(IN) :: eig(*), weight(nl,nl,*)
+  REAL(C_DOUBLE),INTENT(IN) :: dist, tol
+  INTEGER(C_INT),INTENT(OUT) :: ncl
+  COMPLEX(C_DOUBLE_COMPLEX),INTENT(OUT) :: ceig(*), cweight(nl,nl,*)
+  INTEGER(C_INT),INTENT(OUT) :: member(*)
+  REAL(C_DOUBLE),INTENT(OUT) :: sv(nl,*)
+  INTEGER(C_INT),INTENT(OUT) :: rank(*)
+  REAL(C_DOUBLE),INTENT(OUT) :: spread(*), gap(*)
+  INTEGER(C_INT),INTENT(OUT) :: status(2)
+  !
+  INTEGER :: ii, jj, kk, ll, ic, ir, jr, ifirst, iexp, info, lwork
+  INTEGER,ALLOCATABLE :: root(:)
+  REAL(8) :: d, smax, fsum, rquery
+  REAL(8),ALLOCATABLE :: rwork(:), fnorm(:), svc(:)
+  COMPLEX(8) :: wquery(1), dummy(1,1), esum
+  COMPLEX(8),ALLOCATABLE :: rmat(:,:), work(:)
+  !
+  ncl = 0
+  status(1:2) = 0
+  !
+  IF(nl < 1 .OR. neig < 0) THEN
+     status(1) = 1
+     RETURN
+  END IF
+  !
+  CALL komega_ss_diagnose_clear()
+  !
+  ! Arguments (written so that NaN is not taken for a valid value)
+  !
+  IF(.NOT. (ABS(dist) <= HUGE(0d0) .AND. ABS(tol) <= HUGE(0d0))) THEN
+     status(1) = 3
+     RETURN
+  END IF
+  IF(dist < 0d0 .OR. tol < 0d0 .OR. tol >= 1d0) THEN
+     status(1) = 1
+     RETURN
+  END IF
+  DO ii = 1, neig
+     IF(.NOT. (ABS(DBLE(eig(ii))) <= HUGE(0d0) .AND. ABS(AIMAG(eig(ii))) <= HUGE(0d0))) &
+     &  status(1) = 3
+     DO jj = 1, nl
+        DO kk = 1, nl
+           IF(.NOT. (ABS(DBLE(weight(kk,jj,ii))) <= HUGE(0d0) .AND. &
+           &         ABS(AIMAG(weight(kk,jj,ii))) <= HUGE(0d0))) status(1) = 3
+        END DO
+     END DO
+  END DO
+  IF(status(1) /= 0) RETURN
+  IF(neig == 0) RETURN
+  !
+  ! Clusters (single linkage): root(i) is the smallest index of the cluster
+  ! of the pole i. (The distance is computed from halves: it does not
+  ! overflow for finite eigenvalues.)
+  !
+  ALLOCATE(root(neig), fnorm(neig), rmat(nl,nl), svc(nl), rwork(5*nl))
+  DO ii = 1, neig
+     root(ii) = ii
+  END DO
+  DO ii = 2, neig
+     DO jj = 1, ii - 1
+        d = 2d0 * ABS(0.5d0 * eig(ii) - 0.5d0 * eig(jj))
+        IF(d <= dist) THEN
+           ir = MAX(root(ii), root(jj))
+           jr = MIN(root(ii), root(jj))
+           IF(ir /= jr) THEN
+              DO kk = 1, neig
+                 IF(root(kk) == ir) root(kk) = jr
+              END DO
+           END IF
+        END IF
+     END DO
+  END DO
+  !
+  ! The clusters are numbered in the order of their first poles
+  !
+  DO ii = 1, neig
+     IF(root(ii) == ii) THEN
+        ncl = ncl + 1
+        member(ii) = ncl
+     ELSE
+        member(ii) = member(root(ii))
+     END IF
+  END DO
+  !
+  ! Workspace of the singular value decomposition
+  !
+  CALL zgesvd('N', 'N', nl, nl, rmat, nl, svc, dummy, 1, dummy, 1, wquery, -1, rwork, info)
+  rquery = DBLE(wquery(1))
+  IF(info /= 0 .OR. .NOT. (rquery < DBLE(HUGE(1)))) THEN
+     status(1) = 2
+     ncl = 0
+     CALL komega_ss_diagnose_clear()
+     RETURN
+  END IF
+  lwork = MAX(1, INT(rquery))
+  ALLOCATE(work(lwork))
+  !
+  DO ic = 1, ncl
+     !
+     ! Largest element of the residues of this cluster
+     !
+     smax = 0d0
+     ifirst = 0
+     DO ii = 1, neig
+        IF(member(ii) /= ic) CYCLE
+        IF(ifirst == 0) ifirst = ii
+        DO jj = 1, nl
+           DO kk = 1, nl
+              smax = MAX(smax, ABS(DBLE(weight(kk,jj,ii))), ABS(AIMAG(weight(kk,jj,ii))))
+           END DO
+        END DO
+     END DO
+     !
+     ! Frobenius norms relative to it, sum of the residues, spread and gap
+     !
+     fsum = 0d0
+     gap(ic) = HUGE(1d0)
+     DO ii = 1, neig
+        IF(member(ii) /= ic) CYCLE
+        fnorm(ii) = 0d0
+        IF(smax > 0d0) THEN
+           DO jj = 1, nl
+              DO kk = 1, nl
+                 fnorm(ii) = fnorm(ii) + (DBLE(weight(kk,jj,ii)) / smax)**2 &
+                 &                     + (AIMAG(weight(kk,jj,ii)) / smax)**2
+              END DO
+           END DO
+           fnorm(ii) = SQRT(fnorm(ii))
+        END IF
+        fsum = fsum + fnorm(ii)
+        cweight(1:nl,1:nl,ic) = cweight(1:nl,1:nl,ic) + weight(1:nl,1:nl,ii)
+        DO jj = 1, neig
+           d = 2d0 * ABS(0.5d0 * eig(ii) - 0.5d0 * eig(jj))
+           IF(member(jj) == ic) THEN
+              spread(ic) = MAX(spread(ic), d)
+           ELSE
+              gap(ic) = MIN(gap(ic), d)
+           END IF
+        END DO
+     END DO
+     IF(spread(ic) > dist) status(2) = status(2) + 1
+     !
+     ! Position: the first pole plus the weighted average of the differences
+     !
+     esum = CMPLX(0d0, 0d0, KIND(0d0))
+     kk = 0
+     DO ii = 1, neig
+        IF(member(ii) /= ic) CYCLE
+        kk = kk + 1
+        IF(fsum > 0d0) THEN
+           esum = esum + (fnorm(ii) / fsum) * (eig(ii) - eig(ifirst))
+        ELSE
+           esum = esum + (eig(ii) - eig(ifirst))
+        END IF
+     END DO
+     IF(.NOT. fsum > 0d0) esum = esum / DBLE(kk)
+     ceig(ic) = eig(ifirst) + esum
+     !
+     ! Singular values of the sum, computed for elements of the order one
+     !
+     smax = 0d0
+     DO jj = 1, nl
+        DO kk = 1, nl
+           IF(.NOT. (ABS(DBLE(cweight(kk,jj,ic))) <= HUGE(0d0) .AND. &
+           &         ABS(AIMAG(cweight(kk,jj,ic))) <= HUGE(0d0))) status(1) = 2
+           smax = MAX(smax, ABS(DBLE(cweight(kk,jj,ic))), ABS(AIMAG(cweight(kk,jj,ic))))
+        END DO
+     END DO
+     IF(status(1) /= 0) EXIT
+     IF(.NOT. smax > 0d0) CYCLE
+     iexp = EXPONENT(smax)
+     DO jj = 1, nl
+        DO kk = 1, nl
+           rmat(kk,jj) = CMPLX(SCALE(DBLE(cweight(kk,jj,ic)), -iexp), &
+           &                   SCALE(AIMAG(cweight(kk,jj,ic)), -iexp), KIND(0d0))
+        END DO
+     END DO
+     CALL zgesvd('N', 'N', nl, nl, rmat, nl, svc, dummy, 1, dummy, 1, work, lwork, rwork, info)
+     IF(info /= 0) THEN
+        status(1) = 2
+        EXIT
+     END IF
+     IF(svc(1) > 0d0) rank(ic) = COUNT(svc(1:nl) > MAX(tol, DBLE(nl) * EPSILON(1d0)) * svc(1))
+     DO ll = 1, nl
+        sv(ll,ic) = SCALE(svc(ll), iexp)
+        IF(.NOT. ABS(sv(ll,ic)) <= HUGE(0d0)) status(1) = 2
+     END DO
+     IF(status(1) /= 0) EXIT
+     !
+  END DO
+  !
+  IF(status(1) /= 0) THEN
+     ncl = 0
+     status(2) = 0
+     CALL komega_ss_diagnose_clear()
+  END IF
+  !
+CONTAINS
+  !
+  SUBROUTINE komega_ss_diagnose_clear()
+    !
+    INTEGER :: i0
+    !
+    DO i0 = 1, neig
+       ceig(i0) = CMPLX(0d0, 0d0, KIND(0d0))
+       cweight(1:nl,1:nl,i0) = CMPLX(0d0, 0d0, KIND(0d0))
+       member(i0) = 0
+       sv(1:nl,i0) = 0d0
+       rank(i0) = 0
+       spread(i0) = 0d0
+       gap(i0) = 0d0
+    END DO
+    !
+  END SUBROUTINE komega_ss_diagnose_clear
+  !
+END SUBROUTINE komega_ss_diagnose
 !>
 !! Order of the output: smaller real part first, then smaller imaginary part
 !!

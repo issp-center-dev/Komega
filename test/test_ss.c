@@ -22,6 +22,7 @@
 #include <mpi.h>
 #endif
 #include <complex.h>
+#include <float.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <math.h>
@@ -119,6 +120,240 @@ static void test_block(void) {
       if (!(d <= err)) err = d;
     }
   check("degenerate eigenvalue, nl = 2", status[0] == 0 && neig == 3 && ndeg == 2 && err < 1e-9, err);
+}
+
+/* komega_ss_diagnose on hand-made poles and residues (nl = 2) */
+#define DMAX 8
+typedef struct {
+  int ncl, member[DMAX], rank[DMAX], status[2];
+  double complex ceig[DMAX], cweight[4 * DMAX];
+  double sv[2 * DMAX], spread[DMAX], gap[DMAX];
+} diag_t;
+
+static void diagnose2(int neig, double complex *eig, double complex *weight,
+                      double dist, double tol, diag_t *d) {
+  int nl = 2, i;
+  d->ncl = -1;
+  for (i = 0; i < DMAX; ++i) d->member[i] = d->rank[i] = -1;
+  komega_ss_diagnose(&nl, &neig, eig, weight, &dist, &tol, &d->ncl, d->ceig, d->cweight,
+                     d->member, d->sv, d->rank, d->spread, d->gap, d->status);
+}
+
+/* largest |x - y| over n elements; NaN is kept */
+static double maxdiff(int n, const double complex *x, const double complex *y) {
+  double err = 0.0, e;
+  int i;
+  for (i = 0; i < n; ++i) {
+    e = cabs(x[i] - y[i]);
+    if (!(e <= err)) err = e;
+  }
+  return err;
+}
+
+static void test_diagnose(void) {
+  /* rank 2 (eigenvalues (3 +- sqrt(3)) / 2), given as two rank-1 pieces */
+  double complex rdeg[4] = {2.0, 0.5 - 0.5 * I, 0.5 + 0.5 * I, 1.0};
+  double complex piece1[4] = {2.0, 0.5 - 0.5 * I, 0.5 + 0.5 * I, 0.25};
+  double complex piece2[4] = {0.0, 0.0, 0.0, 0.75};
+  double complex u1[2] = {1.0, 0.5 * I}, simple[4];
+  double complex eig[DMAX], w[4 * DMAX];
+  double s1 = 0.5 * (3.0 + sqrt(3.0)), s2 = 0.5 * (3.0 - sqrt(3.0)), x;
+  diag_t d;
+  int a, b, i, nl, neig, ok;
+  double dist, tol;
+
+  for (b = 0; b < 2; ++b)
+    for (a = 0; a < 2; ++a) simple[a + 2 * b] = u1[a] * conj(u1[b]);
+
+  /* a simple pole and two copies of a degenerate one */
+  eig[0] = -0.4; eig[1] = 0.3; eig[2] = 0.3 + 1e-9;
+  for (a = 0; a < 4; ++a) { w[a] = simple[a]; w[4 + a] = piece1[a]; w[8 + a] = piece2[a]; }
+  diagnose2(3, eig, w, 1e-6, 1e-8, &d);
+  ok = d.status[0] == 0 && d.status[1] == 0 && d.ncl == 2 && d.member[0] == 1 &&
+       d.member[1] == 2 && d.member[2] == 2 && d.rank[0] == 1 && d.rank[1] == 2;
+  x = maxdiff(4, d.cweight, simple);
+  if (!(maxdiff(4, d.cweight + 4, rdeg) <= x)) x = maxdiff(4, d.cweight + 4, rdeg);
+  check("diagnose: copies of a degenerate pole are summed, ranks 1 and 2", ok && x < 1e-15, x);
+  x = fabs(d.sv[2] - s1) + fabs(d.sv[3] - s2) + fabs(d.sv[0] - 1.25) + fabs(d.sv[1]);
+  check("diagnose: singular values of the sums", ok && x < 1e-14, x);
+  x = fabs(d.spread[0]) + fabs(d.spread[1] - 1e-9) + fabs(d.gap[0] - 0.7) + fabs(d.gap[1] - 0.7);
+  check("diagnose: spread and gap", ok && x < 1e-15, x);
+  /* position: weights |piece1|_F : |piece2|_F */
+  {
+    double f1 = 0.0, f2 = 0.0;
+    for (a = 0; a < 4; ++a) { f1 += pow(cabs(piece1[a]), 2); f2 += pow(cabs(piece2[a]), 2); }
+    f1 = sqrt(f1); f2 = sqrt(f2);
+    x = cabs(d.ceig[1] - (0.3 + 1e-9 * f2 / (f1 + f2))) + cabs(d.ceig[0] + 0.4);
+    check("diagnose: position of a cluster", ok && x < 1e-16, x);
+  }
+
+  /* without the sum each copy has the rank 1: dist = 0 keeps them apart */
+  diagnose2(3, eig, w, 0.0, 1e-8, &d);
+  check("diagnose: dist = 0 sums nothing (three clusters of rank 1)",
+        d.status[0] == 0 && d.ncl == 3 && d.rank[0] == 1 && d.rank[1] == 1 && d.rank[2] == 1 &&
+        fabs(d.gap[1] - 1e-9) < 1e-16, (double)d.ncl);
+
+  /* dist larger than the distance of two different eigenvalues: they are
+   * summed as one (the wrong merge which the gap of the run above shows) */
+  diagnose2(3, eig, w, 1.0, 1e-8, &d);
+  check("diagnose: too large dist merges different poles",
+        d.status[0] == 0 && d.ncl == 1 && d.rank[0] == 2 && fabs(d.spread[0] - 0.7 - 1e-9) < 1e-15 &&
+        d.gap[0] == DBL_MAX && d.status[1] == 0, d.spread[0]);
+
+  /* chain: 0, 0.6e-3, 1.2e-3 with dist = 1e-3 form one cluster wider than dist */
+  eig[0] = 0.0; eig[1] = 0.6e-3; eig[2] = 1.2e-3; eig[3] = 0.5;
+  for (a = 0; a < 4; ++a) w[12 + a] = simple[a];
+  diagnose2(4, eig, w, 1e-3, 1e-8, &d);
+  check("diagnose: chain of poles is reported in status[1]",
+        d.status[0] == 0 && d.ncl == 2 && d.status[1] == 1 && d.member[2] == 1 && d.member[3] == 2 &&
+        fabs(d.spread[0] - 1.2e-3) < 1e-15, d.spread[0]);
+
+  /* a pole which joins two clusters found before it: 0 and 1 are one
+   * cluster, 3 is another, and 2 is within dist of both 1 and 3 */
+  eig[0] = 0.0; eig[1] = 3.0; eig[2] = 1.0; eig[3] = 2.0;
+  diagnose2(4, eig, w, 1.0, 1e-8, &d);
+  check("diagnose: a pole joining two clusters merges all their poles",
+        d.status[0] == 0 && d.ncl == 1 && d.member[0] == 1 && d.member[1] == 1 &&
+        d.member[2] == 1 && d.member[3] == 1 && d.status[1] == 1 &&
+        fabs(d.spread[0] - 3.0) < 1e-15 && d.gap[0] == DBL_MAX, d.spread[0]);
+
+  /* two copies with the same rank-1 residue: the sum has the rank 1, a
+   * second state of the eigenvalue which the vectors do not see is not counted */
+  eig[0] = 0.3; eig[1] = 0.3;
+  for (a = 0; a < 4; ++a) w[a] = w[4 + a] = 0.5 * simple[a];
+  diagnose2(2, eig, w, 1e-6, 1e-8, &d);
+  check("diagnose: rank 1 for a sum of equal rank-1 residues",
+        d.status[0] == 0 && d.ncl == 1 && d.rank[0] == 1 && d.sv[1] < 1e-15 * d.sv[0], d.sv[1]);
+
+  /* the rank depends on tol, the clusters do not */
+  eig[0] = 0.3;
+  w[0] = 1.0; w[1] = 0.0; w[2] = 0.0; w[3] = 1e-5;
+  diagnose2(1, eig, w, 1e-6, 1e-8, &d);
+  ok = d.status[0] == 0 && d.ncl == 1 && d.rank[0] == 2;
+  diagnose2(1, eig, w, 1e-6, 1e-3, &d);
+  check("diagnose: tol decides the rank only", ok && d.status[0] == 0 && d.ncl == 1 && d.rank[0] == 1 &&
+        fabs(d.sv[1] - 1e-5) < 1e-20, d.sv[1]);
+  /* tol = 0: the rounding level nl * epsilon */
+  w[3] = 1e-17;
+  diagnose2(1, eig, w, 1e-6, 0.0, &d);
+  ok = d.status[0] == 0 && d.rank[0] == 1;
+  w[3] = 1e-14;
+  diagnose2(1, eig, w, 1e-6, 0.0, &d);
+  check("diagnose: tol = 0 is the rounding level", ok && d.status[0] == 0 && d.rank[0] == 2, d.sv[1]);
+
+  /* very large and very small residues */
+  eig[0] = 0.3; eig[1] = 0.3 + 1e-9;
+  for (a = 0; a < 4; ++a) { w[a] = 1e300 * piece1[a]; w[4 + a] = 1e300 * piece2[a]; }
+  diagnose2(2, eig, w, 1e-6, 1e-8, &d);
+  x = fabs(d.sv[0] / 1e300 - s1) + fabs(d.sv[1] / 1e300 - s2);
+  ok = d.status[0] == 0 && d.ncl == 1 && d.rank[0] == 2 && x < 1e-14;
+  for (a = 0; a < 4; ++a) { w[a] = 1e-300 * piece1[a]; w[4 + a] = 1e-300 * piece2[a]; }
+  diagnose2(2, eig, w, 1e-6, 1e-8, &d);
+  x = fabs(d.sv[0] / 1e-300 - s1) + fabs(d.sv[1] / 1e-300 - s2);
+  check("diagnose: residues times 1e300 and 1e-300", ok && d.status[0] == 0 && d.rank[0] == 2 && x < 1e-14, x);
+  for (a = 0; a < 4; ++a) w[a] = w[4 + a] = 1.5e308;
+  diagnose2(2, eig, w, 1e-6, 1e-8, &d);
+  check("diagnose: overflow of a sum", d.status[0] == 2 && d.ncl == 0 && d.rank[0] == 0 &&
+        d.member[0] == 0 && d.cweight[0] == 0.0, (double)d.status[0]);
+
+  /* vanishing residues: rank 0, plain average of the positions */
+  eig[0] = 0.3; eig[1] = 0.3 + 2e-9;
+  for (a = 0; a < 8; ++a) w[a] = 0.0;
+  diagnose2(2, eig, w, 1e-6, 1e-8, &d);
+  check("diagnose: vanishing residues have the rank 0",
+        d.status[0] == 0 && d.ncl == 1 && d.rank[0] == 0 && d.sv[0] == 0.0 &&
+        cabs(d.ceig[0] - (0.3 + 1e-9)) < 1e-16, cabs(d.ceig[0] - (0.3 + 1e-9)));
+
+  /* no pole */
+  diagnose2(0, eig, w, 1e-6, 1e-8, &d);
+  check("diagnose: no pole, no cluster", d.status[0] == 0 && d.ncl == 0, (double)d.ncl);
+
+  /* arguments */
+  for (a = 0; a < 4; ++a) w[a] = simple[a];
+  eig[0] = 0.3;
+  nl = 0; neig = 1; dist = 1e-6; tol = 1e-8;
+  d.ncl = -1;
+  komega_ss_diagnose(&nl, &neig, eig, w, &dist, &tol, &d.ncl, d.ceig, d.cweight, d.member,
+                     d.sv, d.rank, d.spread, d.gap, d.status);
+  check("diagnose: nl < 1", d.status[0] == 1 && d.ncl == 0, 0.0);
+  diagnose2(-1, eig, w, 1e-6, 1e-8, &d);
+  check("diagnose: neig < 0", d.status[0] == 1 && d.ncl == 0, 0.0);
+  diagnose2(1, eig, w, -1e-6, 1e-8, &d);
+  check("diagnose: dist < 0", d.status[0] == 1 && d.ncl == 0 && d.member[0] == 0, 0.0);
+  diagnose2(1, eig, w, 1e-6, 1.0, &d);
+  check("diagnose: tol = 1", d.status[0] == 1 && d.ncl == 0, 0.0);
+  diagnose2(1, eig, w, 1e-6, -1e-3, &d);
+  check("diagnose: tol < 0", d.status[0] == 1 && d.ncl == 0, 0.0);
+  diagnose2(1, eig, w, NAN, 1e-8, &d);
+  check("diagnose: dist = NaN", d.status[0] == 3 && d.ncl == 0, 0.0);
+  diagnose2(1, eig, w, INFINITY, 1e-8, &d);
+  check("diagnose: dist = Inf", d.status[0] == 3 && d.ncl == 0, 0.0);
+  diagnose2(1, eig, w, 1e-6, NAN, &d);
+  check("diagnose: tol = NaN", d.status[0] == 3 && d.ncl == 0, 0.0);
+  w[2] = NAN;
+  diagnose2(1, eig, w, 1e-6, 1e-8, &d);
+  check("diagnose: NaN in the weights", d.status[0] == 3 && d.ncl == 0, 0.0);
+  w[2] = simple[2];
+  eig[0] = INFINITY;
+  diagnose2(1, eig, w, 1e-6, 1e-8, &d);
+  check("diagnose: Inf in the eigenvalues", d.status[0] == 3 && d.ncl == 0, 0.0);
+  (void)i;
+}
+
+/* komega_ss_eig followed by komega_ss_diagnose, for a resolvent given exactly
+ * (nl = 2, circle |z| < 1): a doubly degenerate eigenvalue 0.3 seen with the
+ * rank `rank03` (2: both states; 1: the vectors see one combination only), a
+ * simple one at -0.4, one outside at 1.3, and optionally a second simple one
+ * at 0.3 + split with another vector. */
+static void test_eig_diagnose(int rank03, double split, double dist, int ncl_expected,
+                              int rank_expected, const char *name) {
+  enum { NQ = 64, NMOM = 8, NL = 2 };
+  int nq = NQ, nl = NL, nmom = NMOM, neig = -1, status[2], dstatus[2], j, a, b, c, ncl = -1;
+  double complex center = 0.0, z[NQ], g[NL * NL * NQ], eig[NL * NMOM], weight[NL * NL * NL * NMOM];
+  double complex rdeg[4] = {2.0, 0.5 - 0.5 * I, 0.5 + 0.5 * I, 1.0};
+  double complex u1[2] = {1.0, 0.5 * I}, uo[2] = {0.3, 1.0}, u2[2] = {0.2, -1.0}, r03[4], ref[4];
+  double complex ceig[NL * NMOM], cweight[NL * NL * NL * NMOM];
+  double sv[NL * NL * NMOM], spread[NL * NMOM], gap[NL * NMOM];
+  int member[NL * NMOM], rank[NL * NMOM];
+  double radius = 1.0, tol = 1e-12, rtol = 1e-6, err = 0.0, e;
+  int c03 = -1;
+
+  for (b = 0; b < 2; ++b)
+    for (a = 0; a < 2; ++a) {
+      r03[a + 2 * b] = rank03 == 2 ? rdeg[a + 2 * b] : 3.0 * uo[a] * conj(uo[b]);
+      ref[a + 2 * b] = r03[a + 2 * b];
+      if (split > 0.0 && dist >= split) ref[a + 2 * b] += u2[a] * conj(u2[b]);
+    }
+  komega_ss_points(&nq, &center, &radius, z);
+  for (j = 0; j < nq; ++j)
+    for (b = 0; b < 2; ++b)
+      for (a = 0; a < 2; ++a) {
+        g[a + 2 * (b + 2 * j)] = r03[a + 2 * b] / (z[j] - 0.3)
+                               + u1[a] * conj(u1[b]) / (z[j] + 0.4)
+                               + uo[a] * conj(uo[b]) / (z[j] - 1.3);
+        if (split > 0.0) g[a + 2 * (b + 2 * j)] += u2[a] * conj(u2[b]) / (z[j] - 0.3 - split);
+      }
+  komega_ss_eig(&nq, &nl, &center, &radius, g, &nmom, &tol, &neig, eig, weight, status);
+  komega_ss_diagnose(&nl, &neig, eig, weight, &dist, &rtol, &ncl, ceig, cweight, member,
+                     sv, rank, spread, gap, dstatus);
+  for (c = 0; c < ncl && ncl <= NL * NMOM; ++c)
+    if (cabs(ceig[c] - 0.3) < 0.1) { c03 = c; break; }
+  if (c03 >= 0) {
+    err = maxdiff(4, cweight + 4 * c03, ref);
+    for (c = 0; c < ncl; ++c)
+      if (cabs(ceig[c] + 0.4) < 1e-7) {
+        double complex s[4];
+        for (b = 0; b < 2; ++b)
+          for (a = 0; a < 2; ++a) s[a + 2 * b] = u1[a] * conj(u1[b]);
+        e = maxdiff(4, cweight + 4 * c, s);
+        if (!(e <= err)) err = e;
+        if (rank[c] != 1) err = NAN;
+      }
+  } else {
+    err = NAN;
+  }
+  check(name, status[0] == 0 && dstatus[0] == 0 && ncl == ncl_expected && c03 >= 0 &&
+        rank[c03] == rank_expected && err < 1e-8, err);
 }
 
 /* Chain of N sites with hopping -1; g(z) = <b|(z - H)^{-1}|b> from komega_bicg */
@@ -399,6 +634,11 @@ int main(int argc, char **argv) {
   test_scalar(1e200);
   test_scalar(1e-200);
   test_block();
+  test_diagnose();
+  test_eig_diagnose(2, 0.0, 1e-6, 2, 2, "eig + diagnose: degenerate pole seen with the rank 2");
+  test_eig_diagnose(1, 0.0, 1e-6, 2, 1, "eig + diagnose: degenerate pole seen with the rank 1");
+  test_eig_diagnose(1, 1e-3, 1e-6, 3, 1, "eig + diagnose: two poles 1e-3 apart kept apart (dist 1e-6)");
+  test_eig_diagnose(1, 1e-3, 1e-2, 2, 2, "eig + diagnose: two poles 1e-3 apart merged (dist 1e-2)");
   test_chain();
   test_arguments();
 #ifdef KOMEGA_TEST_MPI
