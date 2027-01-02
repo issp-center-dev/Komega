@@ -19,6 +19,7 @@
    green_fortran
    objects
    ss
+   ss_rank
    kpm
    expm
    block

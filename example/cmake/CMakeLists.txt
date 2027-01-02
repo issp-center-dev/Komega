@@ -37,6 +37,8 @@ target_link_libraries(green_pair_f PRIVATE Komega::komega)
 # Sakurai-Sugiura method, time evolution, shifted block BiCG.
 add_executable(eigen_ss ../c/eigen_ss.c)
 target_link_libraries(eigen_ss PRIVATE Komega::ss Komega::komega m)
+add_executable(residue_rank ../c/residue_rank.c)
+target_link_libraries(residue_rank PRIVATE Komega::ss Komega::komega m)
 add_executable(evolve_chain ../c/evolve_chain.c)
 target_link_libraries(evolve_chain PRIVATE Komega::expm m)
 add_executable(eigen_block ../c/eigen_block.c)
@@ -55,7 +57,7 @@ endif()
 
 enable_testing()
 foreach(example green_chain dos_kpm green_chain_f green_pair green_pair_f
-                eigen_ss evolve_chain eigen_block)
+                eigen_ss residue_rank evolve_chain eigen_block)
   add_test(NAME ${example} COMMAND ${example})
 endforeach()
 add_test(NAME green_square COMMAND green_square cpu 8)

@@ -35,9 +35,10 @@ libkomega_block_la_SOURCES = komega_bbicg.F90
 # After 3.0.0 routines were added to libkomega (solver objects of the shifted
 # BiCG method, komega_bicg_green) and none was changed or removed: 2:0:2 for
 # the next release, whatever the number of additions; the soname stays
-# libkomega.so.0.
+# libkomega.so.0. komega_ss_diagnose was added to libkomega_ss (0:0:0 ->
+# 1:0:1, the soname stays libkomega_ss.so.0).
 libkomega_la_LDFLAGS = -version-info 2:0:2
-libkomega_ss_la_LDFLAGS = -version-info 0:0:0
+libkomega_ss_la_LDFLAGS = -version-info 1:0:1
 libkomega_expm_la_LDFLAGS = -version-info 0:0:0
 libkomega_block_la_LDFLAGS = -version-info 0:0:0
 

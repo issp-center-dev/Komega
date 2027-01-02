@@ -29,11 +29,12 @@ it is installed with ``komega.py`` and described in :ref:`shiftklib`).
 
 The first argument selects the method: ``"cg_r"``, ``"cg_c"``, ``"cocg"`` or ``"bicg"``.
 ``komega.solve_block(H, B, z)`` calls the shifted block BiCG method for a block ``B`` of right-hand sides,
-and ``komega.ss_points`` / ``komega.ss_eig`` the routines of the Sakurai-Sugiura method.
+and ``komega.ss_points`` / ``komega.ss_eig`` / ``komega.ss_diagnose`` the routines of the Sakurai-Sugiura method
+(:ref:`tutorialssrank` uses them from Python).
 The location of the libraries can be given by the environment variables
 ``KOMEGA_LIB`` (``libkomega.so``) and ``KOMEGA_BLAS``.
 ``solve_block`` needs ``libkomega_block.so`` (``KOMEGA_BLOCK_LIB``) and
-``ss_points`` / ``ss_eig`` need ``libkomega_ss.so`` (``KOMEGA_SS_LIB``);
+``ss_points`` / ``ss_eig`` / ``ss_diagnose`` need ``libkomega_ss.so`` (``KOMEGA_SS_LIB``);
 both need LAPACK (``KOMEGA_LAPACK``, when the BLAS library does not contain it).
 By default these libraries are looked for next to ``libkomega.so``.
 
