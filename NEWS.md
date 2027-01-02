@@ -60,7 +60,8 @@
   disturbed the inner products of each other (wrong results, or `MPI_Allreduce` with an invalid
   communicator). Threads that all made the same choice were not affected. `make check` of such a
   build runs one calculation per thread (`test/test_threadsafe.F90`), and CI builds the option,
-  with and without MPI.
+  with and without MPI. See `--enable-threadsafe` in the installation page of the manual for what
+  the option needs (OpenMP, a thread-safe BLAS, the thread level of MPI).
 
 ## 3.0.0 (2026-12-28)
 

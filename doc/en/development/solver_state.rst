@@ -362,7 +362,7 @@ Constraints of the present design
 4. **The communicator is a property of the process**, not of a calculation: the last ``*_init`` decides
    which communicator the reductions of the shifted and block solvers use.
 5. **Threads.** The default build cannot be called from two threads; the thread-safe build binds each solve to a thread
-   and is not tested.
+   and was not tested in 3.0.0 (after 3.0.0, CI runs the four shifted solvers on several threads).
 6. **Callbacks cannot report an error.** ``komega_matvec_fn`` and ``komega_project_fn`` return ``void``;
    an application whose product fails can only produce NaN on purpose, or end the program.
 7. **A handle alone would not help.** If an object were added which only points to the module variables,

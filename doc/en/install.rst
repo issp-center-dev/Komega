@@ -314,14 +314,21 @@ We show a part of them as follows:
    (i.e. plan to solve different equations among threads),
    please use this option (**Experimental**).
 
-   The state of the solvers then belongs to the thread (``!$OMP THREADPRIVATE``).
-   Each thread can have one calculation of the shifted solvers and of the block solver,
-   and one set of moments of the kernel polynomial method, at a time;
-   ``*_init``, ``*_update`` and ``*_finalize`` of a calculation must be called by the same thread.
-   The compiler must support OpenMP, and the BLAS library must be thread-safe.
-   In an MPI build, a thread that passes a communicator calls MPI from the library:
-   the MPI library must have been initialised for that
-   (``MPI_THREAD_FUNNELED`` when it is the thread that initialised MPI, ``MPI_THREAD_MULTIPLE`` otherwise).
+   The state of the solvers then belongs to the OpenMP thread (``!$OMP THREADPRIVATE``).
+   Each thread can have at most one calculation among the four shifted solvers and the block solver together
+   and, independently of it, one set of moments of the kernel polynomial method, at a time.
+   All the routines of a calculation (``*_init`` or ``*_restart``, ``*_update``, ``*_get...``, ``*_finalize``)
+   must be called by the same OpenMP thread.
+
+   The library must be compiled with OpenMP: do not combine this option with ``--with-openmp=no``
+   (the directives would be ignored, and the library would not be thread-safe although the option was given;
+   ``make check`` then reports the test below as skipped).
+   The BLAS library must be thread-safe.
+   In an MPI build, a thread that passes a communicator calls MPI from the library.
+   ``MPI_THREAD_FUNNELED`` is enough only if the thread that initialised MPI is the only one that calls MPI
+   (in the library or elsewhere); if other threads call MPI too, ``MPI_THREAD_MULTIPLE`` is needed,
+   and threads whose calculations run at the same time must pass different communicators
+   (for instance from ``MPI_Comm_dup``): two threads must not call a reduction on one communicator at the same time.
 
    With this option ``make check`` also runs one calculation per thread (``test/test_threadsafe.F90``):
    the four shifted solvers on four threads at the same time and, in an MPI build,

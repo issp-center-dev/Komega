@@ -148,7 +148,7 @@ jobs:
           fi
           # One solve per thread (legs with --enable-threadsafe only).
           if [ "${{ matrix.threadsafe }}" = "yes" ]; then
-            grep "^PASS test_threadsafe: " check.log
+            grep "^PASS test_threadsafe: four solvers on four threads: ok" check.log
             if [ "${{ matrix.fc }}" = "mpif90" ]; then
               grep "^PASS test_threadsafe (${{ matrix.nprocs }} processes): .*with and without a communicator" check.log
             fi

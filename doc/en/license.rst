@@ -72,7 +72,7 @@ you can use the following simple Makefile (please care about TAB).
    komega_math.o:komega_vals.o
 
 Preprocessor macros ``__MPI``, ``__NO_ZDOT``, and ``__KOMEGA_THREAD`` correspond to
-``--with-mpi=yes``, ``--disable-zdot``, and ``--enable-thread`` of the options of ``configure``, respectively.
+``--with-mpi=yes``, ``--disable-zdot``, and ``--enable-threadsafe`` of the options of ``configure``, respectively.
       
 .. _lgplicense:
       

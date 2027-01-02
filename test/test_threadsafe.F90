@@ -22,7 +22,8 @@
 !! one solve per thread, at the same time.
 !!
 !! All the matrices are diagonal, so that the exact projected solution
-!! x_k = sum_i 1 / (z_k - d_i) is known and no reference run is needed.
+!! x_k = sum_i b_i / (z_k - d_i) is known and no reference run is needed
+!! (b is the right-hand side: 1 everywhere, except in solve_cg_c).
 !!
 !! 1. Four threads run the four shifted solvers (cg_r, cg_c, cocg, bicg) at
 !!    the same time, each on a problem of its own size, matrix and shifts,
@@ -36,7 +37,8 @@
 !!    be a value of the thread: when the threads share it, the inner
 !!    products of one solve are reduced the way the other solve asked for.
 !!    Only thread 0 (the thread that initialised MPI) calls MPI:
-!!    MPI_THREAD_FUNNELED is enough.
+!!    MPI_THREAD_FUNNELED is enough, and the test is skipped on all the
+!!    processes when the MPI library does not give that level.
 !
 MODULE test_threadsafe_mod
   !
@@ -96,17 +98,15 @@ SUBROUTINE solve_cg_r(id, n, ioff, nz, lcomm, comm0, ibar, err)
   END DO
   v2(1:n) = 1d0
   !
-  IF(ibar == 2) THEN
+  ! Both threads of the ordered case meet the same two barriers: the thread
+  ! with ibar = 1 calls *_init before the first one, the thread with
+  ! ibar = 2 between the two.
+  !
+  IF(ibar /= 2) CALL init()
+  IF(ibar /= 0) THEN
      !$OMP BARRIER
   END IF
-  IF(lcomm) THEN
-     CALL komega_CG_R_init(n, 1, nz, x, z, itermax, threshold, comm0)
-  ELSE
-     CALL komega_CG_R_init(n, 1, nz, x, z, itermax, threshold)
-  END IF
-  IF(ibar == 1) THEN
-     !$OMP BARRIER
-  END IF
+  IF(ibar == 2) CALL init()
   IF(ibar /= 0) THEN
      !$OMP BARRIER
   END IF
@@ -142,6 +142,16 @@ SUBROUTINE solve_cg_r(id, n, ioff, nz, lcomm, comm0, ibar, err)
   !
   CALL komega_CG_R_finalize()
   DEALLOCATE(v2, v12, x, r_l, z, d)
+  !
+CONTAINS
+  !
+  SUBROUTINE init()
+    IF(lcomm) THEN
+       CALL komega_CG_R_init(n, 1, nz, x, z, itermax, threshold, comm0)
+    ELSE
+       CALL komega_CG_R_init(n, 1, nz, x, z, itermax, threshold)
+    END IF
+  END SUBROUTINE init
   !
 END SUBROUTINE solve_cg_r
 !
@@ -314,7 +324,7 @@ PROGRAM test_threadsafe
   IMPLICIT NONE
   !
   INTEGER,PARAMETER :: nthr = 4, nrep = 20
-  INTEGER :: it, irep, nfail, nrun, myrank, nprocs, ierr, provided, comm, nt, nloc
+  INTEGER :: it, irep, nfail, nrun, myrank, nprocs, ierr, provided, provmin, comm, nt, nloc
   REAL(8) :: err, errmax(0:nthr-1), erra, errb, errg
   LOGICAL :: lomp, lmaster
   !
@@ -328,6 +338,10 @@ PROGRAM test_threadsafe
   comm = MPI_COMM_WORLD
   CALL MPI_Comm_rank(comm, myrank, ierr)
   CALL MPI_Comm_size(comm, nprocs, ierr)
+  !
+  ! The thread level, agreed over the processes before any thread is started
+  !
+  CALL MPI_Allreduce(provided, provmin, 1, MPI_INTEGER, MPI_MIN, comm, ierr)
 #endif
   lmaster = myrank == 0
   nfail = 0
@@ -339,6 +353,13 @@ PROGRAM test_threadsafe
 #endif
      STOP
   END IF
+#if defined(__MPI)
+  IF(provmin < MPI_THREAD_FUNNELED) THEN
+     IF(lmaster) WRITE(*,'(a)') "SKIPPED: the MPI library does not provide MPI_THREAD_FUNNELED"
+     CALL MPI_Finalize(ierr)
+     STOP
+  END IF
+#endif
   !$ CALL omp_set_dynamic(.FALSE.)
   !
   ! 1. Four solvers on four threads at the same time (no communicator).
@@ -429,8 +450,8 @@ PROGRAM test_threadsafe
      END DO
      nrun = 2
   END IF
-  ierr = nfail
-  CALL MPI_Allreduce(ierr, nfail, 1, MPI_INTEGER, MPI_SUM, comm, ierr)
+  nloc = nfail
+  CALL MPI_Allreduce(nloc, nfail, 1, MPI_INTEGER, MPI_SUM, comm, ierr)
 #endif
   !
   IF(lmaster) THEN

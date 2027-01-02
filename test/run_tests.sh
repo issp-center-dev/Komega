@@ -33,6 +33,10 @@
 #   2. The komega_CG_R lz_conv itermax==0 lifecycle regression (test_lzconv),
 #      compiled with -fcheck=all and required to run to completion.
 #
+#   2b. Only when the library is built with --enable-threadsafe
+#      (-D__KOMEGA_THREAD in FCFLAGS): one solve per thread
+#      (test_threadsafe.F90), also on several processes in an MPI build.
+#
 #   3. The C convenience layer komega_wrap.h (test_wrap.c), compared with a
 #      direct solution, and the example programs
 #      example/fortran/green_chain.F90, example/c/green_chain.c,
@@ -199,7 +203,7 @@ case " ${FCFLAGS} " in
       ts_fail=0
       if out=$(${TS_TIMEOUT} "${LIBTOOL}" --mode=execute ./test_threadsafe.x 2>&1); then
         case "${out}" in
-          SKIPPED*) note "SKIP test_threadsafe: $(printf '%s\n' "${out}" | tail -n 1)" ;;
+          *SKIPPED:*) note "SKIP test_threadsafe: $(printf '%s\n' "${out}" | tail -n 1)" ;;
           *) note "PASS test_threadsafe: $(printf '%s\n' "${out}" | tail -n 1)" ;;
         esac
       else
@@ -216,7 +220,7 @@ case " ${FCFLAGS} " in
           elif out=$(${TS_TIMEOUT} "${LIBTOOL}" --mode=execute "${TS_MPIRUN}" ${MPIRUN_FLAGS:-} \
                        -np "${TS_NPROCS}" ./test_threadsafe.x 2>&1); then
             case "${out}" in
-              SKIPPED*) note "SKIP test_threadsafe (${TS_NPROCS} processes): $(printf '%s\n' "${out}" | tail -n 1)" ;;
+              *SKIPPED:*) note "SKIP test_threadsafe (${TS_NPROCS} processes): $(printf '%s\n' "${out}" | tail -n 1)" ;;
               *) note "PASS test_threadsafe (${TS_NPROCS} processes): $(printf '%s\n' "${out}" | tail -n 1)" ;;
             esac
           else
@@ -232,7 +236,8 @@ case " ${FCFLAGS} " in
       cat test_threadsafe_build.log
       fail=1
     fi
-    rm -f test_threadsafe.x test_threadsafe_build.log test_threadsafe_mod.mod
+    rm -f test_threadsafe.x test_threadsafe.o test_threadsafe_build.log \
+          test_threadsafe_mod.mod test_threadsafe_mod.MOD TEST_THREADSAFE_MOD.mod
     ;;
 esac
 
