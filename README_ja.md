@@ -113,6 +113,13 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
  * `install_dir/bin/ShiftK.out namelist.def`とやる
    (あらかじめ環境変数`LD_LIBRARY_PATH`に`install_dir/lib`を追加しておく).
  * `dynamicalG.dat`などが作られると成功.
+ * この2つのサンプルの`output/`には参照用の計算結果が入っており, 実行すると上書きされる.
+   比較のために`output/`のコピーを残しておくこと(gitのチェックアウトでは`git diff`で違いがわかる).
+   `dynamicalG.dat`は末尾の桁まで参照用のファイルと一致するはずである.
+   `denovo/`では右辺ベクトルを乱数から生成するため, リスタート用のファイル
+   (`TriDiagComp.dat`, `ResVec.dat0`, `RHSVec.dat0`)と反復回数は実行のたびに変わる.
+   参照用のファイルは1回の実行で得られた一組であり, `calctype = "restart"`でそこから計算を続けられる.
+   これらは`make check`でテストされる.
  * `namelist.def`の書式はマニュアル参照
  * ミニアプリの計算部分はライブラリ`libshiftk`(Cヘッダー`shiftk.h`)になっている.
    サンプルのディレクトリで`python3 ../../../python/shiftk.py namelist.def`

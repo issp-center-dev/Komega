@@ -26,6 +26,7 @@
 #   9. an unknown component and an incompatible version are refused with a
 #      message that says why; an optional request for an MPI build is
 #      "not found" without an error when MPI can not be found
+#  10. MPI build: "make run_mpi" of the Makefile of the C examples
 #
 # Steps for which cmake or pkg-config is missing, and the checks of the
 # libraries a program loads when neither readelf nor otool can list them, are
@@ -449,6 +450,32 @@ if [ ${have_pc} = yes ]; then
   fi
 else
   note "SKIP consumer tests with pkg-config (pkg-config not found)"
+fi
+
+# --- 10. the Makefile of the examples in an MPI build ------------------------
+# The command of the tutorial "Vectors distributed over MPI processes", in a
+# copy of example/c: "make ... run_mpi" builds green_chain_mpi.c with the MPI C
+# compiler, links it with the MPI Fortran compiler (FC) and starts it on
+# KOMEGA_TEST_NPROCS processes (under "timeout": a hang is a failure). The
+# Makefile needs the layout prefix/include and prefix/lib.
+if [ "${with_mpi}" = yes ]; then
+  MPICC=${MPICC:-mpicc}
+  MPIRUN=${MPIRUN:-mpirun}
+  if ! command -v "${MPICC}" >/dev/null 2>&1 || ! command -v "${MPIRUN}" >/dev/null 2>&1; then
+    note "SKIP consumer: 10. example/c/Makefile, make run_mpi (${MPICC} or ${MPIRUN} not found)"
+  elif [ ! -f "${root}/include/komega.h" ] || [ "${libdir}" != "$(cd "${root}/lib" 2>/dev/null && pwd -P)" ]; then
+    note "SKIP consumer: 10. example/c/Makefile, make run_mpi (the installation is not prefix/include and prefix/lib)"
+  else
+    d="${work}/make_mpi"; mkdir -p "$d"
+    cp "${exc}/green_chain_mpi.c" "${exc}/Makefile" "$d"
+    TIMEOUT=""
+    command -v timeout >/dev/null 2>&1 && TIMEOUT="timeout 120"
+    (cd "$d" &&
+     ${MAKE} KOMEGA="${root}" MPICC="${MPICC}" FC="${FC}" FCFLAGS="${FCFLAGS}" CFLAGS="${CFLAGS}" \
+       BLAS_LIBS="${BLAS_LIBS}" MPIRUN="${TIMEOUT} ${MPIRUN} ${MPIRUN_FLAGS:-}" \
+       NPROCS="${KOMEGA_TEST_NPROCS:-2}" run_mpi) >"$d/log" 2>&1
+    pass_or_fail $? "10. example/c/Makefile, make run_mpi: $(grep 'max |G - G_direct|' "$d/log" | tail -n 1)" "$d/log"
+  fi
 fi
 
 # --- 8. the whole installation moved ----------------------------------------

@@ -29,15 +29,17 @@ Building and running
 
    $ cp -r install_dir/share/komega/example/c work_c
    $ cd work_c
-   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas MPICC=mpicc FC=mpif90 green_chain_mpi
-   $ make KOMEGA=install_dir NPROCS=4 run_mpi
+   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas MPICC=mpicc FC=mpif90 NPROCS=4 run_mpi
 
 The object is compiled with the MPI C compiler and linked with the MPI Fortran compiler,
 which adds the run-time libraries of Fortran and of MPI that ``libkomega`` needs.
-``run_mpi`` starts the program with ``mpirun -np 4`` (``MPIRUN=...`` gives another launcher).
+``run_mpi`` builds the program and starts it with ``mpirun -np 4``
+(the target ``green_chain_mpi`` only builds it; ``MPIRUN=...`` gives another launcher or options for it,
+for example ``MPIRUN="mpirun --oversubscribe"`` with Open MPI on a machine with fewer than four cores).
 ``make check`` in the build directory of a library built with MPI runs the example on one process and on
 ``KOMEGA_TEST_NPROCS`` (default 2) processes; the CMake project ``install_dir/share/komega/example/cmake``
-builds it when the package reports ``Komega_WITH_MPI``.
+builds it when the package reports ``Komega_WITH_MPI``
+(its test starts the program without the launcher, as a single process).
 
 The output on four processes is
 
@@ -107,11 +109,14 @@ obtained with ``MPI_Comm_c2f``.
    The library can not notice this. On more than one process the results are wrong,
    or the iteration breaks down on some of the processes only
    (this example then stops on a process which holds no part of the right-hand side vector with ``status[1] = 2``).
+   A library built without ``--with-mpi=yes`` ignores the communicator, with the same consequences;
+   ``pkg-config --variable=with_mpi komega`` and ``Komega_WITH_MPI`` of the CMake package tell
+   how an installed library was built (:ref:`consumer`).
 
 In Fortran the communicator is the last, optional, argument of ``*_init`` and ``*_restart``
 (``CALL komega_BICG_init(ndim, nl, nz, x, z, itermax, threshold, MPI_COMM_WORLD)``),
 and with ``komega_wrap.h`` it is set with ``komega_bicg_set_comm(&problem, comm)``, which takes an ``MPI_Comm``
-(:ref:`cwrapper`).
+(include ``mpi.h`` before ``komega_wrap.h``; :ref:`cwrapper`).
 The program calls ``MPI_Init`` and ``MPI_Finalize``; the library calls neither.
 
 Step 5: the loop

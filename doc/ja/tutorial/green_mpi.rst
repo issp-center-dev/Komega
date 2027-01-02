@@ -28,16 +28,18 @@ MPIに関してライブラリが行うことは少ない.
 
    $ cp -r install_dir/share/komega/example/c work_c
    $ cd work_c
-   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas MPICC=mpicc FC=mpif90 green_chain_mpi
-   $ make KOMEGA=install_dir NPROCS=4 run_mpi
+   $ make KOMEGA=install_dir BLAS_LIBS=-lopenblas MPICC=mpicc FC=mpif90 NPROCS=4 run_mpi
 
 オブジェクトはMPIのCコンパイラでコンパイルし, MPIのFortranコンパイラでリンクする.
 後者が ``libkomega`` に必要なFortranとMPIのランタイムライブラリを加える.
-``run_mpi`` は ``mpirun -np 4`` でプログラムを起動する(別の起動コマンドは ``MPIRUN=...`` で指定する).
+``run_mpi`` はプログラムをビルドし, ``mpirun -np 4`` で起動する
+(ターゲット ``green_chain_mpi`` はビルドのみを行う. 別の起動コマンドやそのオプションは ``MPIRUN=...`` で指定する.
+例えばコア数が4より少ない計算機でOpen MPIを使う場合は ``MPIRUN="mpirun --oversubscribe"``).
 MPI版のライブラリのビルドディレクトリで ``make check`` を実行すると, このサンプルは1プロセスと
 ``KOMEGA_TEST_NPROCS`` (既定値は2)プロセスで実行される.
 CMakeプロジェクト ``install_dir/share/komega/example/cmake`` は,
-パッケージが ``Komega_WITH_MPI`` を報告するときにこのサンプルをビルドする.
+パッケージが ``Komega_WITH_MPI`` を報告するときにこのサンプルをビルドする
+(そのテストは起動コマンドを使わず, 1プロセスでプログラムを起動する).
 
 4プロセスでの出力は次のようになる.
 
@@ -106,11 +108,14 @@ CMakeプロジェクト ``install_dir/share/komega/example/cmake`` は,
    ライブラリはこれを検出できない. プロセスが2つ以上あれば結果が誤りになるか,
    一部のプロセスだけで反復がブレークダウンする
    (このサンプルでは, 右辺ベクトルの成分を持たないプロセスが ``status[1] = 2`` で止まる).
+   ``--with-mpi=yes`` なしでビルドされたライブラリはコミュニケーターを無視するので, 同じことが起こる.
+   インストールされたライブラリがどのようにビルドされたかは,
+   ``pkg-config --variable=with_mpi komega`` とCMakeパッケージの ``Komega_WITH_MPI`` でわかる(:ref:`consumer`).
 
 Fortranではコミュニケーターは ``*_init`` と ``*_restart`` の最後の省略可能な引数であり
 (``CALL komega_BICG_init(ndim, nl, nz, x, z, itermax, threshold, MPI_COMM_WORLD)``),
 ``komega_wrap.h`` では ``MPI_Comm`` を受け取る ``komega_bicg_set_comm(&problem, comm)`` で設定する
-(:ref:`cwrapper`).
+(``mpi.h`` を ``komega_wrap.h`` より前にインクルードする. :ref:`cwrapper`).
 ``MPI_Init`` と ``MPI_Finalize`` はプログラムが呼ぶ. ライブラリはどちらも呼ばない.
 
 ステップ5: ループ

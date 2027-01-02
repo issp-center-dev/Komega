@@ -47,7 +47,7 @@ we should include the header file as
 
 .. code-block:: c
 
-    #include komega.h
+    #include "komega.h"
 
 Scalar arguments should be passed as pointers.
 Also, the communicator argument for the routine should be
@@ -65,7 +65,7 @@ an array of ``std::complex<double>`` has the same layout (real part, imaginary p
 and is passed with ``reinterpret_cast<double _Complex *>``.
 ``make check`` compiles and runs such a program (``test/test_cxx.cpp``, which also includes
 ``komega_wrap.h`` and ``komega_expm_wrap.h``) when it finds a C++ compiler
-(``CXX``, or ``c++``, ``g++``, ``clang++``).
+(the environment variable ``CXX``, or ``c++``, ``g++``, ``clang++``).
 
 Details of each routines
 ------------------------
@@ -129,7 +129,7 @@ Parameters
 
    .. code-block:: fortran
 
-      REAL(8),INTENT(OUT) :: x(nl*nz) ! (for "CG_R_init", "CG_C_init")
+      REAL(8),INTENT(OUT) :: x(nl*nz) ! (for "CG_R_init")
       COMPLEX(8),INTENT(OUT) :: x(nl*nz) ! (for other cases)
    ..
 
@@ -216,7 +216,8 @@ Parameters
       INTEGER,INTENT(IN) :: ndim
       INTEGER,INTENT(IN) :: nl
       INTEGER,INTENT(IN) :: nz
-      REAL(8),INTENT(OUT) :: x(nl*nz)
+      REAL(8),INTENT(OUT) :: x(nl*nz) ! (for "CG_R_restart")
+      COMPLEX(8),INTENT(OUT) :: x(nl*nz) ! (Other)
       REAL(8),INTENT(IN) :: z(nz) ! (for "CG_R_restart", "CG_C_restart")
       COMPLEX(8),INTENT(IN) :: z(nz) ! (Other)
       INTEGER,INTENT(IN) :: itermax
@@ -246,7 +247,8 @@ Parameters
       
          ``1`` is returned if ``itermax`` is set as a finite value and the
          convergence condition is not satisfied at the ``itermax``\ -th iteration.
-         ``3`` is returned if :math:`\pi_{\rm seed}` becomes 0.
+         ``3`` is returned if :math:`\pi` of a shift which has not converged becomes 0
+         (the shift is at a Ritz value of the iteration; ``status(3)`` is its index).
          ``5`` is returned if NaN or Inf is found in the saved data or appears while they are replayed.
          In other cases, ``0`` is returned.
          (``2`` and ``4`` of :ref:`update` are not returned by this routine,
@@ -425,7 +427,8 @@ Parameters
          :ref:`init` routine and the convergence condition is not satisfied
          at the ``itermax``\ -th iteration.
          ``2`` is returned if :math:`\alpha` diverges.
-         ``3`` is returned if :math:`\pi_{\rm seed}` becomes 0.
+         ``3`` is returned if :math:`\pi` of a shift which has not converged becomes 0
+         (the shift is at a Ritz value of the iteration; ``status(3)`` is its index).
          In the case of ``COCG_update`` or ``BiCG_update``,
          ``4`` is returned if the residual vector and
          the shadow residual vector are orthogonal.

@@ -163,6 +163,7 @@ jobs:
           grep "^PASS example/fortran/green_cocg" check.log
           if [ "${{ matrix.fc }}" = "mpif90" ]; then
             grep "^PASS example/c/green_chain_mpi: ${{ matrix.nprocs }} processes" check.log
+            grep "^PASS consumer: 10. example/c/Makefile, make run_mpi: ${{ matrix.nprocs }} processes" check.log
           fi
 
   configure-zdot-smoke:

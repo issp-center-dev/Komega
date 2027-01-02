@@ -86,11 +86,12 @@ static int check_bicg() {
   }
   komega_bicg_getresidual(res);
   komega_bicg_finalize();
+  int ok = status[0] < 0 && status[1] == 0;
   for (int k = 0; k < NZ; k++) {
     double d = std::abs(x[k] - direct(z[k], gamma));
-    if (!(d <= err)) err = d; /* a NaN is kept */
+    if (!(d < 1e-10) || !(res[k] < 1e-10)) ok = 0; /* false also for a NaN, at any shift */
+    if (d > err) err = d;
   }
-  int ok = status[0] < 0 && status[1] == 0 && err < 1e-10 && res[0] < 1e-10;
   std::printf("%s bicg: status (%d,%d), max |G - G_direct| = %.1e\n", ok ? "ok" : "FAILED",
               status[0], status[1], err);
   return ok;
@@ -116,11 +117,12 @@ static int check_cg_r() {
     if (status[0] < 0) break;
   }
   komega_cg_r_finalize();
+  int ok = status[0] < 0 && status[1] == 0;
   for (int k = 0; k < NZ; k++) {
     double d = std::abs(x[k] - direct(cplx(z[k], 0.0), 0.0));
-    if (!(d <= err)) err = d;
+    if (!(d < 1e-10)) ok = 0; /* false also for a NaN, at any shift */
+    if (d > err) err = d;
   }
-  int ok = status[0] < 0 && status[1] == 0 && err < 1e-10;
   std::printf("%s cg_r: status (%d,%d), max |x - x_direct| = %.1e\n", ok ? "ok" : "FAILED",
               status[0], status[1], err);
   return ok;

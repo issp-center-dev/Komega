@@ -20,6 +20,7 @@ Where to start
 
       * :ref:`Tutorial in C <tutorialgreen>`
       * :ref:`Tutorial in Fortran <tutorialfortran>`
+      * :ref:`Vectors distributed over MPI processes <tutorialmpi>`
       * :ref:`Product on a GPU (OpenMP target) <tutorialgpu>`
       * :ref:`Reference of the shifted solvers <usage>`
 

@@ -52,7 +52,7 @@ C/C++で書かれたプログラムから呼び出すときには,
 
 .. code-block:: c
 
-    #include komega.h
+    #include "komega.h"
     
 のようにヘッダーファイルを読み込む.
 また, スカラー引数はすべてポインタとして渡す.
@@ -70,7 +70,7 @@ C/C++で書かれたプログラムから呼び出すときには,
 複素数の引数の型はCの ``double _Complex`` であり, GCCとClangはC++でもこの型を受け付ける.
 ``std::complex<double>`` の配列は同じメモリ配置(実部, 虚部の順)を持つので,
 ``reinterpret_cast<double _Complex *>`` で渡すことができる.
-``make check`` は, C++コンパイラ(``CXX``, または ``c++``, ``g++``, ``clang++``)が見つかれば,
+``make check`` は, C++コンパイラ(環境変数 ``CXX``, または ``c++``, ``g++``, ``clang++``)が見つかれば,
 そのようなプログラム(``test/test_cxx.cpp``. ``komega_wrap.h`` と ``komega_expm_wrap.h`` もインクルードする)を
 コンパイルして実行する.
 
@@ -136,7 +136,7 @@ C/C++で書かれたプログラムから呼び出すときには,
 
    .. code-block:: fortran
 
-      REAL(8),INTENT(OUT) :: x(nl*nz) ! ("CG_R_init", "cg_c_init" の場合)
+      REAL(8),INTENT(OUT) :: x(nl*nz) ! ("CG_R_init" の場合)
       COMPLEX(8),INTENT(OUT) :: x(nl*nz) ! (それ以外)
    ..
 
@@ -223,7 +223,8 @@ C/C++で書かれたプログラムから呼び出すときには,
       INTEGER,INTENT(IN) :: ndim
       INTEGER,INTENT(IN) :: nl
       INTEGER,INTENT(IN) :: nz
-      REAL(8),INTENT(OUT) :: x(nl*nz)
+      REAL(8),INTENT(OUT) :: x(nl*nz) ! ("CG_R_restart" の場合)
+      COMPLEX(8),INTENT(OUT) :: x(nl*nz) ! (それ以外)
       REAL(8),INTENT(IN) :: z(nz) ! ("CG_R_restart", "cg_c_restart" の場合)
       COMPLEX(8),INTENT(IN) :: z(nz) ! (それ以外)
       INTEGER,INTENT(IN) :: itermax
@@ -253,7 +254,8 @@ C/C++で書かれたプログラムから呼び出すときには,
    
          ``itermax`` を有限にして, かつ ``itermax`` 回の反復で
          収束に達しなかった場合には ``1`` が返される.
-         :math:`\pi_{\rm seed}` が0になった場合には ``3`` が返される.
+         収束していないシフトの :math:`\pi` が0になった場合には ``3`` が返される
+         (そのシフトが反復のRitz値の上にある. ``status(3)`` がそのシフトの番号である).
          保存されたデータにNaNもしくはInfが含まれる場合, またはその再計算中に現れた場合には ``5`` が返される.
          それ以外の場合には ``0`` が返される.
          (:ref:`update` の ``2`` と ``4`` は, 保存された係数を再計算するだけのこのルーチンからは返されない.)
@@ -429,7 +431,8 @@ C/C++で書かれたプログラムから呼び出すときには,
          かつ ``itermax`` 回の反復で
          収束に達しなかった場合には ``1`` が返される.
          :math:`\alpha` が発散した場合には ``2`` が返される.
-         :math:`\pi_{\rm seed}` が0になった場合には ``3`` が返される.
+         収束していないシフトの :math:`\pi` が0になった場合には ``3`` が返される
+         (そのシフトが反復のRitz値の上にある. ``status(3)`` がそのシフトの番号である).
          ``COCG_update`` もしくは ``BiCG_update`` で,
          残差ベクトルと影の残差ベクトルが直交した場合には ``4`` が返される.
          NaNもしくはInfが現れた場合(ユーザーが与えたベクトルに含まれる場合など)には ``5`` が返される.

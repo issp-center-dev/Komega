@@ -69,10 +69,12 @@
   reduced over the processes, the communicator; `make green_chain_mpi` / `make run_mpi`). The
   Fortran tutorial has a section on the three programs and there is a new tutorial page
   "Vectors distributed over MPI processes". `make check` and the CMake project of the examples
-  run them (the MPI one in MPI builds, on one and on several processes).
+  run them; the MPI one only in MPI builds, where `make check` runs it on one and on several
+  processes (also through its installed `Makefile`) and the CMake project on one process.
 - `make check` compiles a C++ program which includes `komega.h`, `komega_wrap.h` and
   `komega_expm_wrap.h` and calls the solvers with `std::complex<double>` data
-  (`test/test_cxx.cpp`; skipped when there is no C++ compiler), tests `status(2) = 3` (a shift on
+  (`test/test_cxx.cpp`; skipped when there is no C++ compiler; the environment variable `CXX`
+  chooses it), tests `status(2) = 3` (a shift on
   a Ritz value: the `pi` of that shift vanishes) for all the four solvers, and compares
   `dynamicalG.dat` of the samples `denovo` and `from_file` with the reference files shipped in
   their `output` directories (`python/test_shiftk.py`), which it also uses for a restart.

@@ -197,6 +197,8 @@ class ReferenceOutputs(unittest.TestCase):
         copy_sample(sample, work.name)
         if calctype:
             copy_sample(os.path.join(sample, "output"), os.path.join(work.name, "output"))
+            # only the restart files: G must be written by this run
+            os.remove(os.path.join(work.name, "output", "dynamicalG.dat"))
             with open(os.path.join(work.name, "namelist.def")) as f:
                 text = f.read()
             self.assertIn('"normal"', text)
@@ -265,6 +267,7 @@ class ReferenceOutputs(unittest.TestCase):
             copy_sample("denovo", work)
             copy_sample(os.path.join("denovo", "output"), os.path.join(work, "output"))
             os.remove(os.path.join(work, "output", "RHSVec.dat0"))
+            os.remove(os.path.join(work, "output", "dynamicalG.dat"))
             with open(os.path.join(work, "namelist.def")) as f:
                 text = f.read()
             with open(os.path.join(work, "namelist.def"), "w") as f:
@@ -273,6 +276,7 @@ class ReferenceOutputs(unittest.TestCase):
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             self.assertEqual(r.returncode, 1)
             self.assertIn("Cannot read output/RHSVec.dat0", r.stdout)
+            self.assertFalse(os.path.exists(os.path.join(work, "output", "dynamicalG.dat")))
 
 
 class Restart(unittest.TestCase):

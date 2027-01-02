@@ -55,8 +55,9 @@ if(OpenMP_C_FOUND)
 endif()
 
 # Vectors distributed over MPI processes (tutorial "Vectors distributed over
-# MPI processes"): only with a library built with MPI. The test runs it as
-# one process; for more, start it with the launcher of the MPI library.
+# MPI processes"): only with a library built with MPI. The test starts it
+# without the launcher of the MPI library, i.e. as one process (where the
+# MPI library does not allow this, run it by hand: mpirun -np 4 ./green_chain_mpi).
 # (Komega::komega carries the MPI targets of the enabled languages.)
 if(Komega_WITH_MPI)
   add_executable(green_chain_mpi ../c/green_chain_mpi.c)

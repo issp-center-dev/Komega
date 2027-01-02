@@ -200,8 +200,8 @@ int main(int argc, char **argv) {
       printf("%10.4f %14.6e %14.6e %9.1e\n", creal(z[k]), creal(x[k]), cimag(x[k]), res[k]);
   }
   if (rank == 0)
-    printf("%d processes, %d iterations: max |G - G_direct| = %.2e\n%s\n",
-           nproc, -status[0], err, ok ? "OK" : "FAILED");
+    printf("%d %s, %d iterations: max |G - G_direct| = %.2e\n%s\n", nproc,
+           nproc == 1 ? "process" : "processes", -status[0], err, ok ? "OK" : "FAILED");
 
 finish:
   free(v2);

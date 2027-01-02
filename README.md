@@ -111,7 +111,8 @@ For more details, please see the manual.
  * Type the command `$ install_dir/bin/ShiftK.out namelist.def`
    (add `install_dir/lib` to the environment variable `LD_LIBRARY_PATH` beforehand).
  * When the software works well, the files such as `dynamicalG.dat` will be generated.
- * `output/` of these two sample directories holds the files of a reference run.
+ * `output/` of these two sample directories holds the files of a reference run, which your run
+   overwrites: keep a copy of `output/` to compare with (in a git checkout, `git diff` shows the changes).
    `dynamicalG.dat` of your run must agree with the reference up to the last digit.
    In `denovo/` the right-hand side vector is generated from random numbers, so that its
    restart files (`TriDiagComp.dat`, `ResVec.dat0`, `RHSVec.dat0`) and the number of iterations
