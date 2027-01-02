@@ -98,7 +98,7 @@ Shifted-Krylov部分空間法に基づくソルバーライブラリと,
     CMakeパッケージ(`cmake/Komega/`), pkg-configファイル(`pkgconfig/komega*.pc`)
    * `install_dir/include/`内: C/C++用ヘッダーファイル(`komega.h`, `komega_wrap.h`, `komega_expm_wrap.h`, および`libshiftk`の`shiftk.h`)とFortranのモジュールファイル
    * `install_dir/bin/ShiftK.out`: ミニアプリ
-   * `install_dir/share/komega/python/`: ミニアプリのPythonフロントエンド`shiftk.py`と, それが使う`komega.py`
+   * `install_dir/share/komega/python/`: ライブラリのPythonインターフェース`komega.py`(試験的. `pyproject.toml`によりpipでインストールできる)と, ミニアプリのPythonフロントエンド`shiftk.py`
    * `install_dir/share/komega/sample/`: ミニアプリのサンプル入力(`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`, `restart/`)
    * `install_dir/share/komega/example/`: ライブラリを使うプログラムの例(`c/`, `fortran/`, `python/`, `cmake/`)
    * `install_dir/share/komega/skills/`: スキル`komega-integration`(通常のファイルのみ. ホームディレクトリやClaude Codeの設定には何も書き込まない. 使うにはアプリケーションの`.claude/skills/`ディレクトリにコピーする)

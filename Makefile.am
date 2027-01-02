@@ -5,6 +5,7 @@ EXTRA_DIST = doc app/sample README.md README_ja.md NEWS.md \
              python/komega.py python/test_komega.py \
              python/shiftk_tool.py python/README.md \
              python/test_shiftk.py $(SHIFTK_FILES) \
+             python/test_green.py python/test_install.sh $(PYTHON_FILES) \
              $(EXAMPLE_FILES) $(SKILL_FILES)
 SUBDIRS = src app/src test
 
@@ -45,6 +46,7 @@ EXAMPLE_FILES = example/c/green_chain.c example/c/eigen_ss.c example/c/dos_kpm.c
                 example/c/green_pair.c example/fortran/green_pair.F90 \
                 example/c/evolve_chain.c example/c/eigen_block.c example/c/green_square.c \
                 example/c/residue_rank.c example/python/residue_rank.py \
+                example/python/green_chain.py \
                 example/c/Makefile \
                 example/fortran/green_chain.F90 example/fortran/Makefile \
                 example/c/green_chain_mpi.c \
@@ -56,6 +58,12 @@ EXAMPLE_FILES = example/c/green_chain.c example/c/eigen_ss.c example/c/dos_kpm.c
 # $(pkgdatadir)/python, and the example of the C interface (shiftk.h).
 # Installed by the loop of EXAMPLE_FILES below (relative paths are kept).
 SHIFTK_FILES = python/shiftk.py python/komega.py example/c/shiftk_green.c
+
+# The Python interface of the library is python/komega.py (in SHIFTK_FILES).
+# pyproject.toml is installed next to it, so that "pip install
+# $(pkgdatadir)/python" puts the module into a Python environment (a pure
+# Python module: the libraries are found at run time, see python/README.md).
+PYTHON_FILES = python/pyproject.toml
 
 # The Claude Code skill for integrating Komega into another application
 # (skills/komega-integration/README.md). It is installed as plain data to
@@ -121,7 +129,7 @@ install-data-local:
 	@$(MKDIR_P) "$(DESTDIR)$(exampledir)/c" "$(DESTDIR)$(exampledir)/fortran" \
 	  "$(DESTDIR)$(exampledir)/cmake" "$(DESTDIR)$(exampledir)/python" \
 	  "$(DESTDIR)$(pkgdatadir)/python" || exit 1; \
-	for f in $(EXAMPLE_FILES) $(SHIFTK_FILES) $(CONSUMER_FILES); do \
+	for f in $(EXAMPLE_FILES) $(SHIFTK_FILES) $(PYTHON_FILES) $(CONSUMER_FILES); do \
 	  echo " $(INSTALL_DATA) $(srcdir)/$$f $(DESTDIR)$(pkgdatadir)/$$f"; \
 	  $(INSTALL_DATA) "$(srcdir)/$$f" "$(DESTDIR)$(pkgdatadir)/$$f" || exit 1; \
 	done
@@ -140,7 +148,7 @@ uninstall-local:
 	  rmdir "$(DESTDIR)$(sampledir)/$$d" 2>/dev/null || :; \
 	done; \
 	rmdir "$(DESTDIR)$(sampledir)" 2>/dev/null || :; \
-	for f in $(EXAMPLE_FILES) $(SHIFTK_FILES) $(CONSUMER_FILES); do \
+	for f in $(EXAMPLE_FILES) $(SHIFTK_FILES) $(PYTHON_FILES) $(CONSUMER_FILES); do \
 	  rm -f "$(DESTDIR)$(pkgdatadir)/$$f"; \
 	done; \
 	for f in $(SKILL_FILES); do \

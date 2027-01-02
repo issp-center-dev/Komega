@@ -1,23 +1,101 @@
-# Python helpers for testing Kω
+# Python interface and test tools of Kω
 
-Small tools to try the library and the sample program on small problems and to
-compare the results with dense direct solves. They are test tools, not a
-supported Python interface of the library; `shiftk.py`, the Python front end
-of the sample program, is the one installed by `make install`.
-Requirements: Python 3 and NumPy.
+`komega.py` calls the libraries through `ctypes`. Two parts:
+
+* **The Python interface of the library** (experimental): `komega.green`, the
+  Green's function at many frequencies from a NumPy array or a function
+  `v -> H v`, and `komega.BiCGObject`. They work on the solver objects of
+  `libkomega`, so several calculations can be in progress at once. Described
+  below and in the manual ("Python interface" in the library reference,
+  "Green's functions from Python" in the tutorials).
+* **Test tools**: the other functions of `komega.py` (`solve`, `recalc`,
+  `ss_*`, `kpm_*`, `expm`, `solve_block`) are thin wrappers used to try the
+  library and the sample program on small problems and to compare the results
+  with dense direct solves. They are not a supported interface.
+
+`shiftk.py` is the Python front end of the sample program (a command for the
+input files of `ShiftK.out`, over `libshiftk`); it uses `komega.py` to load
+the libraries. `make install` puts `komega.py`, `shiftk.py` and
+`pyproject.toml` into `PREFIX/share/komega/python`.
+
+Requirements: Python 3.8 or newer and NumPy 1.17 or newer (tested with
+Python 3.12 / 3.13 and NumPy 1.26 / 2.x); Linux or macOS. `komega.green` needs
+a `libkomega` newer than release 3.0.0 (the one with `komega_bicg_solver_*`).
 
 | File | Purpose |
 |---|---|
 | `komega.py` | `ctypes` wrapper of `libkomega`, calling the same C interface (`komega.h`) that C programs such as HΦ use |
+| `pyproject.toml` | makes `komega.py` installable with pip (one pure Python module; not published on PyPI) |
 | `test_komega.py` | `unittest` tests of the four solvers against `numpy.linalg.solve` |
+| `test_green.py` | `unittest` tests of `komega.green` / `komega.BiCGObject`: results, argument checks, exceptions in the products, non-finite values, non-convergence, missing or old library, release of the objects |
+| `test_install.sh` | installs the module with pip in a new virtual environment and runs the self test, `example/python/green_chain.py` and `test_green.py` there |
 | `shiftk_tool.py` | writes small inputs for `ShiftK.out` and checks its `dynamicalG.dat` |
 | `shiftk.py` | Python front end of the sample program: command and module over `libshiftk` (`app/src/shiftk.h`); installed with `komega.py` in `PREFIX/share/komega/python` |
 | `test_shiftk.py` | `unittest` tests of `libshiftk` and `shiftk.py` against `ShiftK.out`, dense solves and `komega.py` |
 
-`make check` runs `test_komega.py`, `shiftk_tool.py check` on the
-`app/sample/chain_*` and `app/sample/from_file` samples, `test_shiftk.py` and the example
+`make check` runs `test_komega.py`, `test_green.py`, `shiftk_tool.py check` on the
+`app/sample/chain_*` and `app/sample/from_file` samples, `test_shiftk.py` and the examples
+`example/python/green_chain.py` (compared with the output of `example/c/green_chain.c`) and
 `example/python/residue_rank.py` when Python 3 with NumPy is available (otherwise
 the step is skipped; set `KOMEGA_REQUIRE_PYTHON=1` to make a skip an error).
+With `KOMEGA_TEST_VENV=1` it also runs `test_install.sh` (which downloads NumPy and setuptools).
+
+## Green's functions: `komega.green` (experimental)
+
+```python
+import numpy as np
+import komega
+
+n = 100
+H = np.diag(-np.ones(n - 1), 1) + np.diag(-np.ones(n - 1), -1) + 0j
+H[-1, -1] = -0.5j                           # not Hermitian
+rhs = np.zeros(n); rhs[n // 2] = 1.0
+z = np.linspace(-2.5, 2.5, 11) + 0.1j
+
+res = komega.green(H, rhs, z, left=rhs)     # res.x[a, k] = <l_a|(z_k - H)^-1|rhs>
+print(res.x[0], res.iterations, res.residual.max())
+```
+
+* `H`: a matrix (anything with `H @ v`) or a function `v -> H v`; for a
+  function give `Hdag=` (a matrix or a function for `H^dagger v`) or
+  `hermitian=True`.
+* `left`: array `(ndim, nl)` whose columns are the vectors `l_a` (or one
+  vector); without it the first `nl` components of the solutions (default: all).
+* Result: `res.x` is a new `complex128` array of shape `(nl, nz)` -- first
+  index projection, second index shift -- in Fortran order; `res.residual[k]`
+  is the 2-norm of the residual vector of shift `k`. The arguments are copied
+  and not changed; a matrix `H` is used through `H @ v` without a copy.
+* A calculation which does not converge within `itermax` (default 1000) raises
+  `komega.NotConverged` (its `result` holds the unconverged result);
+  `strict=False` returns that result instead. Shapes that do not fit and NaN or
+  Inf in the input raise `ValueError`; an exception of `H` is passed on. In all
+  cases the object of the library is released and the next call works.
+* `komega.green` can be called while another calculation is in progress (also
+  inside `H`), and from several threads. `komega.BiCGObject` does the same
+  iteration step by step (`step`, `x`, `residual()`, `close()`).
+* Serial only: no MPI communicator is passed; a library built with MPI works
+  in a process in which MPI is not initialized.
+
+`example/python/green_chain.py` is the complete example.
+
+### Installing the module
+
+Nothing has to be installed to use it from the source tree (`python/`) or from
+`PREFIX/share/komega/python` (`export PYTHONPATH=PREFIX/share/komega/python`):
+the libraries of `src/.libs` or `PREFIX/lib` are found from there.
+For a virtual environment:
+
+```sh
+python3 -m venv venv
+venv/bin/python -m pip install numpy PREFIX/share/komega/python   # or ./python of the source tree
+export PKG_CONFIG_PATH=PREFIX/lib/pkgconfig      # or KOMEGA_LIB=PREFIX/lib/libkomega.so
+venv/bin/python -m komega                        # which library is found + a small test
+```
+
+pip installs the single file `komega.py`; there is no compiled extension, and the
+libraries are still those built by `configure` / `make`. pip builds inside the
+directory it is given: copy it first if it is not writable. `sh python/test_install.sh`
+does all of this in a temporary directory.
 
 ## Trying the library
 
@@ -177,7 +255,8 @@ deflation; see `BLOCK_STATUS_MESSAGE` and the manual).
 
 * `KOMEGA_LIB`: path of `libkomega.so` (default: `../src/.libs/` of the build
   tree, `PREFIX/lib` or `PREFIX/lib64` for an installed `komega.py`, then the
-  system loader).
+  `libdir` of `pkg-config komega` -- for a module installed by pip; set
+  `PKG_CONFIG_PATH` -- and then the system loader).
 * `KOMEGA_BLAS`: path of the BLAS shared library. `libkomega` does not record
   its BLAS dependency, so BLAS is loaded first (default: `openblas` or `blas`
   as found by the system; add its directory to `LD_LIBRARY_PATH` if needed).
@@ -203,6 +282,7 @@ The wrapper passes no MPI communicator, i.e. it uses the library serially.
 
 ```sh
 python3 python/test_komega.py -v
+python3 python/test_green.py -v
 ```
 
 ## The sample program from Python (`shiftk.py`)

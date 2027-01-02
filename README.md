@@ -96,7 +96,7 @@ The simplest procedure is as follows:
     the CMake package (`cmake/Komega/`) and the pkg-config files (`pkgconfig/komega*.pc`).
    * In `install_dir/include/`: Header files for C/C++ (`komega.h`, `komega_wrap.h`, `komega_expm_wrap.h`, and `shiftk.h` of `libshiftk`) and Fortran module files.
    * `install_dir/bin/ShiftK.out`: Sample program
-   * In `install_dir/share/komega/python/`: `shiftk.py`, the Python front end of the sample program, and `komega.py`, which it uses
+   * In `install_dir/share/komega/python/`: `komega.py`, the Python interface of the library (experimental; `pyproject.toml` makes it installable with pip), and `shiftk.py`, the Python front end of the sample program
    * In `install_dir/share/komega/sample/`: Sample inputs for the sample program (`denovo/`, `from_file/`, `chain_real/`, `chain_complex/`, `restart/`)
    * In `install_dir/share/komega/example/`: The example programs using the library (`c/`, `fortran/`, `python/`, `cmake/`)
    * In `install_dir/share/komega/skills/`: The skill `komega-integration` (plain files; nothing is written to the home directory or to any setting of Claude Code. To use it, copy it into the `.claude/skills/` directory of an application)

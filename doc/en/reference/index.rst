@@ -15,6 +15,7 @@ The solver objects of the shifted BiCG method (several solves in one process) ar
    workflow
    cwrapper
    objects
+   python
    ss
    kpm
    expm

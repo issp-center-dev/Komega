@@ -1,22 +1,38 @@
-"""Minimal ctypes wrapper of the Komega library (libkomega) for testing.
+"""ctypes interface of the Komega library (libkomega).
 
 The library is called through its C interface (the BIND(C) symbols declared in
 ``src/komega.h``), i.e. exactly the way a C program such as HPhi calls it.
 
-Typical use::
+Public interface (EXPERIMENTAL, like the solver objects of the library it
+uses: names and arguments may change before the next release)::
 
     import numpy as np
     import komega
 
+    res = komega.green(H, rhs, z, left=L)   # res.x[a, k] = <l_a|(z_k - H)^-1|rhs>
+
+`green` takes a matrix or a function ``v -> H v``, works on an object of the
+library (`BiCGObject`), so that several solves can be in progress at once, and
+raises `NotConverged` instead of returning an unconverged result. See its
+documentation for the axis order, the types and what is copied.
+
+The other functions are thin wrappers for tests and for trying the library
+(`solve` / `recalc` over ``komega_<method>_init``, ..., of which only one
+solve can be active in a process, and the wrappers of the other libraries)::
+
     res = komega.solve("bicg", H, b, z)          # x[i, k] = ((z_k - H)^-1 b)_i
     print(res.x, res.converged, res.iterations)
+
+``python3 komega.py`` (or ``python3 -m komega``) prints which libraries are
+found and runs a small solve against ``numpy.linalg.solve``.
 
 Locating the shared libraries
 -----------------------------
 ``KOMEGA_LIB``  : path of libkomega.so / .dylib (default: looked up in
                   ``<repo>/src/.libs``, in ``<prefix>/lib`` or ``lib64`` when
                   this file is installed in ``<prefix>/share/komega/python``,
-                  and then with the system loader).
+                  in the ``libdir`` reported by ``pkg-config komega``, and
+                  then with the system loader).
 ``KOMEGA_BLAS`` : path of the BLAS shared library.  libkomega does not record
                   its BLAS dependency, so BLAS has to be loaded first with
                   global symbol visibility (default: openblas / blas found by
@@ -40,18 +56,26 @@ Locating the shared libraries
                   for `solve_block` (shifted block BiCG method). It needs
                   LAPACK as well (``KOMEGA_LAPACK``).
 
-Only a serial library (or an MPI build used without a communicator) is
-supported: the communicator argument is always passed as a NULL pointer.
+Only a serial library (or an MPI build used without a communicator, in a
+process where MPI is not initialized) is supported: the communicator argument
+is always passed as a NULL pointer.
 """
 import ctypes
 import ctypes.util
 import glob
 import os
+import subprocess
+import sys
 from collections import namedtuple
 
 import numpy as np
 
-__all__ = ["METHODS", "load", "Solver", "solve", "recalc", "Result",
+#: version of the Komega release this file belongs to (see `library_info`)
+__version__ = "3.0.0"
+
+__all__ = ["green", "GreenResult", "BiCGObject", "KomegaError", "NotConverged",
+           "GREEN_STATUS_MESSAGE", "has_solver_objects", "library_info",
+           "METHODS", "load", "Solver", "solve", "recalc", "Result",
            "STATUS_MESSAGE", "load_ss", "ss_points", "ss_eig", "SSResult",
            "ss_diagnose", "SSDiagnosis",
            "kpm_moments", "kpm_dos", "kpm_green", "KPM_KERNELS",
@@ -88,6 +112,19 @@ def _find_komega():
     for d in (os.path.join(here, "..", "src", ".libs"),
               os.path.join(here, "..", "..", "..", "lib"),
               os.path.join(here, "..", "..", "..", "lib64")):
+        for pat in ("libkomega.so", "libkomega.dylib", "libkomega.so.*"):
+            hits = sorted(glob.glob(os.path.join(d, pat)))
+            if hits:
+                return hits[0]
+    # a copy of this file outside the tree (e.g. in a virtual environment):
+    # the library directory of the installed Komega, if pkg-config knows it
+    try:
+        d = subprocess.run(["pkg-config", "--variable=libdir", "komega"],
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                           universal_newlines=True, timeout=20).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        d = ""
+    if d:
         for pat in ("libkomega.so", "libkomega.dylib", "libkomega.so.*"):
             hits = sorted(glob.glob(os.path.join(d, pat)))
             if hits:
@@ -1065,3 +1102,381 @@ def solve_block(H, B, z, left=None, shadow=None, itermax=1000,
                            status[1] == 0, res)
     finally:
         lib.komega_bbicg_finalize()
+
+
+# ---------------------------------------------------------------------------
+# Green's functions on a solver object of the library (EXPERIMENTAL)
+# ---------------------------------------------------------------------------
+GREEN_STATUS_MESSAGE = {
+    0: "converged",
+    1: "not converged within itermax",
+    2: "alpha becomes infinity",
+    3: "pi of an unconverged shift becomes zero",
+    4: "residual and shadow residual are orthogonal",
+    5: "NaN or Inf appeared",
+}
+
+#: x[a, k] (shape (nl, nz), complex128, Fortran order); converged; code (key of
+#: GREEN_STATUS_MESSAGE); message; iterations; residual[k] (2-norm of the
+#: residual vector of shift k; None when no residual exists); status (the
+#: triple of the last iteration, or None without iterations)
+GreenResult = namedtuple(
+    "GreenResult", "x converged code message iterations residual status")
+
+
+class KomegaError(RuntimeError):
+    """An error reported by the library, or a library that can not be used."""
+
+
+class NotConverged(KomegaError):
+    """`green` stopped without convergence; ``result`` is the `GreenResult`."""
+
+    def __init__(self, result):
+        KomegaError.__init__(
+            self, "komega.green: %s after %d iterations (strict=False returns "
+            "the unconverged result)" % (result.message, result.iterations))
+        self.result = result
+
+
+_OBJECT_SYMBOLS = ("komega_bicg_solver_create", "komega_bicg_solver_step",
+                   "komega_bicg_solver_getresidual", "komega_bicg_solver_getstate",
+                   "komega_bicg_solver_destroy")
+
+
+def has_solver_objects(lib=None):
+    """Does the loaded libkomega have the solver objects `green` needs?
+
+    They were added after release 3.0.0; the library has no version number
+    that could be asked for, so the routines themselves are looked up.
+    """
+    lib = lib or _lib or load()
+    return all(hasattr(lib, name) for name in _OBJECT_SYMBOLS)
+
+
+def library_info():
+    """Paths of the libraries loaded so far and what libkomega provides."""
+    lib = _lib or load()
+    return {"module": __version__,
+            "libkomega": _lib_path,
+            "solver_objects": has_solver_objects(lib),
+            "python": sys.version.split()[0],
+            "numpy": np.__version__}
+
+
+def _objects(lib):
+    """Set the prototypes of the object routines (once for each library)."""
+    if getattr(lib, "_komega_objects_ready", False):
+        return lib
+    if not has_solver_objects(lib):
+        raise KomegaError(
+            "the library %s has no solver objects (komega_bicg_solver_*): it "
+            "is release 3.0.0 or older, and komega.green needs a newer one "
+            "(set KOMEGA_LIB)" % (getattr(lib, "_name", None) or _lib_path))
+    vp, ci = ctypes.c_void_p, ctypes.c_int
+    lib.komega_bicg_solver_create.restype = ci
+    lib.komega_bicg_solver_create.argtypes = [
+        ctypes.POINTER(vp), ctypes.c_int64, ci, ci, vp, vp, ci,
+        ctypes.c_double, vp]
+    lib.komega_bicg_solver_step.restype = None
+    lib.komega_bicg_solver_step.argtypes = [vp] * 8
+    lib.komega_bicg_solver_getresidual.restype = ci
+    lib.komega_bicg_solver_getresidual.argtypes = [vp, vp]
+    lib.komega_bicg_solver_getstate.restype = ci
+    lib.komega_bicg_solver_getstate.argtypes = [vp, vp, vp]
+    lib.komega_bicg_solver_destroy.restype = None
+    lib.komega_bicg_solver_destroy.argtypes = [ctypes.POINTER(vp)]
+    lib._komega_objects_ready = True
+    return lib
+
+
+class BiCGObject:
+    """One shifted BiCG solve on an object of the library (EXPERIMENTAL).
+
+    Unlike `Solver`, any number of these can exist at the same time, also
+    inside a product of another solve. Use it as a context manager, or call
+    `close`; an object that is only dropped is released when Python collects
+    it. Not for use by two threads at once; serial only (no communicator).
+
+    ::
+
+        with komega.BiCGObject(ndim, nl, z) as s:
+            v2 = rhs.astype(complex); v4 = v2.copy()
+            while True:
+                r_l = L.conj().T @ v2
+                status = s.step(H @ v2, v2, Hdag @ v4, v4, r_l)
+                if status[0] < 0:
+                    break
+            x = s.x.copy()
+
+    ``x`` (shape (nl, nz), complex128, Fortran order) belongs to the object
+    and is updated by every `step`. ``itermax = 0`` (default) keeps no
+    history of the iterations and sets no limit.
+    """
+
+    def __init__(self, ndim, nl, z, itermax=0, threshold=1e-12, lib=None):
+        self._handle = ctypes.c_void_p(None)
+        self.lib = _objects(lib or _lib or load())
+        ndim, nl, itermax = (operator_index(v, n) for v, n in
+                             ((ndim, "ndim"), (nl, "nl"), (itermax, "itermax")))
+        z = np.array(z, dtype=np.complex128, ndmin=1)   # a copy
+        if z.ndim != 1 or z.size < 1:
+            raise ValueError("z must be a non-empty one-dimensional array")
+        if not np.all(np.isfinite(z)):
+            raise ValueError("z contains NaN or Inf")
+        if ndim < 1 or nl < 1 or nl > ndim or itermax < 0:
+            raise ValueError("need ndim >= 1, 1 <= nl <= ndim and itermax >= 0")
+        threshold = float(threshold)
+        if not (np.isfinite(threshold) and threshold > 0.0):
+            raise ValueError("threshold must be positive and finite")
+        if ndim > _INT_MAX or nl * z.size > _INT_MAX or nl * itermax > _INT_MAX:
+            raise ValueError("ndim, nl * nz and nl * itermax must fit in a C int")
+        self.ndim, self.nl, self.nz, self.itermax = ndim, nl, z.size, itermax
+        self.z = z
+        self.x = np.zeros((nl, z.size), dtype=np.complex128, order="F")
+        self._status = np.zeros(3, dtype=np.intc)
+        self.status = None
+        info = self.lib.komega_bicg_solver_create(
+            ctypes.byref(self._handle), ndim, nl, z.size, _p(self.x), _p(z),
+            itermax, threshold, None)
+        if info != 0:
+            self._handle = ctypes.c_void_p(None)
+            if info == -2:
+                raise MemoryError("komega_bicg_solver_create: allocation failed")
+            raise KomegaError(
+                "komega_bicg_solver_create refused the arguments (%d); a "
+                "library built with MPI can not be used from a process in "
+                "which MPI is initialized" % info)
+
+    @property
+    def closed(self):
+        return not self._handle
+
+    def _vec(self, v, n, name):
+        if not isinstance(v, np.ndarray) or v.dtype != np.complex128 \
+                or v.shape != (n,) or not v.flags.c_contiguous:
+            raise ValueError("%s must be a contiguous complex128 array of "
+                             "length %d" % (name, n))
+        return v
+
+    def step(self, v12, v2, v14, v4, r_l):
+        """One iteration: ``v12 = H v2`` and ``v14 = H^dagger v4`` on entry.
+
+        ``v2`` and ``v4`` (writable) hold the next vectors to multiply on
+        return, ``v12`` and ``v14`` are overwritten as well; ``r_l`` (length
+        nl) is the projection of ``v2`` as it was on entry. Returns the status
+        triple; after a stop (``status[0] < 0``) further calls change nothing.
+        """
+        if self.closed:
+            raise KomegaError("the solver object is closed")
+        for v, name in ((v12, "v12"), (v2, "v2"), (v14, "v14"), (v4, "v4")):
+            if not self._vec(v, self.ndim, name).flags.writeable:
+                raise ValueError("%s must be writable" % name)
+        self._vec(r_l, self.nl, "r_l")
+        self.lib.komega_bicg_solver_step(
+            self._handle, _p(v12), _p(v2), _p(v14), _p(v4), _p(self.x),
+            _p(r_l), _p(self._status))
+        self.status = tuple(int(v) for v in self._status)
+        return self.status
+
+    def residual(self):
+        """2-norms of the residual vectors of the shifts, or None if the
+        library has none (no iteration yet, or one that failed at once)."""
+        if self.closed:
+            raise KomegaError("the solver object is closed")
+        res = np.zeros(self.nz, dtype=np.float64)
+        info = self.lib.komega_bicg_solver_getresidual(self._handle, _p(res))
+        if info != 0 or not np.all(res < np.finfo(np.float64).max):
+            return None
+        return res
+
+    @property
+    def iterations(self):
+        """Number of iterations done (0 for a closed object)."""
+        if self.closed:
+            return 0
+        it = ctypes.c_int(0)
+        st = (ctypes.c_int * 3)()
+        self.lib.komega_bicg_solver_getstate(self._handle, ctypes.byref(it), st)
+        return int(it.value)
+
+    def close(self):
+        """Release the object in the library; harmless when repeated."""
+        if getattr(self, "_handle", None):
+            self.lib.komega_bicg_solver_destroy(ctypes.byref(self._handle))
+            self._handle = ctypes.c_void_p(None)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:       # interpreter shutdown
+            pass
+
+
+def operator_index(v, name):
+    """``v`` as a Python int; `TypeError` for anything that is not an integer."""
+    try:
+        return int(v.__index__())
+    except AttributeError:
+        raise TypeError("%s must be an integer" % name) from None
+
+
+def _operator(H, ndim, name):
+    """``v -> H v`` with the result checked, for a matrix or a function."""
+    if callable(H):
+        f = H
+    else:
+        shape = getattr(H, "shape", None)
+        if shape is None or tuple(shape) != (ndim, ndim):
+            raise ValueError("%s must be a function or have the shape (%d, %d)"
+                             % (name, ndim, ndim))
+        f = lambda v: H @ v
+
+    def apply(v, out):
+        hv = np.asarray(f(v))
+        if hv.shape != (ndim,):
+            raise ValueError("%s returned an array of shape %s instead of (%d,)"
+                             % (name, hv.shape, ndim))
+        out[:] = hv
+    return apply
+
+
+def green(H, rhs, z, left=None, nl=None, Hdag=None, hermitian=False,
+          itermax=1000, threshold=1e-12, strict=True, lib=None):
+    """``x[a, k] = <l_a| (z_k - H)^-1 |rhs>`` for all the shifts ``z_k`` at once.
+
+    EXPERIMENTAL: names and arguments may change before the next release.
+    Shifted BiCG method on an object of the library: serial, and reentrant
+    (it can be called while other solves are in progress, also from inside
+    ``H``).
+
+    H         : matrix of shape (ndim, ndim) -- anything with ``H @ v``, for
+                example a numpy array or a scipy sparse matrix -- or a
+                function ``v -> H v``. ``v`` is a complex128 array of length
+                ndim owned by `green`: it must not be changed or kept; the
+                result is copied.
+    rhs       : right-hand side, length ndim (copied, converted to complex128).
+    z         : the shifts, real or complex, one-dimensional (copied).
+    left      : array (ndim, nl), or (ndim,) for nl = 1; its columns are the
+                vectors ``l_a``. Default: ``nl`` unit vectors, i.e. the first
+                ``nl`` components of the solutions (``nl = ndim``: the whole
+                solutions).
+    Hdag      : ``H^dagger`` as a matrix or a function. Needed when ``H`` is
+                a function, unless ``hermitian=True`` (then ``H`` is used for
+                both products). For a matrix the default is ``H.conj().T``.
+    itermax   : maximum number of iterations (>= 1); each one costs one
+                product with ``H`` and one with ``H^dagger``.
+    threshold : the iteration stops when the 2-norm of the residual vector of
+                every shift is below it (absolute, not relative to ``rhs``).
+    strict    : True (default): anything but convergence raises
+                `NotConverged`, which carries the result; False: the result
+                is returned and ``converged`` / ``code`` have to be looked at.
+
+    Returns `GreenResult`. ``x`` is a new complex128 array of shape
+    ``(nl, nz)`` in Fortran order -- first index: projection, second: shift --
+    that belongs to the caller; ``residual[k]`` is the 2-norm of the residual
+    vector of shift ``k``.
+
+    Raises `ValueError` / `TypeError` for arguments that do not fit (shapes,
+    NaN or Inf in ``rhs``, ``z`` or ``left``), `KomegaError` when the library
+    can not be used, and whatever ``H`` or ``Hdag`` raise. In every case the
+    object in the library is released and the library can be used again.
+    A NaN or Inf produced by ``H`` during the iteration ends it with code 5.
+    """
+    rhs = np.asarray(rhs)
+    if rhs.ndim != 1 or rhs.size < 1:
+        raise ValueError("rhs must be a non-empty one-dimensional array")
+    ndim = rhs.size
+    v2 = np.array(rhs, dtype=np.complex128)          # a copy
+    if not np.all(np.isfinite(v2)):
+        raise ValueError("rhs contains NaN or Inf")
+    itermax = operator_index(itermax, "itermax")
+    if itermax < 1:
+        raise ValueError("itermax must be positive")
+    Lh = None
+    if left is not None:
+        left = np.asarray(left)
+        if left.ndim == 1:
+            left = left.reshape(-1, 1)
+        if left.ndim != 2 or left.shape[0] != ndim or left.shape[1] < 1:
+            raise ValueError("left must have the shape (%d, nl)" % ndim)
+        if nl is not None and operator_index(nl, "nl") != left.shape[1]:
+            raise ValueError("nl does not agree with left")
+        if not np.all(np.isfinite(left)):
+            raise ValueError("left contains NaN or Inf")
+        nl = left.shape[1]
+        Lh = np.ascontiguousarray(left.conj().T, dtype=np.complex128)  # a copy
+    elif nl is None:
+        nl = ndim
+    mv = _operator(H, ndim, "H")
+    if hermitian:
+        if Hdag is not None:
+            raise ValueError("give Hdag or hermitian=True, not both")
+        mvh = mv
+    elif Hdag is not None:
+        mvh = _operator(Hdag, ndim, "Hdag")
+    elif callable(H):
+        raise ValueError("a function H needs Hdag (or hermitian=True)")
+    else:
+        mvh = _operator(H.conj().T, ndim, "Hdag")
+
+    with BiCGObject(ndim, nl, z, 0, threshold, lib) as s:
+        if not np.any(v2):
+            # the solution of a zero right-hand side is zero
+            return GreenResult(s.x.copy(order="F"), True, 0,
+                               GREEN_STATUS_MESSAGE[0], 0, np.zeros(s.nz), None)
+        v4 = v2.copy()
+        v12 = np.zeros(ndim, dtype=np.complex128)
+        v14 = np.zeros(ndim, dtype=np.complex128)
+        r_l = np.zeros(nl, dtype=np.complex128)
+        status = None
+        for _ in range(itermax):
+            r_l[:] = v2[:nl] if Lh is None else Lh @ v2
+            mv(v2, v12)
+            mvh(v4, v14)
+            status = s.step(v12, v2, v14, v4, r_l)
+            if status[0] < 0:
+                break
+        # the object has no limit of its own (itermax = 0 keeps no history):
+        # leaving the loop without a stop of the library is "itermax reached"
+        code = status[1] if status[0] < 0 else 1
+        res = GreenResult(s.x.copy(order="F"), code == 0, code,
+                          GREEN_STATUS_MESSAGE.get(code, "code %d" % code),
+                          abs(status[0]), s.residual(), status)
+    if strict and not res.converged:
+        raise NotConverged(res)
+    return res
+
+
+def _selftest():
+    """Print what is found and compare one small solve with numpy."""
+    info = library_info()
+    for key in ("module", "libkomega", "solver_objects", "python", "numpy"):
+        print("%-15s %s" % (key, info[key]))
+    n = 12
+    H = np.diag(np.arange(1.0, n + 1)) + 0.3 * np.eye(n, k=1) - 0.2j * np.eye(n, k=-1)
+    rhs = np.ones(n)
+    z = np.array([0.4 + 0.3j, 5.5 - 0.2j, -1.0])
+    ref = np.stack([np.linalg.solve(zk * np.eye(n) - H, rhs) for zk in z], axis=1)
+    if info["solver_objects"]:
+        err = np.abs(green(H, rhs, z).x - ref).max()
+        name = "green"
+    else:
+        err = np.abs(solve("bicg", H, rhs, z).x - ref).max()
+        name = "solve (this library has no solver objects: no komega.green)"
+    print("%-15s max |x - numpy.linalg.solve| = %.1e" % (name, err))
+    if not err < 1e-9:
+        print("FAILED")
+        return 1
+    print("OK")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(_selftest())

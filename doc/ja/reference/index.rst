@@ -15,6 +15,7 @@ Shifted BiCG法のソルバーオブジェクト(1つのプロセスでの複数
    workflow
    cwrapper
    objects
+   python
    ss
    kpm
    expm

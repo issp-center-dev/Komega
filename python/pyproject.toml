@@ -1,0 +1,25 @@
+# The Python interface of the Komega library as a package for pip:
+#
+#     python3 -m pip install .        (in this directory, or a copy of it)
+#
+# It installs the single module komega.py (pure Python, ctypes). The shared
+# libraries of Komega are not part of the package: they are found at run
+# time (KOMEGA_LIB, pkg-config, the system loader; see README.md).
+# The package is not published on PyPI.
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "komega"
+version = "3.0.0"
+description = "Python interface (ctypes) of the Komega library of shifted Krylov solvers"
+requires-python = ">=3.8"
+dependencies = ["numpy>=1.17"]
+license = {text = "LGPL-2.1-or-later"}
+
+[project.urls]
+Homepage = "https://github.com/issp-center-dev/Komega"
+
+[tool.setuptools]
+py-modules = ["komega"]
