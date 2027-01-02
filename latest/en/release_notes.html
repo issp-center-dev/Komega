@@ -221,6 +221,7 @@
 <li class="toctree-l1 has-children"><a class="reference internal" href="tutorial/index.html">Tutorial</a><input aria-label="Toggle navigation of Tutorial" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/green_c.html">Green’s function of a chain (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/green_fortran.html">The same Green’s function from Fortran</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/green_mpi.html">Vectors distributed over MPI processes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/ss_rank.html">How many states does a probe see? (C and Python, Sakurai-Sugiura method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/kpm.html">Density of states by the kernel polynomial method (C)</a></li>
@@ -380,6 +381,28 @@ communicator). Threads that all made the same choice were not affected. <code cl
 build runs one calculation per thread (<code class="docutils literal notranslate"><span class="pre">test/test_threadsafe.F90</span></code>), and CI builds the option,
 with and without MPI. See <code class="docutils literal notranslate"><span class="pre">--enable-threadsafe</span></code> in the installation page of the manual for what
 the option needs (OpenMP, a thread-safe BLAS, the thread level of MPI).</p></li>
+<li><p>New examples: <code class="docutils literal notranslate"><span class="pre">example/fortran/green_cg_r.F90</span></code>, <code class="docutils literal notranslate"><span class="pre">green_cg_c.F90</span></code> and <code class="docutils literal notranslate"><span class="pre">green_cocg.F90</span></code> (one
+short program for each of the other three shifted solvers; <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">solvers</span></code> / <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">run_solvers</span></code>
+in the installed directory) and <code class="docutils literal notranslate"><span class="pre">example/c/green_chain_mpi.c</span></code> (shifted BiCG with the vectors
+distributed over MPI processes: local dimension, exchange of boundary values, a projection
+reduced over the processes, the communicator; <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">green_chain_mpi</span></code> / <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">run_mpi</span></code>). The
+Fortran tutorial has a section on the three programs and there is a new tutorial page
+“Vectors distributed over MPI processes”. <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> and the CMake project of the examples
+run them; the MPI one only in MPI builds, where <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> runs it on one and on several
+processes (also through its installed <code class="docutils literal notranslate"><span class="pre">Makefile</span></code>) and the CMake project on one process.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> compiles a C++ program which includes <code class="docutils literal notranslate"><span class="pre">komega.h</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> and
+<code class="docutils literal notranslate"><span class="pre">komega_expm_wrap.h</span></code> and calls the solvers with <code class="docutils literal notranslate"><span class="pre">std::complex&lt;double&gt;</span></code> data
+(<code class="docutils literal notranslate"><span class="pre">test/test_cxx.cpp</span></code>; skipped when there is no C++ compiler; the environment variable <code class="docutils literal notranslate"><span class="pre">CXX</span></code>
+chooses it), tests <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">3</span></code> (a shift on
+a Ritz value: the <code class="docutils literal notranslate"><span class="pre">pi</span></code> of that shift vanishes) for all the four solvers, and compares
+<code class="docutils literal notranslate"><span class="pre">dynamicalG.dat</span></code> of the samples <code class="docutils literal notranslate"><span class="pre">denovo</span></code> and <code class="docutils literal notranslate"><span class="pre">from_file</span></code> with the reference files shipped in
+their <code class="docutils literal notranslate"><span class="pre">output</span></code> directories (<code class="docutils literal notranslate"><span class="pre">python/test_shiftk.py</span></code>), which it also uses for a restart.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">app/sample/denovo/output</span></code>: the restart files are now a complete set of one run.
+<code class="docutils literal notranslate"><span class="pre">RHSVec.dat0</span></code> (needed by <code class="docutils literal notranslate"><span class="pre">calctype</span> <span class="pre">=</span> <span class="pre">&quot;restart&quot;</span></code> since 3.0.0 when the right-hand side vector is
+generated) was missing, so that a restart from the shipped files was refused; <code class="docutils literal notranslate"><span class="pre">TriDiagComp.dat</span></code>
+and <code class="docutils literal notranslate"><span class="pre">ResVec.dat0</span></code> are replaced by those of the run that wrote it. <code class="docutils literal notranslate"><span class="pre">dynamicalG.dat</span></code> is unchanged.
+These three files depend on the random start vector of the run and are not reproduced by
+another run (see <code class="docutils literal notranslate"><span class="pre">README.md</span></code>).</p></li>
 </ul>
 </section>
 <section id="id1">

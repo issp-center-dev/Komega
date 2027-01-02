@@ -221,6 +221,7 @@
 <li class="toctree-l1 has-children"><a class="reference internal" href="../tutorial/index.html">チュートリアル</a><input aria-label="Toggle navigation of チュートリアル" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/green_c.html">鎖模型のグリーン関数 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/green_fortran.html">同じグリーン関数をFortranから計算する</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_mpi.html">MPIプロセスに分散したベクトル</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/ss.html">円の内側の固有値 (C, 櫻井・杉浦法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/ss_rank.html">用いたベクトルから状態はいくつ見えるか (CとPython, 櫻井・杉浦法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">カーネル多項式法による状態密度 (C)</a></li>
@@ -339,7 +340,7 @@
 <p>のようにモジュールを呼び出す(すべてのモジュールを呼び出す必要はなく,
 行う計算の種類に対応するものだけでよい).</p>
 <p>C/C++で書かれたプログラムから呼び出すときには,</p>
-<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cp">#include komega.h</span>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cp">#include</span><span class="w"> </span><span class="cpf">"komega.h"</span>
 </pre></div>
 </div>
 <p>のようにヘッダーファイルを読み込む.
@@ -349,6 +350,14 @@
 <div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">comm_f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MPI_Comm_c2f</span><span class="p">(</span><span class="n">comm_c</span><span class="p">);</span>
 </pre></div>
 </div>
+<p>ベクトルをMPIプロセスに分散したプログラムの全体は <a class="reference internal" href="../tutorial/green_mpi.html#tutorialmpi"><span class="std std-ref">MPIプロセスに分散したベクトル</span></a> で説明する.</p>
+<p><code class="docutils literal notranslate"><span class="pre">komega.h</span></code> はC(C99)からもC++からもインクルードできる.
+複素数の引数の型はCの <code class="docutils literal notranslate"><span class="pre">double</span> <span class="pre">_Complex</span></code> であり, GCCとClangはC++でもこの型を受け付ける.
+<code class="docutils literal notranslate"><span class="pre">std::complex&lt;double&gt;</span></code> の配列は同じメモリ配置(実部, 虚部の順)を持つので,
+<code class="docutils literal notranslate"><span class="pre">reinterpret_cast&lt;double</span> <span class="pre">_Complex</span> <span class="pre">*&gt;</span></code> で渡すことができる.
+<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> は, C++コンパイラ(環境変数 <code class="docutils literal notranslate"><span class="pre">CXX</span></code>, または <code class="docutils literal notranslate"><span class="pre">c++</span></code>, <code class="docutils literal notranslate"><span class="pre">g++</span></code>, <code class="docutils literal notranslate"><span class="pre">clang++</span></code>)が見つかれば,
+そのようなプログラム(<code class="docutils literal notranslate"><span class="pre">test/test_cxx.cpp</span></code>. <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> と <code class="docutils literal notranslate"><span class="pre">komega_expm_wrap.h</span></code> もインクルードする)を
+コンパイルして実行する.</p>
 <section id="id1">
 <h2>各ルーチンの説明<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h2>
 <section id="init">
@@ -398,7 +407,7 @@
 以降のサブルーチンのパラメーターの次元で現れる <code class="docutils literal notranslate"><span class="pre">nz</span></code> は
 これと同じものになる.</p>
 </div></blockquote>
-<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="o">*</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! ("CG_R_init", "cg_c_init" の場合)</span>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="o">*</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! ("CG_R_init" の場合)</span>
 <span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="o">*</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! (それ以外)</span>
 </pre></div>
 </div>
@@ -475,7 +484,8 @@ C言語では使用しないときには <code class="docutils literal notransla
 <div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">ndim</span>
 <span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nl</span>
 <span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nz</span>
-<span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="o">*</span><span class="n">nz</span><span class="p">)</span>
+<span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="o">*</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! ("CG_R_restart" の場合)</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="o">*</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! (それ以外)</span>
 <span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">z</span><span class="p">(</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! ("CG_R_restart", "cg_c_restart" の場合)</span>
 <span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">z</span><span class="p">(</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! (それ以外)</span>
 <span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">itermax</span>
@@ -504,16 +514,19 @@ C言語では使用しないときには <code class="docutils literal notransla
 <blockquote>
 <div><p><code class="docutils literal notranslate"><span class="pre">itermax</span></code> を有限にして, かつ <code class="docutils literal notranslate"><span class="pre">itermax</span></code> 回の反復で
 収束に達しなかった場合には <code class="docutils literal notranslate"><span class="pre">1</span></code> が返される.
-<span class="math notranslate nohighlight">\(\pi_{\rm seed}\)</span> が0になった場合には <code class="docutils literal notranslate"><span class="pre">3</span></code> が返される.
+収束していないシフトの <span class="math notranslate nohighlight">\(\pi\)</span> が0になった場合には <code class="docutils literal notranslate"><span class="pre">3</span></code> が返される
+(そのシフトが反復のRitz値の上にある. <code class="docutils literal notranslate"><span class="pre">status(3)</span></code> がそのシフトの番号である).
 保存されたデータにNaNもしくはInfが含まれる場合, またはその再計算中に現れた場合には <code class="docutils literal notranslate"><span class="pre">5</span></code> が返される.
 それ以外の場合には <code class="docutils literal notranslate"><span class="pre">0</span></code> が返される.
 (<a class="reference internal" href="#update"><span class="std std-ref">*_update</span></a> の <code class="docutils literal notranslate"><span class="pre">2</span></code> と <code class="docutils literal notranslate"><span class="pre">4</span></code> は, 保存された係数を再計算するだけのこのルーチンからは返されない.)
 <code class="docutils literal notranslate"><span class="pre">itermax</span></code> が正で <code class="docutils literal notranslate"><span class="pre">iter_old</span></code> より小さい場合, 反復回数の上限は <code class="docutils literal notranslate"><span class="pre">iter_old</span></code> とみなされる.
-すなわち, 収束していなければ <code class="docutils literal notranslate"><span class="pre">1</span></code> が返される(<code class="docutils literal notranslate"><span class="pre">5</span></code> に該当する場合を除く).</p>
+すなわち, 収束していなければ <code class="docutils literal notranslate"><span class="pre">1</span></code> が返される(<code class="docutils literal notranslate"><span class="pre">3</span></code> や <code class="docutils literal notranslate"><span class="pre">5</span></code> に該当する場合を除く).</p>
 </div></blockquote>
 <p>第三成分( <code class="docutils literal notranslate"><span class="pre">status(3)</span></code>)</p>
 <blockquote>
-<div><p>シード点のindexが返される.</p>
+<div><p>シード点のindexが返される.
+特定のシフト点で破綻やNaN/Infが見つかって止まった場合には,
+そのシフト点のindexが返される.</p>
 </div></blockquote>
 </div></blockquote>
 <div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">iter_old</span>
@@ -658,7 +671,8 @@ restartのルーチン自体は保存された反復を再生するだけなの�
 かつ <code class="docutils literal notranslate"><span class="pre">itermax</span></code> 回の反復で
 収束に達しなかった場合には <code class="docutils literal notranslate"><span class="pre">1</span></code> が返される.
 <span class="math notranslate nohighlight">\(\alpha\)</span> が発散した場合には <code class="docutils literal notranslate"><span class="pre">2</span></code> が返される.
-<span class="math notranslate nohighlight">\(\pi_{\rm seed}\)</span> が0になった場合には <code class="docutils literal notranslate"><span class="pre">3</span></code> が返される.
+収束していないシフトの <span class="math notranslate nohighlight">\(\pi\)</span> が0になった場合には <code class="docutils literal notranslate"><span class="pre">3</span></code> が返される
+(そのシフトが反復のRitz値の上にある. <code class="docutils literal notranslate"><span class="pre">status(3)</span></code> がそのシフトの番号である).
 <code class="docutils literal notranslate"><span class="pre">COCG_update</span></code> もしくは <code class="docutils literal notranslate"><span class="pre">BiCG_update</span></code> で,
 残差ベクトルと影の残差ベクトルが直交した場合には <code class="docutils literal notranslate"><span class="pre">4</span></code> が返される.
 NaNもしくはInfが現れた場合(ユーザーが与えたベクトルに含まれる場合など)には <code class="docutils literal notranslate"><span class="pre">5</span></code> が返される.

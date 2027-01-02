@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Eigenvalues inside a circle (C, Sakurai-Sugiura method)" href="ss.html"><link rel="prev" title="Green’s function of a chain (C)" href="green_c.html">
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Vectors distributed over MPI processes" href="green_mpi.html"><link rel="prev" title="Green’s function of a chain (C)" href="green_c.html">
         <link rel="prefetch" href="../_static/komega.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/komega.svg"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
@@ -221,6 +221,7 @@
 <li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">Tutorial</a><input aria-label="Toggle navigation of Tutorial" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="green_c.html">Green’s function of a chain (C)</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">The same Green’s function from Fortran</a></li>
+<li class="toctree-l2"><a class="reference internal" href="green_mpi.html">Vectors distributed over MPI processes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ss_rank.html">How many states does a probe see? (C and Python, Sakurai-Sugiura method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="kpm.html">Density of states by the kernel polynomial method (C)</a></li>
@@ -311,7 +312,8 @@ the loop over the iterations is written in the program,
 which computes the two products with the matrix between the calls of the library
 (the reverse communication of <a class="reference internal" href="../reference/solvers.html#usage"><span class="std std-ref">Shifted solvers (libkomega)</span></a>).
 The other solvers (<code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code>, <code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code>) are used in the same way;
-they need one product per iteration and no shadow vector.</p>
+they need one product per iteration and no shadow vector.
+Each of them has a short program of its own, described in <a class="reference internal" href="#tutorialfortransolvers"><span class="std std-ref">The other three solvers</span></a> at the end of this page.</p>
 <section id="building-and-running">
 <h2>Building and running<a class="headerlink" href="#building-and-running" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">install_dir</span></code> stands for the absolute path of the installation prefix.</p>
@@ -482,6 +484,102 @@ Test it before using <code class="docutils literal notranslate"><span class="pre
 <code class="docutils literal notranslate"><span class="pre">komega_BICG_finalize</span></code> must be called on every path, also after a failure:
 only one calculation can be active at a time, and the next <code class="docutils literal notranslate"><span class="pre">*_init</span></code> needs the arrays released.</p>
 </section>
+<section id="the-other-three-solvers">
+<span id="tutorialfortransolvers"></span><h2>The other three solvers<a class="headerlink" href="#the-other-three-solvers" title="Link to this heading">¶</a></h2>
+<p>The same directory holds one short program for each of the other solvers.
+Each is a single program unit of about 130 lines: the loop, and a direct solution of the
+tridiagonal system to compare with.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 22.0%" />
+<col style="width: 18.0%" />
+<col style="width: 30.0%" />
+<col style="width: 30.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Program</p></th>
+<th class="head"><p>Module</p></th>
+<th class="head"><p>Matrix</p></th>
+<th class="head"><p>Shifts</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">green_cg_r.F90</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code></p></td>
+<td><p>real symmetric (the chain without the absorbing end)</p></td>
+<td><p>real, below the spectrum</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">green_cg_c.F90</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code></p></td>
+<td><p>complex Hermitian (hopping with a phase)</p></td>
+<td><p>real, below the spectrum</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">green_cocg.F90</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code></p></td>
+<td><p>real symmetric</p></td>
+<td><p>complex (<span class="math notranslate nohighlight">\(\omega + i\eta\)</span>)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>make<span class="w"> </span><span class="nv">KOMEGA</span><span class="o">=</span>install_dir<span class="w"> </span><span class="nv">BLAS_LIBS</span><span class="o">=</span>-lopenblas<span class="w"> </span>run_solvers
+</pre></div>
+</div>
+<p>builds and runs the three programs (<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">...</span> <span class="pre">solvers</span></code> only builds them).
+Each prints its results, the largest difference from the direct solution and <code class="docutils literal notranslate"><span class="pre">OK</span></code>,
+and stops with a non-zero status when this difference is not below <span class="math notranslate nohighlight">\(10^{-8}\)</span>.
+For <code class="docutils literal notranslate"><span class="pre">green_cg_r</span></code> the output is</p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>Converged in 34 iterations
+#        z          x       residual
+   -4.0000 -0.288675E+00   0.7E-10
+   ...
+max |x - x_direct| =  0.33E-15
+OK
+</pre></div>
+</div>
+<p>The whole calculation of <code class="docutils literal notranslate"><span class="pre">green_cg_c.F90</span></code> is</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="w">  </span><span class="n">v2</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">nsite</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">CMPLX</span><span class="p">(</span><span class="mi">0</span><span class="n">d0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="n">d0</span><span class="p">,</span><span class="w"> </span><span class="nb">KIND</span><span class="p">(</span><span class="mi">0</span><span class="n">d0</span><span class="p">))</span>
+<span class="w">  </span><span class="n">v2</span><span class="p">(</span><span class="n">site0</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">CMPLX</span><span class="p">(</span><span class="mi">1</span><span class="n">d0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="n">d0</span><span class="p">,</span><span class="w"> </span><span class="nb">KIND</span><span class="p">(</span><span class="mi">0</span><span class="n">d0</span><span class="p">))</span><span class="w">   </span><span class="c">! right-hand side |i0&gt;</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">CALL </span><span class="n">komega_CG_C_init</span><span class="p">(</span><span class="n">nsite</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">)</span>
+<span class="w">  </span><span class="c">!</span>
+<span class="w">  </span><span class="k">DO </span><span class="n">iter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="n">r_l</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="n">site0</span><span class="p">)</span><span class="w">                </span><span class="c">! projections &lt;l_a|v2&gt;</span>
+<span class="w">     </span><span class="n">r_l</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="n">site0</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="k">DO </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">nsite</span><span class="w">                   </span><span class="c">! v12 = H v2, done by the caller</span>
+<span class="w">        </span><span class="n">v12</span><span class="p">(</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">CMPLX</span><span class="p">(</span><span class="mi">0</span><span class="n">d0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="n">d0</span><span class="p">,</span><span class="w"> </span><span class="nb">KIND</span><span class="p">(</span><span class="mi">0</span><span class="n">d0</span><span class="p">))</span>
+<span class="w">        </span><span class="k">IF</span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="n">v12</span><span class="p">(</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v12</span><span class="p">(</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nb">CONJG</span><span class="p">(</span><span class="n">up</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span>
+<span class="w">        </span><span class="k">IF</span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">nsite</span><span class="p">)</span><span class="w"> </span><span class="n">v12</span><span class="p">(</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v12</span><span class="p">(</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">up</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span>
+<span class="w">     </span><span class="k">END DO</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="k">CALL </span><span class="n">komega_CG_C_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">     </span><span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">EXIT</span>
+<span class="w">     </span><span class="c">!</span>
+<span class="w">  </span><span class="k">END DO</span>
+</pre></div>
+</div>
+<p>Compared with the shifted BiCG program above:</p>
+<ul class="simple">
+<li><p>There is one product <code class="docutils literal notranslate"><span class="pre">v12</span></code> <span class="math notranslate nohighlight">\(= {\hat H}\)</span> <code class="docutils literal notranslate"><span class="pre">v2</span></code> per iteration and no shadow vector:
+<code class="docutils literal notranslate"><span class="pre">*_update</span></code> takes <code class="docutils literal notranslate"><span class="pre">(v12,</span> <span class="pre">v2,</span> <span class="pre">x,</span> <span class="pre">r_l,</span> <span class="pre">status)</span></code>.</p></li>
+<li><p>The types depend on the solver (<a class="reference internal" href="../reference/solvers.html#init"><span class="std std-ref">*_init</span></a>):
+<code class="docutils literal notranslate"><span class="pre">komega_cg_r</span></code> takes <code class="docutils literal notranslate"><span class="pre">REAL(8)</span></code> vectors, <code class="docutils literal notranslate"><span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">z</span></code>;
+<code class="docutils literal notranslate"><span class="pre">komega_cg_c</span></code> takes <code class="docutils literal notranslate"><span class="pre">COMPLEX(8)</span></code> vectors and <code class="docutils literal notranslate"><span class="pre">x</span></code> but <code class="docutils literal notranslate"><span class="pre">REAL(8)</span></code> shifts;
+<code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code> takes <code class="docutils literal notranslate"><span class="pre">COMPLEX(8)</span></code> vectors, <code class="docutils literal notranslate"><span class="pre">x</span></code> and shifts, also when the matrix is real.</p></li>
+<li><p>Here <code class="docutils literal notranslate"><span class="pre">nl</span> <span class="pre">=</span> <span class="pre">2</span></code>: <code class="docutils literal notranslate"><span class="pre">r_l</span></code> holds the components of the residual vector at two sites,
+and <code class="docutils literal notranslate"><span class="pre">x(1:2,iz)</span></code> the same components of the solution for the shift <code class="docutils literal notranslate"><span class="pre">z(iz)</span></code>.</p></li>
+<li><p>The two CG solvers are for definite systems: in these programs every shift is below the lowest eigenvalue
+of <span class="math notranslate nohighlight">\({\hat H}\)</span> (<span class="math notranslate nohighlight">\(\geq -2t\)</span>), so that <span class="math notranslate nohighlight">\(z - {\hat H}\)</span> is negative definite.
+For real shifts inside the spectrum, or for complex ones, use <code class="docutils literal notranslate"><span class="pre">komega_cocg</span></code> (real symmetric or complex symmetric matrix)
+or <code class="docutils literal notranslate"><span class="pre">komega_bicg</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">status</span></code>, <code class="docutils literal notranslate"><span class="pre">*_getresidual</span></code> and <code class="docutils literal notranslate"><span class="pre">*_finalize</span></code> are as in the steps above.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> in the build directory of the library builds and runs these three programs as well.</p>
+</section>
 </section>
 
         </article>
@@ -489,12 +587,12 @@ only one calculation can be active at a time, and the next <code class="docutils
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="ss.html">
+          <a class="next-page" href="green_mpi.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</div>
+                <div class="title">Vectors distributed over MPI processes</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -544,6 +642,7 @@ only one calculation can be active at a time, and the next <code class="docutils
 <li><a class="reference internal" href="#step-2-initialization">Step 2: initialization</a></li>
 <li><a class="reference internal" href="#step-3-the-loop">Step 3: the loop</a></li>
 <li><a class="reference internal" href="#step-4-the-result">Step 4: the result</a></li>
+<li><a class="reference internal" href="#the-other-three-solvers">The other three solvers</a></li>
 </ul>
 </li>
 </ul>

@@ -221,6 +221,7 @@
 <li class="toctree-l1 has-children"><a class="reference internal" href="tutorial/index.html">Tutorial</a><input aria-label="Toggle navigation of Tutorial" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/green_c.html">Green’s function of a chain (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/green_fortran.html">The same Green’s function from Fortran</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/green_mpi.html">Vectors distributed over MPI processes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/ss_rank.html">How many states does a probe see? (C and Python, Sakurai-Sugiura method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/kpm.html">Density of states by the kernel polynomial method (C)</a></li>
@@ -329,7 +330,8 @@ please type</p>
 </pre></div>
 </div>
 <p>which runs the test drivers of the four solvers, C tests of every solver and of the other
-methods against dense solutions, the example programs, multi-process tests in MPI builds
+methods against dense solutions, a C++ program which includes the headers (when a C++ compiler is found),
+the example programs, multi-process tests in MPI builds
 and, when Python 3 and NumPy are available, tests through the Python interface and the sample
 program <code class="docutils literal notranslate"><span class="pre">ShiftK.out</span></code> (it returns a non-zero status on failure).
 When <code class="docutils literal notranslate"><span class="pre">cmake</span></code> or <code class="docutils literal notranslate"><span class="pre">pkg-config</span></code> is found, it also builds small projects with the CMake package and the

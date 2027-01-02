@@ -221,6 +221,7 @@
 <li class="toctree-l1 has-children"><a class="reference internal" href="../tutorial/index.html">Tutorial</a><input aria-label="Toggle navigation of Tutorial" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/green_c.html">Green’s function of a chain (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/green_fortran.html">The same Green’s function from Fortran</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/green_mpi.html">Vectors distributed over MPI processes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/ss_rank.html">How many states does a probe see? (C and Python, Sakurai-Sugiura method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">Density of states by the kernel polynomial method (C)</a></li>
@@ -336,7 +337,7 @@ please use <code class="docutils literal notranslate"><span class="pre">--enable
 </div>
 <p>When we call <span class="math notranslate nohighlight">\(K\omega\)</span> from C/C++ codes,
 we should include the header file as</p>
-<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cp">#include komega.h</span>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cp">#include</span><span class="w"> </span><span class="cpf">"komega.h"</span>
 </pre></div>
 </div>
 <p>Scalar arguments should be passed as pointers.
@@ -345,6 +346,14 @@ transformed from the C/C++’s one to the fortran’s one as follows.</p>
 <div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">comm_f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MPI_Comm_c2f</span><span class="p">(</span><span class="n">comm_c</span><span class="p">);</span>
 </pre></div>
 </div>
+<p>A complete program with vectors distributed over MPI processes is described in <a class="reference internal" href="../tutorial/green_mpi.html#tutorialmpi"><span class="std std-ref">Vectors distributed over MPI processes</span></a>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">komega.h</span></code> can be included from C (C99) and from C++.
+The complex arguments have the C type <code class="docutils literal notranslate"><span class="pre">double</span> <span class="pre">_Complex</span></code>, which GCC and Clang also accept in C++;
+an array of <code class="docutils literal notranslate"><span class="pre">std::complex&lt;double&gt;</span></code> has the same layout (real part, imaginary part)
+and is passed with <code class="docutils literal notranslate"><span class="pre">reinterpret_cast&lt;double</span> <span class="pre">_Complex</span> <span class="pre">*&gt;</span></code>.
+<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check</span></code> compiles and runs such a program (<code class="docutils literal notranslate"><span class="pre">test/test_cxx.cpp</span></code>, which also includes
+<code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code> and <code class="docutils literal notranslate"><span class="pre">komega_expm_wrap.h</span></code>) when it finds a C++ compiler
+(the environment variable <code class="docutils literal notranslate"><span class="pre">CXX</span></code>, or <code class="docutils literal notranslate"><span class="pre">c++</span></code>, <code class="docutils literal notranslate"><span class="pre">g++</span></code>, <code class="docutils literal notranslate"><span class="pre">clang++</span></code>).</p>
 <section id="details-of-each-routines">
 <h2>Details of each routines<a class="headerlink" href="#details-of-each-routines" title="Link to this heading">¶</a></h2>
 <section id="init">
@@ -394,7 +403,7 @@ equal to this.</p>
 <code class="docutils literal notranslate"><span class="pre">nz</span></code> for the dimension of variables in other routine is
 equal to this.</p>
 </div></blockquote>
-<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="o">*</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! (for "CG_R_init", "CG_C_init")</span>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="o">*</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! (for "CG_R_init")</span>
 <span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="o">*</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! (for other cases)</span>
 </pre></div>
 </div>
@@ -471,7 +480,8 @@ These routines should be called first before solving the shifted equation.</p>
 <div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">ndim</span>
 <span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nl</span>
 <span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nz</span>
-<span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="o">*</span><span class="n">nz</span><span class="p">)</span>
+<span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="o">*</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! (for "CG_R_restart")</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">x</span><span class="p">(</span><span class="n">nl</span><span class="o">*</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! (Other)</span>
 <span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">z</span><span class="p">(</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! (for "CG_R_restart", "CG_C_restart")</span>
 <span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">z</span><span class="p">(</span><span class="n">nz</span><span class="p">)</span><span class="w"> </span><span class="c">! (Other)</span>
 <span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">itermax</span>
@@ -500,18 +510,21 @@ otherwise the result is meaningless even if the calculation is continued.</p>
 <blockquote>
 <div><p><code class="docutils literal notranslate"><span class="pre">1</span></code> is returned if <code class="docutils literal notranslate"><span class="pre">itermax</span></code> is set as a finite value and the
 convergence condition is not satisfied at the <code class="docutils literal notranslate"><span class="pre">itermax</span></code>-th iteration.
-<code class="docutils literal notranslate"><span class="pre">3</span></code> is returned if <span class="math notranslate nohighlight">\(\pi_{\rm seed}\)</span> becomes 0.
+<code class="docutils literal notranslate"><span class="pre">3</span></code> is returned if <span class="math notranslate nohighlight">\(\pi\)</span> of a shift which has not converged becomes 0
+(the shift is at a Ritz value of the iteration; <code class="docutils literal notranslate"><span class="pre">status(3)</span></code> is its index).
 <code class="docutils literal notranslate"><span class="pre">5</span></code> is returned if NaN or Inf is found in the saved data or appears while they are replayed.
 In other cases, <code class="docutils literal notranslate"><span class="pre">0</span></code> is returned.
 (<code class="docutils literal notranslate"><span class="pre">2</span></code> and <code class="docutils literal notranslate"><span class="pre">4</span></code> of <a class="reference internal" href="#update"><span class="std std-ref">*_update</span></a> are not returned by this routine,
 which only replays the saved coefficients.)
 If <code class="docutils literal notranslate"><span class="pre">itermax</span></code> is positive and smaller than <code class="docutils literal notranslate"><span class="pre">iter_old</span></code>, the limit of the iterations
 is regarded as <code class="docutils literal notranslate"><span class="pre">iter_old</span></code>; that is, <code class="docutils literal notranslate"><span class="pre">1</span></code> is returned unless the calculation is converged
-(or <code class="docutils literal notranslate"><span class="pre">5</span></code> applies).</p>
+(or <code class="docutils literal notranslate"><span class="pre">3</span></code> or <code class="docutils literal notranslate"><span class="pre">5</span></code> applies).</p>
 </div></blockquote>
 <p>Third component(<code class="docutils literal notranslate"><span class="pre">status(3)</span></code>)</p>
 <blockquote>
-<div><p>The index of the seed point is returned.</p>
+<div><p>The index of the seed point is returned.
+When the routine stops because of a breakdown or NaN/Inf found
+for a particular shift point, the index of that shift point is returned instead.</p>
 </div></blockquote>
 </div></blockquote>
 <div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">iter_old</span>
@@ -659,7 +672,8 @@ otherwise the result is meaningless even if the calculation is continued.</p>
 <a class="reference internal" href="#init"><span class="std std-ref">*_init</span></a> routine and the convergence condition is not satisfied
 at the <code class="docutils literal notranslate"><span class="pre">itermax</span></code>-th iteration.
 <code class="docutils literal notranslate"><span class="pre">2</span></code> is returned if <span class="math notranslate nohighlight">\(\alpha\)</span> diverges.
-<code class="docutils literal notranslate"><span class="pre">3</span></code> is returned if <span class="math notranslate nohighlight">\(\pi_{\rm seed}\)</span> becomes 0.
+<code class="docutils literal notranslate"><span class="pre">3</span></code> is returned if <span class="math notranslate nohighlight">\(\pi\)</span> of a shift which has not converged becomes 0
+(the shift is at a Ritz value of the iteration; <code class="docutils literal notranslate"><span class="pre">status(3)</span></code> is its index).
 In the case of <code class="docutils literal notranslate"><span class="pre">COCG_update</span></code> or <code class="docutils literal notranslate"><span class="pre">BiCG_update</span></code>,
 <code class="docutils literal notranslate"><span class="pre">4</span></code> is returned if the residual vector and
 the shadow residual vector are orthogonal.
