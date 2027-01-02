@@ -20,6 +20,7 @@ Kω マニュアル
 
       * :ref:`Cのチュートリアル <tutorialgreen>`
       * :ref:`Fortranのチュートリアル <tutorialfortran>`
+      * :ref:`MPIプロセスに分散したベクトル <tutorialmpi>`
       * :ref:`GPU上での積 (OpenMP target) <tutorialgpu>`
       * :ref:`シフト型ソルバーのリファレンス <usage>`
 
@@ -28,6 +29,7 @@ Kω マニュアル
       櫻井・杉浦法.
 
       * :ref:`櫻井・杉浦法のチュートリアル <tutorialss>`
+      * :ref:`縮退した固有値の留数のランク <tutorialssrank>`
       * :ref:`libkomega_ss のリファレンス <ss>`
 
    .. grid-item-card:: 状態密度

@@ -8,8 +8,9 @@
   (narrower blocks when both blocks lose the same number of columns, a restart from the new right
   block otherwise, and also at a near breakdown). A column is left out when it is dependent at the
   rounding level, or small and without effect on the residuals at the level of the threshold; what
-  is left out is followed and is part of the reported residual norms. `komega_bbicg_getdefl` returns the widths, the numbers of deflations and
-  restarts and what was dropped from each right-hand side, `komega_bbicg_getresidual_col` the
+  is left out is followed and is part of the reported residual norms. `komega_bbicg_getdefl`
+  returns the widths, the numbers of deflations and restarts and what was dropped from each
+  right-hand side, `komega_bbicg_getresidual_col` the
   residual norm of each right-hand side at each shift. Python: `komega.solve_block(...,
   deflation=True, deftol=...)`. Examples `example/c/spin_block.c` and `python/spin_block.py`;
   tutorial "Dependent right-hand sides with the block solver".
@@ -19,8 +20,18 @@
   left out (of the right-hand sides or during the iterations) is above the threshold. For a block
   of full rank `komega_bbicg_init_defl` gives the numbers of `komega_bbicg_init` to the bit until
   the first column is left out or the first restart; it costs one more Gram matrix of two blocks
-  in each iteration. `libkomega_block` is now
-  `-version-info 1:0:1` (new routines, same soname).
+  in each iteration. `libkomega_block` is now `-version-info 1:0:1` (new routines, same soname).
+- New routine `komega_ss_diagnose` in `libkomega_ss` (C prototype in `komega.h`, Python
+  `komega.ss_diagnose`): a post-processing step for the poles of `komega_ss_eig`. It gathers the
+  poles closer than a given distance into clusters, sums their residue matrices and returns the
+  singular values and the numerical rank of each sum (the number of states of the eigenvalue which
+  the vectors see: a lower bound of the degeneracy), with the spread of each cluster and its
+  distance to the others. The distance and the rank threshold are separate arguments.
+  `komega_ss_eig` and its status are unchanged; the interface version of `libkomega_ss` goes from
+  0:0:0 to 1:0:1 (routine added, soname unchanged). New examples `example/c/residue_rank.c` and
+  `example/python/residue_rank.py` (a doubly degenerate excitation of the Heisenberg ring of 8
+  sites, checked against a dense diagonalization), tutorial "How many states does a probe see?",
+  and a section on what these ranks do and do not prove in the reference and the algorithm pages.
 - `configure` also compares the values of BLAS `zdotc`/`zdotu` with sums written in Fortran and chooses
   `--disable-zdot` when they differ. OpenBLAS 0.3.26 and 0.3.27 return a wrong real part with their
   kernel `armv8sve` on aarch64 (Ubuntu 24.04 packages 0.3.26; the kernel is selected at run time, on
@@ -81,6 +92,28 @@
   build runs one calculation per thread (`test/test_threadsafe.F90`), and CI builds the option,
   with and without MPI. See `--enable-threadsafe` in the installation page of the manual for what
   the option needs (OpenMP, a thread-safe BLAS, the thread level of MPI).
+- New examples: `example/fortran/green_cg_r.F90`, `green_cg_c.F90` and `green_cocg.F90` (one
+  short program for each of the other three shifted solvers; `make solvers` / `make run_solvers`
+  in the installed directory) and `example/c/green_chain_mpi.c` (shifted BiCG with the vectors
+  distributed over MPI processes: local dimension, exchange of boundary values, a projection
+  reduced over the processes, the communicator; `make green_chain_mpi` / `make run_mpi`). The
+  Fortran tutorial has a section on the three programs and there is a new tutorial page
+  "Vectors distributed over MPI processes". `make check` and the CMake project of the examples
+  run them; the MPI one only in MPI builds, where `make check` runs it on one and on several
+  processes (also through its installed `Makefile`) and the CMake project on one process.
+- `make check` compiles a C++ program which includes `komega.h`, `komega_wrap.h` and
+  `komega_expm_wrap.h` and calls the solvers with `std::complex<double>` data
+  (`test/test_cxx.cpp`; skipped when there is no C++ compiler; the environment variable `CXX`
+  chooses it), tests `status(2) = 3` (a shift on
+  a Ritz value: the `pi` of that shift vanishes) for all the four solvers, and compares
+  `dynamicalG.dat` of the samples `denovo` and `from_file` with the reference files shipped in
+  their `output` directories (`python/test_shiftk.py`), which it also uses for a restart.
+- `app/sample/denovo/output`: the restart files are now a complete set of one run.
+  `RHSVec.dat0` (needed by `calctype = "restart"` since 3.0.0 when the right-hand side vector is
+  generated) was missing, so that a restart from the shipped files was refused; `TriDiagComp.dat`
+  and `ResVec.dat0` are replaced by those of the run that wrote it. `dynamicalG.dat` is unchanged.
+  These three files depend on the random start vector of the run and are not reproduced by
+  another run (see `README.md`).
 
 ## 3.0.0 (2026-12-28)
 

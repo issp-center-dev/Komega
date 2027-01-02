@@ -144,6 +144,11 @@ After any of 2-4, `adjoint_err` must be at rounding level.
 - The accuracy can drop quickly with the number of eigenvalues per channel
   inside the circle while `status[0]` is 0. Use small circles, and compare
   with a second circle; treat an unconfirmed eigenvalue as unverified.
+- With `nl > 1` a degenerate eigenvalue comes back several times; only the
+  sum of the weights of the copies is meaningful. `komega_ss_diagnose`
+  (added after 3.0.0: check `komega.h` or `komega_probe.sh`) sums them and
+  gives the rank of the sum: a lower bound of the degeneracy, and the same
+  for different eigenvalues closer than its distance argument.
 - No MPI inside (it works on the small projected arrays); it needs LAPACK.
 
 ## Krylov time evolution (`komega_expm_*`, 3.x)

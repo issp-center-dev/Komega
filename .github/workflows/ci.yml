@@ -156,6 +156,16 @@ jobs:
           else
             if grep "test_threadsafe" check.log; then exit 1; fi
           fi
+          # The headers in a C++ program, and the short examples of the
+          # other solvers; in the MPI legs the example with distributed vectors.
+          grep "^PASS test_cxx" check.log
+          grep "^PASS example/fortran/green_cg_r" check.log
+          grep "^PASS example/fortran/green_cg_c" check.log
+          grep "^PASS example/fortran/green_cocg" check.log
+          if [ "${{ matrix.fc }}" = "mpif90" ]; then
+            grep "^PASS example/c/green_chain_mpi: ${{ matrix.nprocs }} processes" check.log
+            grep "^PASS consumer: 10. example/c/Makefile, make run_mpi: ${{ matrix.nprocs }} processes" check.log
+          fi
 
   configure-zdot-smoke:
     name: configure zdot autodetect smoke test
@@ -301,6 +311,7 @@ jobs:
           done
           cd "${RUNNER_TEMP}/ex_fortran"
           make KOMEGA="${prefix}" BLAS_LIBS=-lopenblas run
+          make KOMEGA="${prefix}" BLAS_LIBS=-lopenblas run_solvers
 
       # The files for other projects as they are installed (no relocation):
       # the installed CMake project of the examples, and pkg-config for a C

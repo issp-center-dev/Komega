@@ -36,7 +36,7 @@ matrix-vector products supplied by the caller (the library never sees the matrix
      - shifted CG, COCG, BiCG
 
        | Reference: :ref:`usage`
-       | Tutorial: :ref:`tutorialgreen`, :ref:`tutorialfortran`, :ref:`tutorialgpu`
+       | Tutorial: :ref:`tutorialgreen`, :ref:`tutorialfortran`, :ref:`tutorialmpi`, :ref:`tutorialgpu`
      - ``libkomega``
 
        | needs BLAS
@@ -45,7 +45,7 @@ matrix-vector products supplied by the caller (the library never sees the matrix
      - Sakurai-Sugiura method (a post-processing of the solutions of the shifted solvers)
 
        | Reference: :ref:`ss`
-       | Tutorial: :ref:`tutorialss`
+       | Tutorial: :ref:`tutorialss`, :ref:`tutorialssrank`
      - ``libkomega_ss``
 
        | needs LAPACK

@@ -55,6 +55,7 @@ Each eigenvalue inside the circle :math:`|z - 0.4667| < 0.2` appears twice.
 The eigenvectors of a degenerate eigenvalue are not unique, and neither are the two weights;
 their sum is the projector onto the pair,
 :math:`(2 / N) \cos[2 \pi k (i_a - i_b) / N]`, which the last two columns compare.
+``komega_ss_diagnose`` takes this sum and gives its rank (:ref:`tutorialssrank`).
 The last digits depend on the compiler and the libraries.
 
 Step 1: the matrix-block product

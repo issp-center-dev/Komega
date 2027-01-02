@@ -37,7 +37,7 @@ Libraryの内の, クリロフ部分空間法に基づくシフト線形方程�
      - Shifted CG, COCG, BiCG法
 
        | リファレンス: :ref:`usage`
-       | チュートリアル: :ref:`tutorialgreen`, :ref:`tutorialfortran`, :ref:`tutorialgpu`
+       | チュートリアル: :ref:`tutorialgreen`, :ref:`tutorialfortran`, :ref:`tutorialmpi`, :ref:`tutorialgpu`
      - ``libkomega``
 
        | 必要なもの: BLAS
@@ -46,7 +46,7 @@ Libraryの内の, クリロフ部分空間法に基づくシフト線形方程�
      - 櫻井・杉浦法(シフト型ソルバーの解の後処理)
 
        | リファレンス: :ref:`ss`
-       | チュートリアル: :ref:`tutorialss`
+       | チュートリアル: :ref:`tutorialss`, :ref:`tutorialssrank`
      - ``libkomega_ss``
 
        | 必要なもの: LAPACK

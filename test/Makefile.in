@@ -329,7 +329,8 @@ EXTRA_DIST = mathlib.F90 make_ham.F90 diagonalize.F90 \
              test_block.c test_block_mpi.c test_block_defl.c \
              regression_real.in regression_complex.in \
              real_freq.in complex_freq.in \
-             check_configure_zdot.sh bad_zdot.f90 check_blas_kernel.sh check_consumers.sh
+             check_configure_zdot.sh bad_zdot.f90 check_blas_kernel.sh \
+             test_cxx.cpp check_consumers.sh
 AM_FCFLAGS = -I$(top_builddir) -I$(top_builddir)/src
 solve_rr_x_LDADD = -L$(top_builddir)/src -lkomega $(LAPACK_LIBS) $(BLAS_LIBS)
 solve_rc_x_LDADD = -L$(top_builddir)/src -lkomega $(LAPACK_LIBS) $(BLAS_LIBS)

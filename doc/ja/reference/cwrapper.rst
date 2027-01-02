@@ -98,7 +98,7 @@ Shifted BiCG法のルーチン(:ref:`usage`)を呼び出す ``static inline`` �
         - 破綻: :math:`\alpha` が発散した.
       * - ``KOMEGA_PI_SEED_ZERO``
         - 3
-        - 破綻: :math:`\pi_{\rm seed}` が0になった.
+        - 破綻: 収束していないシフトの :math:`\pi` が0になった(シフトがRitz値の上にある).
       * - ``KOMEGA_SHADOW_ORTHOGONAL``
         - 4
         - 破綻: 残差ベクトルと影の残差ベクトルが直交した.

@@ -28,9 +28,18 @@ target_link_libraries(dos_kpm PRIVATE Komega::komega m)
 add_executable(green_chain_f ../fortran/green_chain.F90)
 target_link_libraries(green_chain_f PRIVATE Komega::komega)
 
+# The other three shifted solvers in Fortran (shifted CG for a real symmetric
+# and for a complex Hermitian matrix, shifted COCG).
+foreach(example green_cg_r green_cg_c green_cocg)
+  add_executable(${example} ../fortran/${example}.F90)
+  target_link_libraries(${example} PRIVATE Komega::komega)
+endforeach()
+
 # Sakurai-Sugiura method, time evolution, shifted block BiCG.
 add_executable(eigen_ss ../c/eigen_ss.c)
 target_link_libraries(eigen_ss PRIVATE Komega::ss Komega::komega m)
+add_executable(residue_rank ../c/residue_rank.c)
+target_link_libraries(residue_rank PRIVATE Komega::ss Komega::komega m)
 add_executable(evolve_chain ../c/evolve_chain.c)
 target_link_libraries(evolve_chain PRIVATE Komega::expm m)
 add_executable(eigen_block ../c/eigen_block.c)
@@ -49,8 +58,29 @@ if(OpenMP_C_FOUND)
   target_link_libraries(green_square PRIVATE OpenMP::OpenMP_C)
 endif()
 
+# Vectors distributed over MPI processes (tutorial "Vectors distributed over
+# MPI processes"): only with a library built with MPI. The test starts one
+# process with the launcher CMake found (MPIEXEC_EXECUTABLE); for more
+# processes run it by hand: mpirun -np 4 ./green_chain_mpi
+# (Komega::komega carries the MPI targets of the enabled languages.)
+if(Komega_WITH_MPI)
+  add_executable(green_chain_mpi ../c/green_chain_mpi.c)
+  target_link_libraries(green_chain_mpi PRIVATE Komega::komega m)
+endif()
+
 enable_testing()
-foreach(example green_chain dos_kpm green_chain_f eigen_ss evolve_chain eigen_block spin_block)
+foreach(example green_chain dos_kpm green_chain_f green_cg_r green_cg_c green_cocg
+                eigen_ss residue_rank evolve_chain eigen_block spin_block)
   add_test(NAME ${example} COMMAND ${example})
 endforeach()
 add_test(NAME green_square COMMAND green_square cpu 8)
+if(Komega_WITH_MPI)
+  if(MPIEXEC_EXECUTABLE)
+    add_test(NAME green_chain_mpi
+             COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 1 ${MPIEXEC_PREFLAGS}
+                     $<TARGET_FILE:green_chain_mpi> ${MPIEXEC_POSTFLAGS})
+  else()
+    add_test(NAME green_chain_mpi COMMAND green_chain_mpi)
+  endif()
+  set_tests_properties(green_chain_mpi PROPERTIES TIMEOUT 120)
+endif()

@@ -44,8 +44,8 @@ echo "shiftk.h = $(found "${inc}/shiftk.h")"
 
 # Routines declared in the header: the only reliable list of the C interface.
 for f in komega_bicg_init komega_cocg_init komega_cg_c_init komega_cg_r_init \
-         komega_bicg_getdiag komega_kpm_init komega_ss_eig komega_expm_init \
-         komega_bbicg_init; do
+         komega_bicg_getdiag komega_kpm_init komega_ss_eig komega_ss_diagnose \
+         komega_expm_init komega_bbicg_init komega_bbicg_init_defl; do
   echo "declares ${f} = $(has "${f}" "${h}")"
 done
 echo "documents status code 5 (NaN/Inf) = $(has 'NaN or Inf appeared' "${h}")"

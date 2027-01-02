@@ -20,6 +20,7 @@ Where to start
 
       * :ref:`Tutorial in C <tutorialgreen>`
       * :ref:`Tutorial in Fortran <tutorialfortran>`
+      * :ref:`Vectors distributed over MPI processes <tutorialmpi>`
       * :ref:`Product on a GPU (OpenMP target) <tutorialgpu>`
       * :ref:`Reference of the shifted solvers <usage>`
 
@@ -28,6 +29,7 @@ Where to start
       Sakurai-Sugiura method.
 
       * :ref:`Tutorial of the Sakurai-Sugiura method <tutorialss>`
+      * :ref:`Rank of the residue of a degenerate eigenvalue <tutorialssrank>`
       * :ref:`Reference of libkomega_ss <ss>`
 
    .. grid-item-card:: Density of states

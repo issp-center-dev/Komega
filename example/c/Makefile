@@ -2,6 +2,7 @@
 #
 #   make KOMEGA=/path/to/install_dir            (green_chain)
 #   make KOMEGA=/path/to/install_dir eigen_ss   (needs LAPACK: LAPACK_LIBS=...)
+#   make KOMEGA=/path/to/install_dir residue_rank   (needs LAPACK as well)
 #   make KOMEGA=/path/to/install_dir dos_kpm
 #   make KOMEGA=/path/to/install_dir evolve_chain   (needs LAPACK as well)
 #   make KOMEGA=/path/to/install_dir eigen_block    (needs LAPACK as well)
@@ -9,6 +10,9 @@
 #   make KOMEGA=/path/to/install_dir shiftk_green   (libshiftk; needs LAPACK as well)
 #   make KOMEGA=/path/to/install_dir green_square   (product H v with OpenMP target;
 #                                                    for a GPU see OFFLOAD_FLAGS below)
+#   make KOMEGA=/path/to/install_dir MPICC=mpicc FC=mpif90 green_chain_mpi
+#                                                   (vectors distributed over MPI
+#                                                    processes; library built with MPI)
 #
 # The object is compiled with the C compiler and linked with the Fortran
 # compiler that built libkomega, which adds the Fortran run-time libraries.
@@ -20,9 +24,14 @@ CFLAGS = -O2
 FC = gfortran
 FCFLAGS = -fopenmp
 BLAS_LIBS = -lblas
-# eigen_ss, evolve_chain, eigen_block, spin_block and shiftk_green only (libkomega_ss,
+# eigen_ss, residue_rank, evolve_chain, eigen_block, spin_block and shiftk_green only (libkomega_ss,
 # libkomega_expm, libkomega_block and libshiftk need LAPACK)
 LAPACK_LIBS = -llapack
+# green_chain_mpi only: the MPI C compiler, the launcher and the number of
+# processes of "make run_mpi". Link with the MPI Fortran compiler (FC=mpif90).
+MPICC = mpicc
+MPIRUN = mpirun
+NPROCS = 2
 # green_square only: options of the C compiler and of the link step which
 # enable OpenMP offloading to a GPU.  Empty: the product H v runs on the host
 # and "green_square gpu" is refused.  Examples (see the tutorial):
@@ -60,6 +69,17 @@ eigen_ss.o: eigen_ss.c
 
 run_ss: eigen_ss
 	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH ./eigen_ss
+
+# Diagnosis of the poles (komega_ss_diagnose): "make residue_rank" / "make run_rank"
+residue_rank: residue_rank.o
+	$(FC) $(FCFLAGS) -o $@ residue_rank.o -L$(KOMEGA)/lib -lkomega_ss -lkomega \
+	  $(LAPACK_LIBS) $(BLAS_LIBS) -lm
+
+residue_rank.o: residue_rank.c
+	$(CC) $(CFLAGS) -I$(KOMEGA)/include -c residue_rank.c
+
+run_rank: residue_rank
+	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH ./residue_rank
 
 # Kernel polynomial method example: "make dos_kpm" / "make run_kpm"
 dos_kpm: dos_kpm.o
@@ -135,9 +155,22 @@ run_square_gpu: green_square
 	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH OMP_TARGET_OFFLOAD=MANDATORY \
 	  ./green_square gpu $(SQUARE_L)
 
-clean:
-	rm -f green_chain green_chain.o eigen_ss eigen_ss.o dos_kpm dos_kpm.o \
-	  evolve_chain evolve_chain.o eigen_block eigen_block.o spin_block spin_block.o \
-	  shiftk_green shiftk_green.o shiftk_green.log green_square green_square.o
+# Shifted BiCG with vectors distributed over MPI processes (the library must
+# have been built with --with-mpi): "make FC=mpif90 green_chain_mpi" /
+# "make FC=mpif90 run_mpi"
+green_chain_mpi: green_chain_mpi.o
+	$(FC) $(FCFLAGS) -o $@ green_chain_mpi.o -L$(KOMEGA)/lib -lkomega $(BLAS_LIBS) -lm
 
-.PHONY: run run_ss run_kpm run_expm run_block run_spin_block run_shiftk run_square run_square_gpu clean
+green_chain_mpi.o: green_chain_mpi.c
+	$(MPICC) $(CFLAGS) -I$(KOMEGA)/include -c green_chain_mpi.c
+
+run_mpi: green_chain_mpi
+	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH $(MPIRUN) -np $(NPROCS) ./green_chain_mpi
+
+clean:
+	rm -f green_chain_mpi green_chain_mpi.o green_chain green_chain.o eigen_ss eigen_ss.o dos_kpm dos_kpm.o \
+	  evolve_chain evolve_chain.o eigen_block eigen_block.o spin_block spin_block.o \
+	  shiftk_green shiftk_green.o shiftk_green.log green_square green_square.o \
+	  residue_rank residue_rank.o
+
+.PHONY: run run_ss run_rank run_kpm run_expm run_block run_spin_block run_shiftk run_square run_square_gpu run_mpi clean
