@@ -65,7 +65,8 @@ print(res.x[0], res.iterations, res.residual.max())
   index projection, second index shift -- in Fortran order; `res.residual[k]`
   is the 2-norm of the residual vector of shift `k`. The arguments are copied
   and not changed; a matrix `H` is used through `H @ v` without a copy.
-* A calculation which does not converge within `itermax` (default 1000) raises
+* A calculation which stops without convergence (`itermax`, default 1000,
+  reached; breakdown of the method; NaN or Inf) raises
   `komega.NotConverged` (its `result` holds the unconverged result);
   `strict=False` returns that result instead. Shapes that do not fit and NaN or
   Inf in the input raise `ValueError`; an exception of `H` is passed on. A NaN
@@ -104,12 +105,14 @@ files into the directory it is given, hence the copy. It downloads setuptools
 which has NumPy and setuptools.
 
 `python/test_install.sh` does all of this in a temporary directory and runs the
-self test, the example and `test_green.py` there. The installed module is not
+self test, the example and `test_green.py` there (with
+`KOMEGA_C_OUTPUT=file` the example is also compared with the output of
+`example/c/green_chain` saved in that file). The installed module is not
 next to the libraries, so tell it where they are:
 
 ```sh
 KOMEGA_LIB=$PWD/src/.libs/libkomega.so sh python/test_install.sh          # built source tree
-PKG_CONFIG_PATH=PREFIX/lib/pkgconfig sh python/test_install.sh PREFIX/share/komega/python   # installation
+PKG_CONFIG_PATH=PREFIX/lib/pkgconfig sh python/test_install.sh PREFIX/share/komega/python   # installation (absolute PREFIX)
 ```
 
 ## Trying the library

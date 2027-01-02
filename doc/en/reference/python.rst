@@ -106,7 +106,8 @@ The module is a single file, and the libraries are found when it is used. There 
    or, in an environment which already has NumPy and setuptools,
    ``pip install --no-build-isolation --no-deps ./komega_py``.
    ``python/test_install.sh`` of the source tree does these steps in a temporary directory and compares the results
-   with NumPy and with the C example (``KOMEGA_LIB=$PWD/src/.libs/libkomega.so sh python/test_install.sh`` in a built tree).
+   with NumPy (``KOMEGA_LIB=$PWD/src/.libs/libkomega.so sh python/test_install.sh`` in a built tree),
+   and also with the C example when ``KOMEGA_C_OUTPUT`` names a file with the output of ``example/c/green_chain``.
 
 3. ``make check`` runs the tests with the module of the source tree; nothing has to be installed for them.
 
@@ -270,8 +271,9 @@ Any number of objects can exist at the same time and be advanced in any order.
   the library does what :ref:`usage` describes.
 - ``x`` : the array of shape ``(nl, nz)`` which every step updates. It belongs to the object; copy it to keep it
   (it stays valid after ``close()``).
-- ``residual()`` : the 2-norms of the residual vectors, or ``None`` when the library has none
-  (before the first iteration, and after an iteration which failed before it had a new residual).
+- ``residual()`` : the 2-norms of the residual vectors which the library has, or ``None`` when it has none
+  (before the first iteration, or when the first one failed). After a step which failed,
+  the values are not necessarily those of that step.
 - ``iterations`` : number of iterations done.
 - ``close()`` : releases the object of the library. The ``with`` statement calls it; an object which is only dropped is released
   when Python collects it. ``closed`` tells whether it was released.

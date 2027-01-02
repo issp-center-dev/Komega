@@ -22,22 +22,29 @@
 # is needed: KOMEGA_LIB (path of libkomega.so / .dylib, e.g. src/.libs/ of a
 # built tree), PKG_CONFIG_PATH (PREFIX/lib/pkgconfig of an installation), or
 # a libkomega which the system loader finds. KOMEGA_BLAS as usual.
-# KOMEGA_LIB, KOMEGA_BLAS and KOMEGA_C_OUTPUT may be relative to the current
-# directory. PYTHON selects the interpreter.
+# KOMEGA_C_OUTPUT and the paths of KOMEGA_LIB / KOMEGA_BLAS may be relative
+# to the current directory (a KOMEGA_LIB / KOMEGA_BLAS without "/" which is
+# not a file there is left to the loader). PKG_CONFIG_PATH must be absolute.
+# PYTHON selects the interpreter.
 # The last line of the output is "PASS ..." or "FAIL ...".
 here=$(cd "$(dirname "$0")" && pwd) || exit 1
 pkg=${1:-${here}}
 example=${2:-${here}/../example/python/green_chain.py}
 PYTHON=${PYTHON:-python3}
 
-# the script changes its directory below
+# the script changes its directory below: relative paths become absolute
 for var in KOMEGA_LIB KOMEGA_BLAS KOMEGA_C_OUTPUT; do
   eval "val=\${${var}:-}"
   case "${val}" in
-    ''|/*) ;;
-    */*) eval "${var}=\$(pwd)/\${val}"; export "${var}" ;;
+    ''|/*) continue ;;
+    */*) ;;
+    *) [ "${var}" = KOMEGA_C_OUTPUT ] || [ -e "${val}" ] || continue ;;
   esac
+  eval "${var}=\$(pwd)/\${val}"
+  export "${var}"
 done
+# only the new environment is to be used, also by pip
+unset PYTHONPATH
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/komega_venv.XXXXXX") || exit 1
 trap 'rm -rf "${tmp}"' EXIT
@@ -57,9 +64,7 @@ vpy="${tmp}/venv/bin/python"
 "${vpy}" -m pip install --disable-pip-version-check numpy "${tmp}/pkg" >"${tmp}/log" 2>&1 || {
   tail -n 20 "${tmp}/log"; die "pip install failed"; }
 
-# From here on only the virtual environment: no PYTHONPATH, and a working
-# directory without komega.py.
-unset PYTHONPATH
+# From here on a working directory without komega.py.
 cd "${tmp}/run" || die "cd"
 versions=$("${vpy}" -c '
 import os, sys

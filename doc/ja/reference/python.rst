@@ -104,8 +104,9 @@ Cインターフェースの ``komega_bicg_green`` は使わない. Pythonの行
    pipはビルドのために ``setuptools`` を, またNumPyがなければNumPyをダウンロードする. ネットワークに接続できない場合は1番目の方法を使うか,
    NumPyとsetuptoolsがすでにある環境で
    ``pip install --no-build-isolation --no-deps ./komega_py`` とする.
-   ソースツリーの ``python/test_install.sh`` はこの手順を一時ディレクトリで行い, 結果をNumPyおよびCのサンプルと比較する
+   ソースツリーの ``python/test_install.sh`` はこの手順を一時ディレクトリで行い, 結果をNumPyと比較する
    (ビルド済みのツリーでは ``KOMEGA_LIB=$PWD/src/.libs/libkomega.so sh python/test_install.sh``).
+   ``KOMEGA_C_OUTPUT`` で ``example/c/green_chain`` の出力を保存したファイルを指定すると, Cのサンプルとも比較する.
 
 3. ``make check`` はソースツリーのモジュールでテストを実行する. そのために何かをインストールする必要はない.
 
@@ -268,8 +269,9 @@ Shifted BiCG法で同時に計算する. :math:`H` は一般の複素行列で�
   ライブラリの動作は :ref:`usage` に書かれているとおりである.
 - ``x`` : 各ステップで更新される形状 ``(nl, nz)`` の配列. オブジェクトのものなので, 残しておくにはコピーする
   (``close()`` の後も有効である).
-- ``residual()`` : 残差ベクトルの2-ノルム. ライブラリが残差を持たないとき
-  (最初の反復の前, および新しい残差を得る前に失敗した反復の後)は ``None``.
+- ``residual()`` : ライブラリが持っている残差ベクトルの2-ノルム. 持っていないとき
+  (最初の反復の前, または最初の反復が失敗したとき)は ``None``. 失敗したステップの後の値は,
+  そのステップのものとは限らない.
 - ``iterations`` : 実行した反復の回数.
 - ``close()`` : ライブラリのオブジェクトを解放する. ``with`` 文が呼び出す. 単に捨てられたオブジェクトは,
   Pythonが回収するときに解放される. ``closed`` で解放済みかどうかが分かる.

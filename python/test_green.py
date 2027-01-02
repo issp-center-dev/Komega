@@ -392,6 +392,10 @@ class TestFailures(GreenCase):
         self.assertFalse(res.converged)
         self.assertEqual((res.code, res.iterations), (2, 2))
         self.assertEqual(res.status[:2], (-2, 2))
+        # the residual norms which the library still has (one iteration was
+        # completed), not None
+        self.assertEqual(res.residual.shape, (2,))
+        self.assertTrue(np.all(np.isfinite(res.residual)))
         self.assertEqual(res.message, komega.GREEN_STATUS_MESSAGE[2])
         self.assertIn("alpha", str(cm.exception))
         self.assertTrue(komega.green(np.eye(n), rhs, [0.5]).converged)
