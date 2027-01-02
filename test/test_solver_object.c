@@ -349,6 +349,14 @@ static void test_lifecycle(void) {
   CHECK(info == KOMEGA_SOLVER_ERR_ARG && s == NULL, "nz < 1");
   info = komega_bicg_solver_create(&s, 10, 2, 2, a.x, a.z, -1, 1e-10, comm_ptr);
   CHECK(info == KOMEGA_SOLVER_ERR_ARG && s == NULL, "itermax < 0");
+  {
+    double complex zbad[2];
+    zbad[0] = a.z[0]; zbad[1] = NAN;
+    info = komega_bicg_solver_create(&s, 10, 2, 2, a.x, zbad, 50, 1e-10, comm_ptr);
+    CHECK(info == KOMEGA_SOLVER_ERR_ARG && s == NULL, "a shift which is not a number");
+    info = komega_bicg_solver_create(&s, 10, 2, 2, a.x, a.z, 50, NAN, comm_ptr);
+    CHECK(info == KOMEGA_SOLVER_ERR_ARG && s == NULL, "threshold which is not a number");
+  }
   CHECK(memcmp(a.x, xsave, sizeof(xsave)) == 0, "x touched by a create which failed");
 #ifdef KOMEGA_TEST_MPI
   /* MPI library, MPI initialized: a communicator is required */

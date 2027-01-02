@@ -1172,7 +1172,7 @@ Where this step needed one, it took the proposal of this page, or the most conse
    * - 8
      - 64-bit local dimension
      - ``int64_t`` / ``INTEGER(C_INT64_T)`` in ``create``, ``restart``, ``komega_bicg_green`` and the callbacks; values above ``INT_MAX`` are refused
-     - 32-bit: the type of one argument of four routines and two callback types changes. **ABI**
+     - 32-bit: the type of one argument of three routines and two callback types changes. **ABI**
    * - 9
      - ``--enable-threadsafe``
      - Kept, for the routines of 3.0.0 only (their object is ``THREADPRIVATE``). Objects need no option
@@ -1233,7 +1233,8 @@ The allocation failures of T4 were simulated by hand (an ``LD_PRELOAD`` replacem
 The serial C test compares the two ways of solving bit by bit. The Fortran test compares them within :math:`10^{-9}`
 and prints in its last line how many of its comparisons were identical bit by bit: the solver does the same operations
 in the same order in both ways, but the results agree to the last bit only if the products of the caller and BLAS
-round in the same way for arrays at other addresses.
+round in the same way for arrays at other addresses. (A first version of this test computed the products with ``MATMUL``:
+on x86_64 its results then differed in the last bits between two solves, and no longer with loops in a fixed order.)
 The MPI test compares within :math:`10^{-9}` as well:
 MPI does not promise that ``MPI_Allreduce`` adds the contributions of the processes in the same order in every call
 (MPICH 5.0.3 on four processes changes the order after the first calls on a communicator),

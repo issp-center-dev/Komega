@@ -43,7 +43,7 @@
 
 最後の桁はコンパイラとBLASライブラリによって変わる.
 Fortranのプログラムも ``install_dir/share/komega/example/fortran`` で同じようにビルドでき
-(``make KOMEGA=install_dir BLAS_LIBS=-lopenblas run_pair``), 最初の2行を出力する.
+(``make KOMEGA=install_dir BLAS_LIBS=-lopenblas run_pair``), 最初の2行と ``green_pair: OK`` を出力する.
 ライブラリのビルドディレクトリで ``make check`` を実行した場合にも, 両方がビルド・実行される.
 MPIを有効にしてビルドしたライブラリや, 他のコンパイラを使う場合には, :ref:`tutorialgreen`, :ref:`tutorialfortran` と同じように
 ``make`` に ``FC`` (と ``CC``)を渡す(たとえば ``FC=mpif90``). ``example/cmake`` のCMakeプロジェクトでも両方のプログラムをビルドできる.

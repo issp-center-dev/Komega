@@ -183,6 +183,14 @@ static int same_x(const prob *a, const prob *b) {
   return 1;
 }
 
+/* The three numbers of status are the same on all the processes */
+static int same_status(const prob *p) {
+  int lo[3], hi[3];
+  MPI_Allreduce((void *)p->status, lo, 3, MPI_INT, MPI_MIN, p->comm);
+  MPI_Allreduce((void *)p->status, hi, 3, MPI_INT, MPI_MAX, p->comm);
+  return lo[0] == hi[0] && lo[1] == hi[1] && lo[2] == hi[2];
+}
+
 /* Products for komega_bicg_green */
 static int g_matvec(void *ctx, int64_t ndim, const double complex *v, double complex *hv) {
   prob *p = (prob *)ctx;
@@ -322,6 +330,41 @@ static void run(MPI_Comm comm, const char *name) {
           "%s: green, INT_MIN on one process: code %d, cb %d", name, code, cb);
     a.fail_at = 0;
 
+    /* arguments which must be the same on all the processes, and differ on
+     * the last one: refused everywhere (nothing to compare on one process) */
+    if (a.size > 1) {
+      double complex zz[NZ];
+      memcpy(zz, a.z, sizeof(zz));
+      extra = NULL;
+      code = komega_bicg_solver_create(&extra, a.n, NL, NZ, a.x, a.z, a.rank == last ? 299 : 300,
+                                       1e-12, &a.fcomm);
+      CHECK(code == KOMEGA_SOLVER_ERR_ARG && extra == NULL, "%s: itermax differs: %d", name, code);
+      code = komega_bicg_solver_create(&extra, a.n, NL, NZ, a.x, a.z, 300,
+                                       a.rank == last ? 1e-11 : 1e-12, &a.fcomm);
+      CHECK(code == KOMEGA_SOLVER_ERR_ARG && extra == NULL, "%s: threshold differs: %d", name, code);
+      if (a.rank == last) zz[1] += 1e-9;
+      code = komega_bicg_solver_create(&extra, a.n, NL, NZ, a.x, zz, 300, 1e-12, &a.fcomm);
+      CHECK(code == KOMEGA_SOLVER_ERR_ARG && extra == NULL, "%s: a shift differs: %d", name, code);
+      if (a.rank == last) { zz[1] = a.z[0]; zz[0] = a.z[1]; }
+      code = komega_bicg_green(a.n, NL, NZ, zz, a.b, a.x, 300, 1e-12, g_matvec, g_matvec_adj,
+                               g_project, &a, NULL, st, &cb, &a.fcomm);
+      CHECK(code == KOMEGA_SOLVER_ERR_ARG && st[1] == KOMEGA_SOLVER_ERR_ARG,
+            "%s: green, shifts in another order on one process: %d", name, code);
+      code = komega_bicg_solver_create(&extra, a.n, a.rank == last ? NL - 1 : NL, NZ, a.x, a.z,
+                                       300, 1e-12, &a.fcomm);
+      CHECK(code == KOMEGA_SOLVER_ERR_ARG && extra == NULL, "%s: nl differs: %d", name, code);
+    }
+    /* a shift which is not a number on one process */
+    {
+      double complex zz[NZ];
+      memcpy(zz, a.z, sizeof(zz));
+      if (a.rank == last) zz[NZ - 1] = NAN;
+      extra = NULL;
+      code = komega_bicg_solver_create(&extra, a.n, NL, NZ, a.x, zz, 300, 1e-12, &a.fcomm);
+      CHECK(code == KOMEGA_SOLVER_ERR_ARG && extra == NULL, "%s: NaN shift on one process: %d",
+            name, code);
+    }
+
     /* create on a handle which is in use on one process */
     CHECK(h_create(&a) == 0, "%s: create", name);
     extra = a.rank == last ? a.s : NULL;
@@ -331,7 +374,8 @@ static void run(MPI_Comm comm, const char *name) {
 
     /* restart data damaged on one process: two iterations (the smallest
      * problem of this test converges in five), their data, NaN in alpha on
-     * the last process */
+     * the last process. komega_bicg_restart compares nothing: all the
+     * processes must stop with code 5 and the same status. */
     for (j = 0; j < n1; j++) h_step(&a);
     CHECK(a.status[0] == n1, "%s: two iterations (%d)", name, a.status[0]);
     CHECK(komega_bicg_solver_getcoef(a.s, alpha, beta, &zs, rl) == 0 &&
@@ -340,15 +384,27 @@ static void run(MPI_Comm comm, const char *name) {
     alpha_good = alpha[1];
     if (a.rank == last) alpha[1] = NAN;
 
+    /* An object: the scalars of the restart data are compared between the
+     * processes, so that the restart is refused (with one process there is
+     * nothing to compare: the replay finds the NaN, code 5) */
     b = a; b.s = NULL;
     memcpy(b.v12, v12s, sizeof(v12s)); memcpy(b.v14, v14s, sizeof(v14s));
     code = komega_bicg_solver_restart(&b.s, b.n, NL, NZ, b.x, b.z, 300, 1e-12, b.status, n1, b.v2,
                                       b.v12, b.v4, b.v14, alpha, beta, &zs, rl, &b.fcomm);
-    CHECK(code == 0 && b.s != NULL && b.status[0] < 0 && b.status[1] == 5,
-          "%s: restart of an object, NaN in alpha on one process: %d (%d,%d)", name, code,
-          b.status[0], b.status[1]);
-    CHECK(komega_bicg_solver_getstate(b.s, &iter, st) == KOMEGA_SOLVER_FAILED,
-          "%s: FAILED after the restart", name);
+    if (a.size > 1) {
+      CHECK(code == KOMEGA_SOLVER_ERR_ARG && b.s == NULL && b.status[0] == -1 &&
+            b.status[1] == KOMEGA_SOLVER_ERR_ARG,
+            "%s: restart of an object, NaN in alpha on one process: %d (%d,%d)", name, code,
+            b.status[0], b.status[1]);
+    } else {
+      CHECK(code == 0 && b.s != NULL && b.status[0] < 0 && b.status[1] == 5,
+            "%s: restart of an object, NaN in alpha: %d (%d,%d)", name, code, b.status[0],
+            b.status[1]);
+      CHECK(komega_bicg_solver_getstate(b.s, &iter, st) == KOMEGA_SOLVER_FAILED,
+            "%s: FAILED after the restart", name);
+    }
+    CHECK(same_status(&b), "%s: the status of the refused restart differs between the processes",
+          name);
     komega_bicg_solver_destroy(&b.s);
 
     b = a; b.s = NULL;
@@ -358,7 +414,26 @@ static void run(MPI_Comm comm, const char *name) {
     CHECK(b.status[0] < 0 && b.status[1] == 5,
           "%s: komega_bicg_restart, NaN in alpha on one process: (%d,%d)", name, b.status[0],
           b.status[1]);
+    CHECK(same_status(&b), "%s: the status of komega_bicg_restart differs between the processes",
+          name);
     komega_bicg_finalize();
+
+    /* restart scalars which differ (finite) on one process: refused */
+    if (a.size > 1) {
+      alpha[1] = alpha_good * (a.rank == last ? 1.0 + 1e-9 : 1.0);
+      b = a; b.s = NULL;
+      memcpy(b.v12, v12s, sizeof(v12s)); memcpy(b.v14, v14s, sizeof(v14s));
+      code = komega_bicg_solver_restart(&b.s, b.n, NL, NZ, b.x, b.z, 300, 1e-12, b.status, n1,
+                                        b.v2, b.v12, b.v4, b.v14, alpha, beta, &zs, rl, &b.fcomm);
+      CHECK(code == KOMEGA_SOLVER_ERR_ARG && b.s == NULL && b.status[0] == -1 &&
+            b.status[1] == KOMEGA_SOLVER_ERR_ARG, "%s: restart, alpha differs: %d (%d,%d)", name,
+            code, b.status[0], b.status[1]);
+      code = komega_bicg_solver_restart(&b.s, b.n, NL, NZ, b.x, b.z, 300, 1e-12, b.status,
+                                        a.rank == last ? n1 - 1 : n1, b.v2, b.v12, b.v4, b.v14,
+                                        alpha, beta, &zs, rl, &b.fcomm);
+      CHECK(code == KOMEGA_SOLVER_ERR_ARG && b.s == NULL, "%s: restart, iter_old differs: %d",
+            name, code);
+    }
 
     /* the undamaged data restart an object, and the solve ends as the reference */
     alpha[1] = alpha_good;

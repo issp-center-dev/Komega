@@ -313,6 +313,7 @@ We show a part of them as follows:
    If you want to call :math:`K\omega` routine in the parallel region
    (i.e. plan to solve different equations among threads),
    please use this option (**Experimental**).
+   The solver objects of the shifted BiCG method (:ref:`solverobjects`) need no option for this.
 
    The state of the solvers then belongs to the OpenMP thread (``!$OMP THREADPRIVATE``).
    Each thread can have at most one calculation among the four shifted solvers and the block solver together

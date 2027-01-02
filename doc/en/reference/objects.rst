@@ -44,7 +44,7 @@ Life of an object
      - Allowed
    * - ``KOMEGA_SOLVER_NONE`` (0)
      - A handle which is ``NULL`` (C), a variable which was never created or was destroyed (Fortran)
-     - ``create``, ``restart``, ``destroy`` (does nothing), ``getstate``, ``agree`` (returns ``|code|``)
+     - ``create``, ``restart``, ``destroy`` (does nothing), ``getstate``, ``agree`` (returns ``|code|``), ``getdiag`` (Fortran only)
    * - ``KOMEGA_SOLVER_READY`` (1)
      - ``create``; ``restart`` which returned ``status(1) >= 0``
      - ``step``, the queries, ``destroy``
@@ -61,6 +61,7 @@ Life of an object
 - ``create`` and ``restart`` need an object in the state ``KOMEGA_SOLVER_NONE``.
   On an object in another state they return -1 and leave the object as it is.
 - ``create`` either succeeds, or returns a code and leaves nothing allocated; ``x`` is not touched then.
+- The shifts ``z`` and ``threshold`` must be finite numbers (-1 otherwise).
 - ``destroy`` is valid in every state and any number of times.
 - ``status`` has the meaning of :ref:`update`.
   ``x`` is treated as there: a failure found before the update of an iteration leaves it at the values of the last completed iteration.
@@ -141,8 +142,8 @@ The object is an opaque handle, ``komega_bicg_solver *``, which must be ``NULL``
 -  ``ndim`` is the (local) dimension as a 64-bit integer. At present it must not exceed ``INT_MAX`` (-1 otherwise).
 -  ``komega_bicg_solver_restart``: ``iter_old`` must be 1 or more (-1 otherwise; ``create`` starts a solve without
    iterations to replay). After the return value 0 the object exists, also when the replay of the
-   restart data stopped (``status[0] < 0``): it must be destroyed. After another return value ``*s`` is still
-   ``NULL`` and ``status`` is ``{-1, return value, 0}``.
+   restart data stopped (``status[0] < 0``): it must be destroyed. After another return value ``*s`` is unchanged
+   (``NULL`` if it was ``NULL``) and ``status`` is ``{-1, return value, 0}``.
 -  ``komega_bicg_solver_step`` with ``s == NULL`` returns ``status = {-1, -1, 0}``.
 -  ``komega_bicg_solver_getcoef`` returns -1 for an object created with ``itermax = 0`` (no restart data are kept).
    The number of stored iterations is the ``iter`` of ``komega_bicg_solver_getstate``.
@@ -205,7 +206,7 @@ whose components are private. A variable which was never given to ``create`` is 
 -  ``komega_bicg_solver_getdiag`` has no ``info``. The diagnostics of the last iteration stay in the variable after ``destroy``,
    until it is created again.
 -  ``info`` and the states are those of :ref:`solverobjects_life`; the constants ``KOMEGA_SOLVER_NONE``, ...,
-   ``KOMEGA_SOLVER_ERR_ARG``, ``KOMEGA_SOLVER_ERR_MEMORY`` are public in the module.
+   ``KOMEGA_SOLVER_ERR_ARG``, ``KOMEGA_SOLVER_ERR_MEMORY`` and ``KOMEGA_SOLVER_CALLBACK_FAILED`` are public in the module.
 -  The object holds allocatable arrays. Fortran releases them when a local variable goes out of scope,
    so that a forgotten ``destroy`` of a local object leaks nothing; an object with ``SAVE`` or in a module stays until ``destroy``.
 -  Do not copy an object by assignment (``s2 = s1``): this is not supported.
@@ -266,7 +267,7 @@ so that it can be called while other solves are in progress, also from inside a 
    * - ``res``
      - Output, may be ``NULL`` / absent: the residual norm of every shift (:ref:`getresidual`).
    * - ``status``
-     - Output (optional in C): as in :ref:`update`.
+     - Output (may be ``NULL`` in C; required in Fortran): as in :ref:`update`.
    * - ``cb_code``
      - Output, may be ``NULL`` / absent: the largest absolute value which the three functions returned
        on any process, when the code is 8; 0 otherwise. (``INT_MIN`` counts as ``INT_MAX``.)
@@ -320,10 +321,12 @@ MPI and threads
   an argument is invalid (a size, a missing function, a handle which is already in use) or an allocation fails:
   the process which finds the error takes part in the reduction in which the others agree on the code.
   The local dimension may differ between the processes.
-  Three things can not be agreed on and must be the same everywhere: whether a communicator is given (and which),
-  whether the handle given to ``step`` is ``NULL``, and the scalars of the restart data
-  (``iter_old``, ``alpha_save``, ``beta_save``, ``z_seed``, which are results of reductions and therefore equal
-  in a correct program; NaN or Inf in them on one process is still reported on all of them as code 5).
+- ``nl``, ``nz``, ``itermax``, ``threshold``, the shifts ``z`` and, for ``restart``, ``iter_old``, ``alpha_save``, ``beta_save``
+  and ``z_seed`` must be the same on all the processes. They are compared when the object is created
+  (the numbers, and sums over the shifts and over the restart scalars), and a difference gives -1 on all the processes.
+  ``komega_bicg_restart`` compares nothing; NaN or Inf in its scalars on one process is reported on all of them as code 5.
+- Two things can not be agreed on and must be the same everywhere: whether a communicator is given (and which),
+  and whether the handle given to ``step`` is ``NULL``.
 - Two objects may use the same communicator when they are used by one thread.
 - One object must not be used by two threads at the same time.
   Different objects can be used by different threads in any build of the library,

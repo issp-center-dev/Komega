@@ -465,14 +465,17 @@ void komega_bbicg_finalize();
  *     initialized (-1 otherwise; MPI_COMM_SELF for a solve local to the
  *     process). All the processes of comm call create / restart / step
  *     together, and obtain the same return value and status, also when
- *     an argument is invalid on one of them only.
+ *     an argument is invalid on one of them only. nl, nz, itermax,
+ *     threshold, z and the scalars of the restart data must be the same
+ *     on all of them (-1 otherwise); z and threshold must be finite.
  *
  * komega_bicg_solver_create: *s must be NULL. On an error nothing is left
  *   allocated, *s stays NULL and x is not touched.
  * komega_bicg_solver_restart: the same from restart data (iter_old >= 1;
  *   without iterations to replay use create). After a return
  *   value 0 the object exists also when status[0] < 0 (destroy it); after
- *   another one status = {-1, return value, 0} and *s stays NULL.
+ *   another one status = {-1, return value, 0} and *s is unchanged (NULL
+ *   if it was NULL).
  * komega_bicg_solver_step: one iteration. After a stop (status[0] < 0) every
  *   further call returns the status of the stop again and changes nothing.
  *   s == NULL: status = {-1, -1, 0}.
@@ -480,7 +483,7 @@ void komega_bbicg_finalize();
  *   The number of iterations stored is given by komega_bicg_solver_getstate.
  * komega_bicg_solver_getstate: returns the state (KOMEGA_SOLVER_NONE for
  *   NULL), the number of iterations done and the status of the last restart
- *   or step.
+ *   or step. iter and status must not be NULL.
  * komega_bicg_solver_agree: 0 if code is 0 on all the processes of the
  *   communicator of the object, otherwise the largest |code| among them.
  *   Collective. With it, an error of the caller on one process (for example

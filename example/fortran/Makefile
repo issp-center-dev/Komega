@@ -31,4 +31,4 @@ run_pair: green_pair
 	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH ./green_pair
 
 clean:
-	rm -f green_chain chain.mod chain.MOD green_pair chain_pair.mod chain_pair.MOD
+	rm -f green_chain chain.mod chain.MOD CHAIN.mod green_pair chain_pair.mod chain_pair.MOD CHAIN_PAIR.mod
