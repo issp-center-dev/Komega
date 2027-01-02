@@ -222,6 +222,7 @@
 <li class="toctree-l2"><a class="reference internal" href="tutorial/green_c.html">鎖模型のグリーン関数 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/green_fortran.html">同じグリーン関数をFortranから計算する</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/ss.html">円の内側の固有値 (C, 櫻井・杉浦法)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/ss_rank.html">用いたベクトルから状態はいくつ見えるか (CとPython, 櫻井・杉浦法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/kpm.html">カーネル多項式法による状態密度 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/expm.html">時間発展 (C, クリロフ部分空間法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/block.html">ブロックソルバーによる縮退した固有値 (C)</a></li>
@@ -306,6 +307,17 @@
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p>New routine <code class="docutils literal notranslate"><span class="pre">komega_ss_diagnose</span></code> in <code class="docutils literal notranslate"><span class="pre">libkomega_ss</span></code> (C prototype in <code class="docutils literal notranslate"><span class="pre">komega.h</span></code>, Python
+<code class="docutils literal notranslate"><span class="pre">komega.ss_diagnose</span></code>): a post-processing step for the poles of <code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code>. It gathers the
+poles closer than a given distance into clusters, sums their residue matrices and returns the
+singular values and the numerical rank of each sum (the number of states of the eigenvalue which
+the vectors see: a lower bound of the degeneracy), with the spread of each cluster and its
+distance to the others. The distance and the rank threshold are separate arguments.
+<code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code> and its status are unchanged; the interface version of <code class="docutils literal notranslate"><span class="pre">libkomega_ss</span></code> goes from
+0:0:0 to 1:0:1 (routine added, soname unchanged). New examples <code class="docutils literal notranslate"><span class="pre">example/c/residue_rank.c</span></code> and
+<code class="docutils literal notranslate"><span class="pre">example/python/residue_rank.py</span></code> (a doubly degenerate excitation of the Heisenberg ring of 8
+sites, checked against a dense diagonalization), tutorial &quot;How many states does a probe see?&quot;,
+and a section on what these ranks do and do not prove in the reference and the algorithm pages.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">configure</span></code> also compares the values of BLAS <code class="docutils literal notranslate"><span class="pre">zdotc</span></code>/<code class="docutils literal notranslate"><span class="pre">zdotu</span></code> with sums written in Fortran and chooses
 <code class="docutils literal notranslate"><span class="pre">--disable-zdot</span></code> when they differ. OpenBLAS 0.3.26 and 0.3.27 return a wrong real part with their
 kernel <code class="docutils literal notranslate"><span class="pre">armv8sve</span></code> on aarch64 (Ubuntu 24.04 packages 0.3.26; the kernel is selected at run time, on

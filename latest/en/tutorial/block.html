@@ -222,6 +222,7 @@
 <li class="toctree-l2"><a class="reference internal" href="green_c.html">Green’s function of a chain (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="green_fortran.html">The same Green’s function from Fortran</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ss_rank.html">How many states does a probe see? (C and Python, Sakurai-Sugiura method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="kpm.html">Density of states by the kernel polynomial method (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expm.html">Time evolution (C, Krylov-subspace method)</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Degenerate eigenvalues with the block solver (C)</a></li>
@@ -346,6 +347,7 @@ OK
 The eigenvectors of a degenerate eigenvalue are not unique, and neither are the two weights;
 their sum is the projector onto the pair,
 <span class="math notranslate nohighlight">\((2 / N) \cos[2 \pi k (i_a - i_b) / N]\)</span>, which the last two columns compare.
+<code class="docutils literal notranslate"><span class="pre">komega_ss_diagnose</span></code> takes this sum and gives its rank (<a class="reference internal" href="ss_rank.html#tutorialssrank"><span class="std std-ref">How many states does a probe see? (C and Python, Sakurai-Sugiura method)</span></a>).
 The last digits depend on the compiler and the libraries.</p>
 </section>
 <section id="step-1-the-matrix-block-product">

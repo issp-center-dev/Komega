@@ -222,6 +222,7 @@
 <li class="toctree-l2"><a class="reference internal" href="tutorial/green_c.html">Green’s function of a chain (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/green_fortran.html">The same Green’s function from Fortran</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/ss_rank.html">How many states does a probe see? (C and Python, Sakurai-Sugiura method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/kpm.html">Density of states by the kernel polynomial method (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/expm.html">Time evolution (C, Krylov-subspace method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/block.html">Degenerate eigenvalues with the block solver (C)</a></li>
@@ -537,6 +538,36 @@ but they are measurements and not bounds.
 There, increasing <span class="math notranslate nohighlight">\(n_q\)</span> or <span class="math notranslate nohighlight">\(m\)</span> or changing the cut-off of the singular values
 did not recover the accuracy, as expected if the loss comes from the moments <span class="math notranslate nohighlight">\(M_k\)</span> themselves
 and not from the quadrature.</p>
+<p>A degenerate eigenvalue <span class="math notranslate nohighlight">\(E\)</span> of a Hermitian <span class="math notranslate nohighlight">\({\hat H}\)</span> with the eigenvectors
+<span class="math notranslate nohighlight">\(\phi_1, \ldots, \phi_d\)</span> contributes one pole with the residue</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[R_E = U^\dagger {\hat P}_E V, \qquad {\hat P}_E = \sum_{k=1}^{d} | \phi_k \rangle \langle \phi_k |,
+\qquad U = ({\boldsymbol u}_1, \ldots, {\boldsymbol u}_{n_l}), \quad
+V = ({\boldsymbol v}_1, \ldots, {\boldsymbol v}_{n_l}) .\]</div>
+</div>
+<p>The block Hankel pencil represents it by <span class="math notranslate nohighlight">\(r = {\rm rank}\, R_E\)</span> eigenvalues at (numerically almost) the same place,
+whose residues are rank-one matrices: they depend on the basis chosen in the eigenspace by the rounding errors,
+and only their sum <span class="math notranslate nohighlight">\(R_E\)</span> is defined.
+<code class="docutils literal notranslate"><span class="pre">komega_ss_diagnose</span></code> (<a class="reference internal" href="reference/ss.html#ssdiagnose"><span class="std std-ref">komega_ss_diagnose</span></a>) gathers the computed poles closer than a given distance, sums their residues
+and computes the singular values of the sum.
+Three numbers must be kept apart:</p>
+<ul class="simple">
+<li><p>the degeneracy <span class="math notranslate nohighlight">\(d\)</span>, a property of <span class="math notranslate nohighlight">\({\hat H}\)</span>;</p></li>
+<li><p>the rank of the residue, <span class="math notranslate nohighlight">\(r = {\rm rank}(U^\dagger {\hat P}_E V) \le \min(d, n_l)\)</span>:
+the number of states of the eigenspace which are seen from both sides.
+<span class="math notranslate nohighlight">\(r &lt; d\)</span> whenever <span class="math notranslate nohighlight">\(n_l &lt; d\)</span>, when some states are orthogonal to the vectors,
+or when the projections <span class="math notranslate nohighlight">\({\hat P}_E {\boldsymbol v}_b\)</span> are linearly dependent although
+the vectors <span class="math notranslate nohighlight">\({\boldsymbol v}_b\)</span> are not;</p></li>
+<li><p>the rank of the Hankel matrix <span class="math notranslate nohighlight">\(T_0\)</span>, which is the sum of <span class="math notranslate nohighlight">\(r\)</span> over all the eigenvalues
+that enter the moments (those inside the circle, and those outside with a non-negligible factor
+<span class="math notranslate nohighlight">\(1/(1 + \xi^{n_q})\)</span>), as far as the cut-off of the singular values and the size <span class="math notranslate nohighlight">\(n_l m\)</span> allow.</p></li>
+</ul>
+<p>The rank of the residue therefore gives a lower bound of the degeneracy and nothing more.
+Moreover the method cannot distinguish a degenerate eigenvalue from several eigenvalues which are closer than
+the accuracy of the computed poles: both give several poles at almost the same place, and the sum of the residues
+is <span class="math notranslate nohighlight">\(U^\dagger {\hat P} V\)</span> with the projector onto all of them in either case.
+The distance below which poles are summed is a choice of the user, and the result must be read together with it.</p>
 <p>The linear equations at all the quadrature points are solved at once
 by the shifted Krylov method: the matrix-vector products are those of a single linear solve
 (of the slowest shift), and each point adds only operations on scalars and on the projected vectors.</p>

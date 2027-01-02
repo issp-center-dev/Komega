@@ -222,6 +222,7 @@
 <li class="toctree-l2"><a class="reference internal" href="green_c.html">Green’s function of a chain (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="green_fortran.html">The same Green’s function from Fortran</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ss.html">Eigenvalues inside a circle (C, Sakurai-Sugiura method)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ss_rank.html">How many states does a probe see? (C and Python, Sakurai-Sugiura method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="kpm.html">Density of states by the kernel polynomial method (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expm.html">Time evolution (C, Krylov-subspace method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="block.html">Degenerate eigenvalues with the block solver (C)</a></li>
@@ -326,11 +327,12 @@ it is installed with <code class="docutils literal notranslate"><span class="pre
 </div>
 <p>The first argument selects the method: <code class="docutils literal notranslate"><span class="pre">&quot;cg_r&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;cg_c&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;cocg&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;bicg&quot;</span></code>.
 <code class="docutils literal notranslate"><span class="pre">komega.solve_block(H,</span> <span class="pre">B,</span> <span class="pre">z)</span></code> calls the shifted block BiCG method for a block <code class="docutils literal notranslate"><span class="pre">B</span></code> of right-hand sides,
-and <code class="docutils literal notranslate"><span class="pre">komega.ss_points</span></code> / <code class="docutils literal notranslate"><span class="pre">komega.ss_eig</span></code> the routines of the Sakurai-Sugiura method.
+and <code class="docutils literal notranslate"><span class="pre">komega.ss_points</span></code> / <code class="docutils literal notranslate"><span class="pre">komega.ss_eig</span></code> / <code class="docutils literal notranslate"><span class="pre">komega.ss_diagnose</span></code> the routines of the Sakurai-Sugiura method
+(<a class="reference internal" href="ss_rank.html#tutorialssrank"><span class="std std-ref">How many states does a probe see? (C and Python, Sakurai-Sugiura method)</span></a> uses them from Python).
 The location of the libraries can be given by the environment variables
 <code class="docutils literal notranslate"><span class="pre">KOMEGA_LIB</span></code> (<code class="docutils literal notranslate"><span class="pre">libkomega.so</span></code>) and <code class="docutils literal notranslate"><span class="pre">KOMEGA_BLAS</span></code>.
 <code class="docutils literal notranslate"><span class="pre">solve_block</span></code> needs <code class="docutils literal notranslate"><span class="pre">libkomega_block.so</span></code> (<code class="docutils literal notranslate"><span class="pre">KOMEGA_BLOCK_LIB</span></code>) and
-<code class="docutils literal notranslate"><span class="pre">ss_points</span></code> / <code class="docutils literal notranslate"><span class="pre">ss_eig</span></code> need <code class="docutils literal notranslate"><span class="pre">libkomega_ss.so</span></code> (<code class="docutils literal notranslate"><span class="pre">KOMEGA_SS_LIB</span></code>);
+<code class="docutils literal notranslate"><span class="pre">ss_points</span></code> / <code class="docutils literal notranslate"><span class="pre">ss_eig</span></code> / <code class="docutils literal notranslate"><span class="pre">ss_diagnose</span></code> need <code class="docutils literal notranslate"><span class="pre">libkomega_ss.so</span></code> (<code class="docutils literal notranslate"><span class="pre">KOMEGA_SS_LIB</span></code>);
 both need LAPACK (<code class="docutils literal notranslate"><span class="pre">KOMEGA_LAPACK</span></code>, when the BLAS library does not contain it).
 By default these libraries are looked for next to <code class="docutils literal notranslate"><span class="pre">libkomega.so</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">komega.kpm_moments</span></code>, <code class="docutils literal notranslate"><span class="pre">komega.kpm_dos</span></code> and <code class="docutils literal notranslate"><span class="pre">komega.kpm_green</span></code> call the routines of

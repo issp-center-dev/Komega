@@ -222,6 +222,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/green_c.html">鎖模型のグリーン関数 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/green_fortran.html">同じグリーン関数をFortranから計算する</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/ss.html">円の内側の固有値 (C, 櫻井・杉浦法)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/ss_rank.html">用いたベクトルから状態はいくつ見えるか (CとPython, 櫻井・杉浦法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">カーネル多項式法による状態密度 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/expm.html">時間発展 (C, クリロフ部分空間法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/block.html">ブロックソルバーによる縮退した固有値 (C)</a></li>
@@ -304,6 +305,8 @@
 <span id="ss"></span><h1>櫻井・杉浦法 (libkomega_ss)<a class="headerlink" href="#libkomega-ss" title="Link to this heading">¶</a></h1>
 <p>以下の2つのルーチンは, 複素平面上の円の内部にある <span class="math notranslate nohighlight">\({\hat H}\)</span> の固有値とその重みを,
 シフト線形方程式ソルバーの射影された解から計算する( <a class="reference internal" href="../algorithm.html#ssalgorithm"><span class="std std-ref">櫻井・杉浦法</span></a> 参照).
+3つ目のルーチン <code class="docutils literal notranslate"><span class="pre">komega_ss_diagnose</span></code> (<a class="reference internal" href="#ssdiagnose"><span class="std std-ref">komega_ss_diagnose</span></a>)は, 各固有値の複製の重みの和をとり,
+その和のランクを返す.
 これらは別のライブラリ <code class="docutils literal notranslate"><span class="pre">libkomega_ss</span></code> に入っており,
 <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> に加えてリンクする必要がある(<code class="docutils literal notranslate"><span class="pre">-lkomega_ss</span> <span class="pre">-lkomega</span></code>).
 また, LAPACKを必要とする.
@@ -322,6 +325,7 @@ MPIプログラムではどのプロセスで呼んでもよい
 <span class="math notranslate nohighlight">\({\boldsymbol v}_1, \ldots, {\boldsymbol v}_{nl}\)</span> のそれぞれについて行う.
 射影された解 <code class="docutils literal notranslate"><span class="pre">x(1:nl,1:nq)</span></code> が <code class="docutils literal notranslate"><span class="pre">g(1:nl,b,1:nq)</span></code> である.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code> を呼び出す.</p></li>
+<li><p>必要に応じて, その結果を <code class="docutils literal notranslate"><span class="pre">komega_ss_diagnose</span></code> に渡す.</p></li>
 </ol>
 <section id="komega-ss-points">
 <h2>komega_ss_points<a class="headerlink" href="#komega-ss-points" title="Link to this heading">¶</a></h2>
@@ -452,7 +456,8 @@ Hankel行列は, <code class="docutils literal notranslate"><span class="pre">g(
 <span class="math notranslate nohighlight">\(\langle {\boldsymbol u}_a | \phi_i \rangle \langle \phi_i | {\boldsymbol v}_b \rangle\)</span>
 となる.
 縮退した固有値は分離できた数だけ現れ(<code class="docutils literal notranslate"><span class="pre">nl</span> <span class="pre">=</span> <span class="pre">1</span></code> では1回),
-それらの重みは和のみが意味を持つ.</p>
+それらの重みは和のみが意味を持つ.
+<code class="docutils literal notranslate"><span class="pre">komega_ss_diagnose</span></code> (<a class="reference internal" href="#ssdiagnose"><span class="std std-ref">komega_ss_diagnose</span></a>)はこの和とそのランクを計算する.</p>
 </div></blockquote>
 <div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
 </pre></div>
@@ -591,6 +596,187 @@ LAPACKが失敗した場合や結果がオーバーフローした場合は <cod
 </li>
 </ul>
 </section>
+<section id="komega-ss-diagnose">
+<span id="ssdiagnose"></span><h2>komega_ss_diagnose<a class="headerlink" href="#komega-ss-diagnose" title="Link to this heading">¶</a></h2>
+<p>このルーチンは <code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code> の出力を後処理する.
+近くにある極をクラスターにまとめ, クラスターごとに留数の和をとり,
+その和の特異値と数値的なランクを返す.
+あわせて, クラスターがはっきり定まっているかどうかを示す2つの数値を返す.
+<code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code> とその <code class="docutils literal notranslate"><span class="pre">status</span></code> の意味は変わらない.
+次の問いに答えるための道具である: <em>この固有値の状態のうち, 用いたベクトルからいくつ見えているか.</em>
+これらの数値が何を意味し, 何を証明しないかは, 以下の注意と <a class="reference internal" href="../algorithm.html#ssalgorithm"><span class="std std-ref">櫻井・杉浦法</span></a> で説明する.
+具体例は <a class="reference internal" href="../tutorial/ss_rank.html#tutorialssrank"><span class="std std-ref">用いたベクトルから状態はいくつ見えるか (CとPython, 櫻井・杉浦法)</span></a> にある.</p>
+<p>構文</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_ss_diagnose</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">neig</span><span class="p">,</span><span class="w"> </span><span class="n">eig</span><span class="p">,</span><span class="w"> </span><span class="n">weight</span><span class="p">,</span><span class="w"> </span><span class="n">dist</span><span class="p">,</span><span class="w"> </span><span class="n">tol</span><span class="p">,</span><span class="w"> </span><span class="n">ncl</span><span class="p">,</span><span class="w"> </span><span class="n">ceig</span><span class="p">,</span><span class="w"> </span><span class="n">cweight</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="p">&amp;</span><span class="w">                       </span><span class="n">member</span><span class="p">,</span><span class="w"> </span><span class="n">sv</span><span class="p">,</span><span class="w"> </span><span class="n">rank</span><span class="p">,</span><span class="w"> </span><span class="nb">spread</span><span class="p">,</span><span class="w"> </span><span class="n">gap</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_ss_diagnose</span><span class="p">(</span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">neig</span><span class="p">,</span><span class="w"> </span><span class="n">eig</span><span class="p">,</span><span class="w"> </span><span class="n">weight</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">dist</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">tol</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">ncl</span><span class="p">,</span><span class="w"> </span><span class="n">ceig</span><span class="p">,</span><span class="w"> </span><span class="n">cweight</span><span class="p">,</span>
+<span class="w">                   </span><span class="n">member</span><span class="p">,</span><span class="w"> </span><span class="n">sv</span><span class="p">,</span><span class="w"> </span><span class="n">rank</span><span class="p">,</span><span class="w"> </span><span class="n">spread</span><span class="p">,</span><span class="w"> </span><span class="n">gap</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>パラメーター</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">neig</span>
+<span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">eig</span><span class="p">(</span><span class="n">neig</span><span class="p">),</span><span class="w"> </span><span class="n">weight</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">nl</span><span class="p">,</span><span class="n">neig</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code> の出力(<code class="docutils literal notranslate"><span class="pre">nl</span></code> はそれに与えた値). <code class="docutils literal notranslate"><span class="pre">neig</span> <span class="pre">=</span> <span class="pre">0</span></code> でもよく, その場合 <code class="docutils literal notranslate"><span class="pre">ncl</span> <span class="pre">=</span> <span class="pre">0</span></code> となる.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">dist</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>クラスターの許容距離. 単位は <span class="math notranslate nohighlight">\({\hat H}\)</span> と同じである(<code class="docutils literal notranslate"><span class="pre">dist</span></code> <span class="math notranslate nohighlight">\(\ge 0\)</span>).
+2つの極は, 距離 <span class="math notranslate nohighlight">\(|\)</span> <code class="docutils literal notranslate"><span class="pre">eig(i)</span> <span class="pre">-</span> <span class="pre">eig(j)</span></code> <span class="math notranslate nohighlight">\(|\)</span> が <code class="docutils literal notranslate"><span class="pre">dist</span></code> 以下である場合,
+もしくはそのような組の連鎖でつながる場合に, 同じクラスターに属する.
+<code class="docutils literal notranslate"><span class="pre">dist</span> <span class="pre">=</span> <span class="pre">0</span></code> では一致する極だけがまとめられる.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">tol</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>ランクの閾値(<span class="math notranslate nohighlight">\(0 \le\)</span> <code class="docutils literal notranslate"><span class="pre">tol</span></code> <span class="math notranslate nohighlight">\(&lt; 1\)</span>).
+クラスターのランクは, 留数の和の特異値のうち, 最大の特異値の
+<span class="math notranslate nohighlight">\(\max(\)</span> <code class="docutils literal notranslate"><span class="pre">tol</span></code> <span class="math notranslate nohighlight">\(, n_l \varepsilon)\)</span> 倍より大きいものの数である
+(<span class="math notranslate nohighlight">\(\varepsilon\)</span> は計算機イプシロン). したがって <code class="docutils literal notranslate"><span class="pre">tol</span> <span class="pre">=</span> <span class="pre">0</span></code> は特異値の丸め誤差の水準を意味するが,
+これは実際の留数の精度より小さい.
+<code class="docutils literal notranslate"><span class="pre">tol</span></code> は <code class="docutils literal notranslate"><span class="pre">g</span></code> の相対精度より大きくとること(注意を参照).
+<code class="docutils literal notranslate"><span class="pre">dist</span></code> と <code class="docutils literal notranslate"><span class="pre">tol</span></code> は別々の閾値である. 前者はどの極の和をとるかを決め,
+後者はその和のランクを決める.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">ncl</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>クラスターの数(<span class="math notranslate nohighlight">\(\le\)</span> <code class="docutils literal notranslate"><span class="pre">neig</span></code>).
+以下の配列は <code class="docutils literal notranslate"><span class="pre">neig</span></code> 個のクラスターが入る大きさでなければならない.
+最初の <code class="docutils literal notranslate"><span class="pre">ncl</span></code> 個に結果が入り, <code class="docutils literal notranslate"><span class="pre">neig</span></code> 番目までの残りは0になる.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">ceig</span><span class="p">(</span><span class="n">neig</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>クラスターの位置. クラスターに属する極のうち, 留数が最大のものの位置である
+(<code class="docutils literal notranslate"><span class="pre">weight(:,:,i)</span></code> のFrobeniusノルムで比べる. 等しいものがある場合は最初の極.
+したがって, クラスターの留数がすべて0の場合は最初の極になる).
+<code class="docutils literal notranslate"><span class="pre">eig</span></code> のその要素をそのまま写したものであり, 平均はとらない.
+クラスターの他の極とそこからの距離は, <code class="docutils literal notranslate"><span class="pre">spread</span></code> 以下である.
+クラスターの番号は, 最初に現れる極の順につけられる.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">cweight</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">nl</span><span class="p">,</span><span class="n">neig</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">cweight(a,b,c)</span></code>: クラスター <code class="docutils literal notranslate"><span class="pre">c</span></code> に属する極 <code class="docutils literal notranslate"><span class="pre">i</span></code> についての <code class="docutils literal notranslate"><span class="pre">weight(a,b,i)</span></code> の和
+(C/C++では <code class="docutils literal notranslate"><span class="pre">cweight[a</span> <span class="pre">+</span> <span class="pre">nl*(b</span> <span class="pre">+</span> <span class="pre">nl*c)]</span></code>).
+<span class="math notranslate nohighlight">\({\hat H}\)</span> がエルミートの場合には
+<span class="math notranslate nohighlight">\({\boldsymbol u}_a^\dagger {\hat P}_c {\boldsymbol v}_b\)</span>
+となる. ここで <span class="math notranslate nohighlight">\({\hat P}_c\)</span> はクラスター内の固有値の固有空間への射影である.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">member</span><span class="p">(</span><span class="n">neig</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">member(i)</span></code>: 極 <code class="docutils literal notranslate"><span class="pre">i</span></code> が属するクラスターの番号. 1から <code class="docutils literal notranslate"><span class="pre">ncl</span></code> までの値をとる
+(C/C++でも同じ. Pythonの関数 <code class="docutils literal notranslate"><span class="pre">komega.ss_diagnose</span></code> では0から数える).</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">sv</span><span class="p">(</span><span class="n">nl</span><span class="p">,</span><span class="n">neig</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">sv(1:nl,c)</span></code>: <code class="docutils literal notranslate"><span class="pre">cweight(:,:,c)</span></code> の特異値. 大きい順に並ぶ
+(C/C++では <code class="docutils literal notranslate"><span class="pre">sv[k</span> <span class="pre">+</span> <span class="pre">nl*c]</span></code>).
+与えられた留数そのものの特異値であり,
+<span class="math notranslate nohighlight">\({\boldsymbol u}_a\)</span> と <span class="math notranslate nohighlight">\({\boldsymbol v}_b\)</span> の長さに依存する.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">rank</span><span class="p">(</span><span class="n">neig</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">rank(c)</span></code>: 閾値 <code class="docutils literal notranslate"><span class="pre">tol</span></code> での <code class="docutils literal notranslate"><span class="pre">cweight(:,:,c)</span></code> の数値的なランク. 和が0の場合は0.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="nb">spread</span><span class="p">(</span><span class="n">neig</span><span class="p">),</span><span class="w"> </span><span class="n">gap</span><span class="p">(</span><span class="n">neig</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">spread(c)</span></code>: クラスター <code class="docutils literal notranslate"><span class="pre">c</span></code> に属する2つの極の距離の最大値
+(極が1つのクラスターでは0).
+<code class="docutils literal notranslate"><span class="pre">gap(c)</span></code>: クラスター <code class="docutils literal notranslate"><span class="pre">c</span></code> の極と他のクラスターの極との距離の最小値.
+他のクラスターがない場合は, その型の最大の数(<code class="docutils literal notranslate"><span class="pre">HUGE(1d0)</span></code>, Cでは <code class="docutils literal notranslate"><span class="pre">DBL_MAX</span></code>, Pythonでは <code class="docutils literal notranslate"><span class="pre">inf</span></code>)となる.
+<code class="docutils literal notranslate"><span class="pre">dist</span></code> がクラスターをはっきり分けているのは, すべてのクラスターについて
+<code class="docutils literal notranslate"><span class="pre">spread(c)</span></code> <span class="math notranslate nohighlight">\(\ll\)</span> <code class="docutils literal notranslate"><span class="pre">dist</span></code> <span class="math notranslate nohighlight">\(\ll\)</span> <code class="docutils literal notranslate"><span class="pre">gap(c)</span></code> である場合に限られる.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">status(1)</span></code>: 成功した場合は <code class="docutils literal notranslate"><span class="pre">0</span></code>, 引数が不正な場合は <code class="docutils literal notranslate"><span class="pre">1</span></code>,
+LAPACKが失敗した場合や結果がオーバーフローした場合は <code class="docutils literal notranslate"><span class="pre">2</span></code>, 入力にNaNもしくはInfが含まれる場合は <code class="docutils literal notranslate"><span class="pre">3</span></code>
+(<code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code> と同じ意味).
+0でない場合, <code class="docutils literal notranslate"><span class="pre">ncl</span></code> は0であり, 出力配列は0である
+(<code class="docutils literal notranslate"><span class="pre">nl</span> <span class="pre">&lt;</span> <span class="pre">1</span></code> もしくは <code class="docutils literal notranslate"><span class="pre">neig</span> <span class="pre">&lt;</span> <span class="pre">0</span></code> の場合, 配列には書き込まれない).</p>
+<p><code class="docutils literal notranslate"><span class="pre">status(2)</span></code>: <code class="docutils literal notranslate"><span class="pre">spread</span></code> が <code class="docutils literal notranslate"><span class="pre">dist</span></code> より大きいクラスターの数.
+そのようなクラスターは極の連鎖でできたものであり, <code class="docutils literal notranslate"><span class="pre">dist</span></code> はその大きさを表していない.</p>
+</div></blockquote>
+</div></blockquote>
+<p>注意</p>
+<ul class="simple">
+<li><p><strong>ランクが表すもの.</strong> <span class="math notranslate nohighlight">\({\hat H}\)</span> がエルミートの場合, 固有値 <span class="math notranslate nohighlight">\(E\)</span> の留数の和は
+<span class="math notranslate nohighlight">\(U^\dagger {\hat P}_E V\)</span> である. ここで <span class="math notranslate nohighlight">\(U = ({\boldsymbol u}_1, \ldots, {\boldsymbol u}_{n_l})\)</span>,
+<span class="math notranslate nohighlight">\(V = ({\boldsymbol v}_1, \ldots, {\boldsymbol v}_{n_l})\)</span> とした.
+そのランクは, 固有空間の状態のうち, 両側のベクトルからともに見えるものの数である.
+これは縮退度以下であり, <span class="math notranslate nohighlight">\(n_l\)</span> 以下でもある.
+すなわち <strong>縮退度の下界であって, 縮退度そのものではない</strong>.
+ベクトルと直交する状態(例えば対称性による)は数えられない.
+どの状態も見えない固有値はそもそも現れない.</p></li>
+<li><p><strong>3つの異なる数.</strong>
+Hankel行列のランク(<code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code> の <code class="docutils literal notranslate"><span class="pre">status(2)</span></code>)は,
+円の内側の極 <em>および</em> 円の外側の無視できない極を, それぞれ分離できた数だけ数える.
+これは円全体と <code class="docutils literal notranslate"><span class="pre">nq</span></code>, <code class="docutils literal notranslate"><span class="pre">nmom</span></code>, <code class="docutils literal notranslate"><span class="pre">tol</span></code> で決まる量である.
+留数の和のランクは1つのクラスターについての量である.
+縮退度は <span class="math notranslate nohighlight">\({\hat H}\)</span> の性質であり, この方法の出力ではない.</p></li>
+<li><p><strong>ベクトルとランク.</strong> 右辺ベクトルが独立であっても, ランクが最大になるとは限らない.
+ベクトル自体は独立でも, 固有空間への射影が従属であればランクは下がる.
+この2つの場合を区別するには, 入力のGram行列
+<span class="math notranslate nohighlight">\(V^\dagger V\)</span> のランクと比べる(<span class="math notranslate nohighlight">\(U \ne V\)</span> の場合は <span class="math notranslate nohighlight">\(U^\dagger U\)</span> のランクとも比べる.
+<a class="reference internal" href="../tutorial/ss_rank.html#tutorialssrank"><span class="std std-ref">用いたベクトルから状態はいくつ見えるか (CとPython, 櫻井・杉浦法)</span></a>: 独立な2つのベクトルで, 極でのランクは1).</p></li>
+<li><p><strong>クラスターは縮退の証明ではない.</strong> <code class="docutils literal notranslate"><span class="pre">dist</span></code> より近い2つの異なる固有値は和をとられ,
+その和のランクは両者をあわせたものになる. ベクトルからそれぞれの固有値の独立な線形結合が見える場合
+(かつ <code class="docutils literal notranslate"><span class="pre">nl</span></code> <span class="math notranslate nohighlight">\(\ge 2\)</span> の場合)には, 二重縮退の場合と同じく2になる. 2つの留数が比例する場合や <code class="docutils literal notranslate"><span class="pre">nl</span> <span class="pre">=</span> <span class="pre">1</span></code> の場合には1になる.
+手がかりは <code class="docutils literal notranslate"><span class="pre">spread</span></code> だけである. 厳密に縮退した固有値では丸め誤差の程度
+(例では <span class="math notranslate nohighlight">\(3 \times 10^{-14}\)</span>)であり, 分裂した対では分裂幅であった.
+逆に, <code class="docutils literal notranslate"><span class="pre">dist</span></code> が1つの固有値の複製のばらつきより小さいと, それらは別々のままになる.
+このとき各複製の留数のランクは, 留数が正確である限り1である
+(残りの特異値は留数の誤差の程度であり, <code class="docutils literal notranslate"><span class="pre">tol</span></code> と比べることになる).
+<code class="docutils literal notranslate"><span class="pre">spread</span></code> と <code class="docutils literal notranslate"><span class="pre">gap</span></code> を確認し, 別の <code class="docutils literal notranslate"><span class="pre">dist</span></code> でも試すこと.</p></li>
+<li><p><strong>ランクの閾値と入力の雑音.</strong>
+留数の精度は <code class="docutils literal notranslate"><span class="pre">g</span></code> の精度で決まる. <a class="reference internal" href="../tutorial/ss_rank.html#tutorialssrank"><span class="std std-ref">用いたベクトルから状態はいくつ見えるか (CとPython, 櫻井・杉浦法)</span></a> の例では,
+ソルバーの収束判定の閾値を <span class="math notranslate nohighlight">\(10^{-4}\)</span> とすると, 厳密には0である2番目の特異値が
+1番目の <span class="math notranslate nohighlight">\(2.5 \times 10^{-8}\)</span> 倍になった.
+<code class="docutils literal notranslate"><span class="pre">tol</span></code> <span class="math notranslate nohighlight">\(= 10^{-6}\)</span> ではランク1, <code class="docutils literal notranslate"><span class="pre">tol</span></code> <span class="math notranslate nohighlight">\(= 10^{-9}\)</span> では誤ったランク2となり, どちらもstatusは0であった.
+特異値そのものを見ること. 残す特異値と捨てる特異値の間にはっきりした隔たりが必要である.</p></li>
+<li><p><strong>このルーチンは</strong> <code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code> <strong>の誤差をすべて引き継ぐ.</strong>
+求積点やモーメントが少なすぎると, statusが0のまま誤った極と誤った留数が得られる
+(<code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code> の <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">nl*nmom</span></code> となる例が <a class="reference internal" href="../tutorial/ss_rank.html#tutorialssrank"><span class="std std-ref">用いたベクトルから状態はいくつ見えるか (CとPython, 櫻井・杉浦法)</span></a> にある: ランク2のクラスター1つの代わりに, ランク1のクラスターが2つ現れる).
+<code class="docutils literal notranslate"><span class="pre">nq</span></code>, <code class="docutils literal notranslate"><span class="pre">nmom</span></code>, <code class="docutils literal notranslate"><span class="pre">tol</span></code> を変えて計算を繰り返し, 位置, 留数の和, ランクを比べること.
+上で述べた, 円内の固有値の数による精度の低下もそのままあてはまる.</p></li>
+<li><p><strong>総和則.</strong> <code class="docutils literal notranslate"><span class="pre">cweight</span></code> のトレースをクラスターについて足したものは, 円の内側の重みだけである.
+<span class="math notranslate nohighlight">\(U = V\)</span> の場合, 全体の重みは <span class="math notranslate nohighlight">\({\rm tr}\, V^\dagger V\)</span> である. その差は
+円の外側の固有値の重みと, 円の内側で見逃された固有値の重みである.
+このような数値を示す場合には, 円もあわせて示すこと.</p></li>
+<li><p><span class="math notranslate nohighlight">\({\hat H}\)</span> が非エルミートの場合, クラスターの固有値が半単純であれば, 留数の和は
+スペクトル射影 <span class="math notranslate nohighlight">\({\hat P}_c\)</span> を用いて <span class="math notranslate nohighlight">\(U^\dagger {\hat P}_c V\)</span> となる.
+不完全な固有値(Jordanブロック)は高次の極を与えるが, <code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code> はそれを表現しない.</p></li>
+<li><p>このルーチンは内部状態を持たず, 通信も行わない. 計算量は
+<code class="docutils literal notranslate"><span class="pre">neig**2</span></code> 程度の距離の計算と, 大きさ <code class="docutils literal notranslate"><span class="pre">nl</span></code> の特異値分解 <code class="docutils literal notranslate"><span class="pre">ncl</span></code> 回である.</p></li>
+</ul>
+</section>
 </section>
 
         </article>
@@ -650,6 +836,7 @@ LAPACKが失敗した場合や結果がオーバーフローした場合は <cod
 <li><a class="reference internal" href="#">櫻井・杉浦法 (libkomega_ss)</a><ul>
 <li><a class="reference internal" href="#komega-ss-points">komega_ss_points</a></li>
 <li><a class="reference internal" href="#komega-ss-eig">komega_ss_eig</a></li>
+<li><a class="reference internal" href="#komega-ss-diagnose">komega_ss_diagnose</a></li>
 </ul>
 </li>
 </ul>

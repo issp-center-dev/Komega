@@ -222,6 +222,7 @@
 <li class="toctree-l2"><a class="reference internal" href="tutorial/green_c.html">鎖模型のグリーン関数 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/green_fortran.html">同じグリーン関数をFortranから計算する</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/ss.html">円の内側の固有値 (C, 櫻井・杉浦法)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/ss_rank.html">用いたベクトルから状態はいくつ見えるか (CとPython, 櫻井・杉浦法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/kpm.html">カーネル多項式法による状態密度 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/expm.html">時間発展 (C, クリロフ部分空間法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/block.html">ブロックソルバーによる縮退した固有値 (C)</a></li>
@@ -531,6 +532,36 @@ V_{ki} = \xi_i^{k-1} \quad (k = 1, \ldots, m; \; i = 1, \ldots, n),\\D = {\rm di
 測定値であって上界ではない.
 そこでは, <span class="math notranslate nohighlight">\(n_q\)</span> や <span class="math notranslate nohighlight">\(m\)</span> を増やしても, 特異値の打ち切りを変えても精度は回復しなかった.
 これは, 精度の低下が求積ではなくモーメント <span class="math notranslate nohighlight">\(M_k\)</span> 自体から来ている場合に予想される通りである.</p>
+<p>エルミートな <span class="math notranslate nohighlight">\({\hat H}\)</span> の縮退した固有値 <span class="math notranslate nohighlight">\(E\)</span> (固有ベクトル
+<span class="math notranslate nohighlight">\(\phi_1, \ldots, \phi_d\)</span>)は, 次の留数を持つ1つの極として寄与する.</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[R_E = U^\dagger {\hat P}_E V, \qquad {\hat P}_E = \sum_{k=1}^{d} | \phi_k \rangle \langle \phi_k |,
+\qquad U = ({\boldsymbol u}_1, \ldots, {\boldsymbol u}_{n_l}), \quad
+V = ({\boldsymbol v}_1, \ldots, {\boldsymbol v}_{n_l}) .\]</div>
+</div>
+<p>ブロックHankel行列の束は, これを(数値的にほぼ)同じ位置にある <span class="math notranslate nohighlight">\(r = {\rm rank}\, R_E\)</span> 個の固有値で表す.
+それぞれの留数はランク1の行列であり, 丸め誤差によって固有空間内で選ばれる基底に依存するので,
+定まるのはそれらの和 <span class="math notranslate nohighlight">\(R_E\)</span> だけである.
+<code class="docutils literal notranslate"><span class="pre">komega_ss_diagnose</span></code> (<a class="reference internal" href="reference/ss.html#ssdiagnose"><span class="std std-ref">komega_ss_diagnose</span></a>)は, 計算された極のうち与えられた距離より近いものをまとめて留数の和をとり,
+その和の特異値を計算する.
+次の3つの数を区別しなければならない.</p>
+<ul class="simple">
+<li><p>縮退度 <span class="math notranslate nohighlight">\(d\)</span>. これは <span class="math notranslate nohighlight">\({\hat H}\)</span> の性質である.</p></li>
+<li><p>留数のランク <span class="math notranslate nohighlight">\(r = {\rm rank}(U^\dagger {\hat P}_E V) \le \min(d, n_l)\)</span>.
+固有空間の状態のうち, 両側から見えるものの数である.
+<span class="math notranslate nohighlight">\(n_l &lt; d\)</span> の場合, ベクトルと直交する状態がある場合,
+およびベクトル <span class="math notranslate nohighlight">\({\boldsymbol v}_b\)</span> は線形独立でも射影 <span class="math notranslate nohighlight">\({\hat P}_E {\boldsymbol v}_b\)</span>
+が線形従属である場合には <span class="math notranslate nohighlight">\(r &lt; d\)</span> となる.</p></li>
+<li><p>Hankel行列 <span class="math notranslate nohighlight">\(T_0\)</span> のランク. これはモーメントに寄与するすべての固有値
+(円の内側の固有値, および因子 <span class="math notranslate nohighlight">\(1/(1 + \xi^{n_q})\)</span> が無視できない円の外側の固有値)
+についての <span class="math notranslate nohighlight">\(r\)</span> の和である(特異値の打ち切りと大きさ <span class="math notranslate nohighlight">\(n_l m\)</span> が許す範囲で).</p></li>
+</ul>
+<p>したがって, 留数のランクから分かるのは縮退度の下界だけである.
+さらに, この方法では, 縮退した固有値と, 計算された極の精度より近くにある複数の固有値とを区別できない.
+どちらの場合もほぼ同じ位置に複数の極が現れ, 留数の和は
+それらすべてへの射影を用いた <span class="math notranslate nohighlight">\(U^\dagger {\hat P} V\)</span> になる.
+極の和をとる距離は利用者が選ぶものであり, 結果はその値とあわせて読まなければならない.</p>
 <p>すべての求積点での線形方程式はシフトクリロフ部分空間法で同時に解かれるので,
 行列ベクトル積の回数は(最も収束の遅いシフト点についての)線形方程式1本分であり,
 求積点ごとに加わるのはスカラーと射影ベクトルの演算だけである.</p>
