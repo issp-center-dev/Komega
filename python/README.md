@@ -195,7 +195,8 @@ effect on the residuals at the level of `threshold` (`out.width` can be 0 at
 the end). What is left out is part of the reported residuals, and status 6
 then means that it is above `threshold`;
 `out.residual` and `out.residual_col` are given after status 0, 1 and 6 (NaN
-after the other codes). `H` is called with blocks of 1 to `nrhs` columns (the
+after the other codes of the iteration; `None`, like `out.dropped`, when the
+initialization itself failed). `H` is called with blocks of 1 to `nrhs` columns (the
 width at that iteration). `python/spin_block.py` is an example (8 dependent
 right-hand sides of a spin chain).
 

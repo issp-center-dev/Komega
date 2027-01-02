@@ -700,7 +700,7 @@ does not always come out at the rounding level of its own terms: for a non-norma
 Such a column, if it is kept, is a basis vector made of rounding errors;
 in a scan of random non-normal matrices this gave solutions with errors far above the threshold which were reported as converged
 (also with the solver without deflation, when it did not stop with the status ``6``).
-The second condition of (b) lets a column go only if its part in the residual of every right-hand side at every shift
+The second condition of (b) lets a column go only if its part in the residual block at every shift, relative to :math:`\|B\|_F`,
 is at most a tenth of the share of one column in the threshold (the width never grows, so that not more than :math:`s` columns are left out in all);
 the first one keeps a direction which is still a genuine part of the Krylov subspace in the basis.
 
@@ -757,7 +757,7 @@ The coefficients of the later iterations and their rounding errors grow with thi
 there is no look-ahead, and a restart is the remedy which keeps the residuals exact.
 The shadow block given by the program is tested in the same way at the start and replaced by :math:`V_1` if the norm is above the limit.
 This test costs one more product of two blocks (:math:`m^2` inner products, one reduction in an MPI program) in each iteration.
-The value :math:`10^5` is empirical: in the scans of :ref:`blockdeflapi` a limit of :math:`10^2` restarted so often
+The value :math:`10^5` is empirical: in the scans described in the remarks at the end of :ref:`block` a limit of :math:`10^2` restarted so often
 that many solves ended with ``itermax``, and :math:`10^6` let a residual above the threshold through.
 
 When no column is left, the Krylov subspace is invariant and the residual is what was left out:

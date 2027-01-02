@@ -480,7 +480,8 @@ void komega_expm_update(double _Complex *hv, double _Complex *v, double _Complex
  *     is replaced by V_1 when its rank, found in the same way, is not m, or
  *     when it is nearly orthogonal to a direction of V_1.
  *   x : the solutions for the nrhs columns of B in their order.
- *   status[1] : 6 is not returned (B = 0 gives the width 0 and x = 0);
+ *   status[1] : 6 is not returned (B = 0 gives the width 0 and x = 0, and
+ *     the first komega_bbicg_update returns at once as converged);
  *     7 also for an invalid deftol, or one which differs between the
  *     processes of an MPI program.
  *   komega_bbicg_update then uses the first m columns of v2, v4, v12, v14
@@ -509,10 +510,12 @@ void komega_expm_update(double _Complex *hv, double _Complex *v, double _Complex
  *   info[2] : number of columns of the right blocks left out during the
  *     iterations;
  *   info[3] : number of restarts from the new right block;
- *   info[4] : 1 if the shadow block was replaced by V_1 at the start;
+ *   info[4] : 1 if the shadow block was replaced by V_1 at the start,
+ *     otherwise 0;
  *   info[5] : iteration of the last change of the width or restart (0: none);
  *   drop[b] : norm of what was dropped from the right-hand side b, divided
- *     by the norm of that right-hand side (nrhs values).
+ *     by the norm of that right-hand side (nrhs values; 0 for a column
+ *     which was kept and for a zero column).
  * komega_bbicg_getresidual_col: res[b + nrhs*k] = norm of the residual of
  *   the right-hand side b at the shift z[k], divided by the norm of that
  *   right-hand side (0 for a zero column), as given by the recurrences,

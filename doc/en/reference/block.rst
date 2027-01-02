@@ -555,8 +555,8 @@ What to do when the iteration cannot go on:
      - Another shadow block.
    * - ``6`` (with deflation)
      - What was left out is above ``threshold``. ``rescol`` tells the columns and the shifts.
-       With ``drop`` :math:`> 0` for these columns it is what was dropped from the right-hand sides;
-       otherwise it is what was left out during the iterations (``info(3)`` :math:`> 0`),
+       If ``drop`` of these columns is of the size of ``threshold`` or larger, it is what was dropped from the right-hand sides;
+       otherwise (``drop`` zero or at the rounding level, ``info(3)`` :math:`> 0`) it is what was left out during the iterations,
        whose part in the residual grew in the later iterations (observed for strongly non-normal matrices).
        ``x`` is the solution without these parts.
      - A smaller ``deftol``; another shadow block; separate solves of the columns named by ``rescol``;
@@ -627,8 +627,11 @@ Remarks
    In the tests the difference was significant only for strongly non-normal matrices
    whose solutions are many orders of magnitude larger than :math:`B`,
    and for thresholds close to the machine precision.
--  The breakdowns ``2`` and ``4`` are reported only for exactly singular matrices;
-   near-breakdowns are not detected and show up as a slow or stagnating convergence.
+-  The breakdowns ``2`` and ``4`` are reported only for exactly singular matrices.
+   After ``komega_bbicg_init`` near-breakdowns are not detected and show up as a slow or stagnating convergence.
+   After ``komega_bbicg_init_defl`` a near-breakdown of :math:`W_k^\dagger V_k` causes a restart
+   (or the replacement of the shadow block at the start; :ref:`blockdeflation`);
+   a near-breakdown of :math:`u_k` (code ``2``) is not detected there either.
 -  Scaling :math:`B`, or :math:`{\hat H}` together with the shifts, only scales the result:
    the norms are computed without overflow or underflow of the squares.
    (In the tests the factors :math:`10^{\pm 250}` gave the same number of the iterations

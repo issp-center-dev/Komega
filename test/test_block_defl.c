@@ -1263,7 +1263,13 @@ int main(int argc, char **argv) {
   comm_ptr = &comm;
   MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
   MPI_Comm_size(MPI_COMM_WORLD, &nprocs);
-  if (nprocs > 64) nprocs = 64;
+  if (nprocs > 64) {
+    /* (the tables of the distribution have 64 entries; the same on all
+     * the processes, before any collective call of the tests) */
+    if (myrank == 0) printf("test_block_defl: not more than 64 processes\n");
+    MPI_Finalize();
+    return 1;
+  }
 #else
   (void)argc;
   (void)argv;

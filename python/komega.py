@@ -1012,7 +1012,9 @@ def solve_block(H, B, z, left=None, shadow=None, itermax=1000,
               and ``Hdag`` are then called with blocks of fewer columns
               (ndim, m), m being the current width. The result is a
               `BlockDeflResult`: the fields of `BlockResult` (``residual``
-              is given also with ``status[1] == 6``), and
+              is given also with ``status[1] == 6``; ``residual``,
+              ``residual_col`` and ``dropped`` are None when the
+              initialization failed), and
 
               - ``residual_col[b, k]``: residual norm of the column b at the
                 shift k, divided by the norm of that column;
