@@ -49,7 +49,7 @@ we should include the header file as
 
 .. code-block:: c
 
-    #include komega.h
+    #include "komega.h"
 
 Scalar arguments should be passed as pointers.
 Also, the communicator argument for the routine should be
@@ -58,6 +58,16 @@ transformed from the C/C++'s one to the fortran's one as follows.
 .. code-block:: c
 
       comm_f = MPI_Comm_c2f(comm_c);
+
+A complete program with vectors distributed over MPI processes is described in :ref:`tutorialmpi`.
+
+``komega.h`` can be included from C (C99) and from C++.
+The complex arguments have the C type ``double _Complex``, which GCC and Clang also accept in C++;
+an array of ``std::complex<double>`` has the same layout (real part, imaginary part)
+and is passed with ``reinterpret_cast<double _Complex *>``.
+``make check`` compiles and runs such a program (``test/test_cxx.cpp``, which also includes
+``komega_wrap.h`` and ``komega_expm_wrap.h``) when it finds a C++ compiler
+(the environment variable ``CXX``, or ``c++``, ``g++``, ``clang++``).
 
 Details of each routines
 ------------------------
@@ -121,7 +131,7 @@ Parameters
 
    .. code-block:: fortran
 
-      REAL(8),INTENT(OUT) :: x(nl*nz) ! (for "CG_R_init", "CG_C_init")
+      REAL(8),INTENT(OUT) :: x(nl*nz) ! (for "CG_R_init")
       COMPLEX(8),INTENT(OUT) :: x(nl*nz) ! (for other cases)
    ..
 
@@ -208,7 +218,8 @@ Parameters
       INTEGER,INTENT(IN) :: ndim
       INTEGER,INTENT(IN) :: nl
       INTEGER,INTENT(IN) :: nz
-      REAL(8),INTENT(OUT) :: x(nl*nz)
+      REAL(8),INTENT(OUT) :: x(nl*nz) ! (for "CG_R_restart")
+      COMPLEX(8),INTENT(OUT) :: x(nl*nz) ! (Other)
       REAL(8),INTENT(IN) :: z(nz) ! (for "CG_R_restart", "CG_C_restart")
       COMPLEX(8),INTENT(IN) :: z(nz) ! (Other)
       INTEGER,INTENT(IN) :: itermax
@@ -238,18 +249,21 @@ Parameters
       
          ``1`` is returned if ``itermax`` is set as a finite value and the
          convergence condition is not satisfied at the ``itermax``\ -th iteration.
-         ``3`` is returned if :math:`\pi_{\rm seed}` becomes 0.
+         ``3`` is returned if :math:`\pi` of a shift which has not converged becomes 0
+         (the shift is at a Ritz value of the iteration; ``status(3)`` is its index).
          ``5`` is returned if NaN or Inf is found in the saved data or appears while they are replayed.
          In other cases, ``0`` is returned.
          (``2`` and ``4`` of :ref:`update` are not returned by this routine,
          which only replays the saved coefficients.)
          If ``itermax`` is positive and smaller than ``iter_old``, the limit of the iterations
          is regarded as ``iter_old``; that is, ``1`` is returned unless the calculation is converged
-         (or ``5`` applies).
+         (or ``3`` or ``5`` applies).
 
       Third component(``status(3)``)
       
          The index of the seed point is returned.
+         When the routine stops because of a breakdown or NaN/Inf found
+         for a particular shift point, the index of that shift point is returned instead.
 
    .. code-block:: fortran
                    
@@ -417,7 +431,8 @@ Parameters
          :ref:`init` routine and the convergence condition is not satisfied
          at the ``itermax``\ -th iteration.
          ``2`` is returned if :math:`\alpha` diverges.
-         ``3`` is returned if :math:`\pi_{\rm seed}` becomes 0.
+         ``3`` is returned if :math:`\pi` of a shift which has not converged becomes 0
+         (the shift is at a Ritz value of the iteration; ``status(3)`` is its index).
          In the case of ``COCG_update`` or ``BiCG_update``,
          ``4`` is returned if the residual vector and
          the shadow residual vector are orthogonal.

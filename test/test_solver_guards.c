@@ -184,7 +184,33 @@ static void report(const char *solver, const char *name, int ok, const int *stat
            res[0] == DBL_MAX, status, res[0]);                                            \
   }
 
+/* Breakdown of a shifted equation (code 3): H of the dimer, b = (1, 0). The
+ * Ritz value of the first iteration is <b|H|b> = 0; a shift which is not the
+ * seed and sits on it makes pi of that shift vanish (exactly: all the numbers
+ * are powers of two). The solver must stop before the update, name the
+ * shift in status[2], and leave x and the residual vector untouched. */
+#define DEFINE_RITZ_TEST(NAME, VT, ST)                                                    \
+  static void NAME##_ritz_shift(void) {                                                   \
+    int n = 2, nl = 1, nz = 2, max_steps = 8, status[3] = {0, 0, 0};                      \
+    double threshold = 1e-14, err;                                                        \
+    ST z[2] = {-4.0, 0.0};                                                                \
+    VT r[2] = {1, 0}, x[2], hr[2], r_l[1];                                                \
+    komega_##NAME##_init(&n, &nl, &nz, x, z, &max_steps, &threshold, comm_ptr);           \
+    hr[0] = -2 * r[1];                                                                    \
+    hr[1] = -2 * r[0];                                                                    \
+    r_l[0] = r[0];                                                                        \
+    komega_##NAME##_update(hr, r, x, r_l, status);                                        \
+    komega_##NAME##_finalize();                                                           \
+    err = cabs(x[0]) + cabs(x[1]) + cabs(r[0] - 1) + cabs(r[1]);                          \
+    report(#NAME, "shift on a Ritz value",                                                \
+           status[0] == -1 && status[1] == 3 && status[2] == 2 && err == 0.0, status,     \
+           err);                                                                          \
+  }
+
 DEFINE_TESTS(cg_r, double, double)
+DEFINE_RITZ_TEST(cg_r, double, double)
+DEFINE_RITZ_TEST(cg_c, double complex, double)
+DEFINE_RITZ_TEST(cocg, double complex, double complex)
 DEFINE_TESTS(cg_c, double complex, double)
 DEFINE_TESTS(cocg, double complex, double complex)
 
@@ -234,6 +260,7 @@ int main(int argc, char **argv) {
   cg_r_small("small right-hand side", 1.0, 1e-30, 1e-40);
   cg_r_small("small matrix", 1e-30, 1.0, 1e-12);
   cg_r_late_overflow();
+  cg_r_ritz_shift();
 
   cg_c_dimer("near eigenvector", almost_c, z_r, 0, 1e-12);
   cg_c_dimer("near pole", eigen_c, pole_r, 0, 1e-12);
@@ -244,6 +271,7 @@ int main(int argc, char **argv) {
   cg_c_small("small right-hand side", 1.0, 1e-30, 1e-40);
   cg_c_small("small matrix", 1e-30, 1.0, 1e-12);
   cg_c_late_overflow();
+  cg_c_ritz_shift();
 
   cocg_dimer("near eigenvector", almost_c, z_c, 0, 1e-12);
   cocg_dimer("near pole", eigen_c, pole_c, 0, 1e-12);
@@ -254,6 +282,7 @@ int main(int argc, char **argv) {
   cocg_small("small right-hand side", 1.0, 1e-30, 1e-40);
   cocg_small("small matrix", 1e-30, 1.0, 1e-12);
   cocg_late_overflow();
+  cocg_ritz_shift();
   cocg_rho_zero();
 #ifdef KOMEGA_TEST_MPI
   MPI_Finalize();

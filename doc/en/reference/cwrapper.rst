@@ -99,7 +99,7 @@ the user supplies the matrix-vector products as callback functions.
         - Breakdown: :math:`\alpha` diverged.
       * - ``KOMEGA_PI_SEED_ZERO``
         - 3
-        - Breakdown: :math:`\pi_{\rm seed}` became 0.
+        - Breakdown: :math:`\pi` of a shift which has not converged became 0 (the shift is at a Ritz value).
       * - ``KOMEGA_SHADOW_ORTHOGONAL``
         - 4
         - Breakdown: the residual vector is orthogonal to the shadow residual vector.

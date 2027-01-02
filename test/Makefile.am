@@ -30,7 +30,8 @@ EXTRA_DIST = mathlib.F90 make_ham.F90 diagonalize.F90 \
              test_solver_object.c test_solver_object_f.F90 test_solver_object_mpi.c \
              regression_real.in regression_complex.in \
              real_freq.in complex_freq.in \
-             check_configure_zdot.sh bad_zdot.f90 check_blas_kernel.sh
+             check_configure_zdot.sh bad_zdot.f90 check_blas_kernel.sh \
+             test_cxx.cpp
 # Use of the installed libraries from other projects (CMake package and
 # pkg-config files), run by "make check" after run_tests.sh.
 EXTRA_DIST += check_consumers.sh

@@ -38,7 +38,8 @@ You can optionally run the regression tests with
    $ make check
 
 which runs the test drivers of the four solvers, C tests of every solver and of the other
-methods against dense solutions, the example programs, multi-process tests in MPI builds
+methods against dense solutions, a C++ program which includes the headers (when a C++ compiler is found),
+the example programs, multi-process tests in MPI builds
 and, when Python 3 and NumPy are available, tests through the Python interface and the sample
 program ``ShiftK.out`` (it returns a non-zero status on failure).
 When ``cmake`` or ``pkg-config`` is found, it also builds small projects with the CMake package and the
