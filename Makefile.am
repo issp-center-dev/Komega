@@ -42,6 +42,7 @@ SAMPLE_DIRS = denovo/output denovo from_file/output from_file \
 # $(pkgdatadir)/example (see the tutorial in the library manual).
 exampledir = $(pkgdatadir)/example
 EXAMPLE_FILES = example/c/green_chain.c example/c/eigen_ss.c example/c/dos_kpm.c \
+                example/c/green_pair.c example/fortran/green_pair.F90 \
                 example/c/evolve_chain.c example/c/eigen_block.c example/c/green_square.c \
                 example/c/residue_rank.c example/python/residue_rank.py \
                 example/c/Makefile \

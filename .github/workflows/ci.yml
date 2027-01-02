@@ -27,7 +27,7 @@ jobs:
           # MPI leg: builds and links the library with -D__MPI and runs
           # "make check". The Fortran drivers do not pass an MPI communicator
           # (serial code paths of the MPI build); the C tests test_kpm,
-          # test_wrap_mpi, test_expm_mpi, test_block_mpi and test_shiftk_mpi
+          # test_wrap_mpi, test_solver_object_mpi, test_expm_mpi, test_block_mpi and test_shiftk_mpi
           # and ShiftK.out are run on KOMEGA_TEST_NPROCS processes, and none of them may be skipped
           # (see the "no test was skipped" step).
           # -fallow-argument-mismatch is required because komega_math.F90 calls
@@ -136,6 +136,7 @@ jobs:
           if [ "${{ matrix.fc }}" = "mpif90" ]; then
             grep "^PASS test_kpm (${{ matrix.nprocs }} processes)" check.log
             grep "^PASS test_wrap_mpi (${{ matrix.nprocs }} processes)" check.log
+            grep "^PASS test_solver_object_mpi (${{ matrix.nprocs }} processes)" check.log
             grep "^PASS test_expm_mpi (${{ matrix.nprocs }} processes)" check.log
             grep "^PASS test_block_mpi (${{ matrix.nprocs }} processes)" check.log
             # libshiftk and ShiftK.out on several processes (a power of two,
@@ -304,12 +305,13 @@ jobs:
           cp -r "${prefix}/share/komega/example/c" "${RUNNER_TEMP}/ex_c"
           cp -r "${prefix}/share/komega/example/fortran" "${RUNNER_TEMP}/ex_fortran"
           cd "${RUNNER_TEMP}/ex_c"
-          for t in green_chain eigen_ss dos_kpm evolve_chain eigen_block shiftk_green green_square; do
+          for t in green_chain green_pair eigen_ss dos_kpm evolve_chain eigen_block shiftk_green green_square; do
             make KOMEGA="${prefix}" BLAS_LIBS=-lopenblas LAPACK_LIBS=-llapack "$t"
             "./$t"
           done
           cd "${RUNNER_TEMP}/ex_fortran"
           make KOMEGA="${prefix}" BLAS_LIBS=-lopenblas run
+          make KOMEGA="${prefix}" BLAS_LIBS=-lopenblas run_pair
           make KOMEGA="${prefix}" BLAS_LIBS=-lopenblas run_solvers
 
       # The files for other projects as they are installed (no relocation):

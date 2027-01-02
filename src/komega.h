@@ -19,6 +19,7 @@ For more details, See ‘COPYING.LESSER’ in the root directory of this library
 */
 
 #include <complex.h>
+#include <stdint.h>
 #pragma once
 
 #ifdef __cplusplus
@@ -472,6 +473,160 @@ void komega_bbicg_update(double _Complex *v12, double _Complex *v2, double _Comp
                          int *status);
 void komega_bbicg_getresidual(double *res);
 void komega_bbicg_finalize();
+
+/*
+ * Solver objects of the shifted BiCG method, and the whole solve with the
+ * products given by the caller.
+ *
+ * EXPERIMENTAL: names and arguments may change before the next release.
+ *
+ * komega_bicg_init, ... above keep one solve in the library. The routines
+ * below do the same iteration on an object of the caller (an opaque
+ * handle), so that several solves can be in progress in one process, in any
+ * order, and no call ends the program. They do not touch the solve of
+ * komega_bicg_init, ..., and that one does not touch them.
+ *
+ *   komega_bicg_solver *s = NULL;
+ *   info = komega_bicg_solver_create(&s, ndim, nl, nz, x, z, itermax, threshold, NULL);
+ *   do { ... products ...; komega_bicg_solver_step(s, v12, v2, v14, v4, x, r_l, status);
+ *   } while (status[0] >= 0);
+ *   komega_bicg_solver_destroy(&s);
+ *
+ * Integer and real input scalars are passed by value (z_seed of restart by
+ * address), the local dimension ndim as int64_t (at present it must not
+ * exceed INT_MAX). The arrays and status[3] are those
+ * of komega_bicg_init / _restart / _update / _getcoef / _getvec /
+ * _getresidual / _getdiag.
+ *
+ * Return value (create, restart, getcoef, getvec, getresidual, getdiag):
+ *   0 success; KOMEGA_SOLVER_ERR_ARG (-1) invalid argument or call not
+ *   allowed in the state of the object (nothing is changed);
+ *   KOMEGA_SOLVER_ERR_MEMORY (-2) allocation failed.
+ *
+ * comm: NULL, or the address of a Fortran communicator (MPI_Comm_c2f).
+ *   The communicator is borrowed: it is not duplicated and never freed, and
+ *   must stay valid until komega_bicg_solver_destroy.
+ *   - Library built without MPI: comm must be NULL (-1 otherwise).
+ *   - Library built with MPI: comm is required as soon as MPI is
+ *     initialized (-1 otherwise; MPI_COMM_SELF for a solve local to the
+ *     process). All the processes of comm call create / restart / step
+ *     together, and obtain the same return value and status, also when
+ *     an argument is invalid on one of them only. nl, nz, itermax,
+ *     threshold, z and the scalars of the restart data must be the same
+ *     on all of them (-1 otherwise); z and threshold must be finite,
+ *     nl * nz and nl * itermax (restart: nl * max(itermax, iter_old)) at
+ *     most INT_MAX.
+ *
+ * komega_bicg_solver_create: *s must be NULL. On an error no new memory is
+ *   left allocated, *s is unchanged (NULL if it was NULL) and x is not
+ *   touched.
+ * komega_bicg_solver_restart: the same from restart data (iter_old >= 1;
+ *   without iterations to replay use create). After a return
+ *   value 0 the object exists also when status[0] < 0 (destroy it); after
+ *   another one status = {-1, return value, 0} and *s is unchanged (NULL
+ *   if it was NULL).
+ * komega_bicg_solver_step: one iteration. After a stop (status[0] < 0) every
+ *   further call returns the status of the stop again and changes nothing.
+ *   s == NULL: status = {-1, -1, 0}.
+ * komega_bicg_solver_getcoef: -1 for an object created with itermax = 0.
+ *   The number of iterations stored is given by komega_bicg_solver_getstate.
+ * komega_bicg_solver_getstate: returns the state (KOMEGA_SOLVER_NONE for
+ *   NULL), the number of iterations done and the status of the last restart
+ *   or step. iter and status must not be NULL.
+ * komega_bicg_solver_agree: 0 if code is 0 on all the processes of the
+ *   communicator of the object, otherwise the largest |code| among them.
+ *   Collective. With it, an error of the caller on one process (for example
+ *   in its matrix-vector product) makes all of them leave their loops
+ *   together. Without MPI, or for NULL: |code|. (INT_MIN counts as INT_MAX.)
+ * komega_bicg_solver_destroy: releases the object and sets *s to NULL.
+ *   Valid in every state; nothing happens for *s == NULL. No MPI call.
+ *
+ * A handle is not checked beyond NULL: using one after destroy (through a
+ * copy of the pointer), or destroying such a copy, is an error of the
+ * caller. One object must not be used by two threads at the same time;
+ * different objects can be used by different threads in any build (with
+ * MPI: MPI_THREAD_MULTIPLE and a different communicator for each thread).
+ */
+typedef struct komega_bicg_solver komega_bicg_solver;
+
+enum komega_solver_state {
+  KOMEGA_SOLVER_NONE = 0,    /* not created (NULL) */
+  KOMEGA_SOLVER_READY = 1,   /* created or restarted, no iteration since */
+  KOMEGA_SOLVER_RUNNING = 2, /* an iteration returned status[0] > 0 */
+  KOMEGA_SOLVER_STOPPED = 3, /* converged, or itermax reached */
+  KOMEGA_SOLVER_FAILED = 4   /* breakdown, or NaN / Inf */
+};
+
+enum komega_solver_code {
+  KOMEGA_SOLVER_ERR_MEMORY = -2,
+  KOMEGA_SOLVER_ERR_ARG = -1,
+  KOMEGA_SOLVER_CALLBACK_FAILED = 8 /* komega_bicg_green: a routine of the caller failed */
+};
+
+int komega_bicg_solver_create(komega_bicg_solver **s, int64_t ndim, int nl, int nz,
+                              double _Complex *x, const double _Complex *z,
+                              int itermax, double threshold, const int *comm);
+int komega_bicg_solver_restart(komega_bicg_solver **s, int64_t ndim, int nl, int nz,
+                               double _Complex *x, const double _Complex *z,
+                               int itermax, double threshold, int *status, int iter_old,
+                               double _Complex *v2, double _Complex *v12,
+                               double _Complex *v4, double _Complex *v14,
+                               const double _Complex *alpha_save,
+                               const double _Complex *beta_save,
+                               const double _Complex *z_seed,
+                               const double _Complex *r_l_save, const int *comm);
+void komega_bicg_solver_step(komega_bicg_solver *s, double _Complex *v12,
+                             double _Complex *v2, double _Complex *v14,
+                             double _Complex *v4, double _Complex *x,
+                             const double _Complex *r_l, int *status);
+int komega_bicg_solver_getcoef(komega_bicg_solver *s, double _Complex *alpha_save,
+                               double _Complex *beta_save, double _Complex *z_seed,
+                               double _Complex *r_l_save);
+int komega_bicg_solver_getvec(komega_bicg_solver *s, double _Complex *r_old,
+                              double _Complex *r_tilde_old);
+int komega_bicg_solver_getresidual(komega_bicg_solver *s, double *res);
+int komega_bicg_solver_getdiag(komega_bicg_solver *s, int *stage, int *iter, int *seed,
+                               double _Complex *values);
+int komega_bicg_solver_getstate(komega_bicg_solver *s, int *iter, int *status);
+int komega_bicg_solver_agree(komega_bicg_solver *s, int code);
+void komega_bicg_solver_destroy(komega_bicg_solver **s);
+
+/*
+ * komega_bicg_green (EXPERIMENTAL): projected solutions x[nl * nz] of
+ * (z[k] - H) x_k = rhs for all the shifts, with the products given as
+ * functions. It uses an object of its own: it can be called while other
+ * solves are in progress, also from inside a product.
+ *
+ * The functions return 0 for success. They are called on every process in
+ * every iteration; what they return is reduced over the communicator once
+ * per iteration, so that an error on one process stops all of them.
+ *
+ *   matvec(ctx, ndim, v, hv):     hv = H v; hv must be overwritten, not added to
+ *   matvec_adj(ctx, ndim, v, hv): hv = H^dagger v
+ *   project(ctx, ndim, nl, v, r_l): r_l[i] = <l_i|v>; with MPI the reduced
+ *     value. NULL: the first nl components (not allowed with comm, also
+ *     not with MPI_COMM_SELF).
+ *   ctx: passed to the functions as it is.
+ *
+ * itermax >= 1. res (NULL or [nz]): residual norms. status (NULL or [3]):
+ * as komega_bicg_update. cb_code (NULL or pointer): the largest |value|
+ * returned by the functions, when the return value is 8. comm: as above.
+ *
+ * Return value (= status[1]): 0 converged, 1 itermax reached, 2-5 as
+ * komega_bicg_update, KOMEGA_SOLVER_CALLBACK_FAILED (8), -1 invalid
+ * argument, -2 memory. x is the result of the last completed iteration.
+ */
+typedef int (*komega_matvec_cb)(void *ctx, int64_t ndim, const double _Complex *v,
+                                double _Complex *hv);
+typedef int (*komega_project_cb)(void *ctx, int64_t ndim, int nl,
+                                 const double _Complex *v, double _Complex *r_l);
+
+int komega_bicg_green(int64_t ndim, int nl, int nz, const double _Complex *z,
+                      const double _Complex *rhs, double _Complex *x, int itermax,
+                      double threshold, komega_matvec_cb matvec,
+                      komega_matvec_cb matvec_adj, komega_project_cb project,
+                      void *ctx, double *res, int *status, int *cb_code,
+                      const int *comm);
 
 #ifdef __cplusplus
 } // extern "C"

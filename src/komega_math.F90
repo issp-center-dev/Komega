@@ -409,6 +409,36 @@ FUNCTION komega_zdotc_comm(n, zx, zy, lmpi0, comm0) RESULT(prod)
 #endif
 END FUNCTION komega_zdotc_comm
 !>
+!! komega_zdotc_comm which also returns the contribution of this process,
+!! before the reduction (for diagnostics)
+!!
+FUNCTION komega_zdotc_comm_loc(n, zx, zy, lmpi0, comm0, local_prod) RESULT(prod)
+#if defined(__MPI)
+  USE mpi
+#endif
+  IMPLICIT NONE
+  INTEGER,INTENT(IN) :: n, comm0
+  COMPLEX(8),INTENT(IN) :: zx(n), zy(n)
+  LOGICAL,INTENT(IN) :: lmpi0
+  COMPLEX(8),INTENT(OUT) :: local_prod
+  COMPLEX(8) prod
+#if defined(__MPI)
+  INTEGER :: ierr
+#endif
+#if defined(__NO_ZDOT)
+  local_prod = DOT_PRODUCT(zx(1:n), zy(1:n))
+#else
+  local_prod = zdotc(n,zx,1,zy,1)
+#endif
+  prod = local_prod
+#if defined(__MPI)
+  IF(lmpi0) THEN
+     CALL MPI_Allreduce(local_prod, prod, 1, &
+     &                  MPI_DOUBLE_COMPLEX, MPI_SUM, comm0, ierr)
+  END IF
+#endif
+END FUNCTION komega_zdotc_comm_loc
+!>
 !! The largest absolute value of the real and imaginary parts of the
 !! elements, with MPI allreduce over comm0. NaN or Inf in an element gives a
 !! result which is not finite (Inf) on every process.
