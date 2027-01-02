@@ -56,7 +56,7 @@ Please cite both the software, with the version you used, and the article that d
    Comput. Phys. Commun. **258**, 107536 (2021). https://doi.org/10.1016/j.cpc.2020.107536
 
 The DOI of the article, and the DOI of the older program files on Mendeley Data (version 2.0.0-r1b), do not refer to version 3.0.0.
-The same data are in [CITATION.cff](CITATION.cff); "Cite this repository" on GitHub gives BibTeX for the software only, the article is cited separately.
+The same data are in [CITATION.cff](CITATION.cff); "Cite this repository" on GitHub gives BibTeX for the software only: the article is cited separately.
 A program that bundles Kω (HΦ, for example) fixes the version: cite the version that program contains
 (other versions: https://github.com/issp-center-dev/Komega/releases).
 

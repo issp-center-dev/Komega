@@ -118,7 +118,7 @@ library/..., software/...     stubs and PDF copies at the addresses used before 
   the HTML; the run ends with a warning.
 - The root of `gh-pages` is managed by `publish_site.py`: anything else there is removed by the
   next run, except `CNAME`.
-- After a release, raise the version in `configure.ac` on `master`: until then `latest` shows the
+- After a release, raise the version in `configure.ac` and `configure` on `master`: until then `latest` shows the
   number of the release with "(development)".
 
 To try the assembly locally:
@@ -153,8 +153,15 @@ newest release: on `master` between two releases it still names the last one.
    release (`git grep -n -i 'zenodo' -- README.md README_ja.md doc/en doc/ja CITATION.cff` shows
    what is there). The badge with the concept DOI stays.
 5. `make -C doc check` (it runs `check_citation.py`: `CITATION.cff` against `NEWS.md` and
-   `configure.ac`, no version DOI, no `.zenodo.json`), then `./configure && make distcheck`;
-   `tar tzf komega-X.Y.Z.tar.gz | grep CITATION.cff` must show the file.
+   `configure.ac`, no version DOI, no `.zenodo.json`). Then, because `configure.ac` is now newer
+   than the committed generated files and `make` would try to run the autotools again:
+
+   ```sh
+   touch aclocal.m4
+   touch configure config.h.in Makefile.in src/Makefile.in test/Makefile.in app/src/Makefile.in
+   ./configure && make distcheck
+   tar tzf komega-X.Y.Z.tar.gz | grep CITATION.cff      # must show the file
+   ```
 6. Do not add `.zenodo.json`: Zenodo would take its metadata from that file instead of
    `CITATION.cff`.
 
@@ -162,14 +169,19 @@ newest release: on `master` between two releases it still names the last one.
 
 1. Merge these changes to `master` and wait for CI.
 2. Push the tag `vX.Y.Z` (the manuals `X.Y.Z/` and `stable/` are built from it, see above).
-3. Publish the GitHub release of that tag with `komega-X.Y.Z.tar.gz` of `make distcheck`
-   attached. Zenodo reacts to the publication of the release, not to the tag alone.
+3. Make `komega-X.Y.Z.tar.gz` with `make distcheck` in a clean checkout of the tag (the `touch`
+   lines above first), not from the tree used before the merge, and publish the GitHub release
+   of that tag with it attached. Zenodo reacts to the publication of a release (not a draft,
+   not a pre-release), not to the tag alone.
 
 ### After the release is published
 
 1. Once the GitHub–Zenodo link is enabled, look at the record Zenodo made: title, authors and
    their order, version, date, licence, that it was made from the tag `vX.Y.Z`, and that the
    version DOI and the concept DOI resolve to that record and to the newest version.
+   The authors and the licence tell whether Zenodo read `CITATION.cff` (otherwise it takes the
+   contributors of GitHub); look at this again at the first release whose `CITATION.cff` has
+   `identifiers`.
    The link archives the snapshot of the repository at the tag that GitHub makes, not the
    attached `komega-X.Y.Z.tar.gz`: the file on Zenodo is therefore not the distribution tarball
    (no checksum to compare), and it has `CITATION.cff` because the file is in the repository.
@@ -189,9 +201,9 @@ newest release: on `master` between two releases it still names the last one.
    No placeholder DOI and no empty badge before the DOI exists.
    The manuals `X.Y.Z/` and `stable/` were built from the tag and keep the citation without a
    DOI (version and address of the release); `latest/` shows the DOI. To put it into `X.Y.Z/`
-   as well, run "Publish the manuals" by hand with this commit as ref and `X.Y.Z` as version
-   before the next step; `X.Y.Z/` then shows the pages of that commit, so do it only while
-   `master` differs from the tag by this commit alone.
+   and `stable/` as well, run "Publish the manuals" by hand with `master` (or the full hash of
+   this commit) as ref and `X.Y.Z` as version before the next step; the two then show the pages
+   of that commit, so do it only while `master` differs from the tag by this commit alone.
 3. Raise the version in `configure.ac` and `configure` on `master`
    (see "Layout of the site and rules").
 

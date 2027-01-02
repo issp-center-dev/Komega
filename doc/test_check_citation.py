@@ -58,6 +58,10 @@ class Accepted(unittest.TestCase):
     def test_nested_doi_is_not_top_level(self):
         self.assertEqual(errors(), [])
 
+    def test_document_markers_and_leap_day(self):
+        cff = '---\n' + CFF.replace('2026-12-28', '2028-02-29') + '...\n'
+        self.assertEqual(errors(cff=cff, news=NEWS.replace('2026-12-28', '2028-02-29')), [])
+
 
 class Refused(unittest.TestCase):
 
@@ -101,6 +105,21 @@ class Refused(unittest.TestCase):
                      'doi: 10.5281/zenodo.1  # concept DOI'):
             with self.subTest(line=line):
                 self.one('top-level "doi"', cff=CFF + line + '\n')
+
+    def test_key_written_in_another_way(self):
+        for text in ('"d\\u006fi": "10.5281/zenodo.2"', '? doi\n: "10.5281/zenodo.2"',
+                     '{doi: 10.5281/zenodo.2}', '? identifiers\n: []',
+                     '"identifiers" # concept DOI\n  : []'):
+            with self.subTest(text=text):
+                e = errors(cff=CFF + text + '\n')
+                self.assertTrue(e)
+                self.assertTrue(all('not understood' in x for x in e), e)
+
+    def test_calendar(self):
+        for d in ('2026-99-99', '2026-13-01', '2026-02-30', '2027-02-29'):
+            with self.subTest(d=d):
+                self.one('calendar', cff=CFF.replace('2026-12-28', d),
+                         news=NEWS.replace('2026-12-28', d))
 
     def test_identifiers(self):
         for line in ('identifiers:', '"identifiers":', 'identifiers: # DOI'):

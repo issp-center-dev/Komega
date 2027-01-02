@@ -11,9 +11,12 @@
 - There must be no .zenodo.json: Zenodo would use it instead of CITATION.cff.
 
 Only the top-level keys are read, with the little YAML that is needed for
-them (plain or quoted keys and scalars, comments); test_check_citation.py
-holds the cases.
+them (plain or quoted keys and scalars, comments).  A line at the top level
+that is written in another way (escapes in a quoted key, "? key", flow
+mappings, ...) is refused, so that a key can not pass unseen;
+test_check_citation.py holds the cases.
 """
+import datetime
 import os
 import re
 import sys
@@ -25,11 +28,17 @@ MARK = '# concept DOI'
 
 
 def top_level(cff):
-    """[(key, value, comment)] of the lines that start a top-level key."""
+    """([(key, value, comment)] of the lines that start a top-level key,
+    [lines at the top level that are not understood])."""
     out = []
+    unknown = []
     for line in cff.splitlines():
-        m = KEY.match(line.rstrip())
-        if not m:
+        line = line.rstrip()
+        if not line or line[0] in ' \t#' or line in ('---', '...'):
+            continue
+        m = KEY.match(line)
+        if not m or '\\' in (m.group(1) or ''):
+            unknown.append(line)
             continue
         key = m.group(1) or m.group(2) or m.group(3)
         rest = (m.group(4) or '').strip()
@@ -51,7 +60,7 @@ def top_level(cff):
             value = parts[0].strip()
             comment = parts[1] if len(parts) > 1 else ''
         out.append((key, value, comment))
-    return out
+    return out, unknown
 
 
 def number(v):
@@ -61,7 +70,10 @@ def number(v):
 def check(cff, configure_ac, news, zenodo_json=False):
     """Return (errors, version, date, version of configure.ac)."""
     errors = []
-    keys = top_level(cff)
+    keys, unknown = top_level(cff)
+    for line in unknown:
+        errors.append('CITATION.cff: top-level line not understood by this '
+                      'check (write it as "key: value"): %s' % line)
 
     def scalar(name, pattern, what):
         found = [v for k, v, _ in keys if k == name]
@@ -76,6 +88,13 @@ def check(cff, configure_ac, news, zenodo_json=False):
 
     version = scalar('version', VERSION, 'a version X.Y.Z')
     date = scalar('date-released', DATE, 'a date YYYY-MM-DD')
+    if date:
+        try:
+            datetime.date(*(int(x) for x in date.split('-')))
+        except ValueError:
+            errors.append('CITATION.cff: "date-released" %s is not a day of '
+                          'the calendar' % date)
+            date = ''
 
     m = re.search(r'^AC_INIT\(\[komega\],\s*\[([0-9]+\.[0-9]+\.[0-9]+)\]',
                   configure_ac, re.M)
@@ -123,7 +142,7 @@ def main():
 
     try:
         texts = [read(n) for n in ('CITATION.cff', 'configure.ac', 'NEWS.md')]
-    except OSError as e:
+    except (OSError, UnicodeError) as e:
         print('check_citation: %s' % e, file=sys.stderr)
         return 1
     errors, version, date, conf = check(
