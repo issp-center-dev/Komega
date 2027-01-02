@@ -174,4 +174,6 @@ and store the projected solutions as ``g[a + nl*(b + nl*j)]``
 See :ref:`ss` for the details.
 The shifted block BiCG method does this with one run for all the right-hand sides:
 see :ref:`tutorialblock`.
+A degenerate eigenvalue is then returned several times, and the weights of its copies have to be summed:
+``komega_ss_diagnose`` does this and gives the rank of the sum (:ref:`tutorialssrank`).
 

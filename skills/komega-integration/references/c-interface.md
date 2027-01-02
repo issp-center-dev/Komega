@@ -173,7 +173,7 @@ comment block of `komega.h` as the specification:
 
 | method | example in `PREFIX/share/komega/example/c/` |
 |---|---|
-| Sakurai-Sugiura | `eigen_ss.c` |
+| Sakurai-Sugiura | `eigen_ss.c`; `residue_rank.c` (`komega_ss_diagnose`: summed residues and their rank) |
 | KPM | `dos_kpm.c` |
 | time evolution | `evolve_chain.c` (`komega_expm_wrap.h`) |
 | block BiCG (+ SS) | `eigen_block.c` |

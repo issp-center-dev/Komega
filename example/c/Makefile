@@ -60,6 +60,17 @@ eigen_ss.o: eigen_ss.c
 run_ss: eigen_ss
 	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH ./eigen_ss
 
+# Diagnosis of the poles (komega_ss_diagnose): "make residue_rank" / "make run_rank"
+residue_rank: residue_rank.o
+	$(FC) $(FCFLAGS) -o $@ residue_rank.o -L$(KOMEGA)/lib -lkomega_ss -lkomega \
+	  $(LAPACK_LIBS) $(BLAS_LIBS) -lm
+
+residue_rank.o: residue_rank.c
+	$(CC) $(CFLAGS) -I$(KOMEGA)/include -c residue_rank.c
+
+run_rank: residue_rank
+	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH ./residue_rank
+
 # Kernel polynomial method example: "make dos_kpm" / "make run_kpm"
 dos_kpm: dos_kpm.o
 	$(FC) $(FCFLAGS) -o $@ dos_kpm.o -L$(KOMEGA)/lib -lkomega $(BLAS_LIBS) -lm
@@ -125,6 +136,7 @@ run_square_gpu: green_square
 clean:
 	rm -f green_chain green_chain.o eigen_ss eigen_ss.o dos_kpm dos_kpm.o \
 	  evolve_chain evolve_chain.o eigen_block eigen_block.o \
-	  shiftk_green shiftk_green.o shiftk_green.log green_square green_square.o
+	  shiftk_green shiftk_green.o shiftk_green.log green_square green_square.o \
+	  residue_rank residue_rank.o
 
-.PHONY: run run_ss run_kpm run_expm run_block run_shiftk run_square run_square_gpu clean
+.PHONY: run run_ss run_rank run_kpm run_expm run_block run_shiftk run_square run_square_gpu clean

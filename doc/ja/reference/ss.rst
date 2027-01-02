@@ -5,6 +5,8 @@
 
 以下の2つのルーチンは, 複素平面上の円の内部にある :math:`{\hat H}` の固有値とその重みを,
 シフト線形方程式ソルバーの射影された解から計算する( :ref:`ssalgorithm` 参照).
+3つ目のルーチン ``komega_ss_diagnose`` (:ref:`ssdiagnose`)は, 各固有値の複製の重みの和をとり,
+その和のランクを返す.
 これらは別のライブラリ ``libkomega_ss`` に入っており,
 ``libkomega`` に加えてリンクする必要がある(``-lkomega_ss -lkomega``).
 また, LAPACKを必要とする.
@@ -24,6 +26,7 @@ MPIプログラムではどのプロセスで呼んでもよい
    :math:`{\boldsymbol v}_1, \ldots, {\boldsymbol v}_{nl}` のそれぞれについて行う.
    射影された解 ``x(1:nl,1:nq)`` が ``g(1:nl,b,1:nq)`` である.
 #. ``komega_ss_eig`` を呼び出す.
+#. 必要に応じて, その結果を ``komega_ss_diagnose`` に渡す.
 
 komega_ss_points
 ~~~~~~~~~~~~~~~~
@@ -172,6 +175,7 @@ komega_ss_eig
       となる.
       縮退した固有値は分離できた数だけ現れ(``nl = 1`` では1回),
       それらの重みは和のみが意味を持つ.
+      ``komega_ss_diagnose`` (:ref:`ssdiagnose`)はこの和とそのランクを計算する.
 
    .. code-block:: fortran
 
@@ -276,3 +280,194 @@ komega_ss_eig
 
    考えられる理由は :ref:`ssalgorithm` で述べる.
 
+.. _ssdiagnose:
+
+komega_ss_diagnose
+~~~~~~~~~~~~~~~~~~
+
+このルーチンは ``komega_ss_eig`` の出力を後処理する.
+近くにある極をクラスターにまとめ, クラスターごとに留数の和をとり,
+その和の特異値と数値的なランクを返す.
+あわせて, クラスターがはっきり定まっているかどうかを示す2つの数値を返す.
+``komega_ss_eig`` とその ``status`` の意味は変わらない.
+次の問いに答えるための道具である: *この固有値の状態のうち, 用いたベクトルからいくつ見えているか.*
+これらの数値が何を意味し, 何を証明しないかは, 以下の注意と :ref:`ssalgorithm` で説明する.
+具体例は :ref:`tutorialssrank` にある.
+
+構文
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_ss_diagnose(nl, neig, eig, weight, dist, tol, ncl, ceig, cweight, &
+       &                       member, sv, rank, spread, gap, status)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_ss_diagnose(&nl, &neig, eig, weight, &dist, &tol, &ncl, ceig, cweight,
+                          member, sv, rank, spread, gap, status);
+
+パラメーター
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nl, neig
+      COMPLEX(8),INTENT(IN) :: eig(neig), weight(nl,nl,neig)
+   ..
+
+      ``komega_ss_eig`` の出力(``nl`` はそれに与えた値). ``neig = 0`` でもよく, その場合 ``ncl = 0`` となる.
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(IN) :: dist
+   ..
+
+      クラスターの許容距離. 単位は :math:`{\hat H}` と同じである(``dist`` :math:`\ge 0`).
+      2つの極は, 距離 :math:`|` ``eig(i) - eig(j)`` :math:`|` が ``dist`` 以下である場合,
+      もしくはそのような組の連鎖でつながる場合に, 同じクラスターに属する.
+      ``dist = 0`` では一致する極だけがまとめられる.
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(IN) :: tol
+   ..
+
+      ランクの閾値(:math:`0 \le` ``tol`` :math:`< 1`).
+      クラスターのランクは, 留数の和の特異値のうち, 最大の特異値の
+      :math:`\max(` ``tol`` :math:`, n_l \varepsilon)` 倍より大きいものの数である
+      (:math:`\varepsilon` は計算機イプシロン). したがって ``tol = 0`` は特異値の丸め誤差の水準を意味するが,
+      これは実際の留数の精度より小さい.
+      ``tol`` は ``g`` の相対精度より大きくとること(注意を参照).
+      ``dist`` と ``tol`` は別々の閾値である. 前者はどの極の和をとるかを決め,
+      後者はその和のランクを決める.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: ncl
+   ..
+
+      クラスターの数(:math:`\le` ``neig``).
+      以下の配列は ``neig`` 個のクラスターが入る大きさでなければならない.
+      最初の ``ncl`` 個に結果が入り, ``neig`` 番目までの残りは0になる.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: ceig(neig)
+   ..
+
+      クラスターの位置. クラスターに属する極の平均であり,
+      各極の留数のFrobeniusノルムを重みとする
+      (クラスターの留数がすべて0の場合は単純平均).
+      クラスターの番号は, 最初に現れる極の順につけられる.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: cweight(nl,nl,neig)
+   ..
+
+      ``cweight(a,b,c)``: クラスター ``c`` に属する極 ``i`` についての ``weight(a,b,i)`` の和
+      (C/C++では ``cweight[a + nl*(b + nl*c)]``).
+      :math:`{\hat H}` がエルミートの場合には
+      :math:`{\boldsymbol u}_a^\dagger {\hat P}_c {\boldsymbol v}_b`
+      となる. ここで :math:`{\hat P}_c` はクラスター内の固有値の固有空間への射影である.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: member(neig)
+   ..
+
+      ``member(i)``: 極 ``i`` が属するクラスターの番号. 1から ``ncl`` までの値をとる
+      (C/C++でも同じ. Pythonの関数 ``komega.ss_diagnose`` では0から数える).
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(OUT) :: sv(nl,neig)
+   ..
+
+      ``sv(1:nl,c)``: ``cweight(:,:,c)`` の特異値. 大きい順に並ぶ
+      (C/C++では ``sv[k + nl*c]``).
+      与えられた留数そのものの特異値であり,
+      :math:`{\boldsymbol u}_a` と :math:`{\boldsymbol v}_b` の長さに依存する.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: rank(neig)
+   ..
+
+      ``rank(c)``: 閾値 ``tol`` での ``cweight(:,:,c)`` の数値的なランク. 和が0の場合は0.
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(OUT) :: spread(neig), gap(neig)
+   ..
+
+      ``spread(c)``: クラスター ``c`` に属する2つの極の距離の最大値
+      (極が1つのクラスターでは0).
+      ``gap(c)``: クラスター ``c`` の極と他のクラスターの極との距離の最小値.
+      他のクラスターがない場合は, その型の最大の数(``HUGE(1d0)``, Cでは ``DBL_MAX``, Pythonでは ``inf``)となる.
+      ``dist`` がクラスターをはっきり分けているのは, すべてのクラスターについて
+      ``spread(c)`` :math:`\ll` ``dist`` :math:`\ll` ``gap(c)`` である場合に限られる.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: status(2)
+   ..
+
+      ``status(1)``: 成功した場合は ``0``, 引数が不正な場合は ``1``,
+      LAPACKが失敗した場合や結果がオーバーフローした場合は ``2``, 入力にNaNもしくはInfが含まれる場合は ``3``
+      (``komega_ss_eig`` と同じ意味).
+      0でない場合, ``ncl`` は0であり, 出力配列は0である
+      (``nl < 1`` もしくは ``neig < 0`` の場合, 配列には書き込まれない).
+
+      ``status(2)``: ``spread`` が ``dist`` より大きいクラスターの数.
+      そのようなクラスターは極の連鎖でできたものであり, ``dist`` はその大きさを表していない.
+
+注意
+
+-  **ランクが表すもの.** :math:`{\hat H}` がエルミートの場合, 固有値 :math:`E` の留数の和は
+   :math:`U^\dagger {\hat P}_E V` である. ここで :math:`U = ({\boldsymbol u}_1, \ldots, {\boldsymbol u}_{n_l})`,
+   :math:`V = ({\boldsymbol v}_1, \ldots, {\boldsymbol v}_{n_l})` とした.
+   そのランクは, 固有空間の状態のうち, 両側のベクトルからともに見えるものの数である.
+   これは縮退度以下であり, :math:`n_l` 以下でもある.
+   すなわち **縮退度の下界であって, 縮退度そのものではない**.
+   ベクトルと直交する状態(例えば対称性による)は数えられない.
+   どの状態も見えない固有値はそもそも現れない.
+-  **3つの異なる数.**
+   Hankel行列のランク(``komega_ss_eig`` の ``status(2)``)は,
+   円の内側の極 *および* 円の外側の無視できない極を, それぞれ分離できた数だけ数える.
+   これは円全体と ``nq``, ``nmom``, ``tol`` で決まる量である.
+   留数の和のランクは1つのクラスターについての量である.
+   縮退度は :math:`{\hat H}` の性質であり, この方法の出力ではない.
+-  **ベクトルとランク.** 右辺ベクトルが独立であっても, ランクが最大になるとは限らない.
+   ベクトル自体は独立でも, 固有空間への射影が従属であればランクは下がる.
+   この2つの場合を区別するには, 入力のGram行列
+   :math:`V^\dagger V` のランクと比べる(:ref:`tutorialssrank`: 独立な2つのベクトルで, 極でのランクは1).
+-  **クラスターは縮退の証明ではない.** ``dist`` より近い2つの異なる固有値は和をとられ,
+   その和のランクは二重縮退の場合と同じく2になる.
+   手がかりは ``spread`` だけである. 厳密に縮退した固有値では丸め誤差の程度
+   (例では :math:`3 \times 10^{-14}`)であり, 分裂した対では分裂幅であった.
+   逆に, ``dist`` が1つの固有値の複製のばらつきより小さいと, それらは別々のままになり,
+   それぞれのランクは1になる. ``spread`` と ``gap`` を確認し, 別の ``dist`` でも試すこと.
+-  **ランクの閾値と入力の雑音.**
+   留数の精度は ``g`` の精度で決まる. :ref:`tutorialssrank` の例では,
+   ソルバーの収束判定の閾値を :math:`10^{-4}` とすると, 厳密には0である2番目の特異値が
+   1番目の :math:`2.5 \times 10^{-8}` 倍になった.
+   ``tol`` :math:`= 10^{-6}` ではランク1, ``tol`` :math:`= 10^{-9}` では誤ったランク2となり, どちらもstatusは0であった.
+   特異値そのものを見ること. 残す特異値と捨てる特異値の間にはっきりした隔たりが必要である.
+-  **このルーチンは** ``komega_ss_eig`` **の誤差をすべて引き継ぐ.**
+   求積点やモーメントが少なすぎると, statusが0のまま誤った極と誤った留数が得られる
+   (``status(2) = nl*nmom`` となる例が :ref:`tutorialssrank` にある: ランク2のクラスター1つの代わりに, ランク1のクラスターが2つ現れる).
+   ``nq``, ``nmom``, ``tol`` を変えて計算を繰り返し, 位置, 留数の和, ランクを比べること.
+   上で述べた, 円内の固有値の数による精度の低下もそのままあてはまる.
+-  **総和則.** ``cweight`` のトレースをクラスターについて足したものは, 円の内側の重みだけである.
+   :math:`U = V` の場合, 全体の重みは :math:`{\rm tr}\, V^\dagger V` である. その差は
+   円の外側の固有値の重みと, 円の内側で見逃された固有値の重みである.
+   このような数値を示す場合には, 円もあわせて示すこと.
+-  :math:`{\hat H}` が非エルミートの場合, クラスターの固有値が半単純であれば, 留数の和は
+   スペクトル射影 :math:`{\hat P}_c` を用いて :math:`U^\dagger {\hat P}_c V` となる.
+   不完全な固有値(Jordanブロック)は高次の極を与えるが, ``komega_ss_eig`` はそれを表現しない.
+-  このルーチンは内部状態を持たず, 通信も行わない. 計算量は最悪の場合で
+   ``neig**3`` 程度の比較と, 大きさ ``nl`` の特異値分解 ``ncl`` 回である.

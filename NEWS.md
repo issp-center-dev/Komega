@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- New routine `komega_ss_diagnose` in `libkomega_ss` (C prototype in `komega.h`, Python
+  `komega.ss_diagnose`): a post-processing step for the poles of `komega_ss_eig`. It gathers the
+  poles closer than a given distance into clusters, sums their residue matrices and returns the
+  singular values and the numerical rank of each sum (the number of states of the eigenvalue which
+  the vectors see: a lower bound of the degeneracy), with the spread of each cluster and its
+  distance to the others. The distance and the rank threshold are separate arguments.
+  `komega_ss_eig` and its status are unchanged; the interface version of `libkomega_ss` goes from
+  0:0:0 to 1:0:1 (routine added, soname unchanged). New examples `example/c/residue_rank.c` and
+  `example/python/residue_rank.py` (a doubly degenerate excitation of the Heisenberg ring of 8
+  sites, checked against a dense diagonalization), tutorial "How many states does a probe see?",
+  and a section on what these ranks do and do not prove in the reference and the algorithm pages.
 - `configure` also compares the values of BLAS `zdotc`/`zdotu` with sums written in Fortran and chooses
   `--disable-zdot` when they differ. OpenBLAS 0.3.26 and 0.3.27 return a wrong real part with their
   kernel `armv8sve` on aarch64 (Ubuntu 24.04 packages 0.3.26; the kernel is selected at run time, on

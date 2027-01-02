@@ -89,6 +89,23 @@ circles or more channels with independent vectors (`komega.solve_block`
 solves the right-hand sides together), and compare with the eigenvalues from
 a second circle of another center and radius (an indication, not a bound).
 
+With `nl > 1` a degenerate eigenvalue comes back as several poles whose
+weights are meaningful only as a sum. `komega.ss_diagnose` sums them and gives
+the singular values and the rank of the sum:
+
+```python
+dg = komega.ss_diagnose(out.eig, out.weight, dist=1e-6, tol=1e-6)
+print(dg.eig, dg.rank, dg.sv, dg.spread, dg.gap)   # one entry per cluster
+```
+
+`dist` (poles closer than this are one cluster) and `tol` (relative cut-off of
+the singular values) are separate and should be reported with the result. The
+rank is the number of states of the cluster which the vectors see: a lower
+bound of the degeneracy, and 2 or more also for different eigenvalues closer
+than `dist`. `example/python/residue_rank.py` is a complete example checked
+against `numpy.linalg.eigh` (manual: tutorial "How many states does a probe
+see?").
+
 ### Density of states and Green's function (kernel polynomial method)
 
 `komega.kpm_moments` / `komega.kpm_dos` / `komega.kpm_green` call the

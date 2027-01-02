@@ -320,6 +320,38 @@ There, increasing :math:`n_q` or :math:`m` or changing the cut-off of the singul
 did not recover the accuracy, as expected if the loss comes from the moments :math:`M_k` themselves
 and not from the quadrature.
 
+A degenerate eigenvalue :math:`E` of a Hermitian :math:`{\hat H}` with the eigenvectors
+:math:`\phi_1, \ldots, \phi_d` contributes one pole with the residue
+
+.. math::
+
+   R_E = U^\dagger {\hat P}_E V, \qquad {\hat P}_E = \sum_{k=1}^{d} | \phi_k \rangle \langle \phi_k |,
+   \qquad U = ({\boldsymbol u}_1, \ldots, {\boldsymbol u}_{n_l}), \quad
+   V = ({\boldsymbol v}_1, \ldots, {\boldsymbol v}_{n_l}) .
+
+The block Hankel pencil represents it by :math:`r = {\rm rank}\, R_E` eigenvalues at (numerically almost) the same place,
+whose residues are rank-one matrices: they depend on the basis chosen in the eigenspace by the rounding errors,
+and only their sum :math:`R_E` is defined.
+``komega_ss_diagnose`` (:ref:`ssdiagnose`) gathers the computed poles closer than a given distance, sums their residues
+and computes the singular values of the sum.
+Three numbers must be kept apart:
+
+-  the degeneracy :math:`d`, a property of :math:`{\hat H}`;
+-  the rank of the residue, :math:`r = {\rm rank}(U^\dagger {\hat P}_E V) \le \min(d, n_l)`:
+   the number of states of the eigenspace which are seen from both sides.
+   :math:`r < d` whenever :math:`n_l < d`, when some states are orthogonal to the vectors,
+   or when the projections :math:`{\hat P}_E {\boldsymbol v}_b` are linearly dependent although
+   the vectors :math:`{\boldsymbol v}_b` are not;
+-  the rank of the Hankel matrix :math:`T_0`, which is the sum of :math:`r` over all the eigenvalues
+   that enter the moments (those inside the circle, and those outside with a non-negligible factor
+   :math:`1/(1 + \xi^{n_q})`), as far as the cut-off of the singular values and the size :math:`n_l m` allow.
+
+The rank of the residue therefore gives a lower bound of the degeneracy and nothing more.
+Moreover the method cannot distinguish a degenerate eigenvalue from several eigenvalues which are closer than
+the accuracy of the computed poles: both give several poles at almost the same place, and the sum of the residues
+is :math:`U^\dagger {\hat P} V` with the projector onto all of them in either case.
+The distance below which poles are summed is a choice of the user, and the result must be read together with it.
+
 The linear equations at all the quadrature points are solved at once
 by the shifted Krylov method: the matrix-vector products are those of a single linear solve
 (of the slowest shift), and each point adds only operations on scalars and on the projected vectors.

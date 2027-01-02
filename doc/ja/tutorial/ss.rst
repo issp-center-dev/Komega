@@ -174,4 +174,6 @@ exactの値は鎖模型の解析解 :math:`E_k = -2 t \cos[k \pi / (N + 1)]` で
 詳細は :ref:`ss` を参照.
 Shifted block BiCG法を使えば, すべての右辺ベクトルについて1回の実行で済む.
 :ref:`tutorialblock` を参照.
+このとき縮退した固有値は複数回返され, それらの複製の重みは和をとる必要がある.
+``komega_ss_diagnose`` がこの和をとり, 和のランクを返す(:ref:`tutorialssrank`).
 

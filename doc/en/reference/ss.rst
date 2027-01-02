@@ -6,6 +6,8 @@ Sakurai-Sugiura method (libkomega_ss)
 The following two routines compute the eigenvalues of :math:`{\hat H}` inside a circle
 on the complex plane and their weights
 from the projected solutions of the shifted solvers (see :ref:`ssalgorithm`).
+A third one, ``komega_ss_diagnose`` (:ref:`ssdiagnose`), sums the weights of the copies of each eigenvalue
+and gives the rank of the sum.
 They are in a separate library, ``libkomega_ss``, which has to be linked
 in addition to ``libkomega`` (``-lkomega_ss -lkomega``) and which needs LAPACK.
 The Fortran module is ``komega_ss``; the prototypes for C/C++ are in ``komega.h``.
@@ -23,6 +25,7 @@ The procedure is as follows.
    :math:`{\boldsymbol v}_1, \ldots, {\boldsymbol v}_{nl}`.
    The projected solutions ``x(1:nl,1:nq)`` are ``g(1:nl,b,1:nq)``.
 #. Call ``komega_ss_eig``.
+#. Optionally call ``komega_ss_diagnose`` with the result.
 
 komega_ss_points
 ~~~~~~~~~~~~~~~~
@@ -173,6 +176,7 @@ Parameters
       with the eigenvector :math:`\phi_i`.
       A degenerate eigenvalue appears as many times as it is resolved
       (once with ``nl = 1``), and only the sum of the weights of its copies is meaningful.
+      ``komega_ss_diagnose`` (:ref:`ssdiagnose`) computes this sum and its rank.
 
    .. code-block:: fortran
 
@@ -276,3 +280,195 @@ Remarks
 
    A reason is given in :ref:`ssalgorithm`.
 
+.. _ssdiagnose:
+
+komega_ss_diagnose
+~~~~~~~~~~~~~~~~~~
+
+This routine post-processes the output of ``komega_ss_eig``.
+It gathers the poles which lie together into clusters, sums the residues of each cluster and
+gives the singular values and the numerical rank of each sum,
+together with two numbers which tell whether the clusters are well defined.
+``komega_ss_eig`` and the meaning of its ``status`` are not changed by it.
+It is the tool for the following question: *how many states of this eigenvalue do my vectors see?*
+What its numbers mean, and what they do not prove, is explained in the remarks below and in :ref:`ssalgorithm`;
+:ref:`tutorialssrank` is a worked example.
+
+Syntax
+
+   Fortran
+
+   .. code-block:: fortran
+
+       CALL komega_ss_diagnose(nl, neig, eig, weight, dist, tol, ncl, ceig, cweight, &
+       &                       member, sv, rank, spread, gap, status)
+
+   C/C++
+
+   .. code-block:: c
+
+       komega_ss_diagnose(&nl, &neig, eig, weight, &dist, &tol, &ncl, ceig, cweight,
+                          member, sv, rank, spread, gap, status);
+
+Parameters
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(IN) :: nl, neig
+      COMPLEX(8),INTENT(IN) :: eig(neig), weight(nl,nl,neig)
+   ..
+
+      The output of ``komega_ss_eig`` (``nl`` as given to it). ``neig = 0`` is allowed and gives ``ncl = 0``.
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(IN) :: dist
+   ..
+
+      The tolerance of the clusters, in the units of :math:`{\hat H}` (``dist`` :math:`\ge 0`).
+      Two poles belong to the same cluster if their distance :math:`|` ``eig(i) - eig(j)`` :math:`|`
+      is not larger than ``dist``, or if a chain of such pairs joins them.
+      With ``dist = 0`` only identical poles are gathered.
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(IN) :: tol
+   ..
+
+      The threshold of the rank (:math:`0 \le` ``tol`` :math:`< 1`).
+      The rank of a cluster is the number of the singular values of its summed residue which are larger than
+      :math:`\max(` ``tol`` :math:`, n_l \varepsilon)` times the largest one
+      (:math:`\varepsilon`: the machine epsilon). ``tol = 0`` therefore means the level of the rounding error
+      of the singular values, which is below the accuracy of the residues in practice:
+      choose ``tol`` above the relative accuracy of ``g`` (see Remarks).
+      ``dist`` and ``tol`` are separate: the first one decides which poles are summed,
+      the second one the rank of the sum.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: ncl
+   ..
+
+      The number of the clusters (:math:`\le` ``neig``).
+      The following arrays must have room for ``neig`` clusters; the first ``ncl`` entries are set
+      and the entries up to ``neig`` are zero.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: ceig(neig)
+   ..
+
+      The positions of the clusters: the average of the poles of the cluster,
+      each with the Frobenius norm of its residue as the weight
+      (the plain average if all the residues of the cluster vanish).
+      The clusters are numbered in the order of their first poles.
+
+   .. code-block:: fortran
+
+      COMPLEX(8),INTENT(OUT) :: cweight(nl,nl,neig)
+   ..
+
+      ``cweight(a,b,c)``: the sum of ``weight(a,b,i)`` over the poles ``i`` of the cluster ``c``
+      (``cweight[a + nl*(b + nl*c)]`` in C/C++).
+      For a Hermitian :math:`{\hat H}` it is
+      :math:`{\boldsymbol u}_a^\dagger {\hat P}_c {\boldsymbol v}_b`,
+      where :math:`{\hat P}_c` projects onto the eigenspaces of the eigenvalues in the cluster.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: member(neig)
+   ..
+
+      ``member(i)``: the number of the cluster of the pole ``i``, from 1 to ``ncl``
+      (also in C/C++; the Python function ``komega.ss_diagnose`` counts from 0).
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(OUT) :: sv(nl,neig)
+   ..
+
+      ``sv(1:nl,c)``: the singular values of ``cweight(:,:,c)``, the largest first
+      (``sv[k + nl*c]`` in C/C++).
+      They are those of the residues as they are given and depend on the lengths of
+      :math:`{\boldsymbol u}_a` and :math:`{\boldsymbol v}_b`.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: rank(neig)
+   ..
+
+      ``rank(c)``: the numerical rank of ``cweight(:,:,c)`` with the threshold ``tol``; 0 if the sum vanishes.
+
+   .. code-block:: fortran
+
+      REAL(8),INTENT(OUT) :: spread(neig), gap(neig)
+   ..
+
+      ``spread(c)``: the largest distance between two poles of the cluster ``c``
+      (0 for a cluster of one pole).
+      ``gap(c)``: the smallest distance between a pole of the cluster ``c`` and a pole of another cluster;
+      the largest number of the type (``HUGE(1d0)``, ``DBL_MAX`` in C; ``inf`` in Python) if there is no other cluster.
+      ``dist`` separates the clusters clearly only if
+      ``spread(c)`` :math:`\ll` ``dist`` :math:`\ll` ``gap(c)`` for all of them.
+
+   .. code-block:: fortran
+
+      INTEGER,INTENT(OUT) :: status(2)
+   ..
+
+      ``status(1)``: ``0`` for success, ``1`` if an argument is invalid,
+      ``2`` if LAPACK failed or a result overflowed, and ``3`` if NaN or Inf is in the input
+      (the same meanings as in ``komega_ss_eig``).
+      Unless it is 0, ``ncl`` is 0 and the output arrays are zero
+      (they are not written if ``nl < 1`` or ``neig < 0``).
+
+      ``status(2)``: the number of the clusters whose ``spread`` is larger than ``dist``.
+      Such a cluster was formed through a chain of poles, and ``dist`` does not describe its size.
+
+Remarks
+
+-  **What the rank is.** For a Hermitian :math:`{\hat H}` the summed residue of an eigenvalue :math:`E` is
+   :math:`U^\dagger {\hat P}_E V` with :math:`U = ({\boldsymbol u}_1, \ldots, {\boldsymbol u}_{n_l})`,
+   :math:`V = ({\boldsymbol v}_1, \ldots, {\boldsymbol v}_{n_l})`.
+   Its rank is the number of states of the eigenspace which the vectors of both sides see together.
+   It is at most the degeneracy and at most :math:`n_l`:
+   **it is a lower bound of the degeneracy, not the degeneracy**.
+   A state to which the vectors are orthogonal (for example by a symmetry) is not counted,
+   and an eigenvalue none of whose states is seen does not appear at all.
+-  **Three different numbers.**
+   The rank of the Hankel matrix (``status(2)`` of ``komega_ss_eig``) counts
+   the poles inside *and* the non-negligible poles outside the circle, each as many times as it is resolved;
+   it is a property of the whole circle and of ``nq``, ``nmom`` and ``tol``.
+   The rank of the summed residue belongs to one cluster.
+   The degeneracy belongs to :math:`{\hat H}` and is not an output of this method.
+-  **The vectors and the rank.** Independent right-hand sides do not guarantee a full rank:
+   the rank falls when the projections of the vectors onto the eigenspace are dependent,
+   although the vectors are not. To tell the two cases apart, compare with the rank of the Gram matrix
+   :math:`V^\dagger V` of the input (:ref:`tutorialssrank`: two independent vectors, rank 1 at the pole).
+-  **A cluster is not a proof of a degeneracy.** Two different eigenvalues closer than ``dist`` are summed,
+   and the rank of their sum is 2 as for a doublet.
+   ``spread`` is the only sign: for an exactly degenerate eigenvalue it was of the order of the rounding error
+   (:math:`3 \times 10^{-14}` in the example), for a split pair it was the splitting.
+   Conversely ``dist`` below the scatter of the copies of one eigenvalue leaves them apart,
+   each with the rank 1. Check ``spread`` and ``gap``, and repeat with another ``dist``.
+-  **The rank threshold and the noise of the input.**
+   The residues are as accurate as ``g``. In the example of :ref:`tutorialssrank`,
+   a convergence threshold of :math:`10^{-4}` in the solver gave a second singular value of
+   :math:`2.5 \times 10^{-8}` times the first one where the exact value is 0:
+   ``tol`` :math:`= 10^{-6}` gave the rank 1, ``tol`` :math:`= 10^{-9}` the wrong rank 2, with a status of 0.
+   Look at the singular values themselves: a clear gap between those kept and those dropped is needed.
+-  **The routine inherits every error of** ``komega_ss_eig``.
+   Too few quadrature points or moments give wrong poles and wrong residues with a status of 0
+   (an example with ``status(2) = nl*nmom`` is in :ref:`tutorialssrank`: two clusters of rank 1 in place of one of rank 2).
+   Repeat the calculation with other ``nq``, ``nmom`` and ``tol`` and compare positions, summed residues and ranks;
+   the loss of accuracy with the number of eigenvalues in the circle described above applies as well.
+-  **Sum rules.** The trace of ``cweight`` summed over the clusters is the weight inside the circle only.
+   With :math:`U = V` the total weight is :math:`{\rm tr}\, V^\dagger V`; the difference is the weight of the
+   eigenvalues outside the circle, and of those inside which were missed.
+   State the circle together with any such number.
+-  For a non-Hermitian :math:`{\hat H}` the summed residue is
+   :math:`U^\dagger {\hat P}_c V` with the spectral projector :math:`{\hat P}_c`
+   if the eigenvalues of the cluster are semi-simple; a defective eigenvalue
+   (a Jordan block) gives a pole of higher order, which ``komega_ss_eig`` does not represent.
+-  The routine has no internal state and does not communicate. Its cost is of the order of
+   ``neig**3`` comparisons in the worst case and ``ncl`` singular value decompositions of size ``nl``.
