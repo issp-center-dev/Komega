@@ -314,6 +314,25 @@ We show a part of them as follows:
    (i.e. plan to solve different equations among threads),
    please use this option (**Experimental**).
 
+   The state of the solvers then belongs to the thread (``!$OMP THREADPRIVATE``).
+   Each thread can have one calculation of the shifted solvers and of the block solver,
+   and one set of moments of the kernel polynomial method, at a time;
+   ``*_init``, ``*_update`` and ``*_finalize`` of a calculation must be called by the same thread.
+   The compiler must support OpenMP, and the BLAS library must be thread-safe.
+   In an MPI build, a thread that passes a communicator calls MPI from the library:
+   the MPI library must have been initialised for that
+   (``MPI_THREAD_FUNNELED`` when it is the thread that initialised MPI, ``MPI_THREAD_MULTIPLE`` otherwise).
+
+   With this option ``make check`` also runs one calculation per thread (``test/test_threadsafe.F90``):
+   the four shifted solvers on four threads at the same time and, in an MPI build,
+   a calculation with a communicator and one without on two threads of each process.
+   The block solver and the moments are not part of that test.
+
+   Up to version 3.0.0 the choice "with or without a communicator" was shared by the threads
+   in spite of this option: a thread that passed a communicator and one that did not
+   disturbed the inner products of each other (wrong results, or MPI called with an invalid communicator).
+   Threads that all made the same choice were not affected.
+
 ``FC``
 
    Default: The fortran compiler chosen automatically from those in the system.

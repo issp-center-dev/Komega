@@ -38,6 +38,23 @@ jobs:
             configure_flags: "--with-mpi=yes"
             fcflags: "-O2 -g -fallow-argument-mismatch"
             nprocs: "4"
+          # --enable-threadsafe (-D__KOMEGA_THREAD): the module variables of
+          # the solvers are THREADPRIVATE. The whole of "make check" runs with
+          # such a library, and test/test_threadsafe.F90 (built for these two
+          # legs only) runs one solve per thread: the four shifted solvers on
+          # four threads at the same time and, in the MPI leg, a solve with a
+          # communicator and one without on two threads of each process.
+          - name: serial (gfortran, --enable-threadsafe)
+            fc: gfortran
+            configure_flags: "--enable-threadsafe"
+            fcflags: "-O2 -g"
+            threadsafe: "yes"
+          - name: mpi build (mpif90, __MPI, --enable-threadsafe)
+            fc: mpif90
+            configure_flags: "--with-mpi=yes --enable-threadsafe"
+            fcflags: "-O2 -g -fallow-argument-mismatch"
+            nprocs: "2"
+            threadsafe: "yes"
     steps:
       - uses: actions/checkout@v4
 
@@ -128,6 +145,15 @@ jobs:
             grep "^PASS test_shiftk_mpi (${{ matrix.nprocs }} processes)" check.log
             grep "^PASS ShiftK.out restart with a generated vector (${{ matrix.nprocs }} processes)" check.log
             grep "^PASS ShiftK.out restart without output/RHSVec.dat.* is refused (${{ matrix.nprocs }} processes" check.log
+          fi
+          # One solve per thread (legs with --enable-threadsafe only).
+          if [ "${{ matrix.threadsafe }}" = "yes" ]; then
+            grep "^PASS test_threadsafe: " check.log
+            if [ "${{ matrix.fc }}" = "mpif90" ]; then
+              grep "^PASS test_threadsafe (${{ matrix.nprocs }} processes): .*with and without a communicator" check.log
+            fi
+          else
+            if grep "test_threadsafe" check.log; then exit 1; fi
           fi
 
   configure-zdot-smoke:
