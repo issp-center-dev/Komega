@@ -37,10 +37,12 @@ libkomega_block_la_SOURCES = komega_bbicg.F90
 # the next release, whatever the number of additions; the soname stays
 # libkomega.so.0. komega_ss_diagnose was added to libkomega_ss (0:0:0 ->
 # 1:0:1, the soname stays libkomega_ss.so.0).
+# libkomega_block 1:0:1 (komega_bbicg_init_defl, komega_bbicg_getdefl and
+# komega_bbicg_getresidual_col were added).
 libkomega_la_LDFLAGS = -version-info 2:0:2
 libkomega_ss_la_LDFLAGS = -version-info 1:0:1
 libkomega_expm_la_LDFLAGS = -version-info 0:0:0
-libkomega_block_la_LDFLAGS = -version-info 0:0:0
+libkomega_block_la_LDFLAGS = -version-info 1:0:1
 
 # Files that let other projects find the installed libraries: pkg-config
 # files (komega.pc for the core library; komega-block.pc, komega-ss.pc and

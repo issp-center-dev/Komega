@@ -532,6 +532,58 @@ else
 fi
 rm -f test_block.o test_block.x test_block_build.log
 
+# Deflation of the block solver (komega_bbicg_init_defl): dependent
+# right-hand sides, rank lost during the iteration. In an MPI build this is
+# the run on one process; the runs on several processes are below.
+if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
+     -c "${srcdir}/test_block_defl.c" -o test_block_defl.o >test_block_defl_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_block_defl.x test_block_defl.o \
+     "${top_builddir}/src/libkomega_block.la" "${top_builddir}/src/libkomega.la" \
+     ${LAPACK_LIBS} ${BLAS_LIBS} -lm >>test_block_defl_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./test_block_defl.x 2>&1); then
+    note "PASS test_block_defl: $(printf '%s\n' "${out}" | tail -n 1)"
+  else
+    note "FAIL test_block_defl"
+    printf '%s\n' "${out}" | grep -v -e '^ok' -e '^cost:' -e '^sweep:' | tail -n 20
+    fail=1
+  fi
+  # Several processes (MPI build only; KOMEGA_TEST_NPROCS of them): the
+  # vectors are distributed by rows, and the decisions (widths, deflations,
+  # restarts, status) must be the same on all the processes and for any
+  # number of them; a process which decides otherwise leaves the others in a
+  # reduction (timeout).
+  if [ -n "${WRAP_DEFS}" ]; then
+    MPIRUN=${MPIRUN:-mpirun}
+    if ! command -v "${MPIRUN}" >/dev/null 2>&1; then
+      note "SKIP test_block_defl on several processes: ${MPIRUN} not found"
+    else
+      TIMEOUT=""
+      if command -v timeout >/dev/null 2>&1; then TIMEOUT="timeout 300"; fi
+      for np in ${KOMEGA_TEST_NPROCS:-2}; do
+        # (one thread of BLAS / OpenMP in each process unless the caller
+        # chose otherwise: the threads of a threaded BLAS in ${np} processes
+        # on a few cores made this test, with its many small solves, more
+        # than 100 times slower)
+        if out=$(OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}" \
+                 OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-1}" \
+                 ${TIMEOUT} "${LIBTOOL}" --mode=execute "${MPIRUN}" ${MPIRUN_FLAGS:-} \
+                   -np "${np}" ./test_block_defl.x 2>&1); then
+          note "PASS test_block_defl (${np} processes): $(printf '%s\n' "${out}" | tail -n 1)"
+        else
+          note "FAIL test_block_defl (${np} processes; exit status 124 = timeout = hang)"
+          printf '%s\n' "${out}" | grep -v -e '^ok' -e '^cost:' -e '^sweep:' | tail -n 20
+          fail=1
+        fi
+      done
+    fi
+  fi
+else
+  note "FAIL test_block_defl: build failed"
+  cat test_block_defl_build.log
+  fail=1
+fi
+rm -f test_block_defl.o test_block_defl.x test_block_defl_build.log
+
 # The same layer on several processes (MPI build only): a failure on one
 # process must stop all of them. A process left waiting in a reduction shows
 # up as a timeout, so the run is put under "timeout" when that exists.
@@ -916,6 +968,28 @@ else
 fi
 rm -f eigen_block.o eigen_block.x eigen_block_build.log
 
+# The example of the block solver with deflation (example/c/spin_block.c):
+# dependent right-hand sides, compared with separate solves of the columns.
+if ${CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/spin_block.c" \
+     -o spin_block.o >spin_block_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o spin_block.x \
+     spin_block.o "${top_builddir}/src/libkomega_block.la" \
+     "${top_builddir}/src/libkomega.la" \
+     ${LAPACK_LIBS} ${BLAS_LIBS} -lm >>spin_block_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./spin_block.x 2>&1); then
+    note "PASS example/c/spin_block: $(printf '%s\n' "${out}" | grep 'max |G')"
+  else
+    note "FAIL example/c/spin_block"
+    printf '%s\n' "${out}" | tail -n 30
+    fail=1
+  fi
+else
+  note "FAIL example/c/spin_block: build failed"
+  cat spin_block_build.log
+  fail=1
+fi
+rm -f spin_block.o spin_block.x spin_block_build.log
+
 # The example of a product H v with OpenMP target (example/c/green_square.c):
 # the product against an independent one, and G_00 of the square lattice at 41
 # frequencies against the exact result, for an even and an odd linear size.
@@ -1260,6 +1334,25 @@ else
     fi
   fi
   rm -f python_load.log python_test.log
+  # The Python example of the block solver with deflation
+  # (python/spin_block.py), checked against dense solutions in the script.
+  # (a missing libkomega was reported above; libkomega_block needs LAPACK)
+  if [ -z "${komega_lib}" ]; then
+    :
+  elif ! KOMEGA_LIB="${komega_lib}" PYTHONPATH="${pydir}${PYTHONPATH:+:${PYTHONPATH}}" \
+         "${PYTHON}" -c "import komega; komega.load_block()" >python_load.log 2>&1; then
+    tail -n 2 python_load.log
+    skip_or_fail "python/spin_block.py: cannot load libkomega_block (set KOMEGA_BLAS / KOMEGA_LAPACK?)"
+  else
+    if out=$(KOMEGA_LIB="${komega_lib}" "${PYTHON}" "${pydir}/spin_block.py" 2>&1); then
+      note "PASS python/spin_block.py: $(printf '%s\n' "${out}" | grep 'max |G')"
+    else
+      note "FAIL python/spin_block.py"
+      printf '%s\n' "${out}" | tail -n 30
+      fail=1
+    fi
+  fi
+  rm -f python_load.log
 
   # The Python example of komega.ss_diagnose (example/python/residue_rank.py),
   # the same calculation as example/c/residue_rank.c, checked against numpy.

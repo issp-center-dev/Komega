@@ -102,7 +102,8 @@ it is installed with ``komega.py`` and described in :ref:`shiftklib`).
    new = komega.recalc("cocg", res.restart, np.array([1.5 + 0.1j]), nl=n)
 
 The first argument selects the method: ``"cg_r"``, ``"cg_c"``, ``"cocg"`` or ``"bicg"``.
-``komega.solve_block(H, B, z)`` calls the shifted block BiCG method for a block ``B`` of right-hand sides,
+``komega.solve_block(H, B, z)`` calls the shifted block BiCG method for a block ``B`` of right-hand sides
+(``deflation=True`` for dependent ones: :ref:`tutorialblockdefl`),
 and ``komega.ss_points`` / ``komega.ss_eig`` / ``komega.ss_diagnose`` the routines of the Sakurai-Sugiura method
 (:ref:`tutorialssrank` uses them from Python).
 The location of the libraries can be given by the environment variables
