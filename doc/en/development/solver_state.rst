@@ -1120,7 +1120,7 @@ Differences from the sketches of this page, and why:
   no new module file has to be installed, and the Fortran compatibility layer and the object share private routines.
 - The routines are called ``komega_bicg_solver_*`` and not ``komega_bicg_create``, ...:
   ``komega_bicg_restart``, ``komega_bicg_getcoef``, ``komega_bicg_getvec``, ``komega_bicg_getresidual`` and ``komega_bicg_getdiag``
-  are routines of 3.0.0 with other arguments, so that the short names would have been available for three routines only.
+  are routines of 3.0.0 with other arguments, so that the short names would have been available for five of the ten routines only.
 - The agreement routine is tied to an object (``komega_bicg_solver_agree``), which carries the communicator.
 - A solve in progress through ``komega_bicg_init`` is still marked in ``komega_parameter`` (``lz_conv`` is allocated),
   because this is how the four shifted solvers and the block solver recognize each other in 3.0.0

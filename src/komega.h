@@ -470,8 +470,9 @@ void komega_bbicg_finalize();
  *     on all of them (-1 otherwise); z and threshold must be finite,
  *     nl * nz and nl * itermax at most INT_MAX.
  *
- * komega_bicg_solver_create: *s must be NULL. On an error nothing is left
- *   allocated, *s stays NULL and x is not touched.
+ * komega_bicg_solver_create: *s must be NULL. On an error no new memory is
+ *   left allocated, *s is unchanged (NULL if it was NULL) and x is not
+ *   touched.
  * komega_bicg_solver_restart: the same from restart data (iter_old >= 1;
  *   without iterations to replay use create). After a return
  *   value 0 the object exists also when status[0] < 0 (destroy it); after

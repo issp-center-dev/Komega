@@ -652,29 +652,39 @@ FUNCTION komega_BICG_agree_values(n, c, lmpi0, comm0) RESULT(lsame)
   LOGICAL,INTENT(IN) :: lmpi0
   LOGICAL :: lsame
   !
-  REAL(8),ALLOCATABLE :: x(:)
-  INTEGER :: ii
+  ! In pieces of nchunk numbers, in a buffer of fixed size: nothing is
+  ! allocated (a process which can not allocate would leave the others in
+  ! the reduction) and no product of n is formed. The number of reductions
+  ! depends on n only.
+  !
+  INTEGER,PARAMETER :: nchunk = 64
+  REAL(8) :: x(4*nchunk)
+  INTEGER :: ii, jj, i0, nn
   !
   lsame = .TRUE.
   IF(.NOT. lmpi0 .OR. n < 1) RETURN
   !
-  ALLOCATE(x(4*n))
-  DO ii = 1, n
-     IF(komega_BICG_isfinite_c(c(ii))) THEN
-        x(4*ii-3) = DBLE(c(ii))
-        x(4*ii-2) = AIMAG(c(ii))
-     ELSE
-        x(4*ii-3) = 0d0
-        x(4*ii-2) = 0d0
-     END IF
-     x(4*ii-1) = - x(4*ii-3)
-     x(4*ii) = - x(4*ii-2)
+  i0 = 0
+  DO WHILE(i0 < n)
+     nn = MIN(nchunk, n - i0)
+     DO jj = 1, nn
+        ii = i0 + jj
+        IF(komega_BICG_isfinite_c(c(ii))) THEN
+           x(4*jj-3) = DBLE(c(ii))
+           x(4*jj-2) = AIMAG(c(ii))
+        ELSE
+           x(4*jj-3) = 0d0
+           x(4*jj-2) = 0d0
+        END IF
+        x(4*jj-1) = - x(4*jj-3)
+        x(4*jj) = - x(4*jj-2)
+     END DO
+     CALL komega_dmax_comm(4*nn, x, lmpi0, comm0)
+     DO jj = 1, nn
+        IF(x(4*jj-3) /= - x(4*jj-1) .OR. x(4*jj-2) /= - x(4*jj)) lsame = .FALSE.
+     END DO
+     i0 = i0 + nn
   END DO
-  CALL komega_dmax_comm(4*n, x, lmpi0, comm0)
-  DO ii = 1, n
-     IF(x(4*ii-3) /= - x(4*ii-1) .OR. x(4*ii-2) /= - x(4*ii)) lsame = .FALSE.
-  END DO
-  DEALLOCATE(x)
   !
 END FUNCTION komega_BICG_agree_values
 !>
@@ -748,7 +758,7 @@ END SUBROUTINE komega_BICG_free
 !! unless it is 0 on all of them.
 !!
 SUBROUTINE komega_BICG_init_core(s, ndim0, nl0, nz0, x, z0, itermax0, threshold0, &
-&                                lmpi0, comm0, lcheck, info0, rvals, info)
+&                                lmpi0, comm0, lcheck, lclearx, info0, rvals, info)
   !
   USE komega_math, ONLY : zcopy, komega_finite_c
   !
@@ -760,7 +770,8 @@ SUBROUTINE komega_BICG_init_core(s, ndim0, nl0, nz0, x, z0, itermax0, threshold0
   COMPLEX(8),INTENT(IN) :: z0(*)
   COMPLEX(8),INTENT(INOUT) :: x(*)
   LOGICAL,INTENT(IN) :: lmpi0, lcheck
-  REAL(8),INTENT(IN) :: rvals(1)
+  REAL(8),INTENT(IN) :: rvals(2)
+  LOGICAL,INTENT(IN) :: lclearx
   INTEGER,INTENT(OUT) :: info
   !
   INTEGER :: ierr
@@ -789,13 +800,14 @@ SUBROUTINE komega_BICG_init_core(s, ndim0, nl0, nz0, x, z0, itermax0, threshold0
      END IF
      !
      ! What must be the same on all the processes (komega_BICG_agree_init):
-     ! nl, nz, itermax, threshold and iter_old of a restart (rvals)
+     ! nl, nz, itermax (as given by the caller: rvals(2)), threshold and
+     ! iter_old of a restart (rvals(1))
      !
      vals(1:BICG_AGREE_COUNT) = 0d0
      IF(info == 0) THEN
         vals(1) = DBLE(nl0)
         vals(2) = DBLE(nz0)
-        vals(3) = DBLE(itermax0)
+        vals(3) = rvals(2)
         vals(4) = threshold0
         vals(5) = rvals(1)
      END IF
@@ -848,9 +860,11 @@ SUBROUTINE komega_BICG_init_core(s, ndim0, nl0, nz0, x, z0, itermax0, threshold0
   s%v3(1:s%ndim) = CMPLX(0d0, 0d0, KIND(0d0))
   s%v5(1:s%ndim) = CMPLX(0d0, 0d0, KIND(0d0))
   s%p(1:s%nl,1:s%nz) = CMPLX(0d0, 0d0, KIND(0d0))
-  DO i8 = 1_8, INT(s%nl, 8) * INT(s%nz, 8)
-     x(i8) = CMPLX(0d0, 0d0, KIND(0d0))
-  END DO
+  IF(lclearx) THEN
+     DO i8 = 1_8, INT(s%nl, 8) * INT(s%nz, 8)
+        x(i8) = CMPLX(0d0, 0d0, KIND(0d0))
+     END DO
+  END IF
   s%pi(1:s%nz) = CMPLX(1d0, 0d0, KIND(0d0))
   s%pi_old(1:s%nz) = CMPLX(1d0, 0d0, KIND(0d0))
   s%rho = CMPLX(1d0, 0d0, KIND(0d0))
@@ -910,7 +924,8 @@ SUBROUTINE komega_BICG_restart_core(s, ndim0, nl0, nz0, x, z0, itermax0, thresho
   !
   INTEGER :: iz, jter, info1, istop
   INTEGER :: itermax_alloc
-  REAL(8) :: rvals(1)
+  REAL(8) :: rvals(2)
+  INTEGER(8) :: i8
   LOGICAL :: lfinite
   REAL(8) :: pi_min
   REAL(8),PARAMETER :: pi_ratio_max = 1d150
@@ -933,9 +948,10 @@ SUBROUTINE komega_BICG_restart_core(s, ndim0, nl0, nz0, x, z0, itermax0, thresho
   !
   rvals(1) = 0d0
   IF(lcheck .AND. info1 == 0) rvals(1) = DBLE(iter_old)
+  rvals(2) = DBLE(itermax0)
   !
   CALL komega_BICG_init_core(s, ndim0, nl0, nz0, x, z0, itermax_alloc, threshold0, &
-  &                          lmpi0, comm0, lcheck, info1, rvals, info)
+  &                          lmpi0, comm0, lcheck, .FALSE., info1, rvals, info)
   IF(info /= 0) RETURN
   !
   ! Objects: the scalars of the restart data must be the same on all the
@@ -952,6 +968,12 @@ SUBROUTINE komega_BICG_restart_core(s, ndim0, nl0, nz0, x, z0, itermax0, thresho
         RETURN
      END IF
   END IF
+  !
+  ! x is cleared only now: a refused restart leaves it as it was
+  !
+  DO i8 = 1_8, INT(s%nl, 8) * INT(s%nz, 8)
+     x(i8) = CMPLX(0d0, 0d0, KIND(0d0))
+  END DO
   !
   s%z_seed = z_seed0
   s%iz_seed = 0
@@ -1439,7 +1461,7 @@ SUBROUTINE komega_BICG_init(ndim0, nl0, nz0, x, z0, itermax0, threshold0, comm0)
   lz_conv(1:nz0) = .FALSE.
   !
   CALL komega_BICG_init_core(bicg_default, ndim0, nl0, nz0, x, z0, itermax0, threshold0, &
-  &                          lmpi1, comm1, .FALSE., 0, (/0d0/), info)
+  &                          lmpi1, comm1, .FALSE., .TRUE., 0, (/0d0, DBLE(itermax0)/), info)
   !
 END SUBROUTINE komega_BICG_init
 !
@@ -1649,7 +1671,7 @@ SUBROUTINE komega_bicg_solver_create(s, ndim0, nl0, nz0, x, z0, itermax0, thresh
   END IF
   !
   CALL komega_BICG_init_core(s, ndim1, nl0, nz0, x, z0, itermax0, threshold0, &
-  &                          lmpi1, comm1, .TRUE., info1, (/0d0/), info)
+  &                          lmpi1, comm1, .TRUE., .TRUE., info1, (/0d0, DBLE(itermax0)/), info)
   !
 END SUBROUTINE komega_bicg_solver_create
 !>
@@ -1942,7 +1964,7 @@ SUBROUTINE komega_BICG_green_core(ndim0, nl0, nz0, z0, rhs, x, itermax0, thresho
   ! own, so that this is the only reduction before the solve)
   !
   CALL komega_BICG_init_core(s, ndim1, nl0, nz0, x, z0, itermax0, threshold0, &
-  &                          lmpi1, comm1, .TRUE., info, (/0d0/), ierr)
+  &                          lmpi1, comm1, .TRUE., .TRUE., info, (/0d0, DBLE(itermax0)/), ierr)
   IF(ierr /= 0) THEN
      status(2) = ierr
      RETURN

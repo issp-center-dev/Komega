@@ -77,7 +77,7 @@ Return codes of the routines (``info`` in Fortran):
    * - 0
      - Success
    * - ``KOMEGA_SOLVER_ERR_ARG`` (-1)
-     - Invalid argument, or the call is not allowed in the state of the object. Nothing was changed.
+     - Invalid argument, or the call is not allowed in the state of the object. Nothing was changed (``restart`` sets its ``status`` to -1, the code, 0).
    * - ``KOMEGA_SOLVER_ERR_MEMORY`` (-2)
      - An allocation failed. Nothing is left allocated.
 
@@ -168,6 +168,7 @@ Fortran interface
 
 The module is ``komega_bicg``; the object is a variable of ``TYPE(komega_bicg_solver)``,
 whose components are private. A variable which was never given to ``create`` is in the state ``KOMEGA_SOLVER_NONE``.
+The routines follow the rules of :ref:`solverobjects_c`; only the differences are listed below.
 
 .. code-block:: fortran
 
@@ -334,17 +335,17 @@ MPI and threads
   Before ``MPI_Init`` (or in a program which never calls it) no communicator is needed.
   This is stricter than ``komega_bicg_init``, which accepts the absence of a communicator and then reduces nothing,
   silently giving wrong results for distributed vectors.
-- All the processes of the communicator call ``create``, ``restart``, ``step`` and ``komega_bicg_green`` together.
+- All the processes of the communicator call ``create``, ``restart``, ``step``, ``agree`` and ``komega_bicg_green`` together.
   Each of these returns the same code and the same ``status`` on all of them, also when, on one process only,
   an argument is invalid (a size, a missing function, a handle which is already in use) or an allocation fails:
   the process which finds the error takes part in the reduction in which the others agree on the code.
   The local dimension may differ between the processes.
 - ``nl``, ``nz``, ``itermax``, ``threshold``, the shifts ``z`` and, for ``restart``, ``iter_old``, ``alpha_save``, ``beta_save``
   and ``z_seed`` must be the same on all the processes. They are compared, element by element, when the object is created,
-  and a difference gives -1 on all the processes. ``nl * nz`` and ``nl * itermax`` must not exceed ``INT_MAX`` (-1).
+  and a difference gives -1 on all the processes. ``nl * nz`` and ``nl * itermax`` (``restart``: ``nl * MAX(itermax, iter_old)``) must not exceed ``INT_MAX`` (-1).
   ``komega_bicg_restart`` compares nothing; NaN or Inf in its scalars on one process is reported on all of them as code 5.
 - Two things can not be agreed on and must be the same everywhere: whether a communicator is given (and which),
-  and whether the handle given to ``step`` is ``NULL`` (in Fortran: an object in the state ``KOMEGA_SOLVER_NONE``).
+  and whether the handle given to ``step`` or ``agree`` is ``NULL`` (in Fortran: an object in the state ``KOMEGA_SOLVER_NONE``).
 - Two objects may use the same communicator when they are used by one thread.
 - One object must not be used by two threads at the same time.
   Different objects can be used by different threads in any build of the library,

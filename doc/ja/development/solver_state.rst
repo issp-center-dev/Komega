@@ -1125,7 +1125,7 @@ MPI (提案)
   新しいモジュールファイルをインストールする必要がなく, Fortranの互換層とオブジェクトが非公開のルーチンを共有できる.
 - ルーチンの名前は ``komega_bicg_create`` などではなく ``komega_bicg_solver_*`` とした.
   ``komega_bicg_restart``, ``komega_bicg_getcoef``, ``komega_bicg_getvec``, ``komega_bicg_getresidual``, ``komega_bicg_getdiag``
-  は引数の異なる3.0.0のルーチンであり, 短い名前を使えるのは3つのルーチンだけだった.
+  は引数の異なる3.0.0のルーチンであり, 短い名前を使えるのは10個のうち5つのルーチンだけだった.
 - 合意のためのルーチンはオブジェクトに結び付けた (``komega_bicg_solver_agree``). オブジェクトがコミュニケーターを持っている.
 - ``komega_bicg_init`` による計算が進行中であることは, これまでどおり ``komega_parameter`` に記録される (``lz_conv`` が割り付けられる).
   3.0.0では, 4つのシフト型ソルバーとブロックソルバーがこれによって互いを認識しているためである

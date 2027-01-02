@@ -430,11 +430,22 @@ static void run(MPI_Comm comm, const char *name) {
       alpha[1] = alpha_good * (a.rank == last ? 1.0 + 1e-9 : 1.0);
       b = a; b.s = NULL;
       memcpy(b.v12, v12s, sizeof(v12s)); memcpy(b.v14, v14s, sizeof(v14s));
+      b.x[0] = 7.25 - 1.5 * I;
       code = komega_bicg_solver_restart(&b.s, b.n, NL, NZ, b.x, b.z, 300, 1e-12, b.status, n1,
                                         b.v2, b.v12, b.v4, b.v14, alpha, beta, &zs, rl, &b.fcomm);
       CHECK(code == KOMEGA_SOLVER_ERR_ARG && b.s == NULL && b.status[0] == -1 &&
             b.status[1] == KOMEGA_SOLVER_ERR_ARG, "%s: restart, alpha differs: %d (%d,%d)", name,
             code, b.status[0], b.status[1]);
+      CHECK(creal(b.x[0]) == 7.25 && cimag(b.x[0]) == -1.5,
+            "%s: a refused restart does not touch x", name);
+      /* itermax below iter_old (n1 = 2) is regarded as iter_old, but must be the same */
+      alpha[1] = alpha_good;
+      code = komega_bicg_solver_restart(&b.s, b.n, NL, NZ, b.x, b.z, a.rank == last ? 1 : 2, 1e-12,
+                                        b.status, n1, b.v2, b.v12, b.v4, b.v14, alpha, beta, &zs,
+                                        rl, &b.fcomm);
+      CHECK(code == KOMEGA_SOLVER_ERR_ARG && b.s == NULL && creal(b.x[0]) == 7.25,
+            "%s: restart, itermax differs below iter_old: %d", name, code);
+      alpha[1] = alpha_good * (a.rank == last ? 1.0 + 1e-9 : 1.0);
       code = komega_bicg_solver_restart(&b.s, b.n, NL, NZ, b.x, b.z, 300, 1e-12, b.status,
                                         a.rank == last ? n1 - 1 : n1, b.v2, b.v12, b.v4, b.v14,
                                         alpha, beta, &zs, rl, &b.fcomm);
