@@ -375,6 +375,11 @@ static void test_lifecycle(void) {
                                     a.v4, a.v14, coef, coef, &zs, coef, comm_ptr);
   CHECK(info == KOMEGA_SOLVER_ERR_ARG && s == NULL && st[0] == -1 && st[1] == -1,
         "restart with iter_old < 0");
+  /* nl * iter_old above INT_MAX, with itermax = 0 (nothing is read or allocated) */
+  info = komega_bicg_solver_restart(&s, 10, 1 << 30, 1, a.x, a.z, 0, 1e-10, st, 2, a.v2, a.v12,
+                                    a.v4, a.v14, coef, coef, &zs, coef, comm_ptr);
+  CHECK(info == KOMEGA_SOLVER_ERR_ARG && s == NULL && st[0] == -1 && st[1] == -1,
+        "restart with nl * iter_old above INT_MAX: %d", info);
   /* no iteration to replay: a stop would be status[0] = -0 */
   info = komega_bicg_solver_restart(&s, 10, 2, 2, a.x, a.z, 50, 1e-10, st, 0, a.v2, a.v12,
                                     a.v4, a.v14, coef, coef, &zs, coef, comm_ptr);

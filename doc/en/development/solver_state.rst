@@ -1161,7 +1161,7 @@ Where this step needed one, it took the proposal of this page, or the most conse
      - Nothing for the objects
    * - 6
      - Communicator
-     - Borrowed; no MPI call in ``create`` / ``destroy``
+     - Borrowed; no ``MPI_Comm_dup`` / ``MPI_Comm_free``, and no MPI call in ``destroy`` (``create`` and ``restart`` are collective)
      - ``MPI_Comm_dup`` at ``create`` and ``MPI_Comm_free`` at ``destroy``: ``destroy`` must then come before ``MPI_Finalize``, and ``create`` can fail in MPI.
        **A change of the ownership rule after a release breaks programs silently**
    * - 7

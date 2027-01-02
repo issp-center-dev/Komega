@@ -944,6 +944,13 @@ SUBROUTINE komega_BICG_restart_core(s, ndim0, nl0, nz0, x, z0, itermax0, thresho
   !
   IF(lcheck .AND. info1 == 0 .AND. iter_old < 1) info1 = KOMEGA_SOLVER_ERR_ARG
   !
+  ! nl * iter_old (the size of r_l_save0) must fit a default integer, also
+  ! with itermax0 = 0. The error goes into the agreement of init_core.
+  !
+  IF(lcheck .AND. info1 == 0) THEN
+     IF(INT(nl0, 8) * INT(iter_old, 8) > INT(HUGE(nl0), 8)) info1 = KOMEGA_SOLVER_ERR_ARG
+  END IF
+  !
   ! iter_old is compared between the processes at the creation of an object
   !
   rvals(1) = 0d0

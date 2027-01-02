@@ -514,7 +514,8 @@ void komega_bbicg_finalize();
  *     an argument is invalid on one of them only. nl, nz, itermax,
  *     threshold, z and the scalars of the restart data must be the same
  *     on all of them (-1 otherwise); z and threshold must be finite,
- *     nl * nz and nl * itermax at most INT_MAX.
+ *     nl * nz and nl * itermax (restart: nl * max(itermax, iter_old)) at
+ *     most INT_MAX.
  *
  * komega_bicg_solver_create: *s must be NULL. On an error no new memory is
  *   left allocated, *s is unchanged (NULL if it was NULL) and x is not

@@ -1166,7 +1166,7 @@ MPI (提案)
      - オブジェクトについては何も変わらない
    * - 6
      - コミュニケーター
-     - 借用. ``create`` / ``destroy`` はMPIのルーチンを呼ばない
+     - 借用. ``MPI_Comm_dup`` / ``MPI_Comm_free`` は行わず, ``destroy`` はMPIのルーチンを呼ばない (``create`` と ``restart`` は全プロセスでそろって呼ぶ)
      - ``create`` で ``MPI_Comm_dup``, ``destroy`` で ``MPI_Comm_free`` を行う場合: ``destroy`` は ``MPI_Finalize`` より前でなければならず, ``create`` がMPIの中で失敗しうる.
        **リリース後に所有の規則を変えると, プログラムが通知なしに壊れる**
    * - 7
