@@ -228,6 +228,7 @@
 <li class="toctree-l2"><a class="reference internal" href="tutorial/kpm.html">カーネル多項式法による状態密度 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/expm.html">時間発展 (C, クリロフ部分空間法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/block.html">ブロックソルバーによる縮退した固有値 (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/block.html#c-python">ブロックソルバーによる線形従属な右辺ベクトル (C, Python)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/gpu.html">GPU上での行列ベクトル積 (C, OpenMP target)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/python.html">Pythonからライブラリを試す</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/integration.html">自分のプログラムへの組み込み</a></li>
@@ -799,9 +800,129 @@ S. Birk and A. Frommer, arXiv:1205.0359 のブロックLanczos法に基づく方
 非エルミート行列に対するブロックLanczos過程は,
 R. W. Freund and M. Malhotra, Linear Algebra Appl. <strong>254</strong>, 119 (1997) のブロックQMR法で使われているものであるが,
 そこではさらに線形従属な列の除去(デフレーション)とlook-aheadが行われる.
-本ライブラリではどちらも行わない. 収束前にブロックが線形従属になった場合,
-および <span class="math notranslate nohighlight">\(\delta_k\)</span> または <span class="math notranslate nohighlight">\(u_k\)</span> が厳密に特異な場合には, ステータスコードを返して反復を終了する
-( <a class="reference internal" href="reference/block.html#block"><span class="std std-ref">Shifted block BiCG法 (libkomega_block)</span></a> 参照).</p>
+本ライブラリではlook-aheadは行わない. <span class="math notranslate nohighlight">\(\delta_k\)</span> または <span class="math notranslate nohighlight">\(u_k\)</span> が厳密に特異な場合には,
+ステータスコードを返して反復を終了する( <a class="reference internal" href="reference/block.html#block"><span class="std std-ref">Shifted block BiCG法 (libkomega_block)</span></a> 参照).
+線形従属な列については, <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> で始めた場合はステータスコードを返して反復を終了し,
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> で始めた場合は以下のように取り除く.</p>
+<section id="blockdeflation">
+<span id="id5"></span><h3>デフレーション<a class="headerlink" href="#blockdeflation" title="Link to this heading">¶</a></h3>
+<p>上の式はすべて, 幅の異なるブロックに対してもそのまま成り立つ.
+<span class="math notranslate nohighlight">\(V_k\)</span>, <span class="math notranslate nohighlight">\(W_k\)</span> は <span class="math notranslate nohighlight">\(m_k\)</span> 列, <span class="math notranslate nohighlight">\(C_{k+1}\)</span> は <span class="math notranslate nohighlight">\(m_{k+1} \times m_k\)</span>,
+<span class="math notranslate nohighlight">\(B_k\)</span> は <span class="math notranslate nohighlight">\(m_{k-1} \times m_k\)</span>, <span class="math notranslate nohighlight">\(u_k\)</span> は <span class="math notranslate nohighlight">\(m_k \times m_k\)</span>,
+<span class="math notranslate nohighlight">\(g_k\)</span> は <span class="math notranslate nohighlight">\(m_k \times s\)</span> (右辺ベクトル1本につき1列)である.
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> はこれを, 右辺ベクトルと反復の途中の両方で使う.</p>
+<p><strong>右辺ベクトル.</strong>
+<span class="math notranslate nohighlight">\(B\)</span> の列を与えられた順に処理する(ピボット選択はしない).
+列 <span class="math notranslate nohighlight">\({\boldsymbol b}_j\)</span> を, それまでに採用した <span class="math notranslate nohighlight">\(V_1\)</span> の列に対して直交化する.
+残った部分 <span class="math notranslate nohighlight">\({\boldsymbol e}_j\)</span> のノルムが <span class="math notranslate nohighlight">\(\tau \|{\boldsymbol b}_j\|\)</span> より大きければ,
+規格化して <span class="math notranslate nohighlight">\(V_1\)</span> に加え, そうでなければ捨てる.</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[B = V_1 C_1 + E, \qquad \|{\boldsymbol e}_j\| \le \tau \|{\boldsymbol b}_j\| .\]</div>
+</div>
+<p>ここで <span class="math notranslate nohighlight">\(V_1\)</span> は <span class="math notranslate nohighlight">\(m_1 \le s\)</span> 列, <span class="math notranslate nohighlight">\(C_1\)</span> は <span class="math notranslate nohighlight">\(m_1 \times s\)</span>,
+<span class="math notranslate nohighlight">\(\tau = \max({\tt deftol}, 100\, s\, \varepsilon)\)</span> である.
+判定は各列のノルムに対する相対値で行うので, 列のスケールには依らない.
+ゼロの列は <span class="math notranslate nohighlight">\({\boldsymbol e}_j = 0\)</span> として捨てられる.
+ソルバーが解くのは <span class="math notranslate nohighlight">\((z - {\hat H}) X = V_1 C_1\)</span> である.
+<span class="math notranslate nohighlight">\(g_1 = C_1\)</span> は元の右辺ベクトル1本につき1列をもつので,
+<span class="math notranslate nohighlight">\(x\)</span> は元の列に対する結果が元の順に並んだものになり, 復元の操作は要らない.
+従属な列には対応する解の線形結合が, ゼロの列にはゼロが入る.
+失われるのは <span class="math notranslate nohighlight">\((z - {\hat H})^{-1} E\)</span> である.
+列 <span class="math notranslate nohighlight">\(j\)</span> の真の残差は <span class="math notranslate nohighlight">\(V_{k+1} g_{k+1}(:,j) + {\boldsymbol e}_j\)</span> であり,
+ソルバーはそのノルムの上界 <span class="math notranslate nohighlight">\(\|g_{k+1}(:,j)\| + \|{\boldsymbol e}_j\|\)</span> を報告する.
+閾値と比較するブロックの残差ノルムは, この上界の2乗和の平方根を元の <span class="math notranslate nohighlight">\(B\)</span> のフロベニウスノルムで割ったものである.
+<span class="math notranslate nohighlight">\(\|{\boldsymbol e}_j\|\)</span> は開始時に正確にわかっているので, この上界に追加の計算は要らない.
+<span class="math notranslate nohighlight">\({\tt deftol}\)</span> が閾値以下であれば, 捨てた部分が収束を妨げることはない.
+閾値より大きいと妨げることがあり, その場合は残差の残りの部分が閾値以下になった時点で報告する(ステータス <code class="docutils literal notranslate"><span class="pre">6</span></code>).
+影のブロックも同じ方法で圧縮し, そのランクが <span class="math notranslate nohighlight">\(m_1\)</span> と異なる場合
+(および後で述べるブレークダウンに近い場合)は <span class="math notranslate nohighlight">\(V_1\)</span> で置き換える.</p>
+<p><strong>反復の途中で取り除く列.</strong>
+<span class="math notranslate nohighlight">\(V_k\)</span> の漸化式, したがって残差 <span class="math notranslate nohighlight">\(V_{k+1} g_{k+1}\)</span> は, 左のブロックをどう選んでも正確に成り立つ.
+<span class="math notranslate nohighlight">\(W\)</span> に依存するのは <span class="math notranslate nohighlight">\(A_k\)</span> と <span class="math notranslate nohighlight">\(B_k\)</span> だけである.
+<span class="math notranslate nohighlight">\(N_k = {\hat H} V_k - V_k A_k - V_{k-1} B_k\)</span> の列を順に直交化して
+<span class="math notranslate nohighlight">\(N_k = V_{k+1} C_{k+1} + E_k\)</span> と書く. <span class="math notranslate nohighlight">\(E_k\)</span> の列 <span class="math notranslate nohighlight">\({\boldsymbol e}_i\)</span> は,
+<span class="math notranslate nohighlight">\(V_{k+1}\)</span> に加えなかった列の残りである(他の列ではゼロ). このとき <span class="math notranslate nohighlight">\(C_{k+1}\)</span> は長方形になる.
+<span class="math notranslate nohighlight">\(y_k(z) = u_k(z)^{-1} g_k(z)\)</span> とすると, 右辺ベクトル <span class="math notranslate nohighlight">\(j\)</span> の残差は
+<span class="math notranslate nohighlight">\(V_{k+1} g_{k+1}(:,j) + E_k\, y_k(:,j)\)</span> になる.
+列 <span class="math notranslate nohighlight">\(i\)</span> を取り除くのは次の2つの場合である.</p>
+<ol class="loweralpha simple">
+<li><p>丸め誤差の水準: <span class="math notranslate nohighlight">\(\|{\boldsymbol e}_i\|\)</span> が, ブロック内の直交化の前のその列のノルムと,
+その列を作る3つの項(<span class="math notranslate nohighlight">\({\hat H} V_k\)</span> の列, <span class="math notranslate nohighlight">\(A_k\)</span> と <span class="math notranslate nohighlight">\(B_k\)</span> の列 <span class="math notranslate nohighlight">\(i\)</span>)のノルムのうち最大のものの
+<span class="math notranslate nohighlight">\(100\, s\, \varepsilon\)</span> 倍以下である.</p></li>
+<li><p>小さく, 結果に影響しない: <span class="math notranslate nohighlight">\(\|{\boldsymbol e}_i\| \le \sqrt{\varepsilon}\, h\)</span> であり
+(<span class="math notranslate nohighlight">\(h\)</span> はそれまでのすべての反復の <span class="math notranslate nohighlight">\({\hat H} V\)</span> と <span class="math notranslate nohighlight">\({\hat H}^\dagger W\)</span> の列のノルムの最大値で,
+<span class="math notranslate nohighlight">\({\hat H}\)</span> のノルムの下界である),
+かつ <span class="math notranslate nohighlight">\(\|{\boldsymbol e}_i\|\, \eta_i \le 0.1\, {\tt threshold}\, \|B\|_F / s\)</span> である.
+<span class="math notranslate nohighlight">\(\eta_i\)</span> は行 <span class="math notranslate nohighlight">\((\max_z |y_k(i,j)|)_{j=1,\dots,s}\)</span> のノルムである(要素ごとにシフトについての最大値をとる).</p></li>
+</ol>
+<p>ここには利用者が指定する許容値はない.
+(b) が必要なのは, 浮動小数点演算では, クリロフ部分空間が尽きた方向が,
+その列自身の項の丸め誤差の水準まで小さくなるとは限らないためである.
+非正規な <span class="math notranslate nohighlight">\({\hat H}\)</span> では, それ以前のブロックの誤差が増幅される.
+そのような列を残すと, 丸め誤差でできた基底ベクトルになる.
+非正規な乱数行列を多数試した計算では, これにより誤差が閾値をはるかに超える解が収束として報告された
+(デフレーションなしのソルバーでも, ステータス <code class="docutils literal notranslate"><span class="pre">6</span></code> で止まらなかった場合に起こった).
+(b) の2つ目の条件により, 列を取り除くのは, すべてのシフトの残差のブロックに対するその寄与(<span class="math notranslate nohighlight">\(\|B\|_F\)</span> に対する比)が,
+閾値のうち1列に割り当てた分の10分の1以下の場合に限られる
+(幅が増えることはないので, 取り除かれる列は全部で <span class="math notranslate nohighlight">\(s\)</span> 本以下である).
+1つ目の条件は, まだクリロフ部分空間の本来の方向である列を基底に残すためのものである.</p>
+<p>取り除いた部分を忘れるわけではない.
+後の反復では, <span class="math notranslate nohighlight">\({\boldsymbol e}_i\)</span> は右辺ベクトル <span class="math notranslate nohighlight">\(j\)</span> の残差に係数 <span class="math notranslate nohighlight">\(c_i(j,z)\)</span> を伴って現れる.
+この係数は <span class="math notranslate nohighlight">\(y_k(i,j)\)</span> から始まり, 後の反復の解の方向
+<span class="math notranslate nohighlight">\(P_K = (V_K + P_{K-1} B_K) u_K^{-1}\)</span> がそれ以前の方向を含むために変化する.</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[B - (z - {\hat H}) X_K = V_{K+1} g_{K+1} + E + \sum_i {\boldsymbol e}_i\, c_i(:,z), \qquad
+\gamma_i \leftarrow \gamma_i\, u_{K-1}^{-1} B_K, \quad c_i \leftarrow c_i + \gamma_i\, y_K \quad (K &gt; k).\]</div>
+</div>
+<p>列を取り除いた反復 <span class="math notranslate nohighlight">\(k\)</span> では, 行ベクトル <span class="math notranslate nohighlight">\(\gamma_i\)</span> は <span class="math notranslate nohighlight">\(i\)</span> 番目の単位ベクトル, <span class="math notranslate nohighlight">\(c_i = y_k(i,:)\)</span> である.
+<span class="math notranslate nohighlight">\(E\)</span> は右辺ベクトルから捨てた部分である.
+ソルバーはこれらの小さな量(取り除いた列とシフトごとに長さ <span class="math notranslate nohighlight">\(m_K\)</span> の行が1本)を追跡し,
+右辺ベクトル <span class="math notranslate nohighlight">\(j\)</span> の残差ノルムとして上界</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\|g_{K+1}(:,j)\| + \|{\boldsymbol e}^{(1)}_j\| + \sum_i \|{\boldsymbol e}_i\|\, |c_i(j,z)|\]</div>
+</div>
+<p>を報告する(<span class="math notranslate nohighlight">\({\boldsymbol e}^{(1)}_j\)</span> は右辺ベクトルそのものから捨てた部分).
+残りの部分が収束した時点で, 取り除いた部分だけで閾値を超えている場合は, ステータス <code class="docutils literal notranslate"><span class="pre">6</span></code> を返す. 収束として報告することはない.</p>
+<p><strong>左のブロック.</strong>
+新しい左のブロックは, 規則 (a) で同じように扱う.
+右のブロックが列を失った反復では, (b) の大きさの条件
+<span class="math notranslate nohighlight">\(\|{\boldsymbol e}_i\| \le \sqrt{\varepsilon}\, h\)</span> も使う
+(右の漸化式も残差も, 左のブロックから取り除いた部分には依存しない).
+新しい2つのブロックの幅が同じであれば, <span class="math notranslate nohighlight">\(\delta_{k+1}\)</span> は再び正方行列になり,
+幅の狭いブロックLanczos過程として反復を続ける.
+エルミートな <span class="math notranslate nohighlight">\({\hat H}\)</span> で影のブロックを <span class="math notranslate nohighlight">\(B\)</span> にとった場合は, 通常こうなる.</p>
+<p><strong>始め直し.</strong>
+非エルミートな <span class="math notranslate nohighlight">\({\hat H}\)</span> では, 右のブロックが列を失っても左のブロックは失わないこと
+(右辺ベクトルのある線形結合が右不変部分空間に達した場合), あるいはその逆がある.
+このとき <span class="math notranslate nohighlight">\(\delta_{k+1}\)</span> は長方形になる. もう一方のブロックからも列を取り除くと,
+そのブロックの漸化式が壊れ, 短い漸化式が前提とする, それ以前のブロックとの双直交性も失われる
+(数値実験では残差が際限なく増大した).
+そこでソルバーは過程を始め直す. すべてのシフトの残差は同じブロック <span class="math notranslate nohighlight">\(V_{k+1}\)</span> を用いて
+<span class="math notranslate nohighlight">\(V_{k+1} g_{k+1}(z)\)</span> と書けるので, 残っている問題は, 右辺ベクトルを <span class="math notranslate nohighlight">\(V_{k+1}\)</span>,
+<span class="math notranslate nohighlight">\(C_1\)</span> の代わりの係数を <span class="math notranslate nohighlight">\(g_{k+1}(z)\)</span> とする, 再びシフト付きのブロック方程式である.
+ソルバーは <span class="math notranslate nohighlight">\(W_{k+1} = V_{k+1}\)</span> とおき, それ以前のブロックを忘れて(<span class="math notranslate nohighlight">\(B_{k+1} = 0\)</span>, <span class="math notranslate nohighlight">\(d_k = 0\)</span>)
+反復を続ける. <span class="math notranslate nohighlight">\(x\)</span> と <span class="math notranslate nohighlight">\(g\)</span> は保持する(<span class="math notranslate nohighlight">\(B_{k+1} = 0\)</span> なので, 係数 <span class="math notranslate nohighlight">\(c_i\)</span> はそれ以後変化しない).
+これは正確であるが, それまでに作ったクリロフ部分空間は捨てるので,
+その時点以降の収束はリスタートした方法のものになる.</p>
+<p>ブレークダウンに近い場合も同じようにする. 新しい2つのブロックの幅が同じでも,
+<span class="math notranslate nohighlight">\((W_{k+1}^\dagger V_{k+1})^{-1}\)</span> のフロベニウスノルムが <span class="math notranslate nohighlight">\(10^5\)</span> を超える場合である
+(どちらのブロックも列が正規直交なので, このノルムは <span class="math notranslate nohighlight">\(\sqrt{m}\)</span> 以上であり,
+一方のブロックのある方向がもう一方のブロックにほぼ直交するとき大きくなる).
+後の反復の係数とその丸め誤差は, このノルムとともに大きくなる.
+先読み(look-ahead)は行わないので, 残差を正確に保ったまま対処する方法は始め直しである.
+プログラムが与えた影のブロックも開始時に同じ方法で調べ, ノルムがこの限度を超えていれば <span class="math notranslate nohighlight">\(V_1\)</span> で置き換える.
+この判定のために, 反復ごとに2つのブロックの積が1回増える(内積 <span class="math notranslate nohighlight">\(m^2\)</span> 個. MPIプログラムでは集計が1回).
+<span class="math notranslate nohighlight">\(10^5\)</span> という値は経験的なものである. <a class="reference internal" href="reference/block.html#block"><span class="std std-ref">Shifted block BiCG法 (libkomega_block)</span></a> の末尾の注意に述べる多数の計算では, 限度を <span class="math notranslate nohighlight">\(10^2\)</span> にすると
+始め直しが多くなって <code class="docutils literal notranslate"><span class="pre">itermax</span></code> で終わる計算が増え, <span class="math notranslate nohighlight">\(10^6\)</span> では閾値を超える残差が1件見逃された.</p>
+<p>列が1本も残らなくなったとき, クリロフ部分空間は不変部分空間であり, 残差は取り除いた部分である.
+反復は収束として終了するか, それだけで閾値を超えている場合はステータス <code class="docutils literal notranslate"><span class="pre">6</span></code> で終了する.</p>
+<p>判定はすべて, MPIプログラムの全プロセスについて集計した量(ノルムとグラム行列)から行うので, どのプロセスでも同じになる.
+列が取り除かれておらず, 始め直しも起きておらず, 開始時に影のブロックが置き換えられていない間は,
+<span class="math notranslate nohighlight">\(x\)</span> と残差ノルムの演算はデフレーションなしのソルバーとビット単位で一致する.</p>
+</section>
 </section>
 </section>
 
@@ -866,7 +987,10 @@ R. W. Freund and M. Malhotra, Linear Algebra Appl. <strong>254</strong>, 119 (19
 <li><a class="reference internal" href="#ssalgorithm">櫻井・杉浦法</a></li>
 <li><a class="reference internal" href="#kpmalgorithm">カーネル多項式法</a></li>
 <li><a class="reference internal" href="#expmalgorithm">クリロフ部分空間法による時間発展</a></li>
-<li><a class="reference internal" href="#shifted-block-bicg">Shifted block BiCG法</a></li>
+<li><a class="reference internal" href="#shifted-block-bicg">Shifted block BiCG法</a><ul>
+<li><a class="reference internal" href="#blockdeflation">デフレーション</a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>

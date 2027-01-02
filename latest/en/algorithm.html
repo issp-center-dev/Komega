@@ -228,6 +228,7 @@
 <li class="toctree-l2"><a class="reference internal" href="tutorial/kpm.html">Density of states by the kernel polynomial method (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/expm.html">Time evolution (C, Krylov-subspace method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/block.html">Degenerate eigenvalues with the block solver (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/block.html#dependent-right-hand-sides-with-the-block-solver-c-python">Dependent right-hand sides with the block solver (C, Python)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/gpu.html">A matrix-vector product on a GPU (C, OpenMP target)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/python.html">Trying the library from Python</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/integration.html">Integrating the library into your own program</a></li>
@@ -808,8 +809,128 @@ S. Birk and A. Frommer, arXiv:1205.0359;
 the block Lanczos process for a non-Hermitian matrix is that used in the block QMR method of
 R. W. Freund and M. Malhotra, Linear Algebra Appl. <strong>254</strong>, 119 (1997),
 which in addition removes the linearly dependent columns (deflation) and uses look-ahead.
-Neither is done here: the iteration ends with a status code when a block becomes linearly dependent
-before convergence, and when <span class="math notranslate nohighlight">\(\delta_k\)</span> or <span class="math notranslate nohighlight">\(u_k\)</span> is exactly singular (see <a class="reference internal" href="reference/block.html#block"><span class="std std-ref">Shifted block BiCG method (libkomega_block)</span></a>).</p>
+Look-ahead is not done here: the iteration ends with a status code
+when <span class="math notranslate nohighlight">\(\delta_k\)</span> or <span class="math notranslate nohighlight">\(u_k\)</span> is exactly singular (see <a class="reference internal" href="reference/block.html#block"><span class="std std-ref">Shifted block BiCG method (libkomega_block)</span></a>).
+Linearly dependent columns end the iteration with a status code when the solver is started with
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code>, and are removed as described below when it is started with <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code>.</p>
+<section id="deflation">
+<span id="blockdeflation"></span><h3>Deflation<a class="headerlink" href="#deflation" title="Link to this heading">¶</a></h3>
+<p>All the formulae above hold for blocks of different widths:
+<span class="math notranslate nohighlight">\(V_k\)</span> and <span class="math notranslate nohighlight">\(W_k\)</span> have <span class="math notranslate nohighlight">\(m_k\)</span> columns, <span class="math notranslate nohighlight">\(C_{k+1}\)</span> is <span class="math notranslate nohighlight">\(m_{k+1} \times m_k\)</span>,
+<span class="math notranslate nohighlight">\(B_k\)</span> is <span class="math notranslate nohighlight">\(m_{k-1} \times m_k\)</span>, <span class="math notranslate nohighlight">\(u_k\)</span> is <span class="math notranslate nohighlight">\(m_k \times m_k\)</span>,
+and <span class="math notranslate nohighlight">\(g_k\)</span> is <span class="math notranslate nohighlight">\(m_k \times s\)</span> (one column for each right-hand side).
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> uses this for the right-hand sides and during the iteration.</p>
+<p><strong>Right-hand sides.</strong>
+The columns of <span class="math notranslate nohighlight">\(B\)</span> are taken in their order (no pivoting).
+The column <span class="math notranslate nohighlight">\({\boldsymbol b}_j\)</span> is orthogonalized against the columns of <span class="math notranslate nohighlight">\(V_1\)</span> kept so far;
+if the norm of what is left, <span class="math notranslate nohighlight">\({\boldsymbol e}_j\)</span>, is larger than
+<span class="math notranslate nohighlight">\(\tau \|{\boldsymbol b}_j\|\)</span>, it is normalized and added to <span class="math notranslate nohighlight">\(V_1\)</span>, otherwise it is dropped:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[B = V_1 C_1 + E, \qquad \|{\boldsymbol e}_j\| \le \tau \|{\boldsymbol b}_j\| ,\]</div>
+</div>
+<p>with <span class="math notranslate nohighlight">\(V_1\)</span> of <span class="math notranslate nohighlight">\(m_1 \le s\)</span> columns, <span class="math notranslate nohighlight">\(C_1\)</span> of size <span class="math notranslate nohighlight">\(m_1 \times s\)</span>,
+and <span class="math notranslate nohighlight">\(\tau = \max({\tt deftol}, 100\, s\, \varepsilon)\)</span>.
+The test is relative to the norm of each column, so that the scale of a column does not matter;
+a zero column is dropped with <span class="math notranslate nohighlight">\({\boldsymbol e}_j = 0\)</span>.
+The solver then solves <span class="math notranslate nohighlight">\((z - {\hat H}) X = V_1 C_1\)</span>.
+Because <span class="math notranslate nohighlight">\(g_1 = C_1\)</span> has one column for each original right-hand side,
+<span class="math notranslate nohighlight">\(x\)</span> is the result for the original columns in their order, and no step of restoration is needed:
+a dependent column gets the corresponding combination of the solutions, a zero column gets zero.
+What is lost is <span class="math notranslate nohighlight">\((z - {\hat H})^{-1} E\)</span>.
+The true residual of the column <span class="math notranslate nohighlight">\(j\)</span> is <span class="math notranslate nohighlight">\(V_{k+1} g_{k+1}(:,j) + {\boldsymbol e}_j\)</span>,
+and the solver reports the upper bound <span class="math notranslate nohighlight">\(\|g_{k+1}(:,j)\| + \|{\boldsymbol e}_j\|\)</span> of its norm;
+the residual norm of the block, which is compared with the threshold, is the root of the sum of the squares of these bounds,
+relative to the Frobenius norm of the original <span class="math notranslate nohighlight">\(B\)</span>.
+The norms <span class="math notranslate nohighlight">\(\|{\boldsymbol e}_j\|\)</span> are known exactly at the start, so that this bound costs nothing.
+With <span class="math notranslate nohighlight">\({\tt deftol}\)</span> not larger than the threshold the dropped part cannot prevent the convergence;
+with a larger one it can, which is reported (status <code class="docutils literal notranslate"><span class="pre">6</span></code>) as soon as the rest of the residual is below the threshold.
+The shadow block is compressed in the same way; if its rank differs from <span class="math notranslate nohighlight">\(m_1\)</span>
+(or at a near breakdown, see below), it is replaced by <span class="math notranslate nohighlight">\(V_1\)</span>.</p>
+<p><strong>Columns left out during the iteration.</strong>
+The recurrence of <span class="math notranslate nohighlight">\(V_k\)</span>, and with it the residual <span class="math notranslate nohighlight">\(V_{k+1} g_{k+1}\)</span>, is exact for any choice of the left blocks;
+only <span class="math notranslate nohighlight">\(A_k\)</span> and <span class="math notranslate nohighlight">\(B_k\)</span> depend on <span class="math notranslate nohighlight">\(W\)</span>.
+The columns of <span class="math notranslate nohighlight">\(N_k = {\hat H} V_k - V_k A_k - V_{k-1} B_k\)</span> are orthogonalized in their order,
+<span class="math notranslate nohighlight">\(N_k = V_{k+1} C_{k+1} + E_k\)</span>, where the column <span class="math notranslate nohighlight">\({\boldsymbol e}_i\)</span> of <span class="math notranslate nohighlight">\(E_k\)</span> is what is left of a column
+which is not added to <span class="math notranslate nohighlight">\(V_{k+1}\)</span> (zero for the others); <span class="math notranslate nohighlight">\(C_{k+1}\)</span> is then rectangular.
+With <span class="math notranslate nohighlight">\(y_k(z) = u_k(z)^{-1} g_k(z)\)</span> the residual of the right-hand side <span class="math notranslate nohighlight">\(j\)</span> becomes
+<span class="math notranslate nohighlight">\(V_{k+1} g_{k+1}(:,j) + E_k\, y_k(:,j)\)</span>.
+A column <span class="math notranslate nohighlight">\(i\)</span> is left out in two cases:</p>
+<ol class="loweralpha simple">
+<li><p>at the level of the rounding errors: <span class="math notranslate nohighlight">\(\|{\boldsymbol e}_i\|\)</span> is not larger than <span class="math notranslate nohighlight">\(100\, s\, \varepsilon\)</span> times
+the largest of the norm of the column before the orthogonalization within the block and of the norms of its three terms
+(the column of <span class="math notranslate nohighlight">\({\hat H} V_k\)</span>, and the columns <span class="math notranslate nohighlight">\(i\)</span> of <span class="math notranslate nohighlight">\(A_k\)</span> and <span class="math notranslate nohighlight">\(B_k\)</span>);</p></li>
+<li><p>small and without effect on the result: <span class="math notranslate nohighlight">\(\|{\boldsymbol e}_i\| \le \sqrt{\varepsilon}\, h\)</span>, where <span class="math notranslate nohighlight">\(h\)</span> is the largest norm
+of a column of <span class="math notranslate nohighlight">\({\hat H} V\)</span> and <span class="math notranslate nohighlight">\({\hat H}^\dagger W\)</span> of all the iterations so far (a lower bound of the norm of <span class="math notranslate nohighlight">\({\hat H}\)</span>),
+and <span class="math notranslate nohighlight">\(\|{\boldsymbol e}_i\|\, \eta_i \le 0.1\, {\tt threshold}\, \|B\|_F / s\)</span>, where <span class="math notranslate nohighlight">\(\eta_i\)</span> is the norm of the row
+<span class="math notranslate nohighlight">\((\max_z |y_k(i,j)|)_{j=1,\dots,s}\)</span> (the largest value over the shifts is taken for each element).</p></li>
+</ol>
+<p>There is no user tolerance here.
+The case (b) is needed because in floating-point arithmetic a direction in which the Krylov subspace has ended
+does not always come out at the rounding level of its own terms: for a non-normal <span class="math notranslate nohighlight">\({\hat H}\)</span> the errors of the earlier blocks are amplified.
+Such a column, if it is kept, is a basis vector made of rounding errors;
+in a scan of random non-normal matrices this gave solutions with errors far above the threshold which were reported as converged
+(also with the solver without deflation, when it did not stop with the status <code class="docutils literal notranslate"><span class="pre">6</span></code>).
+The second condition of (b) lets a column go only if its part in the residual block at every shift, relative to <span class="math notranslate nohighlight">\(\|B\|_F\)</span>,
+is at most a tenth of the share of one column in the threshold (the width never grows, so that not more than <span class="math notranslate nohighlight">\(s\)</span> columns are left out in all);
+the first one keeps a direction which is still a genuine part of the Krylov subspace in the basis.</p>
+<p>What is left out is not forgotten.
+In the later iterations <span class="math notranslate nohighlight">\({\boldsymbol e}_i\)</span> enters the residual of the right-hand side <span class="math notranslate nohighlight">\(j\)</span> with a coefficient
+<span class="math notranslate nohighlight">\(c_i(j,z)\)</span>, which starts as <span class="math notranslate nohighlight">\(y_k(i,j)\)</span> and changes because the directions of the solution of the later iterations,
+<span class="math notranslate nohighlight">\(P_K = (V_K + P_{K-1} B_K) u_K^{-1}\)</span>, contain the earlier ones:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[B - (z - {\hat H}) X_K = V_{K+1} g_{K+1} + E + \sum_i {\boldsymbol e}_i\, c_i(:,z), \qquad
+\gamma_i \leftarrow \gamma_i\, u_{K-1}^{-1} B_K, \quad c_i \leftarrow c_i + \gamma_i\, y_K \quad (K &gt; k),\]</div>
+</div>
+<p>where the row vector <span class="math notranslate nohighlight">\(\gamma_i\)</span> is the unit vector <span class="math notranslate nohighlight">\(i\)</span> and <span class="math notranslate nohighlight">\(c_i = y_k(i,:)\)</span> in the iteration <span class="math notranslate nohighlight">\(k\)</span>
+in which the column is left out, and <span class="math notranslate nohighlight">\(E\)</span> is what was dropped from the right-hand sides.
+The solver follows these small quantities (one row of length <span class="math notranslate nohighlight">\(m_K\)</span> for each column left out and each shift)
+and reports the upper bound</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\|g_{K+1}(:,j)\| + \|{\boldsymbol e}^{(1)}_j\| + \sum_i \|{\boldsymbol e}_i\|\, |c_i(j,z)|\]</div>
+</div>
+<p>as the residual norm of the right-hand side <span class="math notranslate nohighlight">\(j\)</span> (<span class="math notranslate nohighlight">\({\boldsymbol e}^{(1)}_j\)</span>: what was dropped from the right-hand side itself).
+If what was left out alone is above the threshold when the rest has converged, the status <code class="docutils literal notranslate"><span class="pre">6</span></code> is returned; it is never reported as converged.</p>
+<p><strong>The left block.</strong>
+The new left block is treated in the same way with the rule (a).
+In an iteration in which the right block has lost columns, the size condition of (b),
+<span class="math notranslate nohighlight">\(\|{\boldsymbol e}_i\| \le \sqrt{\varepsilon}\, h\)</span>, is used for it as well
+(nothing of the right recurrence or of the residuals depends on what is left out of the left block).
+If both new blocks have the same width, <span class="math notranslate nohighlight">\(\delta_{k+1}\)</span> is square again
+and the iteration goes on as the block Lanczos process with narrower blocks.
+This is the usual case for a Hermitian <span class="math notranslate nohighlight">\({\hat H}\)</span> with the shadow block <span class="math notranslate nohighlight">\(B\)</span>.</p>
+<p><strong>Restart.</strong>
+For a non-Hermitian <span class="math notranslate nohighlight">\({\hat H}\)</span> the right block can lose a column while the left block does not
+(a combination of the right-hand sides has reached a right-invariant subspace), or the reverse.
+Then <span class="math notranslate nohighlight">\(\delta_{k+1}\)</span> would be rectangular. Leaving out columns of the other block as well
+destroys the recurrence of that block, and with it the biorthogonality to the earlier blocks which the short recurrence relies on
+(in a numerical experiment the residual grew without bound).
+The solver starts the process again instead: the residuals at all the shifts are
+<span class="math notranslate nohighlight">\(V_{k+1} g_{k+1}(z)\)</span> with the same block <span class="math notranslate nohighlight">\(V_{k+1}\)</span>, so that the problem which is left is again
+a shifted block system with the right-hand sides <span class="math notranslate nohighlight">\(V_{k+1}\)</span> and the coefficients <span class="math notranslate nohighlight">\(g_{k+1}(z)\)</span> in place of <span class="math notranslate nohighlight">\(C_1\)</span>.
+The solver sets <span class="math notranslate nohighlight">\(W_{k+1} = V_{k+1}\)</span>, forgets the earlier blocks (<span class="math notranslate nohighlight">\(B_{k+1} = 0\)</span>, <span class="math notranslate nohighlight">\(d_k = 0\)</span>),
+and goes on; <span class="math notranslate nohighlight">\(x\)</span> and <span class="math notranslate nohighlight">\(g\)</span> are kept (and the coefficients <span class="math notranslate nohighlight">\(c_i\)</span> no longer change, since <span class="math notranslate nohighlight">\(B_{k+1} = 0\)</span>).
+This is exact, but the Krylov subspace built so far is given up,
+so that the convergence is that of a restarted method from that point.</p>
+<p>The same is done at a near breakdown: when the two new blocks have the same width but
+the Frobenius norm of <span class="math notranslate nohighlight">\((W_{k+1}^\dagger V_{k+1})^{-1}\)</span> is above <span class="math notranslate nohighlight">\(10^5\)</span>
+(both blocks have orthonormal columns, so that this norm is at least <span class="math notranslate nohighlight">\(\sqrt{m}\)</span>, and it is large
+when a direction of one block is nearly orthogonal to the other block).
+The coefficients of the later iterations and their rounding errors grow with this norm;
+there is no look-ahead, and a restart is the remedy which keeps the residuals exact.
+The shadow block given by the program is tested in the same way at the start and replaced by <span class="math notranslate nohighlight">\(V_1\)</span> if the norm is above the limit.
+This test costs one more product of two blocks (<span class="math notranslate nohighlight">\(m^2\)</span> inner products, one reduction in an MPI program) in each iteration.
+The value <span class="math notranslate nohighlight">\(10^5\)</span> is empirical: in the scans described in the remarks at the end of <a class="reference internal" href="reference/block.html#block"><span class="std std-ref">Shifted block BiCG method (libkomega_block)</span></a> a limit of <span class="math notranslate nohighlight">\(10^2\)</span> restarted so often
+that many solves ended with <code class="docutils literal notranslate"><span class="pre">itermax</span></code>, and <span class="math notranslate nohighlight">\(10^6\)</span> let a residual above the threshold through.</p>
+<p>When no column is left, the Krylov subspace is invariant and the residual is what was left out:
+the iteration ends as converged or, if that alone is above the threshold, with the status <code class="docutils literal notranslate"><span class="pre">6</span></code>.</p>
+<p>All the decisions are taken from quantities which are reduced over the processes of an MPI program
+(norms and Gram matrices), so that they are the same on all of them.
+As long as no column has been left out, there was no restart and the shadow block was not replaced at the start,
+the arithmetic of <span class="math notranslate nohighlight">\(x\)</span> and of the residual norms is that of the solver without deflation, to the bit.</p>
+</section>
 </section>
 </section>
 
@@ -874,7 +995,10 @@ before convergence, and when <span class="math notranslate nohighlight">\(\delta
 <li><a class="reference internal" href="#sakurai-sugiura-method">Sakurai-Sugiura method</a></li>
 <li><a class="reference internal" href="#kernel-polynomial-method">Kernel polynomial method</a></li>
 <li><a class="reference internal" href="#krylov-subspace-time-evolution">Krylov-subspace time evolution</a></li>
-<li><a class="reference internal" href="#shifted-block-bicg-method">Shifted block BiCG method</a></li>
+<li><a class="reference internal" href="#shifted-block-bicg-method">Shifted block BiCG method</a><ul>
+<li><a class="reference internal" href="#deflation">Deflation</a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>

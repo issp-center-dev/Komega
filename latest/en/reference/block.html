@@ -228,6 +228,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">Density of states by the kernel polynomial method (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/expm.html">Time evolution (C, Krylov-subspace method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/block.html">Degenerate eigenvalues with the block solver (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/block.html#dependent-right-hand-sides-with-the-block-solver-c-python">Dependent right-hand sides with the block solver (C, Python)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/gpu.html">A matrix-vector product on a GPU (C, OpenMP target)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/python.html">Trying the library from Python</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/integration.html">Integrating the library into your own program</a></li>
@@ -353,6 +354,9 @@ The Fortran module is <code class="docutils literal notranslate"><span class="pr
 <li><p>There is no seed shift, and the routines for the restart
 (<code class="docutils literal notranslate"><span class="pre">*_restart</span></code>, <code class="docutils literal notranslate"><span class="pre">*_getcoef</span></code>, <code class="docutils literal notranslate"><span class="pre">*_getvec</span></code>) are not provided.</p></li>
 <li><p>A failure of <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> is reported through <code class="docutils literal notranslate"><span class="pre">status</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> needs right-hand sides which are linearly independent, and ends the iteration
+when a block loses rank. <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> (<a class="reference internal" href="#blockdeflapi"><span class="std std-ref">komega_bbicg_init_defl</span></a>) accepts dependent or zero columns
+and goes on with narrower blocks.</p></li>
 </ul>
 <section id="komega-bbicg-init">
 <h2>komega_bbicg_init<a class="headerlink" href="#komega-bbicg-init" title="Link to this heading">¶</a></h2>
@@ -443,7 +447,8 @@ On output an orthonormal basis <span class="math notranslate nohighlight">\(W_1\
 <div><p><code class="docutils literal notranslate"><span class="pre">status(1)</span></code>: <code class="docutils literal notranslate"><span class="pre">0</span></code>, or <code class="docutils literal notranslate"><span class="pre">-1</span></code> if the solver was not initialized.</p>
 <p><code class="docutils literal notranslate"><span class="pre">status(2)</span></code>: <code class="docutils literal notranslate"><span class="pre">0</span></code> for success.
 <code class="docutils literal notranslate"><span class="pre">5</span></code>: NaN or Inf in <code class="docutils literal notranslate"><span class="pre">v2</span></code> or <code class="docutils literal notranslate"><span class="pre">v4</span></code>.
-<code class="docutils literal notranslate"><span class="pre">6</span></code>: the columns of <code class="docutils literal notranslate"><span class="pre">v2</span></code>, or of <code class="docutils literal notranslate"><span class="pre">v4</span></code>, are linearly dependent or zero.
+<code class="docutils literal notranslate"><span class="pre">6</span></code>: the columns of <code class="docutils literal notranslate"><span class="pre">v2</span></code>, or of <code class="docutils literal notranslate"><span class="pre">v4</span></code>, are linearly dependent or zero
+(they are accepted by <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code>).
 <code class="docutils literal notranslate"><span class="pre">7</span></code>: an argument is invalid
 (<code class="docutils literal notranslate"><span class="pre">ndim</span> <span class="pre">&lt;</span> <span class="pre">0</span></code>; <code class="docutils literal notranslate"><span class="pre">nrhs</span></code>, <code class="docutils literal notranslate"><span class="pre">nl</span></code> or <code class="docutils literal notranslate"><span class="pre">nz</span></code> <code class="docutils literal notranslate"><span class="pre">&lt;</span> <span class="pre">1</span></code>; <code class="docutils literal notranslate"><span class="pre">nl*nrhs*nz</span></code> or <code class="docutils literal notranslate"><span class="pre">nrhs*nrhs*nz</span></code> beyond the range of the integer;
 <code class="docutils literal notranslate"><span class="pre">itermax</span> <span class="pre">&lt;</span> <span class="pre">0</span></code>; <code class="docutils literal notranslate"><span class="pre">threshold</span></code> negative or not finite; a shift which is not finite),
@@ -539,7 +544,8 @@ It is negative when the iteration should stop.</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">4</span></code>: <span class="math notranslate nohighlight">\(W_k^\dagger V_k\)</span> is exactly singular (breakdown of the block Lanczos process).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">5</span></code>: NaN or Inf appeared, in the arguments or in the computation.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">6</span></code>: the new block is linearly dependent at the level of the rounding errors
-and the shifts are not all converged. The iteration cannot be continued (see Remarks).</p></li>
+and the shifts are not all converged. The iteration cannot be continued (see Remarks).
+After <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> the meaning is different: see <a class="reference internal" href="#blockdeflapi"><span class="std std-ref">komega_bbicg_init_defl</span></a>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">7</span></code>: the solver is not initialized.</p></li>
 </ul>
 <p>With <code class="docutils literal notranslate"><span class="pre">2</span></code>, <code class="docutils literal notranslate"><span class="pre">4</span></code> and <code class="docutils literal notranslate"><span class="pre">7</span></code>, and with <code class="docutils literal notranslate"><span class="pre">5</span></code> when it is found before the solutions are updated
@@ -579,11 +585,241 @@ The index counts from 1, also in C/C++ (the shift <code class="docutils literal 
 <blockquote>
 <div><p>The Frobenius norm of the residual block at each shift divided by that of <span class="math notranslate nohighlight">\(B\)</span>,
 i.e. the quantity compared with <code class="docutils literal notranslate"><span class="pre">threshold</span></code>, after the last iteration.
-It can be called at any time between <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> and <code class="docutils literal notranslate"><span class="pre">komega_bbicg_finalize</span></code>;
+It can be called at any time between the initialization and <code class="docutils literal notranslate"><span class="pre">komega_bbicg_finalize</span></code>;
 it does nothing if the solver is not initialized.
-It should not be used after <code class="docutils literal notranslate"><span class="pre">status(2)</span></code> of <code class="docutils literal notranslate"><span class="pre">2</span></code> or larger.</p>
+It should not be used after <code class="docutils literal notranslate"><span class="pre">status(2)</span></code> of <code class="docutils literal notranslate"><span class="pre">2</span></code> or larger,
+except after <code class="docutils literal notranslate"><span class="pre">6</span></code> of a solver started with <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> (<a class="reference internal" href="#blockdeflapi"><span class="std std-ref">komega_bbicg_init_defl</span></a>).
+After <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> it includes what was left out of the right-hand sides and during the iterations,
+and it is <code class="docutils literal notranslate"><span class="pre">0</span></code> for <span class="math notranslate nohighlight">\(B = 0\)</span>.</p>
 </div></blockquote>
 </div></blockquote>
+</section>
+<section id="komega-bbicg-init-defl">
+<span id="blockdeflapi"></span><h2>komega_bbicg_init_defl<a class="headerlink" href="#komega-bbicg-init-defl" title="Link to this heading">¶</a></h2>
+<p>It is called in place of <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> when the right-hand sides can be linearly dependent
+(or zero), or when a block can lose rank during the iteration (algorithm: <a class="reference internal" href="../algorithm.html#blockdeflation"><span class="std std-ref">Deflation</span></a>).
+The loop differs in one point: only the first <code class="docutils literal notranslate"><span class="pre">m</span></code> columns of the blocks are used,
+<code class="docutils literal notranslate"><span class="pre">m</span></code> being the width returned by <code class="docutils literal notranslate"><span class="pre">komega_bbicg_getdefl</span></code>.</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="n">v2</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nrhs</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">B</span>
+<span class="n">v4</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nrhs</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">B</span>
+<span class="k">CALL </span><span class="n">komega_bbicg_init_defl</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nrhs</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">deftol</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+<span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">STOP</span>
+<span class="k">DO</span>
+<span class="k">   CALL </span><span class="n">komega_bbicg_getdefl</span><span class="p">(</span><span class="n">info</span><span class="p">,</span><span class="w"> </span><span class="n">drop</span><span class="p">)</span>
+<span class="w">   </span><span class="n">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">info</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w">                             </span><span class="c">! width: columns 1 ... m are in use</span>
+<span class="w">   </span><span class="n">r_l</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">nl</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">m</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">MATMUL</span><span class="p">(</span><span class="nb">CONJG</span><span class="p">(</span><span class="nb">TRANSPOSE</span><span class="p">(</span><span class="n">u</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nl</span><span class="p">))),</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">m</span><span class="p">))</span>
+<span class="w">   </span><span class="n">v12</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">m</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">MATMUL</span><span class="p">(</span><span class="n">H</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">m</span><span class="p">))</span>
+<span class="w">   </span><span class="n">v14</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">m</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">MATMUL</span><span class="p">(</span><span class="nb">CONJG</span><span class="p">(</span><span class="nb">TRANSPOSE</span><span class="p">(</span><span class="n">H</span><span class="p">)),</span><span class="w"> </span><span class="n">v4</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">m</span><span class="p">))</span>
+<span class="w">   </span><span class="k">CALL </span><span class="n">komega_bbicg_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+<span class="w">   </span><span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">EXIT</span>
+<span class="k">END DO</span>
+<span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">.</span><span class="nb">OR</span><span class="p">.</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">6</span><span class="p">)</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="p">&amp;</span><span class="w">  </span><span class="k">CALL </span><span class="n">komega_bbicg_getresidual_col</span><span class="p">(</span><span class="n">rescol</span><span class="p">)</span><span class="w">  </span><span class="c">! residual of each right-hand side</span>
+<span class="k">CALL </span><span class="n">komega_bbicg_finalize</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>The arrays keep their <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> columns. The columns of <code class="docutils literal notranslate"><span class="pre">v2</span></code> and <code class="docutils literal notranslate"><span class="pre">v4</span></code> beyond the width are zero,
+so that a program which multiplies all the <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> columns, as in the loop of <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code>, gets the same results
+(it only does products which are not needed); the columns of <code class="docutils literal notranslate"><span class="pre">v12</span></code>, <code class="docutils literal notranslate"><span class="pre">v14</span></code> and <code class="docutils literal notranslate"><span class="pre">r_l</span></code> beyond the width are not referenced.
+<code class="docutils literal notranslate"><span class="pre">x(nl,nrhs,nz)</span></code> holds the solutions of the <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> original right-hand sides in their order.</p>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_bbicg_init_defl</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nrhs</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">deftol</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_bbicg_init_defl</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nrhs</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">deftol</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">comm</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>Parameters</p>
+<blockquote>
+<div><p>The parameters are those of <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code>, with the following differences.</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">deftol</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>Tolerance of the compression of the right-hand sides, <span class="math notranslate nohighlight">\(0 \le\)</span> <code class="docutils literal notranslate"><span class="pre">deftol</span></code> <span class="math notranslate nohighlight">\(&lt; 1\)</span>.
+The columns are taken in their order. A column is not added to the basis when what is left of it
+after the orthogonalization against the columns kept before it is not larger than
+<code class="docutils literal notranslate"><span class="pre">deftol</span></code> times its own norm; the rounding level <span class="math notranslate nohighlight">\(100\, n_{\rm rhs}\, \varepsilon\)</span> is used if <code class="docutils literal notranslate"><span class="pre">deftol</span></code> is smaller
+(<code class="docutils literal notranslate"><span class="pre">0</span></code> removes only the columns which are dependent at the rounding level).
+What is left of such a column is dropped from the right-hand side:
+the solver returns the solution for the right-hand side without it,
+and adds its norm to the residual norms.
+<code class="docutils literal notranslate"><span class="pre">deftol</span></code> should not be larger than <code class="docutils literal notranslate"><span class="pre">threshold</span></code>; otherwise the iteration can end with <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">6</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>On input the right-hand sides <span class="math notranslate nohighlight">\(B\)</span>.
+On output the first <code class="docutils literal notranslate"><span class="pre">m</span></code> columns are an orthonormal basis <span class="math notranslate nohighlight">\(V_1\)</span> of the columns which were kept,
+and the other columns are zero.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v4</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>On input the shadow block, usually a copy of <span class="math notranslate nohighlight">\(B\)</span>. It need not have full rank.
+On output the first <code class="docutils literal notranslate"><span class="pre">m</span></code> columns are <span class="math notranslate nohighlight">\(W_1\)</span> and the other columns are zero.
+If its rank, found in the same way, is not <code class="docutils literal notranslate"><span class="pre">m</span></code>, or if it is nearly orthogonal to a direction of <span class="math notranslate nohighlight">\(V_1\)</span>
+(Frobenius norm of <span class="math notranslate nohighlight">\((W_1^\dagger V_1)^{-1}\)</span> above <span class="math notranslate nohighlight">\(10^5\)</span>), it is replaced by <span class="math notranslate nohighlight">\(V_1\)</span> (<code class="docutils literal notranslate"><span class="pre">info(5)</span> <span class="pre">=</span> <span class="pre">1</span></code>).</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>As for <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code>, except that <code class="docutils literal notranslate"><span class="pre">6</span></code> is not returned:
+<span class="math notranslate nohighlight">\(B = 0\)</span> gives the width <code class="docutils literal notranslate"><span class="pre">0</span></code> and <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">=</span> <span class="pre">0</span></code>, and the first call of <code class="docutils literal notranslate"><span class="pre">komega_bbicg_update</span></code>
+returns at once as converged.
+<code class="docutils literal notranslate"><span class="pre">7</span></code> is returned also for a <code class="docutils literal notranslate"><span class="pre">deftol</span></code> which is negative, not smaller than <code class="docutils literal notranslate"><span class="pre">1</span></code>, not finite,
+or not the same on all the processes.</p>
+</div></blockquote>
+</div></blockquote>
+<p>With this initialization <code class="docutils literal notranslate"><span class="pre">komega_bbicg_update</span></code> differs as follows.</p>
+<ul class="simple">
+<li><p>A block which loses rank does not end the iteration: its dependent columns are left out,
+and the width (<code class="docutils literal notranslate"><span class="pre">info(1)</span></code>) becomes smaller. The width never grows, and it can reach <code class="docutils literal notranslate"><span class="pre">0</span></code>
+(the block Krylov subspace is exhausted), which ends the iteration.</p></li>
+<li><p>A column is left out when it is dependent at the level of the rounding errors, and also when it is small
+and its part in the residuals is below a tenth of the share of one column in <code class="docutils literal notranslate"><span class="pre">threshold</span></code>
+(the rule is given in <a class="reference internal" href="../algorithm.html#blockdeflation"><span class="std std-ref">Deflation</span></a>; there is no parameter for it).
+What is left out is followed and is part of the residual norms, which are upper bounds.</p></li>
+<li><p>When the two new blocks have different widths, or when they are nearly orthogonal in some direction
+(near breakdown), the process is started again from the new right block (<code class="docutils literal notranslate"><span class="pre">info(4)</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">6</span></code> is returned only when the residual norm cannot come below <code class="docutils literal notranslate"><span class="pre">threshold</span></code>
+because of what was left out (of the right-hand sides, i.e. <code class="docutils literal notranslate"><span class="pre">deftol</span></code> too large for <code class="docutils literal notranslate"><span class="pre">threshold</span></code>,
+or during the iterations): when no column is left, or when the rest of the residual is below <code class="docutils literal notranslate"><span class="pre">threshold</span></code>.
+<code class="docutils literal notranslate"><span class="pre">x</span></code> is then the solution for the right-hand sides without these parts,
+and <code class="docutils literal notranslate"><span class="pre">komega_bbicg_getresidual</span></code> and <code class="docutils literal notranslate"><span class="pre">komega_bbicg_getresidual_col</span></code> can be used.</p></li>
+<li><p>With the width <code class="docutils literal notranslate"><span class="pre">0</span></code> it computes nothing and returns with <code class="docutils literal notranslate"><span class="pre">status(1)</span> <span class="pre">&lt;</span> <span class="pre">0</span></code>.</p></li>
+<li><p>As long as no column has been left out, there was no restart and the shadow block was not replaced, <code class="docutils literal notranslate"><span class="pre">x</span></code> and the residual norms
+are those of <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code>, to the bit. After that they differ at the level of the threshold.</p></li>
+</ul>
+</section>
+<section id="komega-bbicg-getdefl">
+<h2>komega_bbicg_getdefl<a class="headerlink" href="#komega-bbicg-getdefl" title="Link to this heading">¶</a></h2>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_bbicg_getdefl</span><span class="p">(</span><span class="n">info</span><span class="p">,</span><span class="w"> </span><span class="n">drop</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_bbicg_getdefl</span><span class="p">(</span><span class="n">info</span><span class="p">,</span><span class="w"> </span><span class="n">drop</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>Parameters</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">info</span><span class="p">(</span><span class="mi">6</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">info(1)</span></code>: the width <code class="docutils literal notranslate"><span class="pre">m</span></code> of the present blocks, i.e. the number of the leading columns of
+<code class="docutils literal notranslate"><span class="pre">v2</span></code>, <code class="docutils literal notranslate"><span class="pre">v4</span></code>, <code class="docutils literal notranslate"><span class="pre">v12</span></code>, <code class="docutils literal notranslate"><span class="pre">v14</span></code> and <code class="docutils literal notranslate"><span class="pre">r_l</span></code> which the next <code class="docutils literal notranslate"><span class="pre">komega_bbicg_update</span></code> uses.
+<code class="docutils literal notranslate"><span class="pre">nrhs</span></code> after <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">info(2)</span></code>: the width after the compression of the right-hand sides
+(the rank of <span class="math notranslate nohighlight">\(B\)</span> at the tolerance <code class="docutils literal notranslate"><span class="pre">deftol</span></code>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">info(3)</span></code>: the number of the columns of the right blocks left out during the iterations
+(<code class="docutils literal notranslate"><span class="pre">info(2)</span> <span class="pre">-</span> <span class="pre">info(1)</span></code>). A column lost by the left block only is not counted here; it causes a restart.</p>
+<p><code class="docutils literal notranslate"><span class="pre">info(4)</span></code>: the number of the restarts from the new right block
+(the two new blocks had lost different numbers of columns, or were nearly orthogonal in some direction).
+Each restart gives up the Krylov subspace built so far.</p>
+<p><code class="docutils literal notranslate"><span class="pre">info(5)</span></code>: <code class="docutils literal notranslate"><span class="pre">1</span></code> if the shadow block was replaced by <span class="math notranslate nohighlight">\(V_1\)</span> at the start, otherwise <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">info(6)</span></code>: the iteration of the last change of the width or restart; <code class="docutils literal notranslate"><span class="pre">0</span></code> if there was none.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">drop</span><span class="p">(</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The norm of what was dropped from each right-hand side divided by the norm of that right-hand side
+(<code class="docutils literal notranslate"><span class="pre">0</span></code> for a column which was kept, and for a zero column).</p>
+</div></blockquote>
+</div></blockquote>
+<p>It can be called at any time between the initialization and <code class="docutils literal notranslate"><span class="pre">komega_bbicg_finalize</span></code>,
+also after <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code>; it does nothing if the solver is not initialized.
+The values are the same on all the processes of an MPI program.</p>
+</section>
+<section id="komega-bbicg-getresidual-col">
+<h2>komega_bbicg_getresidual_col<a class="headerlink" href="#komega-bbicg-getresidual-col" title="Link to this heading">¶</a></h2>
+<p>Syntax</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_bbicg_getresidual_col</span><span class="p">(</span><span class="n">rescol</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_bbicg_getresidual_col</span><span class="p">(</span><span class="n">rescol</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>Parameters</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">rescol</span><span class="p">(</span><span class="n">nrhs</span><span class="p">,</span><span class="n">nz</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>The norm of the residual of each right-hand side at each shift,
+divided by the norm of that right-hand side (<code class="docutils literal notranslate"><span class="pre">0</span></code> for a zero column), after the last iteration:
+the norm of the column of <span class="math notranslate nohighlight">\(g_{k+1}\)</span> divided by the norm of that right-hand side,
+to which <code class="docutils literal notranslate"><span class="pre">drop</span></code> of that column and the part of the columns left out during the iterations
+in the residual of that right-hand side at that shift are added (an upper bound; <a class="reference internal" href="../algorithm.html#blockdeflation"><span class="std std-ref">Deflation</span></a>).
+It tells which right-hand sides and which shifts are not converged
+when the iteration ends with <code class="docutils literal notranslate"><span class="pre">status(2)</span></code> of <code class="docutils literal notranslate"><span class="pre">1</span></code> or <code class="docutils literal notranslate"><span class="pre">6</span></code>.
+In C/C++ the element of the column <code class="docutils literal notranslate"><span class="pre">b</span></code> and the shift <code class="docutils literal notranslate"><span class="pre">k</span></code> is <code class="docutils literal notranslate"><span class="pre">rescol[b</span> <span class="pre">+</span> <span class="pre">nrhs*k]</span></code>.
+Like <code class="docutils literal notranslate"><span class="pre">komega_bbicg_getresidual</span></code> it is the residual of the recurrences and should not be used after
+<code class="docutils literal notranslate"><span class="pre">status(2)</span></code> of <code class="docutils literal notranslate"><span class="pre">2</span></code>, <code class="docutils literal notranslate"><span class="pre">4</span></code>, <code class="docutils literal notranslate"><span class="pre">5</span></code> or <code class="docutils literal notranslate"><span class="pre">7</span></code>, nor after <code class="docutils literal notranslate"><span class="pre">6</span></code> of a solver started with <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code>.
+It can be used after <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> as well;
+it does nothing if the solver is not initialized.</p>
+</div></blockquote>
+</div></blockquote>
+<p>What to do when the iteration cannot go on:</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 12.0%" />
+<col style="width: 44.0%" />
+<col style="width: 44.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">status(2)</span></code></p></th>
+<th class="head"><p>Reason and range</p></th>
+<th class="head"><p>Possible action</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">itermax</span></code>. <code class="docutils literal notranslate"><span class="pre">rescol</span></code> tells the columns and shifts which are not converged;
+<code class="docutils literal notranslate"><span class="pre">info(4)</span></code> tells whether restarts slowed the convergence.</p></td>
+<td><p>A larger <code class="docutils literal notranslate"><span class="pre">itermax</span></code>; another shadow block.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">2</span></code></p></td>
+<td><p>The solution does not exist in the present subspace at the shift <code class="docutils literal notranslate"><span class="pre">status(3)</span></code>.</p></td>
+<td><p>Another shadow block, or the other shifts without this one.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">4</span></code></p></td>
+<td><p><span class="math notranslate nohighlight">\(W_k^\dagger V_k\)</span> is singular: all the columns and shifts.</p></td>
+<td><p>Another shadow block.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">6</span></code> (with deflation)</p></td>
+<td><p>What was left out is above <code class="docutils literal notranslate"><span class="pre">threshold</span></code>. <code class="docutils literal notranslate"><span class="pre">rescol</span></code> tells the columns and the shifts.
+If <code class="docutils literal notranslate"><span class="pre">drop</span></code> of these columns is of the size of <code class="docutils literal notranslate"><span class="pre">threshold</span></code> or larger, it is what was dropped from the right-hand sides;
+otherwise (<code class="docutils literal notranslate"><span class="pre">drop</span></code> zero or at the rounding level, <code class="docutils literal notranslate"><span class="pre">info(3)</span></code> <span class="math notranslate nohighlight">\(&gt; 0\)</span>) it is what was left out during the iterations,
+whose part in the residual grew in the later iterations (observed for strongly non-normal matrices).
+<code class="docutils literal notranslate"><span class="pre">x</span></code> is the solution without these parts.</p></td>
+<td><p>A smaller <code class="docutils literal notranslate"><span class="pre">deftol</span></code>; another shadow block; separate solves of the columns named by <code class="docutils literal notranslate"><span class="pre">rescol</span></code>;
+or use <code class="docutils literal notranslate"><span class="pre">x</span></code> as it is, if the residual norms in <code class="docutils literal notranslate"><span class="pre">rescol</span></code> are small enough for the purpose.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The solver never switches to separate solves of the columns by itself.
+A program which does so after one of these codes (with <code class="docutils literal notranslate"><span class="pre">komega_bicg_*</span></code> or with blocks of one column)
+pays the products of <span class="math notranslate nohighlight">\({\hat H}\)</span> of each column again;
+in the example of <a class="reference internal" href="../tutorial/block.html#tutorialblockdefl"><span class="std std-ref">Dependent right-hand sides with the block solver (C, Python)</span></a> the separate solves need 124 products against 25 of the block.</p>
 </section>
 <section id="komega-bbicg-finalize">
 <h2>komega_bbicg_finalize<a class="headerlink" href="#komega-bbicg-finalize" title="Link to this heading">¶</a></h2>
@@ -601,7 +837,7 @@ It should not be used after <code class="docutils literal notranslate"><span cla
 <p>It releases the memory of the solver. It can be called in any state.</p>
 <p>Remarks</p>
 <ul class="simple">
-<li><p>There is no deflation. The block Krylov subspace must grow by <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> dimensions in each iteration
+<li><p>After <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> there is no deflation. The block Krylov subspace must grow by <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> dimensions in each iteration
 until all the shifts are converged. It does not when a combination of the right-hand sides
 lies in an invariant subspace of <span class="math notranslate nohighlight">\({\hat H}\)</span> which is exhausted earlier than the others
 (for example when it is an eigenvector), or when the whole space is exhausted by a block which is only partly new
@@ -612,7 +848,24 @@ against the previous columns, its norm is not larger than
 <span class="math notranslate nohighlight">\(100\, n_{\rm rhs}\, \varepsilon\)</span> times the norm of the corresponding column of <code class="docutils literal notranslate"><span class="pre">v12</span></code> (<code class="docutils literal notranslate"><span class="pre">v14</span></code>)
 or its own norm before the orthogonalization, whichever is larger
 (<span class="math notranslate nohighlight">\(\varepsilon\)</span>: the machine epsilon).
-The solutions of the right-hand sides can then be computed separately with <code class="docutils literal notranslate"><span class="pre">komega_bicg_*</span></code>.</p></li>
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> removes such columns and goes on (<a class="reference internal" href="#blockdeflapi"><span class="std std-ref">komega_bbicg_init_defl</span></a>);
+the solutions of the right-hand sides can also be computed separately with <code class="docutils literal notranslate"><span class="pre">komega_bicg_*</span></code>.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> a restart (<code class="docutils literal notranslate"><span class="pre">info(4)</span></code>) gives up the Krylov subspace built so far.
+In the tests (dimension 40, two right-hand sides) the number of the products with the matrix
+after one restart at the first or second iteration was about that of separate solves of the columns.
+Frequent restarts make the convergence slow, and the iteration ends with <code class="docutils literal notranslate"><span class="pre">itermax</span></code>.
+The recurrence of the right blocks is exact in all the cases, and what is left out is followed,
+so that in exact arithmetic the reported residual norms are upper bounds of those of the solution which is returned.
+In floating-point arithmetic they are not a guarantee: they are numbers of the recurrences, as for the other solvers.
+In 1600 solves of random matrices of dimension 20 to 69
+(half of them strongly non-normal: a Schur form with eigenvalues from 0.3 to 4 and a strictly upper triangular part
+of random numbers of size 0.03 to 0.3; a quarter Hermitian, a quarter general;
+2 to 6 right-hand sides of rank 1 or more, most of them with columns in an invariant subspace,
+scaled by <span class="math notranslate nohighlight">\(1\)</span> or <span class="math notranslate nohighlight">\(10^{\pm 30}\)</span>; <code class="docutils literal notranslate"><span class="pre">threshold</span></code> <span class="math notranslate nohighlight">\(10^{-10}\)</span>)
+1599 ended with <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">0</span></code> and one with <code class="docutils literal notranslate"><span class="pre">6</span></code>; the largest error of a solution reported as converged was
+<span class="math notranslate nohighlight">\(2.5 \times 10^{-9}\)</span> of the largest element, and the largest true residual norm was
+<span class="math notranslate nohighlight">\(3.6 \times 10^{-9}\)</span> above the reported one.
+A program which needs the residual to a given accuracy for such matrices should compute it.</p></li>
 <li><p>When some combinations of the right-hand sides converge much earlier than the others
 without being exactly dependent, the accuracy of the recurrences degrades
 and the residual can stop decreasing above <code class="docutils literal notranslate"><span class="pre">threshold</span></code>; the solver then ends with <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">1</span></code>.
@@ -623,8 +876,11 @@ which grow with the size of the solutions and of the intermediate iterates relat
 In the tests the difference was significant only for strongly non-normal matrices
 whose solutions are many orders of magnitude larger than <span class="math notranslate nohighlight">\(B\)</span>,
 and for thresholds close to the machine precision.</p></li>
-<li><p>The breakdowns <code class="docutils literal notranslate"><span class="pre">2</span></code> and <code class="docutils literal notranslate"><span class="pre">4</span></code> are reported only for exactly singular matrices;
-near-breakdowns are not detected and show up as a slow or stagnating convergence.</p></li>
+<li><p>The breakdowns <code class="docutils literal notranslate"><span class="pre">2</span></code> and <code class="docutils literal notranslate"><span class="pre">4</span></code> are reported only for exactly singular matrices.
+After <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> near-breakdowns are not detected and show up as a slow or stagnating convergence.
+After <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> a near-breakdown of <span class="math notranslate nohighlight">\(W_k^\dagger V_k\)</span> causes a restart
+(or the replacement of the shadow block at the start; <a class="reference internal" href="../algorithm.html#blockdeflation"><span class="std std-ref">Deflation</span></a>);
+a near-breakdown of <span class="math notranslate nohighlight">\(u_k\)</span> (code <code class="docutils literal notranslate"><span class="pre">2</span></code>) is not detected there either.</p></li>
 <li><p>Scaling <span class="math notranslate nohighlight">\(B\)</span>, or <span class="math notranslate nohighlight">\({\hat H}\)</span> together with the shifts, only scales the result:
 the norms are computed without overflow or underflow of the squares.
 (In the tests the factors <span class="math notranslate nohighlight">\(10^{\pm 250}\)</span> gave the same number of the iterations
@@ -708,6 +964,9 @@ of <span class="math notranslate nohighlight">\({\hat H}\)</span>, not <span cla
 <li><a class="reference internal" href="#komega-bbicg-init">komega_bbicg_init</a></li>
 <li><a class="reference internal" href="#komega-bbicg-update">komega_bbicg_update</a></li>
 <li><a class="reference internal" href="#komega-bbicg-getresidual">komega_bbicg_getresidual</a></li>
+<li><a class="reference internal" href="#komega-bbicg-init-defl">komega_bbicg_init_defl</a></li>
+<li><a class="reference internal" href="#komega-bbicg-getdefl">komega_bbicg_getdefl</a></li>
+<li><a class="reference internal" href="#komega-bbicg-getresidual-col">komega_bbicg_getresidual_col</a></li>
 <li><a class="reference internal" href="#komega-bbicg-finalize">komega_bbicg_finalize</a></li>
 </ul>
 </li>

@@ -228,6 +228,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/kpm.html">カーネル多項式法による状態密度 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/expm.html">時間発展 (C, クリロフ部分空間法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/block.html">ブロックソルバーによる縮退した固有値 (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tutorial/block.html#c-python">ブロックソルバーによる線形従属な右辺ベクトル (C, Python)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/gpu.html">GPU上での行列ベクトル積 (C, OpenMP target)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/python.html">Pythonからライブラリを試す</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../tutorial/integration.html">自分のプログラムへの組み込み</a></li>
@@ -353,6 +354,9 @@ Fortranのモジュールは <code class="docutils literal notranslate"><span cl
 <li><p>シードシフトはない. リスタート用のルーチン
 (<code class="docutils literal notranslate"><span class="pre">*_restart</span></code>, <code class="docutils literal notranslate"><span class="pre">*_getcoef</span></code>, <code class="docutils literal notranslate"><span class="pre">*_getvec</span></code>)はない.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> の失敗は <code class="docutils literal notranslate"><span class="pre">status</span></code> で報告される.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> には線形独立な右辺ベクトルが必要で, ブロックがランクを失うと反復を終了する.
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> ( <a class="reference internal" href="#blockdeflapi"><span class="std std-ref">komega_bbicg_init_defl</span></a> )は従属な列やゼロの列を受け付け,
+幅の狭いブロックで反復を続ける.</p></li>
 </ul>
 <section id="komega-bbicg-init">
 <h2>komega_bbicg_init<a class="headerlink" href="#komega-bbicg-init" title="Link to this heading">¶</a></h2>
@@ -442,7 +446,8 @@ C/C++では, ベクトル <code class="docutils literal notranslate"><span class
 <div><p><code class="docutils literal notranslate"><span class="pre">status(1)</span></code>: <code class="docutils literal notranslate"><span class="pre">0</span></code>. ソルバーが初期化されなかった場合は <code class="docutils literal notranslate"><span class="pre">-1</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">status(2)</span></code>: 成功の場合は <code class="docutils literal notranslate"><span class="pre">0</span></code>.
 <code class="docutils literal notranslate"><span class="pre">5</span></code>: <code class="docutils literal notranslate"><span class="pre">v2</span></code> または <code class="docutils literal notranslate"><span class="pre">v4</span></code> にNaNまたはInfがある.
-<code class="docutils literal notranslate"><span class="pre">6</span></code>: <code class="docutils literal notranslate"><span class="pre">v2</span></code> の列, または <code class="docutils literal notranslate"><span class="pre">v4</span></code> の列が線形従属であるか, 0である.
+<code class="docutils literal notranslate"><span class="pre">6</span></code>: <code class="docutils literal notranslate"><span class="pre">v2</span></code> の列, または <code class="docutils literal notranslate"><span class="pre">v4</span></code> の列が線形従属であるか, 0である
+(<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> はこれらを受け付ける).
 <code class="docutils literal notranslate"><span class="pre">7</span></code>: 引数が不正である
 (<code class="docutils literal notranslate"><span class="pre">ndim</span> <span class="pre">&lt;</span> <span class="pre">0</span></code>; <code class="docutils literal notranslate"><span class="pre">nrhs</span></code>, <code class="docutils literal notranslate"><span class="pre">nl</span></code>, <code class="docutils literal notranslate"><span class="pre">nz</span></code> のいずれかが <code class="docutils literal notranslate"><span class="pre">1</span></code> 未満; <code class="docutils literal notranslate"><span class="pre">nl*nrhs*nz</span></code> または <code class="docutils literal notranslate"><span class="pre">nrhs*nrhs*nz</span></code> が整数の範囲を超える;
 <code class="docutils literal notranslate"><span class="pre">itermax</span> <span class="pre">&lt;</span> <span class="pre">0</span></code>; <code class="docutils literal notranslate"><span class="pre">threshold</span></code> が負または有限でない; 有限でないシフトがある),
@@ -538,7 +543,8 @@ MPIプログラムでは, 各プロセスが自分の持つ部分からの寄与
 <li><p><code class="docutils literal notranslate"><span class="pre">4</span></code>: <span class="math notranslate nohighlight">\(W_k^\dagger V_k\)</span> が厳密に特異である(ブロックLanczos過程の破綻).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">5</span></code>: 引数または計算の途中にNaNまたはInfが現れた.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">6</span></code>: 新しいブロックが丸め誤差の水準で線形従属になり,
-かつ収束していないシフトがある. 反復を続けることはできない(注意参照).</p></li>
+かつ収束していないシフトがある. 反復を続けることはできない(注意参照).
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> の後では意味が異なる( <a class="reference internal" href="#blockdeflapi"><span class="std std-ref">komega_bbicg_init_defl</span></a> 参照).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">7</span></code>: ソルバーが初期化されていない.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">2</span></code>, <code class="docutils literal notranslate"><span class="pre">4</span></code>, <code class="docutils literal notranslate"><span class="pre">7</span></code> の場合, および解の更新より前に見つかった <code class="docutils literal notranslate"><span class="pre">5</span></code> の場合
@@ -576,11 +582,239 @@ MPIプログラムでは, この判定はすべてのプロセスで同じにな
 <blockquote>
 <div><p>最後の反復の後の, 各シフトでの残差ブロックのフロベニウスノルムを <span class="math notranslate nohighlight">\(B\)</span> のそれで割ったもの
 (<code class="docutils literal notranslate"><span class="pre">threshold</span></code> と比較される量).
-<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> と <code class="docutils literal notranslate"><span class="pre">komega_bbicg_finalize</span></code> の間であればいつ呼び出してもよい.
+初期化と <code class="docutils literal notranslate"><span class="pre">komega_bbicg_finalize</span></code> の間であればいつ呼び出してもよい.
 ソルバーが初期化されていないときは何もしない.
-<code class="docutils literal notranslate"><span class="pre">status(2)</span></code> が <code class="docutils literal notranslate"><span class="pre">2</span></code> 以上になった後は使うべきではない.</p>
+<code class="docutils literal notranslate"><span class="pre">status(2)</span></code> が <code class="docutils literal notranslate"><span class="pre">2</span></code> 以上になった後は使うべきではない.
+ただし <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> で始めたソルバーの <code class="docutils literal notranslate"><span class="pre">6</span></code> の後では使ってよい( <a class="reference internal" href="#blockdeflapi"><span class="std std-ref">komega_bbicg_init_defl</span></a> ).
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> の後では, 右辺ベクトルから捨てられた部分と反復の途中で取り除かれた部分を含む.
+<span class="math notranslate nohighlight">\(B = 0\)</span> のときは <code class="docutils literal notranslate"><span class="pre">0</span></code> である.</p>
 </div></blockquote>
 </div></blockquote>
+</section>
+<section id="komega-bbicg-init-defl">
+<span id="blockdeflapi"></span><h2>komega_bbicg_init_defl<a class="headerlink" href="#komega-bbicg-init-defl" title="Link to this heading">¶</a></h2>
+<p>右辺ベクトルが線形従属(またはゼロ)でありうる場合や, 反復の途中でブロックがランクを失いうる場合に,
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> の代わりに呼び出す(アルゴリズム: <a class="reference internal" href="../algorithm.html#blockdeflation"><span class="std std-ref">デフレーション</span></a> ).
+ループの違いは1点だけである. ブロックの最初の <code class="docutils literal notranslate"><span class="pre">m</span></code> 列だけを使う.
+<code class="docutils literal notranslate"><span class="pre">m</span></code> は <code class="docutils literal notranslate"><span class="pre">komega_bbicg_getdefl</span></code> が返す幅である.</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="n">v2</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nrhs</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">B</span>
+<span class="n">v4</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nrhs</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">B</span>
+<span class="k">CALL </span><span class="n">komega_bbicg_init_defl</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nrhs</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">deftol</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+<span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">STOP</span>
+<span class="k">DO</span>
+<span class="k">   CALL </span><span class="n">komega_bbicg_getdefl</span><span class="p">(</span><span class="n">info</span><span class="p">,</span><span class="w"> </span><span class="n">drop</span><span class="p">)</span>
+<span class="w">   </span><span class="n">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">info</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w">                             </span><span class="c">! 幅: 第1列から第m列までを使う</span>
+<span class="w">   </span><span class="n">r_l</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">nl</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">m</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">MATMUL</span><span class="p">(</span><span class="nb">CONJG</span><span class="p">(</span><span class="nb">TRANSPOSE</span><span class="p">(</span><span class="n">u</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">nl</span><span class="p">))),</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">m</span><span class="p">))</span>
+<span class="w">   </span><span class="n">v12</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">m</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">MATMUL</span><span class="p">(</span><span class="n">H</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">m</span><span class="p">))</span>
+<span class="w">   </span><span class="n">v14</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">m</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">MATMUL</span><span class="p">(</span><span class="nb">CONJG</span><span class="p">(</span><span class="nb">TRANSPOSE</span><span class="p">(</span><span class="n">H</span><span class="p">)),</span><span class="w"> </span><span class="n">v4</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">ndim</span><span class="p">,</span><span class="mi">1</span><span class="p">:</span><span class="n">m</span><span class="p">))</span>
+<span class="w">   </span><span class="k">CALL </span><span class="n">komega_bbicg_update</span><span class="p">(</span><span class="n">v12</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v14</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r_l</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+<span class="w">   </span><span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">EXIT</span>
+<span class="k">END DO</span>
+<span class="k">IF</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">.</span><span class="nb">OR</span><span class="p">.</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">6</span><span class="p">)</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="p">&amp;</span><span class="w">  </span><span class="k">CALL </span><span class="n">komega_bbicg_getresidual_col</span><span class="p">(</span><span class="n">rescol</span><span class="p">)</span><span class="w">  </span><span class="c">! 右辺ベクトルごとの残差</span>
+<span class="k">CALL </span><span class="n">komega_bbicg_finalize</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>配列の列数は <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> のままである. <code class="docutils literal notranslate"><span class="pre">v2</span></code> と <code class="docutils literal notranslate"><span class="pre">v4</span></code> の幅より後ろの列はゼロなので,
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> のループのように <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> 列すべてに行列を掛けるプログラムでも同じ結果が得られる
+(不要な積を行うだけである). <code class="docutils literal notranslate"><span class="pre">v12</span></code>, <code class="docutils literal notranslate"><span class="pre">v14</span></code>, <code class="docutils literal notranslate"><span class="pre">r_l</span></code> の幅より後ろの列は参照されない.
+<code class="docutils literal notranslate"><span class="pre">x(nl,nrhs,nz)</span></code> には, 元の <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> 本の右辺ベクトルに対する解が元の順に入る.</p>
+<p>構文</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_bbicg_init_defl</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="n">nrhs</span><span class="p">,</span><span class="w"> </span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">deftol</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_bbicg_init_defl</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ndim</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nrhs</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nl</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nz</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">itermax</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">deftol</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v4</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">comm</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>パラメーター</p>
+<blockquote>
+<div><p>パラメーターは <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> と同じで, 次の点が異なる.</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">IN</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">deftol</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>右辺ベクトルの圧縮の許容値. <span class="math notranslate nohighlight">\(0 \le\)</span> <code class="docutils literal notranslate"><span class="pre">deftol</span></code> <span class="math notranslate nohighlight">\(&lt; 1\)</span>.
+列は与えられた順に処理する. それより前に採用した列に対して直交化した後に残った部分のノルムが,
+その列自身のノルムの <code class="docutils literal notranslate"><span class="pre">deftol</span></code> 倍以下の列は, 基底に加えない.
+<code class="docutils literal notranslate"><span class="pre">deftol</span></code> が丸め誤差の水準 <span class="math notranslate nohighlight">\(100\, n_{\rm rhs}\, \varepsilon\)</span> より小さい場合はこの値を使う
+(<code class="docutils literal notranslate"><span class="pre">0</span></code> とすると, 丸め誤差の水準で従属な列だけが取り除かれる).
+そのような列の残った部分は右辺ベクトルから捨てられる.
+ソルバーはそれを除いた右辺ベクトルに対する解を返し, そのノルムを残差ノルムに加える.
+<code class="docutils literal notranslate"><span class="pre">deftol</span></code> は <code class="docutils literal notranslate"><span class="pre">threshold</span></code> 以下にすること. そうでないと反復が <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">6</span></code> で終わることがある.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v2</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>入力は右辺ベクトル <span class="math notranslate nohighlight">\(B\)</span>.
+出力では, 最初の <code class="docutils literal notranslate"><span class="pre">m</span></code> 列が採用された列の正規直交基底 <span class="math notranslate nohighlight">\(V_1\)</span> で, 残りの列はゼロである.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">COMPLEX</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">INOUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">v4</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>入力は影のブロック. 通常は <span class="math notranslate nohighlight">\(B\)</span> のコピー. フルランクでなくてよい.
+出力では, 最初の <code class="docutils literal notranslate"><span class="pre">m</span></code> 列が <span class="math notranslate nohighlight">\(W_1\)</span> で, 残りの列はゼロである.
+同じ方法で求めたランクが <code class="docutils literal notranslate"><span class="pre">m</span></code> でない場合, および <span class="math notranslate nohighlight">\(V_1\)</span> のある方向にほぼ直交する場合
+(<span class="math notranslate nohighlight">\((W_1^\dagger V_1)^{-1}\)</span> のフロベニウスノルムが <span class="math notranslate nohighlight">\(10^5\)</span> を超える場合)は,
+<span class="math notranslate nohighlight">\(V_1\)</span> で置き換えられる(<code class="docutils literal notranslate"><span class="pre">info(5)</span> <span class="pre">=</span> <span class="pre">1</span></code>).</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">status</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> と同じ. ただし <code class="docutils literal notranslate"><span class="pre">6</span></code> は返さない.
+<span class="math notranslate nohighlight">\(B = 0\)</span> のときは幅が <code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">=</span> <span class="pre">0</span></code> となり, 最初の <code class="docutils literal notranslate"><span class="pre">komega_bbicg_update</span></code> が
+収束としてただちに戻る.
+<code class="docutils literal notranslate"><span class="pre">deftol</span></code> が負, <code class="docutils literal notranslate"><span class="pre">1</span></code> 以上, 有限でない, あるいはプロセス間で同じでない場合も <code class="docutils literal notranslate"><span class="pre">7</span></code> を返す.</p>
+</div></blockquote>
+</div></blockquote>
+<p>この初期化の後では, <code class="docutils literal notranslate"><span class="pre">komega_bbicg_update</span></code> は次の点が異なる.</p>
+<ul class="simple">
+<li><p>ブロックがランクを失っても反復は終了しない. 従属な列は取り除かれ, 幅(<code class="docutils literal notranslate"><span class="pre">info(1)</span></code>)が小さくなる.
+幅が増えることはない. 幅は <code class="docutils literal notranslate"><span class="pre">0</span></code> になることがあり
+(ブロッククリロフ部分空間が尽きた場合), そこで反復は終了する.</p></li>
+<li><p>列が取り除かれるのは, 丸め誤差の水準で従属な場合と, 小さく, かつ残差に対する寄与が
+<code class="docutils literal notranslate"><span class="pre">threshold</span></code> のうち1列に割り当てた分の10分の1以下である場合である
+(規則は <a class="reference internal" href="../algorithm.html#blockdeflation"><span class="std std-ref">デフレーション</span></a> に示す. これを調整するパラメーターはない).
+取り除いた部分は追跡され, 残差ノルムに含まれる. 残差ノルムは上界である.</p></li>
+<li><p>新しい2つのブロックの幅が異なる場合, およびある方向で互いにほぼ直交する場合
+(ブレークダウンに近い場合)は, 新しい右のブロックから過程を始め直す(<code class="docutils literal notranslate"><span class="pre">info(4)</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">6</span></code> が返されるのは, 取り除いた部分
+(右辺ベクトルから捨てた部分, すなわち <code class="docutils literal notranslate"><span class="pre">deftol</span></code> が <code class="docutils literal notranslate"><span class="pre">threshold</span></code> に対して大きすぎる場合と,
+反復の途中で取り除いた部分)のために残差ノルムが <code class="docutils literal notranslate"><span class="pre">threshold</span></code> 以下になりえない場合,
+すなわち列が1本も残っていない場合か, 残差の残りの部分が <code class="docutils literal notranslate"><span class="pre">threshold</span></code> 以下になった場合だけである.
+このとき <code class="docutils literal notranslate"><span class="pre">x</span></code> はそれらの部分を除いた右辺ベクトルに対する解であり,
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_getresidual</span></code> と <code class="docutils literal notranslate"><span class="pre">komega_bbicg_getresidual_col</span></code> を使ってよい.</p></li>
+<li><p>幅が <code class="docutils literal notranslate"><span class="pre">0</span></code> のときは何も計算せず, <code class="docutils literal notranslate"><span class="pre">status(1)</span> <span class="pre">&lt;</span> <span class="pre">0</span></code> で戻る.</p></li>
+<li><p>列が取り除かれておらず, 始め直しも起きておらず, 影のブロックも置き換えられていない間は, <code class="docutils literal notranslate"><span class="pre">x</span></code> と残差ノルムは
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> のものとビット単位で一致する. それ以後はしきい値の程度の違いが生じる.</p></li>
+</ul>
+</section>
+<section id="komega-bbicg-getdefl">
+<h2>komega_bbicg_getdefl<a class="headerlink" href="#komega-bbicg-getdefl" title="Link to this heading">¶</a></h2>
+<p>構文</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_bbicg_getdefl</span><span class="p">(</span><span class="n">info</span><span class="p">,</span><span class="w"> </span><span class="n">drop</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_bbicg_getdefl</span><span class="p">(</span><span class="n">info</span><span class="p">,</span><span class="w"> </span><span class="n">drop</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>パラメーター</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">INTEGER</span><span class="p">,</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">info</span><span class="p">(</span><span class="mi">6</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">info(1)</span></code>: 現在のブロックの幅 <code class="docutils literal notranslate"><span class="pre">m</span></code>. 次の <code class="docutils literal notranslate"><span class="pre">komega_bbicg_update</span></code> が使う,
+<code class="docutils literal notranslate"><span class="pre">v2</span></code>, <code class="docutils literal notranslate"><span class="pre">v4</span></code>, <code class="docutils literal notranslate"><span class="pre">v12</span></code>, <code class="docutils literal notranslate"><span class="pre">v14</span></code>, <code class="docutils literal notranslate"><span class="pre">r_l</span></code> の先頭の列数である.
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> の後では <code class="docutils literal notranslate"><span class="pre">nrhs</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">info(2)</span></code>: 右辺ベクトルを圧縮した後の幅
+(許容値 <code class="docutils literal notranslate"><span class="pre">deftol</span></code> での <span class="math notranslate nohighlight">\(B\)</span> のランク).</p>
+<p><code class="docutils literal notranslate"><span class="pre">info(3)</span></code>: 反復の途中で右のブロックから取り除かれた列の数(<code class="docutils literal notranslate"><span class="pre">info(2)</span> <span class="pre">-</span> <span class="pre">info(1)</span></code>).
+左のブロックだけが失った列はここには数えない. その場合は始め直しになる.</p>
+<p><code class="docutils literal notranslate"><span class="pre">info(4)</span></code>: 新しい右のブロックから始め直した回数
+(新しい2つのブロックが失った列の数が異なっていた, またはある方向で互いにほぼ直交していた).
+始め直すたびに, それまでに作ったクリロフ部分空間は捨てられる.</p>
+<p><code class="docutils literal notranslate"><span class="pre">info(5)</span></code>: 開始時に影のブロックが <span class="math notranslate nohighlight">\(V_1\)</span> で置き換えられた場合は <code class="docutils literal notranslate"><span class="pre">1</span></code>, そうでなければ <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">info(6)</span></code>: 最後に幅が変わった, または始め直した反復の番号. なければ <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p>
+</div></blockquote>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">drop</span><span class="p">(</span><span class="n">nrhs</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>各右辺ベクトルから捨てられた部分のノルムを, その右辺ベクトルのノルムで割ったもの
+(採用された列とゼロの列では <code class="docutils literal notranslate"><span class="pre">0</span></code>).</p>
+</div></blockquote>
+</div></blockquote>
+<p>初期化から <code class="docutils literal notranslate"><span class="pre">komega_bbicg_finalize</span></code> までの間, いつでも呼び出せる.
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> の後でも呼び出せる. ソルバーが初期化されていなければ何もしない.
+値はMPIプログラムのすべてのプロセスで同じである.</p>
+</section>
+<section id="komega-bbicg-getresidual-col">
+<h2>komega_bbicg_getresidual_col<a class="headerlink" href="#komega-bbicg-getresidual-col" title="Link to this heading">¶</a></h2>
+<p>構文</p>
+<blockquote>
+<div><p>Fortran</p>
+<div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="k">CALL </span><span class="n">komega_bbicg_getresidual_col</span><span class="p">(</span><span class="n">rescol</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>C/C++</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">komega_bbicg_getresidual_col</span><span class="p">(</span><span class="n">rescol</span><span class="p">);</span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>パラメーター</p>
+<blockquote>
+<div><div class="highlight-fortran notranslate"><div class="highlight"><pre><span></span><span class="kt">REAL</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="k">INTENT</span><span class="p">(</span><span class="n">OUT</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">rescol</span><span class="p">(</span><span class="n">nrhs</span><span class="p">,</span><span class="n">nz</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p>最後の反復の後の, 各シフトにおける各右辺ベクトルの残差のノルムを,
+その右辺ベクトルのノルムで割ったもの(ゼロの列では <code class="docutils literal notranslate"><span class="pre">0</span></code>).
+<span class="math notranslate nohighlight">\(g_{k+1}\)</span> の列のノルムをその右辺ベクトルのノルムで割ったものに, その列の <code class="docutils literal notranslate"><span class="pre">drop</span></code> と,
+反復の途中で取り除いた列がその右辺ベクトルのそのシフトの残差に寄与する分を加えた値である
+(上界. <a class="reference internal" href="../algorithm.html#blockdeflation"><span class="std std-ref">デフレーション</span></a> 参照).
+反復が <code class="docutils literal notranslate"><span class="pre">status(2)</span></code> <code class="docutils literal notranslate"><span class="pre">1</span></code> または <code class="docutils literal notranslate"><span class="pre">6</span></code> で終わったとき,
+どの右辺ベクトルのどのシフトが収束していないかがわかる.
+C/C++では, 列 <code class="docutils literal notranslate"><span class="pre">b</span></code>, シフト <code class="docutils literal notranslate"><span class="pre">k</span></code> の要素は <code class="docutils literal notranslate"><span class="pre">rescol[b</span> <span class="pre">+</span> <span class="pre">nrhs*k]</span></code> である.
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_getresidual</span></code> と同じく漸化式による残差であり,
+<code class="docutils literal notranslate"><span class="pre">status(2)</span></code> が <code class="docutils literal notranslate"><span class="pre">2</span></code>, <code class="docutils literal notranslate"><span class="pre">4</span></code>, <code class="docutils literal notranslate"><span class="pre">5</span></code>, <code class="docutils literal notranslate"><span class="pre">7</span></code> の後, および <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> で始めたソルバーの <code class="docutils literal notranslate"><span class="pre">6</span></code> の後では使わないこと.
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> の後でも使える. ソルバーが初期化されていなければ何もしない.</p>
+</div></blockquote>
+</div></blockquote>
+<p>反復を続けられないときの対処:</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 12.0%" />
+<col style="width: 44.0%" />
+<col style="width: 44.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">status(2)</span></code></p></th>
+<th class="head"><p>理由と影響範囲</p></th>
+<th class="head"><p>対処の例</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">itermax</span></code> に達した. 収束していない列とシフトは <code class="docutils literal notranslate"><span class="pre">rescol</span></code> でわかる.
+始め直しのために収束が遅くなったかどうかは <code class="docutils literal notranslate"><span class="pre">info(4)</span></code> でわかる.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">itermax</span></code> を大きくする. 影のブロックを変える.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">2</span></code></p></td>
+<td><p>シフト <code class="docutils literal notranslate"><span class="pre">status(3)</span></code> で, 現在の部分空間内に解が存在しない.</p></td>
+<td><p>影のブロックを変える. このシフトを除いて他のシフトを解く.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">4</span></code></p></td>
+<td><p><span class="math notranslate nohighlight">\(W_k^\dagger V_k\)</span> が特異. すべての列とシフトに影響する.</p></td>
+<td><p>影のブロックを変える.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">6</span></code> (デフレーションあり)</p></td>
+<td><p>取り除いた部分が <code class="docutils literal notranslate"><span class="pre">threshold</span></code> を超えている. 該当する列とシフトは <code class="docutils literal notranslate"><span class="pre">rescol</span></code> でわかる.
+その列の <code class="docutils literal notranslate"><span class="pre">drop</span></code> が <code class="docutils literal notranslate"><span class="pre">threshold</span></code> 程度かそれ以上であれば, 右辺ベクトルから捨てた部分である.
+そうでなければ(<code class="docutils literal notranslate"><span class="pre">drop</span></code> がゼロか丸め誤差の水準で, <code class="docutils literal notranslate"><span class="pre">info(3)</span></code> <span class="math notranslate nohighlight">\(&gt; 0\)</span>), 反復の途中で取り除いた部分であり,
+残差に対するその寄与が後の反復で大きくなった(非正規性の強い行列で観測された).
+<code class="docutils literal notranslate"><span class="pre">x</span></code> はそれらの部分を除いた解である.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">deftol</span></code> を小さくする. 影のブロックを変える. <code class="docutils literal notranslate"><span class="pre">rescol</span></code> が示す列を別々に解く.
+あるいは, <code class="docutils literal notranslate"><span class="pre">rescol</span></code> の残差ノルムが目的に対して十分小さければ <code class="docutils literal notranslate"><span class="pre">x</span></code> をそのまま使う.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>ソルバーが自動的に列ごとの計算に切り替えることはない.
+これらのコードの後でプログラムがそうする場合
+(<code class="docutils literal notranslate"><span class="pre">komega_bicg_*</span></code> を使う, あるいは1列のブロックで解く), 列ごとに <span class="math notranslate nohighlight">\({\hat H}\)</span> の積をやり直すことになる.
+<a class="reference internal" href="../tutorial/block.html#tutorialblockdefl"><span class="std std-ref">ブロックソルバーによる線形従属な右辺ベクトル (C, Python)</span></a> の例では, 列ごとに解くと積が124回, ブロックでは25回である.</p>
 </section>
 <section id="komega-bbicg-finalize">
 <h2>komega_bbicg_finalize<a class="headerlink" href="#komega-bbicg-finalize" title="Link to this heading">¶</a></h2>
@@ -598,7 +832,7 @@ MPIプログラムでは, この判定はすべてのプロセスで同じにな
 <p>ソルバーのメモリを解放する. どの状態で呼び出してもよい.</p>
 <p>注意</p>
 <ul class="simple">
-<li><p>デフレーションは行わない. すべてのシフトが収束するまで,
+<li><p><code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> の後では, デフレーションは行わない. すべてのシフトが収束するまで,
 ブロッククリロフ部分空間は反復ごとに <code class="docutils literal notranslate"><span class="pre">nrhs</span></code> 次元ずつ大きくならなければならない.
 右辺ベクトルのある線形結合が, 他より早く尽きてしまう <span class="math notranslate nohighlight">\({\hat H}\)</span> の不変部分空間に入っている場合
 (例えば固有ベクトルである場合)や, 一部だけが新しいブロックで全空間が尽きる場合
@@ -608,7 +842,23 @@ MPIプログラムでは, この判定はすべてのプロセスで同じにな
 <code class="docutils literal notranslate"><span class="pre">v12</span></code> (<code class="docutils literal notranslate"><span class="pre">v14</span></code>) の対応する列のノルムと直交化前の自身のノルムの大きい方の
 <span class="math notranslate nohighlight">\(100\, n_{\rm rhs}\, \varepsilon\)</span> 倍以下のとき, 線形従属とみなされる
 (<span class="math notranslate nohighlight">\(\varepsilon\)</span> は計算機イプシロン).
-その場合は, 右辺ベクトルごとに <code class="docutils literal notranslate"><span class="pre">komega_bicg_*</span></code> で解けばよい.</p></li>
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> はそのような列を取り除いて反復を続ける( <a class="reference internal" href="#blockdeflapi"><span class="std std-ref">komega_bbicg_init_defl</span></a> ).
+右辺ベクトルごとに <code class="docutils literal notranslate"><span class="pre">komega_bicg_*</span></code> で解くこともできる.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> での始め直し(<code class="docutils literal notranslate"><span class="pre">info(4)</span></code>)では, それまでに作ったクリロフ部分空間を捨てる.
+テスト(次元40, 右辺ベクトル2本)では, 1回目または2回目の反復で1回始め直した場合の行列との積の回数は,
+列ごとに解く場合と同程度であった.
+始め直しが頻繁に起こると収束が遅くなり, <code class="docutils literal notranslate"><span class="pre">itermax</span></code> で終了する.
+右のブロックの漸化式はどの場合も正確であり, 取り除いた部分も追跡しているので,
+丸め誤差がなければ, 報告される残差ノルムは返される解の残差ノルムの上界である.
+浮動小数点演算では保証にはならない. 他のソルバーと同じく, 漸化式から得られる数値である.
+次元20から69の乱数行列(半数は非正規性の強い行列で, 固有値が0.3から4,
+狭義上三角部分が大きさ0.03から0.3の乱数であるSchur形. 4分の1はエルミート, 4分の1は一般の行列.
+右辺ベクトルは2本から6本でランクは1以上, 多くは不変部分空間内の列を含み,
+<span class="math notranslate nohighlight">\(1\)</span> または <span class="math notranslate nohighlight">\(10^{\pm 30}\)</span> 倍してある. <code class="docutils literal notranslate"><span class="pre">threshold</span></code> は <span class="math notranslate nohighlight">\(10^{-10}\)</span>)
+の1600回の計算では, 1599回が <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">0</span></code>, 1回が <code class="docutils literal notranslate"><span class="pre">6</span></code> で終了した.
+収束と報告された解の誤差は最大で最大要素の <span class="math notranslate nohighlight">\(2.5 \times 10^{-9}\)</span> 倍,
+真の残差ノルムが報告値を上回った量は最大で <span class="math notranslate nohighlight">\(3.6 \times 10^{-9}\)</span> であった.
+そのような行列に対して残差を決まった精度で必要とするプログラムは, 残差を計算して確かめること.</p></li>
 <li><p>右辺ベクトルのある線形結合が, 厳密には従属にならないまま他よりずっと早く収束すると,
 漸化式の精度が落ち, 残差が <code class="docutils literal notranslate"><span class="pre">threshold</span></code> より上で減少しなくなることがある.
 このときソルバーは <code class="docutils literal notranslate"><span class="pre">status(2)</span> <span class="pre">=</span> <span class="pre">1</span></code> で終了する.
@@ -619,7 +869,10 @@ MPIプログラムでは, この判定はすべてのプロセスで同じにな
 テストでこの差が問題になったのは, 解が <span class="math notranslate nohighlight">\(B\)</span> より何桁も大きくなる強く非正規な行列の場合と,
 しきい値が計算機精度に近い場合だけであった.</p></li>
 <li><p>破綻 <code class="docutils literal notranslate"><span class="pre">2</span></code> と <code class="docutils literal notranslate"><span class="pre">4</span></code> が報告されるのは, 行列が厳密に特異な場合だけである.
-破綻に近い状態は検出されず, 収束が遅くなる, あるいは停滞するという形で現れる.</p></li>
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> の後では, 破綻に近い状態は検出されず, 収束が遅くなる, あるいは停滞するという形で現れる.
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> の後では, <span class="math notranslate nohighlight">\(W_k^\dagger V_k\)</span> が破綻に近い場合は始め直しになる
+(開始時であれば影のブロックが置き換えられる. <a class="reference internal" href="../algorithm.html#blockdeflation"><span class="std std-ref">デフレーション</span></a> 参照).
+<span class="math notranslate nohighlight">\(u_k\)</span> が破綻に近い状態(コード <code class="docutils literal notranslate"><span class="pre">2</span></code>)は, この場合も検出されない.</p></li>
 <li><p><span class="math notranslate nohighlight">\(B\)</span> をスケールしても, <span class="math notranslate nohighlight">\({\hat H}\)</span> とシフトを同時にスケールしても, 結果がスケールされるだけである.
 ノルムは, 2乗がオーバーフローもアンダーフローもしないように計算している
 (テストでは <span class="math notranslate nohighlight">\(10^{\pm 250}\)</span> 倍しても反復回数は変わらず, 解は丸め誤差の範囲で一致した).
@@ -702,6 +955,9 @@ MPIプログラムでは, この判定はすべてのプロセスで同じにな
 <li><a class="reference internal" href="#komega-bbicg-init">komega_bbicg_init</a></li>
 <li><a class="reference internal" href="#komega-bbicg-update">komega_bbicg_update</a></li>
 <li><a class="reference internal" href="#komega-bbicg-getresidual">komega_bbicg_getresidual</a></li>
+<li><a class="reference internal" href="#komega-bbicg-init-defl">komega_bbicg_init_defl</a></li>
+<li><a class="reference internal" href="#komega-bbicg-getdefl">komega_bbicg_getdefl</a></li>
+<li><a class="reference internal" href="#komega-bbicg-getresidual-col">komega_bbicg_getresidual_col</a></li>
 <li><a class="reference internal" href="#komega-bbicg-finalize">komega_bbicg_finalize</a></li>
 </ul>
 </li>

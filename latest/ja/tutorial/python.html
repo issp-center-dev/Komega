@@ -228,6 +228,7 @@
 <li class="toctree-l2"><a class="reference internal" href="kpm.html">カーネル多項式法による状態密度 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expm.html">時間発展 (C, クリロフ部分空間法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="block.html">ブロックソルバーによる縮退した固有値 (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="block.html#c-python">ブロックソルバーによる線形従属な右辺ベクトル (C, Python)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gpu.html">GPU上での行列ベクトル積 (C, OpenMP target)</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Pythonからライブラリを試す</a></li>
 <li class="toctree-l2"><a class="reference internal" href="integration.html">自分のプログラムへの組み込み</a></li>
@@ -329,7 +330,8 @@ Python 3とNumPy, および共有ライブラリ(<code class="docutils literal n
 </pre></div>
 </div>
 <p>第1引数で解法を選ぶ: <code class="docutils literal notranslate"><span class="pre">&quot;cg_r&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;cg_c&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;cocg&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;bicg&quot;</span></code>.
-<code class="docutils literal notranslate"><span class="pre">komega.solve_block(H,</span> <span class="pre">B,</span> <span class="pre">z)</span></code> は右辺ベクトルのブロック <code class="docutils literal notranslate"><span class="pre">B</span></code> に対してShifted block BiCG法を呼び出し,
+<code class="docutils literal notranslate"><span class="pre">komega.solve_block(H,</span> <span class="pre">B,</span> <span class="pre">z)</span></code> は右辺ベクトルのブロック <code class="docutils literal notranslate"><span class="pre">B</span></code> に対してShifted block BiCG法を呼び出し
+(線形従属な右辺ベクトルには <code class="docutils literal notranslate"><span class="pre">deflation=True</span></code>. <a class="reference internal" href="block.html#tutorialblockdefl"><span class="std std-ref">ブロックソルバーによる線形従属な右辺ベクトル (C, Python)</span></a> 参照),
 <code class="docutils literal notranslate"><span class="pre">komega.ss_points</span></code> / <code class="docutils literal notranslate"><span class="pre">komega.ss_eig</span></code> / <code class="docutils literal notranslate"><span class="pre">komega.ss_diagnose</span></code> は櫻井・杉浦法のルーチンを呼び出す
 (<a class="reference internal" href="ss_rank.html#tutorialssrank"><span class="std std-ref">用いたベクトルから状態はいくつ見えるか (CとPython, 櫻井・杉浦法)</span></a> でPythonから使っている).
 ライブラリの場所は環境変数

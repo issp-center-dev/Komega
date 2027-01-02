@@ -228,6 +228,7 @@
 <li class="toctree-l2"><a class="reference internal" href="kpm.html">Density of states by the kernel polynomial method (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="expm.html">Time evolution (C, Krylov-subspace method)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="block.html">Degenerate eigenvalues with the block solver (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="block.html#dependent-right-hand-sides-with-the-block-solver-c-python">Dependent right-hand sides with the block solver (C, Python)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="gpu.html">A matrix-vector product on a GPU (C, OpenMP target)</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Trying the library from Python</a></li>
 <li class="toctree-l2"><a class="reference internal" href="integration.html">Integrating the library into your own program</a></li>
@@ -329,7 +330,8 @@ it is installed with <code class="docutils literal notranslate"><span class="pre
 </pre></div>
 </div>
 <p>The first argument selects the method: <code class="docutils literal notranslate"><span class="pre">&quot;cg_r&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;cg_c&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;cocg&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;bicg&quot;</span></code>.
-<code class="docutils literal notranslate"><span class="pre">komega.solve_block(H,</span> <span class="pre">B,</span> <span class="pre">z)</span></code> calls the shifted block BiCG method for a block <code class="docutils literal notranslate"><span class="pre">B</span></code> of right-hand sides,
+<code class="docutils literal notranslate"><span class="pre">komega.solve_block(H,</span> <span class="pre">B,</span> <span class="pre">z)</span></code> calls the shifted block BiCG method for a block <code class="docutils literal notranslate"><span class="pre">B</span></code> of right-hand sides
+(<code class="docutils literal notranslate"><span class="pre">deflation=True</span></code> for dependent ones: <a class="reference internal" href="block.html#tutorialblockdefl"><span class="std std-ref">Dependent right-hand sides with the block solver (C, Python)</span></a>),
 and <code class="docutils literal notranslate"><span class="pre">komega.ss_points</span></code> / <code class="docutils literal notranslate"><span class="pre">komega.ss_eig</span></code> / <code class="docutils literal notranslate"><span class="pre">komega.ss_diagnose</span></code> the routines of the Sakurai-Sugiura method
 (<a class="reference internal" href="ss_rank.html#tutorialssrank"><span class="std std-ref">How many states does a probe see? (C and Python, Sakurai-Sugiura method)</span></a> uses them from Python).
 The location of the libraries can be given by the environment variables

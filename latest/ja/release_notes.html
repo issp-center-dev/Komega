@@ -228,6 +228,7 @@
 <li class="toctree-l2"><a class="reference internal" href="tutorial/kpm.html">カーネル多項式法による状態密度 (C)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/expm.html">時間発展 (C, クリロフ部分空間法)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/block.html">ブロックソルバーによる縮退した固有値 (C)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial/block.html#c-python">ブロックソルバーによる線形従属な右辺ベクトル (C, Python)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/gpu.html">GPU上での行列ベクトル積 (C, OpenMP target)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/python.html">Pythonからライブラリを試す</a></li>
 <li class="toctree-l2"><a class="reference internal" href="tutorial/integration.html">自分のプログラムへの組み込み</a></li>
@@ -325,6 +326,25 @@ The routines of 3.0.0 (<code class="docutils literal notranslate"><span class="p
 results; inside the library they act on one object kept by the module. <code class="docutils literal notranslate"><span class="pre">komega_wrap.h</span></code>, the other
 three shifted solvers and the block solver are unchanged. <code class="docutils literal notranslate"><span class="pre">libkomega</span></code> gets <code class="docutils literal notranslate"><span class="pre">-version-info</span> <span class="pre">2:0:2</span></code>
 (routines added; the soname stays <code class="docutils literal notranslate"><span class="pre">libkomega.so.0</span></code>).</p></li>
+<li><p>Shifted block BiCG solver: deflation. <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> accepts right-hand sides which are
+linearly dependent or zero (tolerance <code class="docutils literal notranslate"><span class="pre">deftol</span></code>, relative to each column) and returns the solutions
+of all the original columns; a block which loses rank during the iteration no longer ends it
+(narrower blocks when both blocks lose the same number of columns, a restart from the new right
+block otherwise, and also at a near breakdown). A column is left out when it is dependent at the
+rounding level, or small and without effect on the residuals at the level of the threshold; what
+is left out is followed and is part of the reported residual norms. <code class="docutils literal notranslate"><span class="pre">komega_bbicg_getdefl</span></code>
+returns the widths, the numbers of deflations and restarts and what was dropped from each
+right-hand side, <code class="docutils literal notranslate"><span class="pre">komega_bbicg_getresidual_col</span></code> the
+residual norm of each right-hand side at each shift. Python: <code class="docutils literal notranslate"><span class="pre">komega.solve_block(...,</span> <span class="pre">deflation=True,</span> <span class="pre">deftol=...)</span></code>. Examples <code class="docutils literal notranslate"><span class="pre">example/c/spin_block.c</span></code> and <code class="docutils literal notranslate"><span class="pre">python/spin_block.py</span></code>;
+tutorial &quot;Dependent right-hand sides with the block solver&quot;.
+<code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> is unchanged: it still returns the status 6 for such blocks, and its results
+for blocks of full rank are the same to the bit. No status code changed its meaning for existing
+callers; after <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> the code 6 of <code class="docutils literal notranslate"><span class="pre">komega_bbicg_update</span></code> means that what was
+left out (of the right-hand sides or during the iterations) is above the threshold. For a block
+of full rank <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init_defl</span></code> gives the numbers of <code class="docutils literal notranslate"><span class="pre">komega_bbicg_init</span></code> to the bit until
+the first column is left out or the first restart (if the shadow block was not replaced at the
+start); it costs one more Gram matrix of two blocks
+in each iteration. <code class="docutils literal notranslate"><span class="pre">libkomega_block</span></code> is now <code class="docutils literal notranslate"><span class="pre">-version-info</span> <span class="pre">1:0:1</span></code> (new routines, same soname).</p></li>
 <li><p>New routine <code class="docutils literal notranslate"><span class="pre">komega_ss_diagnose</span></code> in <code class="docutils literal notranslate"><span class="pre">libkomega_ss</span></code> (C prototype in <code class="docutils literal notranslate"><span class="pre">komega.h</span></code>, Python
 <code class="docutils literal notranslate"><span class="pre">komega.ss_diagnose</span></code>): a post-processing step for the poles of <code class="docutils literal notranslate"><span class="pre">komega_ss_eig</span></code>. It gathers the
 poles closer than a given distance into clusters, sums their residue matrices and returns the
