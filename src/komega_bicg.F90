@@ -512,6 +512,24 @@ SUBROUTINE komega_BICG_seed_switch(s, v2, v4, status)
   !
 END SUBROUTINE komega_BICG_seed_switch
 !>
+!! |code| as a default integer. The smallest integer has no absolute value:
+!! it gives the largest one (a code must never be taken for 0).
+!!
+PURE FUNCTION komega_BICG_abs_code(code) RESULT(acode)
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(IN) :: code
+  INTEGER :: acode
+  !
+  IF(code < - HUGE(code)) THEN
+     acode = HUGE(code)
+  ELSE
+     acode = ABS(code)
+  END IF
+  !
+END FUNCTION komega_BICG_abs_code
+!>
 !! The largest absolute value of an integer code over the processes of the
 !! communicator (the value itself without MPI). Every process leaves a
 !! routine with the same decision through this.
@@ -528,7 +546,7 @@ FUNCTION komega_BICG_agree_code(code, lmpi0, comm0) RESULT(code_all)
   !
   REAL(8) :: x(1)
   !
-  x(1) = DBLE(ABS(code))
+  x(1) = DBLE(komega_BICG_abs_code(code))
   CALL komega_dmax_comm(1, x, lmpi0, comm0)
   code_all = NINT(x(1))
   !
@@ -574,6 +592,27 @@ SUBROUTINE komega_BICG_comm_rule(lmpi0, comm1, info, comm0)
 #endif
   !
 END SUBROUTINE komega_BICG_comm_rule
+!>
+!! A call which this process refuses before the object is touched (info =
+!! -1: object already created, function missing, ...). What it found may be
+!! particular to this process, and the others are then in the reduction of
+!! komega_BICG_init_core: this process takes part in it, so that none of
+!! them waits and all of them obtain -1.
+!!
+SUBROUTINE komega_BICG_refuse(info, comm0)
+  !
+  IMPLICIT NONE
+  !
+  INTEGER,INTENT(OUT) :: info
+  INTEGER(C_INT),INTENT(IN),OPTIONAL :: comm0
+  !
+  INTEGER :: comm1
+  LOGICAL :: lmpi1
+  !
+  CALL komega_BICG_comm_rule(lmpi1, comm1, info, comm0)
+  IF(info == 0) info = - komega_BICG_agree_code(KOMEGA_SOLVER_ERR_ARG, lmpi1, comm1)
+  !
+END SUBROUTINE komega_BICG_refuse
 !>
 !! Release everything an object holds. Valid in every state.
 !! The diagnostics of the last iteration are kept.
@@ -740,7 +779,7 @@ SUBROUTINE komega_BICG_restart_core(s, ndim0, nl0, nz0, x, z0, itermax0, thresho
   COMPLEX(8),INTENT(INOUT) :: v2(*), v12(*)
   COMPLEX(8),INTENT(INOUT) :: v4(*), v14(*)
   !
-  INTEGER :: iz, jter, info1
+  INTEGER :: iz, jter, info1, istop
   INTEGER :: itermax_alloc
   LOGICAL :: lfinite
   REAL(8) :: pi_min
@@ -753,7 +792,12 @@ SUBROUTINE komega_BICG_restart_core(s, ndim0, nl0, nz0, x, z0, itermax0, thresho
   IF(itermax0 > 0 .AND. itermax0 < iter_old) itermax_alloc = iter_old
   !
   info1 = info0
-  IF(lcheck .AND. info1 == 0 .AND. iter_old < 0) info1 = KOMEGA_SOLVER_ERR_ARG
+  !
+  ! Objects: at least one iteration to replay (komega_bicg_solver_create
+  ! starts a solve). With iter_old = 0 a stop would be status(1) = -0, which
+  ! can not be told from "go on".
+  !
+  IF(lcheck .AND. info1 == 0 .AND. iter_old < 1) info1 = KOMEGA_SOLVER_ERR_ARG
   !
   CALL komega_BICG_init_core(s, ndim0, nl0, nz0, x, z0, itermax_alloc, threshold0, &
   &                          lmpi0, comm0, lcheck, info1, info)
@@ -811,11 +855,15 @@ SUBROUTINE komega_BICG_restart_core(s, ndim0, nl0, nz0, x, z0, itermax0, thresho
   !
   s%resnorm = SQRT(DBLE(komega_zdotc_comm(s%ndim,v2,v2,s%lmpi,s%comm)))
   !
-  ! The seed switch stopped (pi_seed = 0, or NaN/Inf): its scalars are the
-  ! same on all processes, so they all return here. The failure must not be
-  ! replaced by "converged" or "itermax reached" below.
+  ! The seed switch stopped (pi_seed = 0, or NaN/Inf). The failure must not
+  ! be replaced by "converged" or "itermax reached" below. Its scalars come
+  ! from the restart data, which are the same on all processes in a correct
+  ! program; the code is reduced nevertheless, so that a process whose data
+  ! are damaged does not return alone while the others wait below.
   !
-  IF(status(2) /= 0) THEN
+  istop = komega_BICG_agree_code(status(2), s%lmpi, s%comm)
+  IF(istop /= 0) THEN
+     IF(status(2) == 0) CALL komega_BICG_set_failure(s, status, istop)
      status(1) = - s%iter
      IF(s%ndim > 0) v12(1) = s%resnorm
      RETURN
@@ -831,16 +879,18 @@ SUBROUTINE komega_BICG_restart_core(s, ndim0, nl0, nz0, x, z0, itermax0, thresho
   !
   ! NaN or Inf in the saved data, or produced while they are replayed.
   ! The vectors, r_l_save0 and x may differ between the processes, so the
-  ! decision is reduced over them; the scalars are the same everywhere.
+  ! decision is reduced over them. The scalars are the same everywhere in a
+  ! correct program, and are part of the reduced decision all the same.
   ! (The shadow residual v4 enters none of the scalars.)
   !
-  lfinite = komega_all_comm(komega_finite_c(s%nl*iter_old, r_l_save0) .AND. &
-  &                         komega_finite_c(s%nl*s%nz, x) .AND. &
-  &                         komega_finite_c(s%ndim, v4), s%lmpi, s%comm)
-  lfinite = lfinite .AND. komega_BICG_isfinite_r(s%resnorm) .AND. &
+  lfinite = komega_BICG_isfinite_r(s%resnorm) .AND. &
   &         komega_BICG_isfinite_c(s%rho) .AND. komega_finite_c(s%nz, s%pi) .AND. &
   &         komega_finite_c(iter_old, alpha_save0) .AND. &
   &         komega_finite_c(iter_old, beta_save0)
+  lfinite = komega_all_comm(lfinite .AND. &
+  &                         komega_finite_c(s%nl*iter_old, r_l_save0) .AND. &
+  &                         komega_finite_c(s%nl*s%nz, x) .AND. &
+  &                         komega_finite_c(s%ndim, v4), s%lmpi, s%comm)
   !
   IF(.NOT. lfinite) THEN
      !
@@ -1413,7 +1463,7 @@ END SUBROUTINE komega_BICG_set_state
 !! ndim0 is a 64-bit integer (INT(ndim, C_INT64_T)), as in the C interface;
 !! at present it must not exceed HUGE of the default integer.
 !!
-SUBROUTINE komega_bicg_solver_create(s, ndim0, nl0, nz0, x, z0, itermax0, threshold0, info, comm0)
+SUBROUTINE komega_bicg_solver_create(s, ndim0, nl0, nz0, x, z0, itermax0, threshold0, info, comm)
   !
   IMPLICIT NONE
   !
@@ -1424,16 +1474,16 @@ SUBROUTINE komega_bicg_solver_create(s, ndim0, nl0, nz0, x, z0, itermax0, thresh
   COMPLEX(8),INTENT(INOUT) :: x(*)
   COMPLEX(8),INTENT(IN) :: z0(*)
   INTEGER,INTENT(OUT) :: info
-  INTEGER(C_INT),INTENT(IN),OPTIONAL :: comm0
+  INTEGER(C_INT),INTENT(IN),OPTIONAL :: comm
   !
   INTEGER :: comm1, ndim1, info1
   LOGICAL :: lmpi1
   !
   IF(s%state /= KOMEGA_SOLVER_NONE) THEN
-     info = KOMEGA_SOLVER_ERR_ARG
+     CALL komega_BICG_refuse(info, comm)
      RETURN
   END IF
-  CALL komega_BICG_comm_rule(lmpi1, comm1, info, comm0)
+  CALL komega_BICG_comm_rule(lmpi1, comm1, info, comm)
   IF(info /= 0) RETURN
   !
   ! The local dimension is limited by the 32-bit sizes of BLAS for now
@@ -1452,13 +1502,13 @@ SUBROUTINE komega_bicg_solver_create(s, ndim0, nl0, nz0, x, z0, itermax0, thresh
 END SUBROUTINE komega_bicg_solver_create
 !>
 !! Create an object from restart data: the counterpart of komega_BICG_restart
-!! (same arrays, same status). On an error (info /= 0) nothing is left
+!! (same arrays, same status; iter_old >= 1). On an error (info /= 0) nothing is left
 !! allocated and status = (-1, info, 0).
 !! After a normal return the object exists also when the replay stopped
 !! (status(1) < 0): destroy it.
 !!
 SUBROUTINE komega_bicg_solver_restart(s, ndim0, nl0, nz0, x, z0, itermax0, threshold0, status, &
-& iter_old, v2, v12, v4, v14, alpha_save0, beta_save0, z_seed0, r_l_save0, info, comm0)
+& iter_old, v2, v12, v4, v14, alpha_save0, beta_save0, z_seed0, r_l_save0, info, comm)
   !
   IMPLICIT NONE
   !
@@ -1473,17 +1523,17 @@ SUBROUTINE komega_bicg_solver_restart(s, ndim0, nl0, nz0, x, z0, itermax0, thres
   COMPLEX(8),INTENT(INOUT) :: v2(*), v12(*), v4(*), v14(*)
   COMPLEX(8),INTENT(IN) :: alpha_save0(*), beta_save0(*), z_seed0, r_l_save0(*)
   INTEGER,INTENT(OUT) :: info
-  INTEGER(C_INT),INTENT(IN),OPTIONAL :: comm0
+  INTEGER(C_INT),INTENT(IN),OPTIONAL :: comm
   !
   INTEGER :: comm1, ndim1, info1
   LOGICAL :: lmpi1
   !
   status(1:3) = (/-1, KOMEGA_SOLVER_ERR_ARG, 0/)
   IF(s%state /= KOMEGA_SOLVER_NONE) THEN
-     info = KOMEGA_SOLVER_ERR_ARG
+     CALL komega_BICG_refuse(info, comm)
      RETURN
   END IF
-  CALL komega_BICG_comm_rule(lmpi1, comm1, info, comm0)
+  CALL komega_BICG_comm_rule(lmpi1, comm1, info, comm)
   IF(info /= 0) RETURN
   !
   info1 = 0
@@ -1635,7 +1685,7 @@ FUNCTION komega_bicg_solver_agree(s, code) RESULT(code_all)
   INTEGER :: code_all
   !
   IF(s%state == KOMEGA_SOLVER_NONE) THEN
-     code_all = ABS(code)
+     code_all = komega_BICG_abs_code(code)
   ELSE
      code_all = komega_BICG_agree_code(code, s%lmpi, s%comm)
   END IF
@@ -1712,16 +1762,17 @@ SUBROUTINE komega_BICG_green_core(ndim0, nl0, nz0, z0, rhs, x, itermax0, thresho
   cb_code = 0
   status(1:3) = (/-1, KOMEGA_SOLVER_ERR_ARG, 0/)
   !
-  ! Checks which do not depend on the process: every process returns here
+  ! Without a usable communicator nothing can be agreed on
   !
   CALL komega_BICG_comm_rule(lmpi1, comm1, info, comm0)
   IF(info /= 0) RETURN
-  IF(nl0 < 0 .OR. nz0 < 1 .OR. itermax0 < 1) RETURN
-  IF(lmpi1 .AND. .NOT. lproject) RETURN
   !
-  ! Checks and allocations which can differ between the processes are
-  ! collected in info, and the processes agree on it before the solve.
+  ! All the other checks and the allocations are collected in info, and the
+  ! processes agree on it before the solve: no process returns alone, also
+  ! when an argument is wrong on that process only.
   !
+  IF(nl0 < 0 .OR. nz0 < 1 .OR. itermax0 < 1) info = KOMEGA_SOLVER_ERR_ARG
+  IF(lmpi1 .AND. .NOT. lproject) info = KOMEGA_SOLVER_ERR_ARG
   ndim1 = 0
   IF(ndim0 < 0_C_INT64_T .OR. ndim0 > INT(HUGE(ndim1), C_INT64_T)) THEN
      info = KOMEGA_SOLVER_ERR_ARG
@@ -1756,14 +1807,14 @@ SUBROUTINE komega_BICG_green_core(ndim0, nl0, nz0, z0, rhs, x, itermax0, thresho
      ierr_cb = 0
      IF(lproject) THEN
         ierr = project(ctx, ndim0, nl0, v2, r_l)
-        ierr_cb = MAX(ierr_cb, ABS(ierr))
+        ierr_cb = MAX(ierr_cb, komega_BICG_abs_code(ierr))
      ELSE
         r_l(1:nl0) = v2(1:nl0)
      END IF
      ierr = matvec(ctx, ndim0, v2, v12)
-     ierr_cb = MAX(ierr_cb, ABS(ierr))
+     ierr_cb = MAX(ierr_cb, komega_BICG_abs_code(ierr))
      ierr = matvec_adj(ctx, ndim0, v4, v14)
-     ierr_cb = MAX(ierr_cb, ABS(ierr))
+     ierr_cb = MAX(ierr_cb, komega_BICG_abs_code(ierr))
      !
      ierr_cb = komega_BICG_agree_code(ierr_cb, lmpi1, comm1)
      IF(ierr_cb /= 0) THEN
@@ -1790,7 +1841,7 @@ END SUBROUTINE komega_BICG_green_core
 !! komega_BICG_green_core with optional arguments (Fortran interface)
 !!
 SUBROUTINE komega_bicg_green(ndim0, nl0, nz0, z0, rhs, x, itermax0, threshold0, &
-&                               matvec, matvec_adj, status, project, ctx, res, cb_code, comm0)
+&                               matvec, matvec_adj, status, project, ctx, res, cb_code, comm)
   !
   IMPLICIT NONE
   !
@@ -1805,7 +1856,7 @@ SUBROUTINE komega_bicg_green(ndim0, nl0, nz0, z0, rhs, x, itermax0, threshold0, 
   TYPE(C_PTR),INTENT(IN),OPTIONAL :: ctx
   REAL(8),INTENT(INOUT),OPTIONAL :: res(*)
   INTEGER,INTENT(OUT),OPTIONAL :: cb_code
-  INTEGER(C_INT),INTENT(IN),OPTIONAL :: comm0
+  INTEGER(C_INT),INTENT(IN),OPTIONAL :: comm
   !
   TYPE(C_PTR) :: ctx1
   REAL(8) :: res_dummy(1)
@@ -1814,26 +1865,26 @@ SUBROUTINE komega_bicg_green(ndim0, nl0, nz0, z0, rhs, x, itermax0, threshold0, 
   ctx1 = C_NULL_PTR
   IF(PRESENT(ctx)) ctx1 = ctx
   !
-  ! (an absent project or comm0 is passed on as absent; matvec stands in
+  ! (an absent project or comm is passed on as absent; matvec stands in
   ! for the projection, which is not called then)
   !
   IF(PRESENT(project)) THEN
      IF(PRESENT(res)) THEN
         CALL komega_BICG_green_core(ndim0, nl0, nz0, z0, rhs, x, itermax0, threshold0, &
-        &  matvec, matvec_adj, status, .TRUE., project, ctx1, .TRUE., res, cb_code1, comm0)
+        &  matvec, matvec_adj, status, .TRUE., project, ctx1, .TRUE., res, cb_code1, comm)
      ELSE
         CALL komega_BICG_green_core(ndim0, nl0, nz0, z0, rhs, x, itermax0, threshold0, &
-        &  matvec, matvec_adj, status, .TRUE., project, ctx1, .FALSE., res_dummy, cb_code1, comm0)
+        &  matvec, matvec_adj, status, .TRUE., project, ctx1, .FALSE., res_dummy, cb_code1, comm)
      END IF
   ELSE
      IF(PRESENT(res)) THEN
         CALL komega_BICG_green_core(ndim0, nl0, nz0, z0, rhs, x, itermax0, threshold0, &
         &  matvec, matvec_adj, status, .FALSE., komega_BICG_noproject, ctx1, .TRUE., res, &
-        &  cb_code1, comm0)
+        &  cb_code1, comm)
      ELSE
         CALL komega_BICG_green_core(ndim0, nl0, nz0, z0, rhs, x, itermax0, threshold0, &
         &  matvec, matvec_adj, status, .FALSE., komega_BICG_noproject, ctx1, .FALSE., res_dummy, &
-        &  cb_code1, comm0)
+        &  cb_code1, comm)
      END IF
   END IF
   IF(PRESENT(cb_code)) cb_code = cb_code1
@@ -1886,7 +1937,12 @@ FUNCTION komega_BICG_c_green(ndim0, nl0, nz0, z0, rhs, x, itermax0, threshold0, 
   code = KOMEGA_SOLVER_ERR_ARG
   IF(PRESENT(status)) status(1:3) = (/-1, KOMEGA_SOLVER_ERR_ARG, 0/)
   IF(PRESENT(cb_code)) cb_code = 0
-  IF(.NOT. C_ASSOCIATED(matvec) .OR. .NOT. C_ASSOCIATED(matvec_adj)) RETURN
+  IF(.NOT. C_ASSOCIATED(matvec) .OR. .NOT. C_ASSOCIATED(matvec_adj)) THEN
+     CALL komega_BICG_refuse(status1(2), comm0)
+     code = status1(2)
+     IF(PRESENT(status)) status(2) = status1(2)
+     RETURN
+  END IF
   !
   CALL C_F_PROCPOINTER(matvec, f_matvec)
   CALL C_F_PROCPOINTER(matvec_adj, f_matvec_adj)
@@ -1894,11 +1950,11 @@ FUNCTION komega_BICG_c_green(ndim0, nl0, nz0, z0, rhs, x, itermax0, threshold0, 
      CALL C_F_PROCPOINTER(project, f_project)
      CALL komega_bicg_green(ndim0, nl0, nz0, z0, rhs, x, itermax0, threshold0, &
      &  f_matvec, f_matvec_adj, status1, project = f_project, ctx = ctx, res = res, &
-     &  cb_code = cb_code1, comm0 = comm0)
+     &  cb_code = cb_code1, comm = comm0)
   ELSE
      CALL komega_bicg_green(ndim0, nl0, nz0, z0, rhs, x, itermax0, threshold0, &
      &  f_matvec, f_matvec_adj, status1, ctx = ctx, res = res, &
-     &  cb_code = cb_code1, comm0 = comm0)
+     &  cb_code = cb_code1, comm = comm0)
   END IF
   code = status1(2)
   IF(PRESENT(status)) status(1:3) = status1(1:3)
@@ -1930,7 +1986,8 @@ FUNCTION komega_BICG_c_create(handle, ndim0, nl0, nz0, x, z0, itermax0, threshol
   LOGICAL :: lmpi1
   !
   IF(C_ASSOCIATED(handle)) THEN
-     info = KOMEGA_SOLVER_ERR_ARG
+     CALL komega_BICG_refuse(info1, comm0)
+     info = info1
      RETURN
   END IF
   !
@@ -1980,7 +2037,8 @@ FUNCTION komega_BICG_c_restart(handle, ndim0, nl0, nz0, x, z0, itermax0, thresho
   !
   status(1:3) = (/-1, KOMEGA_SOLVER_ERR_ARG, 0/)
   IF(C_ASSOCIATED(handle)) THEN
-     info = KOMEGA_SOLVER_ERR_ARG
+     CALL komega_BICG_refuse(info1, comm0)
+     info = info1
      RETURN
   END IF
   !
@@ -2147,7 +2205,7 @@ FUNCTION komega_BICG_c_agree(handle, code) &
   !
   TYPE(komega_bicg_solver),POINTER :: s
   !
-  code_all = ABS(code)
+  code_all = komega_BICG_abs_code(INT(code))
   IF(.NOT. C_ASSOCIATED(handle)) RETURN
   CALL C_F_POINTER(handle, s)
   code_all = komega_bicg_solver_agree(s, INT(code))

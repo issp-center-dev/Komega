@@ -24,6 +24,7 @@
  */
 #include <mpi.h>
 #include <complex.h>
+#include <limits.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -292,6 +293,86 @@ static void run(MPI_Comm comm, const char *name) {
   komega_bicg_solver_destroy(&a.s);
   code = komega_bicg_solver_create(&a.s, a.n, NL, NZ, a.x, a.z, 300, 1e-12, NULL);
   CHECK(code == KOMEGA_SOLVER_ERR_ARG && a.s == NULL, "%s: create without communicator", name);
+
+  /* G. Calls which the last process alone must refuse, or which fail on it
+   *    alone: every process obtains the error, and none waits for another
+   *    (the test runs under "timeout"). */
+  {
+    komega_bicg_solver *extra;
+    double complex alpha[8], beta[8], zs, rl[NL * 8], v12s[NLOC_MAX], v14s[NLOC_MAX];
+    int n1 = 2, itermax = 300, nl = NL, nz = NZ, j;
+    double threshold = 1e-12;
+    double complex alpha_good;
+
+    /* a missing product */
+    code = komega_bicg_green(a.n, NL, NZ, a.z, a.b, a.x, 300, 1e-12,
+                             a.rank == last ? NULL : g_matvec, g_matvec_adj, g_project, &a, NULL,
+                             st, &cb, &a.fcomm);
+    CHECK(code == KOMEGA_SOLVER_ERR_ARG && st[0] == -1 && st[1] == KOMEGA_SOLVER_ERR_ARG,
+          "%s: green, matvec NULL on one process: %d", name, code);
+    /* no projection on one process */
+    code = komega_bicg_green(a.n, NL, NZ, a.z, a.b, a.x, 300, 1e-12, g_matvec, g_matvec_adj,
+                             a.rank == last ? NULL : g_project, &a, NULL, st, &cb, &a.fcomm);
+    CHECK(code == KOMEGA_SOLVER_ERR_ARG, "%s: green, project NULL on one process: %d", name, code);
+    /* a product returning the smallest integer on one process */
+    a.count = 0; a.fail_at = 2; a.fail_rank = last; a.fail_code = INT_MIN;
+    code = komega_bicg_green(a.n, NL, NZ, a.z, a.b, a.x, 300, 1e-12, g_matvec, g_matvec_adj,
+                             g_project, &a, NULL, st, &cb, &a.fcomm);
+    CHECK(code == KOMEGA_SOLVER_CALLBACK_FAILED && cb == INT_MAX,
+          "%s: green, INT_MIN on one process: code %d, cb %d", name, code, cb);
+    a.fail_at = 0;
+
+    /* create on a handle which is in use on one process */
+    CHECK(h_create(&a) == 0, "%s: create", name);
+    extra = a.rank == last ? a.s : NULL;
+    code = komega_bicg_solver_create(&extra, a.n, NL, NZ, a.x, a.z, 300, 1e-12, &a.fcomm);
+    CHECK(code == KOMEGA_SOLVER_ERR_ARG && extra == (a.rank == last ? a.s : NULL),
+          "%s: create on a handle in use on one process: %d", name, code);
+
+    /* restart data damaged on one process: two iterations (the smallest
+     * problem of this test converges in five), their data, NaN in alpha on
+     * the last process */
+    for (j = 0; j < n1; j++) h_step(&a);
+    CHECK(a.status[0] == n1, "%s: two iterations (%d)", name, a.status[0]);
+    CHECK(komega_bicg_solver_getcoef(a.s, alpha, beta, &zs, rl) == 0 &&
+          komega_bicg_solver_getvec(a.s, v12s, v14s) == 0, "%s: restart data", name);
+    komega_bicg_solver_destroy(&a.s);
+    alpha_good = alpha[1];
+    if (a.rank == last) alpha[1] = NAN;
+
+    b = a; b.s = NULL;
+    memcpy(b.v12, v12s, sizeof(v12s)); memcpy(b.v14, v14s, sizeof(v14s));
+    code = komega_bicg_solver_restart(&b.s, b.n, NL, NZ, b.x, b.z, 300, 1e-12, b.status, n1, b.v2,
+                                      b.v12, b.v4, b.v14, alpha, beta, &zs, rl, &b.fcomm);
+    CHECK(code == 0 && b.s != NULL && b.status[0] < 0 && b.status[1] == 5,
+          "%s: restart of an object, NaN in alpha on one process: %d (%d,%d)", name, code,
+          b.status[0], b.status[1]);
+    CHECK(komega_bicg_solver_getstate(b.s, &iter, st) == KOMEGA_SOLVER_FAILED,
+          "%s: FAILED after the restart", name);
+    komega_bicg_solver_destroy(&b.s);
+
+    b = a; b.s = NULL;
+    memcpy(b.v12, v12s, sizeof(v12s)); memcpy(b.v14, v14s, sizeof(v14s));
+    komega_bicg_restart(&b.n, &nl, &nz, b.x, b.z, &itermax, &threshold, b.status, &n1, b.v2,
+                        b.v12, b.v4, b.v14, alpha, beta, &zs, rl, &b.fcomm);
+    CHECK(b.status[0] < 0 && b.status[1] == 5,
+          "%s: komega_bicg_restart, NaN in alpha on one process: (%d,%d)", name, b.status[0],
+          b.status[1]);
+    komega_bicg_finalize();
+
+    /* the undamaged data restart an object, and the solve ends as the reference */
+    alpha[1] = alpha_good;
+    b = a; b.s = NULL;
+    memcpy(b.v12, v12s, sizeof(v12s)); memcpy(b.v14, v14s, sizeof(v14s));
+    code = komega_bicg_solver_restart(&b.s, b.n, NL, NZ, b.x, b.z, 300, 1e-12, b.status, n1, b.v2,
+                                      b.v12, b.v4, b.v14, alpha, beta, &zs, rl, &b.fcomm);
+    CHECK(code == 0 && b.status[0] == n1, "%s: restart of an object: %d (%d,%d)", name, code,
+          b.status[0], b.status[1]);
+    while (b.status[0] >= 0) h_step(&b);
+    CHECK(b.status[1] == 0 && same_x(&b, &ra) && ref_error(&b) < 1e-9,
+          "%s: restarted object (status %d, %g)", name, b.status[1], ref_error(&b));
+    komega_bicg_solver_destroy(&b.s);
+  }
 }
 
 int main(int argc, char **argv) {

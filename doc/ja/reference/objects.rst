@@ -42,7 +42,7 @@ Shifted BiCG法のソルバーオブジェクト(試験的)
      - 許される呼び出し
    * - ``KOMEGA_SOLVER_NONE`` (0)
      - ``NULL`` のハンドル(C), 一度も作成されていない, または破棄された変数(Fortran)
-     - ``create``, ``restart``, ``destroy`` (何もしない)
+     - ``create``, ``restart``, ``destroy`` (何もしない), ``getstate``, ``agree`` (``|code|`` を返す)
    * - ``KOMEGA_SOLVER_READY`` (1)
      - ``create``. ``status(1) >= 0`` を返した ``restart``
      - ``step``, 問い合わせ, ``destroy``
@@ -83,7 +83,8 @@ Shifted BiCG法のソルバーオブジェクト(試験的)
 Cのインターフェース
 -------------------
 
-プロトタイプは ``komega.h`` にある. :ref:`usage` のルーチンと異なり, スカラーは値で渡す.
+プロトタイプは ``komega.h`` にある. :ref:`usage` のルーチンと異なり, 整数と実数の入力スカラーは値で渡す
+(``restart`` の ``z_seed`` は, 他の複素数のデータと同じくアドレスで渡す).
 オブジェクトは不透明なハンドル ``komega_bicg_solver *`` で, ``create`` の前には ``NULL`` でなければならない.
 
 .. code-block:: c
@@ -136,7 +137,8 @@ Cのインターフェース
 -  配列, ``itermax``, ``threshold``, ``status`` は, Shifted BiCG法の :ref:`init`, :ref:`restart`, :ref:`update`,
    :ref:`getcoef`, :ref:`getvec`, :ref:`getresidual`, :ref:`getdiag` と同じである.
 -  ``ndim`` は(プロセスごとの)次元で, 64ビット整数である. 現在は ``INT_MAX`` を超えてはならない(超えると-1).
--  ``komega_bicg_solver_restart``: 戻り値が0であれば, リスタート用データの再生が途中で止まった場合
+-  ``komega_bicg_solver_restart``: ``iter_old`` は1以上でなければならない(そうでなければ-1.
+   再生する反復のない計算は ``create`` で始める). 戻り値が0であれば, リスタート用データの再生が途中で止まった場合
    (``status[0] < 0``)でもオブジェクトは存在するので, 破棄しなければならない.
    それ以外の戻り値では ``*s`` は ``NULL`` のままで, ``status`` は ``{-1, 戻り値, 0}`` になる.
 -  ``s == NULL`` での ``komega_bicg_solver_step`` は ``status = {-1, -1, 0}`` を返す.
@@ -144,10 +146,12 @@ Cのインターフェース
    保存されている反復の数は ``komega_bicg_solver_getstate`` の ``iter`` である.
 -  ``komega_bicg_solver_getstate`` は状態(``NULL`` に対しては ``KOMEGA_SOLVER_NONE``)を返し,
    行った反復の数と, 最後の ``restart`` または ``step`` の ``status`` を書き込む.
--  ``komega_bicg_solver_getdiag`` は **そのオブジェクトの** 最後の反復の診断情報を返す.
+   ``iter`` と ``status`` は ``NULL`` であってはならない.
+-  ``komega_bicg_solver_getdiag`` は **そのオブジェクトの** 最後の反復の診断情報を返す(``NULL`` に対しては-1).
    ``komega_bicg_getdiag`` (:ref:`getdiag`)が報告するのは ``komega_bicg_init`` の計算だけである.
 -  ``komega_bicg_solver_agree`` は, オブジェクトのコミュニケーターのすべてのプロセスで ``code`` が0であれば0を,
-   そうでなければその中で最大の ``|code|`` を返す(MPIを使わない場合は ``|code|``).
+   そうでなければその中で最大の ``|code|`` を返す(MPIを使わない場合と ``NULL`` に対しては ``|code|``).
+   絶対値を持たない ``INT_MIN`` は ``INT_MAX`` として扱う.
    集団呼び出しである. ループを自分で書くプログラムでは, たとえば行列ベクトル積が1つのプロセスで失敗したときに,
    すべてのプロセスがそろってループを抜けるために使う.
 -  ``komega_bicg_solver_destroy`` は ``*s`` を ``NULL`` にする. MPIのルーチンは呼ばない.
@@ -194,7 +198,10 @@ Fortranのインターフェース
    code_all = komega_bicg_solver_agree(s, code)
    CALL komega_bicg_solver_destroy(s)
 
--  ``ndim`` は ``INTEGER(C_INT64_T)``, それ以外の整数は既定の整数型である. ``comm`` は省略できる.
+-  ``ndim`` は ``INTEGER(C_INT64_T)``, それ以外の整数は既定の整数型である. ``comm`` は省略できる
+   (キーワードは ``komega_bicg_green`` でも ``comm`` である).
+-  ``komega_bicg_solver_getdiag`` には ``info`` がない. 最後の反復の診断情報は, ``destroy`` の後も,
+   その変数をもう一度作成するまで残る.
 -  ``info`` と状態は :ref:`solverobjects_life` のとおりである. 定数 ``KOMEGA_SOLVER_NONE``, ...,
    ``KOMEGA_SOLVER_ERR_ARG``, ``KOMEGA_SOLVER_ERR_MEMORY`` はモジュールから公開されている.
 -  オブジェクトは割り付け配列を持つ. 局所変数がスコープを外れるとFortranがそれらを解放するので,
@@ -249,15 +256,18 @@ Fortranのインターフェース
        ``hv`` は上書きすること(加算してはならない). 成功なら0, エラーならそれ以外の値を返す.
    * - ``project``
      - ``r_l[i]`` :math:`= \langle l_i | {\boldsymbol v} \rangle`. MPIではプロセスについて集計した値.
-       ``NULL`` (Fortranでは省略)の場合は ``v`` の最初の ``nl`` 成分で, コミュニケーターを渡さない場合に限り許される.
+       ``NULL`` (Fortranでは省略)の場合は ``v`` の最初の ``nl`` 成分で, コミュニケーターを渡さない場合に限り許され,
+       ``nl <= ndim`` でなければならない.
    * - ``ctx``
      - 3つの関数にそのまま渡されるポインター(Fortranでは ``TYPE(C_PTR)``. たとえば ``TARGET`` 属性を持つ変数の ``C_LOC``).
+       ``NULL`` / 省略可(関数は ``NULL`` / ``C_NULL_PTR`` を受け取る).
    * - ``res``
      - 出力, ``NULL`` / 省略可. 各シフトの残差ノルム(:ref:`getresidual`).
    * - ``status``
      - 出力(Cでは省略可). :ref:`update` と同じ.
    * - ``cb_code``
      - 出力, ``NULL`` / 省略可. コードが8のとき, 3つの関数がいずれかのプロセスで返した値の絶対値の最大. それ以外では0.
+       (``INT_MIN`` は ``INT_MAX`` として扱う.)
    * - ``comm``
      - コミュニケーター(:ref:`solverobjects_mpi`). MPIを使わない場合は ``NULL`` / 省略.
 
@@ -273,6 +283,7 @@ Cの関数の戻り値, および両方の言語での ``status(2)`` は次の�
      - :ref:`update` と同じ(0: 収束, 1: ``itermax`` に到達, 2から4: ブレークダウン, 5: NaNまたはInf)
    * - ``KOMEGA_SOLVER_CALLBACK_FAILED`` (8)
      - 3つの関数のいずれかが0でない値を返した. ``x`` には最後に完了した反復の結果が入っている.
+       ``status(1)`` は完了した反復の数の符号を変えたもので, 1つも完了していなければ-1である(停止時に0にはならない).
    * - -1, -2
      - 引数が不正, メモリ不足. ``status`` は ``(-1, コード, 0)`` で, 反復は行われていない.
 
@@ -303,10 +314,15 @@ MPIとスレッド
   これは ``komega_bicg_init`` より厳しい. ``komega_bicg_init`` はコミュニケーターがなくても受け付けて何も集計しないので,
   分散したベクトルに対しては何の通知もなく誤った結果になる.
 - コミュニケーターのすべてのプロセスが, ``create``, ``restart``, ``step``, ``komega_bicg_green`` をそろって呼ぶ.
-  これらは, 引数の不正やメモリ確保の失敗が1つのプロセスだけで起きた場合も含めて,
-  すべてのプロセスで同じコードと同じ ``status`` を返す.
-  ``nl``, ``nz``, ``itermax``, ``project`` の有無, オブジェクトの状態はすべてのプロセスで同じでなければならない.
+  これらは, 引数の不正(大きさ, 関数がない, ハンドルがすでに使われている)やメモリ確保の失敗が
+  1つのプロセスだけで起きた場合も含めて, すべてのプロセスで同じコードと同じ ``status`` を返す.
+  誤りを見つけたプロセスも, 他のプロセスがコードを一致させる集計に加わるためである.
   プロセスごとの次元は異なってよい.
+  一致させることができず, すべてのプロセスで同じでなければならないものが3つある:
+  コミュニケーターを渡すかどうか(とどれを渡すか), ``step`` に渡すハンドルが ``NULL`` かどうか,
+  リスタート用データのスカラー(``iter_old``, ``alpha_save``, ``beta_save``, ``z_seed``.
+  これらは集計の結果であり, 正しいプログラムでは等しい. 1つのプロセスでそこにNaNやInfがあっても,
+  すべてのプロセスでコード5として報告される).
 - 1つのスレッドから使うのであれば, 2つのオブジェクトが同じコミュニケーターを使ってよい.
 - 1つのオブジェクトを2つのスレッドから同時に使ってはならない.
   別々のオブジェクトは, BLASライブラリがスレッドセーフであれば, ライブラリのビルド方法によらず別々のスレッドから使うことができる.

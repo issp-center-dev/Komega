@@ -20,7 +20,9 @@
  *  7. Create and destroy many times (run under valgrind for leaks).
  *
  * Build as an MPI program (single process) with -DKOMEGA_TEST_MPI when the
- * library was built with -D__MPI.
+ * library was built with -D__MPI. If that is not possible (no MPI C
+ * compiler), build with -DKOMEGA_LIB_MPI: MPI is then not initialized and
+ * the solves are local.
  */
 #ifdef KOMEGA_TEST_MPI
 #include <mpi.h>
@@ -330,6 +332,7 @@ static void test_lifecycle(void) {
   CHECK(komega_bicg_solver_getdiag(NULL, &k, &k, &k, coef) == KOMEGA_SOLVER_ERR_ARG,
         "getdiag(NULL)");
   CHECK(komega_bicg_solver_agree(NULL, -3) == 3, "agree(NULL)");
+  CHECK(komega_bicg_solver_agree(NULL, INT_MIN) == INT_MAX, "agree(NULL, INT_MIN)");
   komega_bicg_solver_destroy(&s);
   komega_bicg_solver_destroy(&s);
   CHECK(s == NULL, "destroy(NULL) twice");
@@ -351,8 +354,9 @@ static void test_lifecycle(void) {
   /* MPI library, MPI initialized: a communicator is required */
   info = komega_bicg_solver_create(&s, 10, 2, 2, a.x, a.z, 50, 1e-10, NULL);
   CHECK(info == KOMEGA_SOLVER_ERR_ARG && s == NULL, "MPI library without communicator");
-#else
-  /* serial library: a communicator is refused */
+#elif !defined(KOMEGA_LIB_MPI)
+  /* serial library: a communicator is refused (not run against an MPI
+   * library for which no MPI C compiler was found: see run_tests.sh) */
   {
     int fake = 0;
     info = komega_bicg_solver_create(&s, 10, 2, 2, a.x, a.z, 50, 1e-10, &fake);
@@ -363,6 +367,11 @@ static void test_lifecycle(void) {
                                     a.v4, a.v14, coef, coef, &zs, coef, comm_ptr);
   CHECK(info == KOMEGA_SOLVER_ERR_ARG && s == NULL && st[0] == -1 && st[1] == -1,
         "restart with iter_old < 0");
+  /* no iteration to replay: a stop would be status[0] = -0 */
+  info = komega_bicg_solver_restart(&s, 10, 2, 2, a.x, a.z, 50, 1e-10, st, 0, a.v2, a.v12,
+                                    a.v4, a.v14, coef, coef, &zs, coef, comm_ptr);
+  CHECK(info == KOMEGA_SOLVER_ERR_ARG && s == NULL && st[0] == -1 && st[1] == -1,
+        "restart with iter_old = 0");
 
   /* create on a handle in use: refused, the object is left as it is */
   CHECK(komega_bicg_solver_create(&s, 10, 2, 2, a.x, a.z, 50, 1e-10, comm_ptr) == 0 && s != NULL,
@@ -631,6 +640,11 @@ static void test_green(void) {
   code = komega_bicg_green(a.n, a.nl, a.nz, a.z, a.b, a.x, a.itermax, a.threshold, g_matvec,
                            g_matvec_adj, PROJ_FIRST, &g, NULL, st, &cb, comm_ptr);
   CHECK(code == 8 && st[0] == -1 && cb == 7, "green failing at once: %d (%d) cb %d", code, st[0], cb);
+  /* the smallest integer has no absolute value: reported as the largest */
+  g.count = 0; g.fail_at = 2; g.fail_code = INT_MIN;
+  code = komega_bicg_green(a.n, a.nl, a.nz, a.z, a.b, a.x, a.itermax, a.threshold, g_matvec,
+                           g_matvec_adj, PROJ_FIRST, &g, NULL, st, &cb, comm_ptr);
+  CHECK(code == 8 && st[0] == -1 && cb == INT_MAX, "green, INT_MIN: %d (%d) cb %d", code, st[0], cb);
   /* and the same call again without the error: nothing was left behind */
   g.count = 0; g.fail_at = 0;
   code = komega_bicg_green(a.n, a.nl, a.nz, a.z, a.b, a.x, a.itermax, a.threshold, g_matvec,

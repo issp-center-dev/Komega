@@ -35,6 +35,8 @@
    (それぞれのスレッドで異なる問題を解きたい)場合には,
    ``configure`` のオプション ``--enable-threadsafe`` を利用する
    (:ref:`configoption` 参照). ただしこのモードは試験的なものである.
+   Shifted BiCG法については, :ref:`solverobjects` のソルバーオブジェクト(試験的)を使うと,
+   どのビルドでも複数の計算を同時に進めることができる.
 
 fortran から呼び出すときには
 

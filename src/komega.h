@@ -446,8 +446,9 @@ void komega_bbicg_finalize();
  *   } while (status[0] >= 0);
  *   komega_bicg_solver_destroy(&s);
  *
- * Scalars are passed by value, the local dimension ndim as int64_t (at
- * present it must not exceed INT_MAX). The arrays and status[3] are those
+ * Integer and real input scalars are passed by value (z_seed of restart by
+ * address), the local dimension ndim as int64_t (at present it must not
+ * exceed INT_MAX). The arrays and status[3] are those
  * of komega_bicg_init / _restart / _update / _getcoef / _getvec /
  * _getresidual / _getdiag.
  *
@@ -463,11 +464,13 @@ void komega_bbicg_finalize();
  *   - Library built with MPI: comm is required as soon as MPI is
  *     initialized (-1 otherwise; MPI_COMM_SELF for a solve local to the
  *     process). All the processes of comm call create / restart / step
- *     together, and obtain the same return value and status.
+ *     together, and obtain the same return value and status, also when
+ *     an argument is invalid on one of them only.
  *
  * komega_bicg_solver_create: *s must be NULL. On an error nothing is left
  *   allocated, *s stays NULL and x is not touched.
- * komega_bicg_solver_restart: the same from restart data. After a return
+ * komega_bicg_solver_restart: the same from restart data (iter_old >= 1;
+ *   without iterations to replay use create). After a return
  *   value 0 the object exists also when status[0] < 0 (destroy it); after
  *   another one status = {-1, return value, 0} and *s stays NULL.
  * komega_bicg_solver_step: one iteration. After a stop (status[0] < 0) every
@@ -482,7 +485,7 @@ void komega_bbicg_finalize();
  *   communicator of the object, otherwise the largest |code| among them.
  *   Collective. With it, an error of the caller on one process (for example
  *   in its matrix-vector product) makes all of them leave their loops
- *   together. Without MPI, or for NULL: |code|.
+ *   together. Without MPI, or for NULL: |code|. (INT_MIN counts as INT_MAX.)
  * komega_bicg_solver_destroy: releases the object and sets *s to NULL.
  *   Valid in every state; nothing happens for *s == NULL. No MPI call.
  *

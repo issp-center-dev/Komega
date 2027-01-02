@@ -255,8 +255,10 @@ esac
 note "----- C wrapper (komega_wrap.h) -----"
 WRAP_CC=${CC}
 WRAP_DEFS=""
+LIB_MPI=""
 case " ${FCFLAGS} " in
   *" -D__MPI "*)
+    LIB_MPI="-DKOMEGA_LIB_MPI"
     MPICC=${MPICC:-mpicc}
     if command -v "${MPICC}" >/dev/null 2>&1; then
       WRAP_CC=${MPICC}
@@ -305,7 +307,7 @@ rm -f test_bicg_diag.o test_bicg_diag.x test_bicg_diag_build.log
 
 # Solver objects of the shifted BiCG method (komega_bicg_solver_*) and
 # komega_bicg_green: several solves in progress in one process.
-if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
+if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} ${LIB_MPI} -I"${srcdir}/../src" \
      -c "${srcdir}/test_solver_object.c" -o test_solver_object.o >test_solver_object_build.log 2>&1 &&
    "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_solver_object.x \
      test_solver_object.o "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
@@ -335,7 +337,7 @@ if "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} ${CHECK_FCFLAGS} \
   if out=$(${SO_TIMEOUT} "${LIBTOOL}" --mode=execute ./test_solver_object_f.x 2>&1); then
     note "PASS test_solver_object_f: $(printf '%s\n' "${out}" | tail -n 1)"
   else
-    note "FAIL test_solver_object_f (exit status 124 = timeout = hang)"
+    note "FAIL test_solver_object_f (exit status $?; 124 = timeout = hang)"
     printf '%s\n' "${out}" | tail -n 20
     fail=1
   fi
@@ -519,10 +521,14 @@ fi
 # The solver objects on several processes (MPI build only): two objects on
 # one communicator, two halves of it, and a failure on one process (NaN, an
 # error of a product, an invalid argument), which must stop all of them.
-if [ -n "${WRAP_DEFS}" ] && command -v "${MPIRUN:-mpirun}" >/dev/null 2>&1; then
+if [ -n "${LIB_MPI}" ]; then
   MPIRUN=${MPIRUN:-mpirun}
   NPROCS=${KOMEGA_TEST_NPROCS:-2}
-  if ${WRAP_CC} ${CFLAGS} -I"${srcdir}/../src" -c "${srcdir}/test_solver_object_mpi.c" \
+  if [ -z "${WRAP_DEFS}" ]; then
+    note "SKIP test_solver_object_mpi: ${MPICC} not found"
+  elif ! command -v "${MPIRUN}" >/dev/null 2>&1; then
+    note "SKIP test_solver_object_mpi: ${MPIRUN} not found"
+  elif ${WRAP_CC} ${CFLAGS} -I"${srcdir}/../src" -c "${srcdir}/test_solver_object_mpi.c" \
        -o test_solver_object_mpi.o >test_solver_object_mpi_build.log 2>&1 &&
      "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_solver_object_mpi.x \
        test_solver_object_mpi.o "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} \
@@ -533,7 +539,7 @@ if [ -n "${WRAP_DEFS}" ] && command -v "${MPIRUN:-mpirun}" >/dev/null 2>&1; then
                -np "${NPROCS}" ./test_solver_object_mpi.x 2>&1); then
       note "PASS test_solver_object_mpi (${NPROCS} processes): $(printf '%s\n' "${out}" | tail -n 1)"
     else
-      note "FAIL test_solver_object_mpi (${NPROCS} processes; exit status 124 = timeout = hang)"
+      note "FAIL test_solver_object_mpi (${NPROCS} processes; exit status $?; 124 = timeout = hang)"
       printf '%s\n' "${out}" | tail -n 20
       fail=1
     fi

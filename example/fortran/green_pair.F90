@@ -69,10 +69,12 @@ FUNCTION chain_matvec(ctx, ndim, v, hv) RESULT(ierr) BIND(C)
   !
   TYPE(chain_t),POINTER :: c
   !
+  ierr = 1
+  IF(.NOT. C_ASSOCIATED(ctx)) RETURN
   CALL C_F_POINTER(ctx, c)
+  IF(ndim /= INT(c%nsite, C_INT64_T)) RETURN
   CALL product(c, .FALSE., v, hv)
   ierr = 0
-  IF(ndim /= INT(c%nsite, C_INT64_T)) ierr = 1
   !
 END FUNCTION chain_matvec
 !
@@ -88,10 +90,12 @@ FUNCTION chain_matvec_adj(ctx, ndim, v, hv) RESULT(ierr) BIND(C)
   !
   TYPE(chain_t),POINTER :: c
   !
+  ierr = 1
+  IF(.NOT. C_ASSOCIATED(ctx)) RETURN
   CALL C_F_POINTER(ctx, c)
+  IF(ndim /= INT(c%nsite, C_INT64_T)) RETURN
   CALL product(c, .TRUE., v, hv)
   ierr = 0
-  IF(ndim /= INT(c%nsite, C_INT64_T)) ierr = 1
   !
 END FUNCTION chain_matvec_adj
 !
@@ -108,10 +112,12 @@ FUNCTION chain_project(ctx, ndim, nl, v, r_l) RESULT(ierr) BIND(C)
   !
   TYPE(chain_t),POINTER :: c
   !
+  ierr = 2
+  IF(.NOT. C_ASSOCIATED(ctx)) RETURN
   CALL C_F_POINTER(ctx, c)
+  IF(nl /= 1 .OR. ndim /= INT(c%nsite, C_INT64_T)) RETURN
   r_l(1) = v(c%site0)
   ierr = 0
-  IF(nl /= 1 .OR. ndim /= INT(c%nsite, C_INT64_T)) ierr = 2
   !
 END FUNCTION chain_project
 ! [callbacks-end]
@@ -177,8 +183,8 @@ END MODULE chain_pair
 !
 PROGRAM green_pair
   !
-  USE ISO_C_BINDING
   ! [use]
+  USE ISO_C_BINDING
   USE komega_bicg, ONLY : komega_bicg_solver, komega_bicg_solver_create, &
   &                       komega_bicg_solver_step, komega_bicg_solver_destroy, &
   &                       komega_bicg_green

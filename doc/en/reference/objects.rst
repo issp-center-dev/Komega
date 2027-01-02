@@ -44,7 +44,7 @@ Life of an object
      - Allowed
    * - ``KOMEGA_SOLVER_NONE`` (0)
      - A handle which is ``NULL`` (C), a variable which was never created or was destroyed (Fortran)
-     - ``create``, ``restart``, ``destroy`` (does nothing)
+     - ``create``, ``restart``, ``destroy`` (does nothing), ``getstate``, ``agree`` (returns ``|code|``)
    * - ``KOMEGA_SOLVER_READY`` (1)
      - ``create``; ``restart`` which returned ``status(1) >= 0``
      - ``step``, the queries, ``destroy``
@@ -85,7 +85,8 @@ Return codes of the routines (``info`` in Fortran):
 C interface
 -----------
 
-The prototypes are in ``komega.h``. Scalars are passed by value, unlike in the routines of :ref:`usage`.
+The prototypes are in ``komega.h``. The integer and real input scalars are passed by value, unlike in the routines of :ref:`usage`
+(``z_seed`` of ``restart`` is passed by address, as the other complex data).
 The object is an opaque handle, ``komega_bicg_solver *``, which must be ``NULL`` before ``create``.
 
 .. code-block:: c
@@ -138,7 +139,8 @@ The object is an opaque handle, ``komega_bicg_solver *``, which must be ``NULL``
 -  The arrays, ``itermax``, ``threshold`` and ``status`` are those of :ref:`init`, :ref:`restart`, :ref:`update`,
    :ref:`getcoef`, :ref:`getvec`, :ref:`getresidual` and :ref:`getdiag` of the shifted BiCG method.
 -  ``ndim`` is the (local) dimension as a 64-bit integer. At present it must not exceed ``INT_MAX`` (-1 otherwise).
--  ``komega_bicg_solver_restart``: after the return value 0 the object exists, also when the replay of the
+-  ``komega_bicg_solver_restart``: ``iter_old`` must be 1 or more (-1 otherwise; ``create`` starts a solve without
+   iterations to replay). After the return value 0 the object exists, also when the replay of the
    restart data stopped (``status[0] < 0``): it must be destroyed. After another return value ``*s`` is still
    ``NULL`` and ``status`` is ``{-1, return value, 0}``.
 -  ``komega_bicg_solver_step`` with ``s == NULL`` returns ``status = {-1, -1, 0}``.
@@ -146,10 +148,12 @@ The object is an opaque handle, ``komega_bicg_solver *``, which must be ``NULL``
    The number of stored iterations is the ``iter`` of ``komega_bicg_solver_getstate``.
 -  ``komega_bicg_solver_getstate`` returns the state (``KOMEGA_SOLVER_NONE`` for ``NULL``),
    the number of iterations done and the ``status`` of the last ``restart`` or ``step``.
--  ``komega_bicg_solver_getdiag`` returns the diagnostics of the last iteration **of this object**.
+   ``iter`` and ``status`` must not be ``NULL``.
+-  ``komega_bicg_solver_getdiag`` returns the diagnostics of the last iteration **of this object** (-1 for ``NULL``).
    ``komega_bicg_getdiag`` (:ref:`getdiag`) reports only the solve of ``komega_bicg_init``.
 -  ``komega_bicg_solver_agree`` returns 0 if ``code`` is 0 on all the processes of the communicator of the object,
-   and otherwise the largest ``|code|`` among them (without MPI: ``|code|``).
+   and otherwise the largest ``|code|`` among them (without MPI, and for ``NULL``: ``|code|``).
+   ``INT_MIN``, which has no absolute value, counts as ``INT_MAX``.
    It is a collective call. A program which writes the loop itself uses it to let all the processes
    leave the loop together when, for example, its matrix-vector product failed on one of them.
 -  ``komega_bicg_solver_destroy`` sets ``*s`` to ``NULL``. It makes no MPI call.
@@ -196,7 +200,10 @@ whose components are private. A variable which was never given to ``create`` is 
    code_all = komega_bicg_solver_agree(s, code)
    CALL komega_bicg_solver_destroy(s)
 
--  ``ndim`` is ``INTEGER(C_INT64_T)``; the other integers are default integers. ``comm`` is optional.
+-  ``ndim`` is ``INTEGER(C_INT64_T)``; the other integers are default integers. ``comm`` is optional
+   (its keyword is ``comm``, also in ``komega_bicg_green``).
+-  ``komega_bicg_solver_getdiag`` has no ``info``. The diagnostics of the last iteration stay in the variable after ``destroy``,
+   until it is created again.
 -  ``info`` and the states are those of :ref:`solverobjects_life`; the constants ``KOMEGA_SOLVER_NONE``, ...,
    ``KOMEGA_SOLVER_ERR_ARG``, ``KOMEGA_SOLVER_ERR_MEMORY`` are public in the module.
 -  The object holds allocatable arrays. Fortran releases them when a local variable goes out of scope,
@@ -251,16 +258,18 @@ so that it can be called while other solves are in progress, also from inside a 
        ``hv`` must be overwritten (not added to). They return 0, or another value for an error.
    * - ``project``
      - ``r_l[i]`` :math:`= \langle l_i | {\boldsymbol v} \rangle`; with MPI the value reduced over the processes.
-       ``NULL`` (absent in Fortran): the first ``nl`` components of ``v``, which is allowed only without a communicator.
+       ``NULL`` (absent in Fortran): the first ``nl`` components of ``v``, which is allowed only without a communicator
+       and needs ``nl <= ndim``.
    * - ``ctx``
      - A pointer which is passed to the three functions as it is (``TYPE(C_PTR)`` in Fortran, for example ``C_LOC`` of a variable with ``TARGET``).
+       May be ``NULL`` / absent (the functions then receive ``NULL`` / ``C_NULL_PTR``).
    * - ``res``
      - Output, may be ``NULL`` / absent: the residual norm of every shift (:ref:`getresidual`).
    * - ``status``
      - Output (optional in C): as in :ref:`update`.
    * - ``cb_code``
      - Output, may be ``NULL`` / absent: the largest absolute value which the three functions returned
-       on any process, when the code is 8; 0 otherwise.
+       on any process, when the code is 8; 0 otherwise. (``INT_MIN`` counts as ``INT_MAX``.)
    * - ``comm``
      - The communicator (:ref:`solverobjects_mpi`); ``NULL`` / absent without MPI.
 
@@ -276,6 +285,7 @@ The return value of the C function, and ``status(2)`` in both languages, is
      - As in :ref:`update` (0 converged, 1 ``itermax`` reached, 2 to 4 breakdown, 5 NaN or Inf)
    * - ``KOMEGA_SOLVER_CALLBACK_FAILED`` (8)
      - One of the three functions returned a value which is not 0. ``x`` holds the result of the last completed iteration.
+       ``status(1)`` is minus the number of completed iterations, and -1 if there is none (it is never 0 at a stop).
    * - -1, -2
      - Invalid argument, memory; ``status`` is ``(-1, code, 0)`` and no iteration was done.
 
@@ -306,9 +316,14 @@ MPI and threads
   This is stricter than ``komega_bicg_init``, which accepts the absence of a communicator and then reduces nothing,
   silently giving wrong results for distributed vectors.
 - All the processes of the communicator call ``create``, ``restart``, ``step`` and ``komega_bicg_green`` together.
-  Each of these returns the same code and the same ``status`` on all of them, also when the arguments are invalid
-  or the allocation fails on one process only. ``nl``, ``nz``, ``itermax``, the presence of ``project``
-  and the state of the object must be the same on all the processes; the local dimension may differ.
+  Each of these returns the same code and the same ``status`` on all of them, also when, on one process only,
+  an argument is invalid (a size, a missing function, a handle which is already in use) or an allocation fails:
+  the process which finds the error takes part in the reduction in which the others agree on the code.
+  The local dimension may differ between the processes.
+  Three things can not be agreed on and must be the same everywhere: whether a communicator is given (and which),
+  whether the handle given to ``step`` is ``NULL``, and the scalars of the restart data
+  (``iter_old``, ``alpha_save``, ``beta_save``, ``z_seed``, which are results of reductions and therefore equal
+  in a correct program; NaN or Inf in them on one process is still reported on all of them as code 5).
 - Two objects may use the same communicator when they are used by one thread.
 - One object must not be used by two threads at the same time.
   Different objects can be used by different threads in any build of the library,

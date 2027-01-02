@@ -1230,7 +1230,11 @@ T5 was run by hand against a build of the tag ``v3.0.0`` and is not in the CI; T
 The allocation failures of T4 were simulated by hand (an ``LD_PRELOAD`` replacement of ``malloc`` which refuses every request from the *k*-th on, *k* = 0 ... 39):
 ``create``, ``restart`` and ``komega_bicg_green`` returned -2 with nothing left allocated; this is not in ``make check``.
 
-The serial tests compare the two ways of solving bit by bit. The MPI test compares them within :math:`10^{-9}`:
+The serial C test compares the two ways of solving bit by bit. The Fortran test compares them within :math:`10^{-9}`
+and prints in its last line how many of its comparisons were identical bit by bit: the solver does the same operations
+in the same order in both ways, but the results agree to the last bit only if the products of the caller and BLAS
+round in the same way for arrays at other addresses.
+The MPI test compares within :math:`10^{-9}` as well:
 MPI does not promise that ``MPI_Allreduce`` adds the contributions of the processes in the same order in every call
 (MPICH 5.0.3 on four processes changes the order after the first calls on a communicator),
 so that two runs of the *same* 3.0.0 routines in one program already differ in the last bits there.

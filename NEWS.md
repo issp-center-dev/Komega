@@ -40,8 +40,9 @@
   templates with checks of the matrix-vector products of the host program, build files, a script
   that describes an installation. Tutorial "Integrating the library into your own program".
 - The manual has a section "Development notes" with a design note on the state of the solvers
-  (what 3.0.0 keeps in module variables, and a proposal for solver objects). No code follows from
-  it in this version.
+  (what 3.0.0 keeps in module variables, and a proposal for solver objects). Its first step, the
+  solver objects of the shifted BiCG method, is the experimental interface of the first item above;
+  the rest of the proposal is not implemented.
 - `*_getresidual` of the four shifted solvers returns the largest number of the type
   (`HUGE(1d0)`, `DBL_MAX`) as long as no residual vector has been computed since `*_init`, in
   particular after a first iteration which ended with an error before it computed one. Until now
