@@ -38,6 +38,7 @@ pdf: latex
 
 check:
 	$(PYTHON) check_parity.py
+	$(PYTHON) check_citation.py
 
 redirects:
 	$(PYTHON) make_redirects.py $(BUILDDIR)/html

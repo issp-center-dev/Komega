@@ -1,0 +1,59 @@
+# Citation metadata of Kω (https://citation-file-format.github.io/).
+#
+# "version" and "date-released" describe the newest release. They are changed
+# in the commit that prepares a release, together with configure.ac and
+# NEWS.md (doc/check_citation.py compares the three; "make -C doc check").
+# The DOI of one version is issued after its tag exists, so it is never
+# written in this file: see "Release procedure" in doc/README.md.
+cff-version: 1.2.0
+message: >-
+  If you use this software, please cite the version you used and the
+  article listed under "references".
+type: software
+title: "Kω"
+abstract: >-
+  A library of shifted Krylov subspace solvers for linear equations of the
+  form (zI - H)x = b at many shifts z, with a sample program for dynamical
+  Green's functions.
+authors:
+  - family-names: Kawamura
+    given-names: Mitsuaki
+  - name: "Kω developers"
+version: 3.0.0
+date-released: "2026-12-28"
+license: LGPL-2.1-or-later
+repository-code: "https://github.com/issp-center-dev/Komega"
+url: "https://issp-center-dev.github.io/Komega/"
+keywords:
+  - shifted Krylov subspace method
+  - linear solver
+  - Green's function
+references:
+  - type: article
+    title: >-
+      Kω — Open-source library for the shifted Krylov subspace method
+      of the form (zI−H)x=b
+    authors:
+      - family-names: Hoshi
+        given-names: Takeo
+      - family-names: Kawamura
+        given-names: Mitsuaki
+      - family-names: Yoshimi
+        given-names: Kazuyoshi
+      - family-names: Motoyama
+        given-names: Yuichi
+      - family-names: Misawa
+        given-names: Takahiro
+      - family-names: Yamaji
+        given-names: Youhei
+      - family-names: Todo
+        given-names: Synge
+      - family-names: Kawashima
+        given-names: Naoki
+      - family-names: Sogabe
+        given-names: Tomohiro
+    journal: "Computer Physics Communications"
+    volume: 258
+    start: 107536
+    year: 2021
+    doi: "10.1016/j.cpc.2020.107536"

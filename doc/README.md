@@ -130,3 +130,44 @@ python3 publish_site.py update --site /tmp/kw/site --html /tmp/kw/html --version
 python3 publish_site.py check /tmp/kw/site
 python3 -m http.server -d /tmp/kw/site        # the switch needs http, not file://
 ```
+
+## Release procedure (maintainers)
+
+The version is written in `configure.ac` (and the committed `configure`), `NEWS.md` and
+`CITATION.cff`; the `conf.py` files read it from `configure.ac`. `CITATION.cff` describes the
+newest release: on `master` between two releases it still names the last one.
+
+Before the tag:
+
+1. Set the version in `configure.ac` and the committed `configure`, in the download links of
+   `README.md` / `README_ja.md` and in `doc/komega.doxygen`
+   (`git grep -n 'X\.Y\.Z'` with the old number shows the other places that name a version).
+2. In `NEWS.md`, turn "Unreleased" into `## X.Y.Z (YYYY-MM-DD)` with the date of the release.
+3. In `CITATION.cff`, set `version` and `date-released` to the same two values. Do not write a
+   DOI of one version there: it is issued only after the tag exists, and the file would carry it
+   into the next version. Only the concept DOI (all versions) may be written at the top level,
+   on a line that ends with `# concept DOI`.
+4. In the citation examples (`README.md`, `README_ja.md`, `doc/{en,ja}/references.rst`), set the
+   version, the year and the address of the release; remove a version DOI of the previous
+   release from them (`git grep -n 'zenodo' -- README.md README_ja.md doc CITATION.cff` shows what
+   is there).
+5. `make -C doc check` (it runs `check_citation.py`: `CITATION.cff` against `NEWS.md` and
+   `configure.ac`, no version DOI, no `.zenodo.json`) and `make distcheck`; the tarball must
+   contain `CITATION.cff`.
+6. Do not add `.zenodo.json`: Zenodo would take its metadata from that file instead of
+   `CITATION.cff`.
+
+After the release is published (tag `vX.Y.Z`, tarball `komega-X.Y.Z.tar.gz` attached):
+
+1. Once the GitHub–Zenodo link is enabled, look at the record Zenodo made: title, authors and
+   their order, version, date, licence, the files it holds (compare the checksum of the tarball
+   with the one of the GitHub release), and that the version DOI and the concept DOI resolve to
+   that record and to the newest version.
+2. Add the version DOI to the citation examples of that version, and the concept DOI to the
+   README badge, in a commit on `master` (the tag is not moved, the release is not re-published).
+   No placeholder DOI and no empty badge before the DOI exists.
+3. Raise the version in `configure.ac` on `master` (see "Layout of the site and rules").
+
+Zenodo does not archive releases made before the link was enabled; a release published earlier
+(3.0.0) has to be registered by hand, from the official tarball, if it is to be in the same series.
+

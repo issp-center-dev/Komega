@@ -343,7 +343,7 @@ top_builddir = @top_builddir@
 top_srcdir = @top_srcdir@
 ACLOCAL_AMFLAGS = -I config/m4
 MAINTAINERCLEANFILES = Makefile.in aclocal.m4 configure
-EXTRA_DIST = doc app/sample README.md README_ja.md NEWS.md \
+EXTRA_DIST = doc app/sample README.md README_ja.md NEWS.md CITATION.cff \
              python/komega.py python/test_komega.py \
              python/shiftk_tool.py python/README.md \
              python/test_shiftk.py $(SHIFTK_FILES) \
