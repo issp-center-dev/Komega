@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Experimental** (names and arguments may change before the next release): solver objects of the
+  shifted BiCG method. `komega_bicg_solver_create` / `_restart` / `_step` / `_getcoef` / `_getvec` /
+  `_getresidual` / `_getdiag` / `_getstate` / `_agree` / `_destroy` do the iteration of
+  `komega_bicg_update` on an object of the caller (C: an opaque handle in `komega.h`; Fortran:
+  `TYPE(komega_bicg_solver)` of the module `komega_bicg`), so that several solves can be in progress
+  in one process, in any order and on several threads, and a failed one is simply destroyed and
+  created again; no call ends the program (invalid arguments and failed allocations are reported by
+  a code). `komega_bicg_green` runs a whole solve from functions for `H v`, `H^dagger v` and the
+  projection which return an error code; with MPI an error on one process stops all of them.
+  Examples `example/c/green_pair.c` and `example/fortran/green_pair.F90`, reference "Solver objects
+  of the shifted BiCG method", tutorial "Two Green's functions in one process".
+  The routines of 3.0.0 (`komega_bicg_init`, ...) keep their names, arguments, `status` and
+  results; inside the library they act on one object kept by the module. `komega_wrap.h`, the other
+  three shifted solvers and the block solver are unchanged. `libkomega` gets `-version-info 2:0:2`
+  (routines added; the soname stays `libkomega.so.0`).
 - `configure` also compares the values of BLAS `zdotc`/`zdotu` with sums written in Fortran and chooses
   `--disable-zdot` when they differ. OpenBLAS 0.3.26 and 0.3.27 return a wrong real part with their
   kernel `armv8sve` on aarch64 (Ubuntu 24.04 packages 0.3.26; the kernel is selected at run time, on

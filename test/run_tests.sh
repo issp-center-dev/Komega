@@ -40,12 +40,17 @@
 #   3. The C convenience layer komega_wrap.h (test_wrap.c), compared with a
 #      direct solution, and the example programs
 #      example/fortran/green_chain.F90, example/c/green_chain.c,
+#      example/c/green_pair.c, example/fortran/green_pair.F90,
 #      example/c/eigen_ss.c, example/c/dos_kpm.c, example/c/evolve_chain.c and
 #      example/c/eigen_block.c; example/c/green_square.c (product H v with
 #      OpenMP target, run on the host here); example/c/shiftk_green.c calls
 #      libshiftk, the library of the sample program.
 #      In an MPI build libshiftk (test_shiftk_mpi.c) and ShiftK.out (a
 #      restart with a generated vector) are also run on several processes.
+#
+#   3b. The solver objects of the shifted BiCG method and komega_bicg_green
+#      (test_solver_object.c, test_solver_object_f.F90; on several processes
+#      test_solver_object_mpi.c): several solves in progress in one process.
 #
 #   4. Optional Python tests of the C interface, of the ShiftK.out sample
 #      program and of libshiftk driven from Python (python/test_shiftk.py)
@@ -298,6 +303,50 @@ else
 fi
 rm -f test_bicg_diag.o test_bicg_diag.x test_bicg_diag_build.log
 
+# Solver objects of the shifted BiCG method (komega_bicg_solver_*) and
+# komega_bicg_green: several solves in progress in one process.
+if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
+     -c "${srcdir}/test_solver_object.c" -o test_solver_object.o >test_solver_object_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_solver_object.x \
+     test_solver_object.o "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
+     -lm >>test_solver_object_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./test_solver_object.x 2>&1); then
+    note "PASS test_solver_object: $(printf '%s\n' "${out}" | tail -n 1)"
+  else
+    note "FAIL test_solver_object"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL test_solver_object: build failed"
+  cat test_solver_object_build.log
+  fail=1
+fi
+rm -f test_solver_object.o test_solver_object.x test_solver_object_build.log
+
+# The Fortran interface of the same (TYPE(komega_bicg_solver)), with two
+# objects on two threads in any build of the library.
+if "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} ${CHECK_FCFLAGS} \
+     -I"${top_builddir}/src" -o test_solver_object_f.x "${srcdir}/test_solver_object_f.F90" \
+     "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
+     >test_solver_object_f_build.log 2>&1; then
+  SO_TIMEOUT=""
+  if command -v timeout >/dev/null 2>&1; then SO_TIMEOUT="timeout 120"; fi
+  if out=$(${SO_TIMEOUT} "${LIBTOOL}" --mode=execute ./test_solver_object_f.x 2>&1); then
+    note "PASS test_solver_object_f: $(printf '%s\n' "${out}" | tail -n 1)"
+  else
+    note "FAIL test_solver_object_f (exit status 124 = timeout = hang)"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL test_solver_object_f: build failed"
+  cat test_solver_object_f_build.log
+  fail=1
+fi
+rm -f test_solver_object_f.x test_solver_object_f.o test_solver_object_f_build.log \
+      test_solver_object_mod.mod test_solver_object_mod.MOD TEST_SOLVER_OBJECT_MOD.mod
+
 # The same for the other three solvers (first iteration, breakdowns, NaN).
 if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
      -c "${srcdir}/test_solver_guards.c" -o test_solver_guards.o >test_solver_guards_build.log 2>&1 &&
@@ -467,6 +516,35 @@ if [ -n "${WRAP_DEFS}" ]; then
   rm -f test_wrap_mpi.o test_wrap_mpi.x test_wrap_mpi_build.log
 fi
 
+# The solver objects on several processes (MPI build only): two objects on
+# one communicator, two halves of it, and a failure on one process (NaN, an
+# error of a product, an invalid argument), which must stop all of them.
+if [ -n "${WRAP_DEFS}" ] && command -v "${MPIRUN:-mpirun}" >/dev/null 2>&1; then
+  MPIRUN=${MPIRUN:-mpirun}
+  NPROCS=${KOMEGA_TEST_NPROCS:-2}
+  if ${WRAP_CC} ${CFLAGS} -I"${srcdir}/../src" -c "${srcdir}/test_solver_object_mpi.c" \
+       -o test_solver_object_mpi.o >test_solver_object_mpi_build.log 2>&1 &&
+     "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o test_solver_object_mpi.x \
+       test_solver_object_mpi.o "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} \
+       ${BLAS_LIBS} -lm >>test_solver_object_mpi_build.log 2>&1; then
+    TIMEOUT=""
+    if command -v timeout >/dev/null 2>&1; then TIMEOUT="timeout 120"; fi
+    if out=$(${TIMEOUT} "${LIBTOOL}" --mode=execute "${MPIRUN}" ${MPIRUN_FLAGS:-} \
+               -np "${NPROCS}" ./test_solver_object_mpi.x 2>&1); then
+      note "PASS test_solver_object_mpi (${NPROCS} processes): $(printf '%s\n' "${out}" | tail -n 1)"
+    else
+      note "FAIL test_solver_object_mpi (${NPROCS} processes; exit status 124 = timeout = hang)"
+      printf '%s\n' "${out}" | tail -n 20
+      fail=1
+    fi
+  else
+    note "FAIL test_solver_object_mpi: build failed"
+    cat test_solver_object_mpi_build.log
+    fail=1
+  fi
+  rm -f test_solver_object_mpi.o test_solver_object_mpi.x test_solver_object_mpi_build.log
+fi
+
 # The time evolution on several processes (MPI build only): results, and a
 # failure on one process, which must stop all of them.
 if [ -n "${WRAP_DEFS}" ] && command -v "${MPIRUN:-mpirun}" >/dev/null 2>&1; then
@@ -571,6 +649,47 @@ else
   fail=1
 fi
 rm -f green_chain_f.x green_chain_f_build.log green_chain.o chain.mod chain.MOD
+
+# The examples of the solver objects (example/c/green_pair.c,
+# example/fortran/green_pair.F90): two Green's functions in one process,
+# compared with direct solutions.
+if ${CC} ${CFLAGS} -I"${srcdir}/../src" -c "${exdir}/green_pair.c" \
+     -o green_pair.o >green_pair_build.log 2>&1 &&
+   "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -o green_pair.x \
+     green_pair.o "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
+     -lm >>green_pair_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./green_pair.x 2>&1); then
+    note "PASS example/c/green_pair: $(printf '%s\n' "${out}" | grep '^2\.')"
+  else
+    note "FAIL example/c/green_pair"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL example/c/green_pair: build failed"
+  cat green_pair_build.log
+  fail=1
+fi
+rm -f green_pair.o green_pair.x green_pair_build.log
+
+if "${LIBTOOL}" --mode=link --tag=FC ${FC} ${FCFLAGS} -I"${top_builddir}/src" \
+     -o green_pair_f.x "${srcdir}/../example/fortran/green_pair.F90" \
+     "${top_builddir}/src/libkomega.la" ${LAPACK_LIBS} ${BLAS_LIBS} \
+     >green_pair_f_build.log 2>&1; then
+  if out=$("${LIBTOOL}" --mode=execute ./green_pair_f.x 2>&1); then
+    note "PASS example/fortran/green_pair: $(printf '%s\n' "${out}" | grep '^2\.')"
+  else
+    note "FAIL example/fortran/green_pair"
+    printf '%s\n' "${out}" | tail -n 20
+    fail=1
+  fi
+else
+  note "FAIL example/fortran/green_pair: build failed"
+  cat green_pair_f_build.log
+  fail=1
+fi
+rm -f green_pair_f.x green_pair_f_build.log green_pair.o chain_pair.mod chain_pair.MOD \
+      CHAIN_PAIR.mod
 
 # The example of the Sakurai-Sugiura routines (example/c/eigen_ss.c), which
 # compares its results with the analytic eigenvalues of the chain.

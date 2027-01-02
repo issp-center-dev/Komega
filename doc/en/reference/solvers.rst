@@ -595,6 +595,8 @@ Parameters
       the largest number of the type (``HUGE(1d0)``; ``DBL_MAX`` of ``<float.h>`` in C) is returned
       for every shift point.
 
+.. _getdiag:
+
 komega_bicg_getdiag
 ~~~~~~~~~~~~~~~~~~~
 

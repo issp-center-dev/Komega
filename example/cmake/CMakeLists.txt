@@ -28,6 +28,12 @@ target_link_libraries(dos_kpm PRIVATE Komega::komega m)
 add_executable(green_chain_f ../fortran/green_chain.F90)
 target_link_libraries(green_chain_f PRIVATE Komega::komega)
 
+# Solver objects: two solves in one process (C and Fortran).
+add_executable(green_pair ../c/green_pair.c)
+target_link_libraries(green_pair PRIVATE Komega::komega m)
+add_executable(green_pair_f ../fortran/green_pair.F90)
+target_link_libraries(green_pair_f PRIVATE Komega::komega)
+
 # Sakurai-Sugiura method, time evolution, shifted block BiCG.
 add_executable(eigen_ss ../c/eigen_ss.c)
 target_link_libraries(eigen_ss PRIVATE Komega::ss Komega::komega m)
@@ -48,7 +54,8 @@ if(OpenMP_C_FOUND)
 endif()
 
 enable_testing()
-foreach(example green_chain dos_kpm green_chain_f eigen_ss evolve_chain eigen_block)
+foreach(example green_chain dos_kpm green_chain_f green_pair green_pair_f
+                eigen_ss evolve_chain eigen_block)
   add_test(NAME ${example} COMMAND ${example})
 endforeach()
 add_test(NAME green_square COMMAND green_square cpu 8)

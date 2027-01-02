@@ -1,6 +1,7 @@
 # Builds the examples against an installed Komega:
 #
 #   make KOMEGA=/path/to/install_dir            (green_chain)
+#   make KOMEGA=/path/to/install_dir green_pair (solver objects, komega_bicg_green)
 #   make KOMEGA=/path/to/install_dir eigen_ss   (needs LAPACK: LAPACK_LIBS=...)
 #   make KOMEGA=/path/to/install_dir dos_kpm
 #   make KOMEGA=/path/to/install_dir evolve_chain   (needs LAPACK as well)
@@ -48,6 +49,16 @@ green_chain.o: green_chain.c
 
 run: green_chain
 	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH ./green_chain
+
+# Solver objects, two solves in one process: "make green_pair" / "make run_pair"
+green_pair: green_pair.o
+	$(FC) $(FCFLAGS) -o $@ green_pair.o -L$(KOMEGA)/lib -lkomega $(BLAS_LIBS) -lm
+
+green_pair.o: green_pair.c
+	$(CC) $(CFLAGS) -I$(KOMEGA)/include -c green_pair.c
+
+run_pair: green_pair
+	LD_LIBRARY_PATH=$(KOMEGA)/lib:$$LD_LIBRARY_PATH ./green_pair
 
 # Sakurai-Sugiura example: "make eigen_ss" / "make run_ss"
 eigen_ss: eigen_ss.o
@@ -123,8 +134,9 @@ run_square_gpu: green_square
 	  ./green_square gpu $(SQUARE_L)
 
 clean:
-	rm -f green_chain green_chain.o eigen_ss eigen_ss.o dos_kpm dos_kpm.o \
+	rm -f green_chain green_chain.o green_pair green_pair.o \
+	  eigen_ss eigen_ss.o dos_kpm dos_kpm.o \
 	  evolve_chain evolve_chain.o eigen_block eigen_block.o \
 	  shiftk_green shiftk_green.o shiftk_green.log green_square green_square.o
 
-.PHONY: run run_ss run_kpm run_expm run_block run_shiftk run_square run_square_gpu clean
+.PHONY: run run_pair run_ss run_kpm run_expm run_block run_shiftk run_square run_square_gpu clean
