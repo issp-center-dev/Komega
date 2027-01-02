@@ -1665,14 +1665,24 @@ SUBROUTINE komega_bbicg_update_sub(n, m, nl, nz, v12, v2, v14, v4, x, r_l, statu
         ! row in the iteration k), and yact the row i of y_k so far. After a
         ! restart B is zero: the coefficient does not change any more.
         !
+        ! (u_{K-1}^{-1} B_K is computed once for all the rows. A transposed
+        ! solve for each row would be a solve with one right-hand side,
+        ! for which a BLAS can use other kernels than for the blocks.)
+        !
+        IF(nact > 0) THEN
+           gabs(1:m,1:m) = zero
+           IF(.NOT. lfirst) THEN
+              gabs(1:mp,1:mk) = bmat(1:mp,1:mk)
+              CALL zgetrs('N', mp, mk, ulu(1,1,iz), m, upiv(1,iz), gabs, m, info)
+           END IF
+        END IF
         DO ir = 1, nact
            cwork(1:m,1) = zero
-           cwork(1:mp,1) = gact(ir,1:mp,iz)
-           CALL zgetrs('T', mp, 1, ulu(1,1,iz), m, upiv(1,iz), cwork, m, info)
+           IF(.NOT. lfirst) cwork(1:mp,1) = gact(ir,1:mp,iz)
            gact(ir,1:m,iz) = zero
            DO jj = 1, mk
               DO ii = 1, mp
-                 gact(ir,jj,iz) = gact(ir,jj,iz) + cwork(ii,1) * bmat(ii,jj)
+                 gact(ir,jj,iz) = gact(ir,jj,iz) + cwork(ii,1) * gabs(ii,jj)
               END DO
            END DO
            DO jj = 1, m

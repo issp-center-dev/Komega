@@ -560,7 +560,13 @@ if ${WRAP_CC} ${CFLAGS} ${WRAP_DEFS} -I"${srcdir}/../src" \
       TIMEOUT=""
       if command -v timeout >/dev/null 2>&1; then TIMEOUT="timeout 300"; fi
       for np in ${KOMEGA_TEST_NPROCS:-2}; do
-        if out=$(${TIMEOUT} "${LIBTOOL}" --mode=execute "${MPIRUN}" ${MPIRUN_FLAGS:-} \
+        # (one thread of BLAS / OpenMP in each process unless the caller
+        # chose otherwise: the threads of a threaded BLAS in ${np} processes
+        # on a few cores made this test, with its many small solves, more
+        # than 100 times slower)
+        if out=$(OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}" \
+                 OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-1}" \
+                 ${TIMEOUT} "${LIBTOOL}" --mode=execute "${MPIRUN}" ${MPIRUN_FLAGS:-} \
                    -np "${np}" ./test_block_defl.x 2>&1); then
           note "PASS test_block_defl (${np} processes): $(printf '%s\n' "${out}" | tail -n 1)"
         else
