@@ -22,6 +22,21 @@
   the first column is left out or the first restart (if the shadow block was not replaced at the
   start); it costs one more Gram matrix of two blocks
   in each iteration. `libkomega_block` is now `-version-info 1:0:1` (new routines, same soname).
+- **Experimental** (names and arguments may change before the next release): solver objects of the
+  shifted BiCG method. `komega_bicg_solver_create` / `_restart` / `_step` / `_getcoef` / `_getvec` /
+  `_getresidual` / `_getdiag` / `_getstate` / `_agree` / `_destroy` do the iteration of
+  `komega_bicg_update` on an object of the caller (C: an opaque handle in `komega.h`; Fortran:
+  `TYPE(komega_bicg_solver)` of the module `komega_bicg`), so that several solves can be in progress
+  in one process, in any order and on several threads, and a failed one is simply destroyed and
+  created again; no call ends the program (invalid arguments and failed allocations are reported by
+  a code). `komega_bicg_green` runs a whole solve from functions for `H v`, `H^dagger v` and the
+  projection which return an error code; with MPI an error on one process stops all of them.
+  Examples `example/c/green_pair.c` and `example/fortran/green_pair.F90`, reference "Solver objects
+  of the shifted BiCG method", tutorial "Two Green's functions in one process".
+  The routines of 3.0.0 (`komega_bicg_init`, ...) keep their names, arguments, `status` and
+  results; inside the library they act on one object kept by the module. `komega_wrap.h`, the other
+  three shifted solvers and the block solver are unchanged. `libkomega` gets `-version-info 2:0:2`
+  (routines added; the soname stays `libkomega.so.0`).
 - New routine `komega_ss_diagnose` in `libkomega_ss` (C prototype in `komega.h`, Python
   `komega.ss_diagnose`): a post-processing step for the poles of `komega_ss_eig`. It gathers the
   poles closer than a given distance into clusters, sums their residue matrices and returns the
@@ -56,8 +71,9 @@
   templates with checks of the matrix-vector products of the host program, build files, a script
   that describes an installation. Tutorial "Integrating the library into your own program".
 - The manual has a section "Development notes" with a design note on the state of the solvers
-  (what 3.0.0 keeps in module variables, and a proposal for solver objects). No code follows from
-  it in this version.
+  (what 3.0.0 keeps in module variables, and a proposal for solver objects). Its first step, the
+  solver objects of the shifted BiCG method, is the experimental interface of the first item above;
+  the rest of the proposal is not implemented.
 - `*_getresidual` of the four shifted solvers returns the largest number of the type
   (`HUGE(1d0)`, `DBL_MAX`) as long as no residual vector has been computed since `*_init`, in
   particular after a first iteration which ended with an error before it computed one. Until now

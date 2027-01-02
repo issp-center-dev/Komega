@@ -8,6 +8,7 @@ The first one is a C program which uses the library
 through ``komega_wrap.h`` (:ref:`cwrapper`), and the second one does the same calculation in Fortran,
 which calls the routines of the library directly.
 The third one runs it with the vectors distributed over MPI processes.
+The fourth one computes two Green's functions in one process with the solver objects (experimental).
 The following pages take one method each; one shows a matrix-vector product computed on a GPU,
 then one shows how to try the library from Python,
 and the last one how to connect the library to an existing program (:ref:`tutorialintegration`).
@@ -19,6 +20,7 @@ and the last one how to connect the library to an existing program (:ref:`tutori
    green_c
    green_fortran
    green_mpi
+   objects
    ss
    ss_rank
    kpm

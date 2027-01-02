@@ -7,11 +7,15 @@ State of the solvers: design for separate states, MPI, memory and compatibility
    :class: important
 
    This is a design proposal (`Issue #37 <https://github.com/issp-center-dev/Komega/issues/37>`_),
-   written against version 3.0.0. No solver is changed by it.
-   The routines and types of :ref:`solverstate_proposal` and later sections are **proposals**
-   and are not part of the library; their names are placeholders to be decided in the review
+   written against version 3.0.0.
+   Its first step has been **implemented for the shifted BiCG method** as an experimental interface:
+   :ref:`solverstate_status` lists what exists, how it differs from the sketches below,
+   and which of the open points it had to settle provisionally. The reference of these routines is :ref:`solverobjects`.
+   Everything else in :ref:`solverstate_proposal` and the later sections is still a **proposal**
+   and not part of the library; the names there are placeholders to be decided in the review
    (:ref:`solverstate_decisions`).
-   The sections :ref:`solverstate_current` and :ref:`solverstate_problems` describe the released code.
+   The sections :ref:`solverstate_current` and :ref:`solverstate_problems` describe version 3.0.0;
+   for the shifted BiCG method the state is no longer in the module variables named there.
 
 The aim is that an application can hold several calculations at the same time
 (two operators, two right-hand sides, an inner solve inside a matrix-vector product, one solve per thread,
@@ -19,9 +23,10 @@ several objects in a Python session), that a failure of one of them leaves the o
 and that the same design carries the block solver, Python and device (GPU) memory,
 while every program written for version 3.0.0 keeps working.
 
-A reader with little time can read three parts:
+A reader with little time can read four parts:
 :ref:`solverstate_problems` (what is wrong today, with the evidence),
-:ref:`solverstate_proposal` (what is recommended and why), and
+:ref:`solverstate_proposal` (what is recommended and why),
+:ref:`solverstate_status` (what has been implemented), and
 :ref:`solverstate_decisions` (what the review has to decide).
 The other sections are the material behind them.
 
@@ -1072,6 +1077,168 @@ The last column says how this design answers it.
 
 Two findings concern the build of the library rather than its interface (generated files of autotools edited by hand, ``EXTRA_DIST`` for the tests)
 and are not treated here.
+
+.. _solverstate_status:
+
+Implemented so far: the shifted BiCG method
+-------------------------------------------
+
+The first implementation step (`#39 <https://github.com/issp-center-dev/Komega/issues/39>`_) is in the library
+as an **experimental** interface; its reference is :ref:`solverobjects` and its tutorial :ref:`tutorialobjects`.
+Names, arguments and codes may still change before the next release. What exists:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 12 50 38
+
+   * - Layer
+     - In the library
+     - Not yet
+   * - 0
+     - The recurrences of ``komega_bicg.F90`` take an object of ``TYPE(komega_bicg_solver)``
+       and reduce over the communicator of that object (``komega_*_comm`` of ``komega_math``).
+       No routine of the BiCG solver refers to ``komega_vals_c`` or ``komega_vecs_c`` any more
+     - ``komega_cg_r``, ``komega_cg_c``, ``komega_cocg``, the block solver, the KPM (step 3);
+       ``komega_parameter``, ``komega_vals_*`` and ``komega_vecs_*`` therefore stay
+   * - 1
+     - ``komega_bicg_solver_create``, ``_restart``, ``_step``, ``_getcoef``, ``_getvec``, ``_getresidual``, ``_getdiag``,
+       ``_getstate``, ``_agree``, ``_destroy`` in Fortran (module ``komega_bicg``) and in C (opaque handle, ``komega.h``),
+       with the states and rules of :ref:`solverstate_states`
+     - The version and build queries of step 1
+   * - 2
+     - ``komega_bicg_init``, ... of 3.0.0 on one object kept by the module (``THREADPRIVATE`` with ``--enable-threadsafe``).
+       Same symbols, arguments, ``status`` and results
+     - ``komega_wrap.h`` still calls these routines (it was planned to move to layer 1 in step 2)
+   * - 3
+     - ``komega_bicg_green``: the whole solve with ``matvec``, ``matvec_adj`` and ``project`` given as functions
+       which return a code, reduced over the communicator once per iteration (code 8, "callback failed")
+     - An operator description shared by the methods; KPM, time evolution, block solver (step 4)
+
+Differences from the sketches of this page, and why:
+
+- The type is in the existing module ``komega_bicg``, not in a new module ``komega_bicg_solver_mod``:
+  no new module file has to be installed, and the Fortran compatibility layer and the object share private routines.
+- The routines are called ``komega_bicg_solver_*`` and not ``komega_bicg_create``, ...:
+  ``komega_bicg_restart``, ``komega_bicg_getcoef``, ``komega_bicg_getvec``, ``komega_bicg_getresidual`` and ``komega_bicg_getdiag``
+  are routines of 3.0.0 with other arguments, so that the short names would have been available for five of the ten routines only.
+- The agreement routine is tied to an object (``komega_bicg_solver_agree``), which carries the communicator.
+- A solve in progress through ``komega_bicg_init`` is still marked in ``komega_parameter`` (``lz_conv`` is allocated),
+  because this is how the four shifted solvers and the block solver recognize each other in 3.0.0
+  (second ``*_init``: run-time error; ``komega_bbicg_init``: code 7). Objects do not set this mark.
+
+The decisions of :ref:`solverstate_decisions` have **not** been taken by the review.
+Where this step needed one, it took the proposal of this page, or the most conservative choice for the compatibility with 3.0.0:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 5 25 35 35
+
+   * - No.
+     - Point
+     - Taken in this step
+     - What changes if the review decides otherwise
+   * - 1
+     - Names
+     - ``komega_bicg_solver`` (type and C handle), ``komega_bicg_solver_*``, ``komega_bicg_green``,
+       ``komega_matvec_cb`` / ``komega_project_cb``, ``KOMEGA_SOLVER_*``; no new module
+     - A renaming in ``komega.h``, the module, the manual, the tests and the examples.
+       **Cheap before a release, a break of source and binary compatibility after it**
+   * - 2
+     - Layer 1 public in C
+     - Yes (10 functions). ``komega_wrap.h`` is not moved, so that ``komega_bicg_getdiag`` after the wrapper is as in 3.0.0
+     - Not public: the 10 C symbols are removed and only ``komega_bicg_green`` remains for C
+   * - 3
+     - One type per solver
+     - Yes: ``komega_bicg_solver``. The states and codes (``KOMEGA_SOLVER_*``) are named without the solver, for all the types to come
+     - One generic type: the C handle and the Fortran type are renamed and gain a "kind"
+   * - 4
+     - Second ``init``, ``finalize`` without ``init``
+     - Run-time errors kept, as in 3.0.0
+     - Two branches in the compatibility routines; no change of the interface
+   * - 5
+     - Block solver during a shifted solve
+     - Code 7 kept for a solve of ``komega_*_init``. Objects are independent of it: a block solve and objects can be in progress together
+     - Nothing for the objects
+   * - 6
+     - Communicator
+     - Borrowed; no ``MPI_Comm_dup`` / ``MPI_Comm_free``, and no MPI call in ``destroy`` (``create`` and ``restart`` are collective)
+     - ``MPI_Comm_dup`` at ``create`` and ``MPI_Comm_free`` at ``destroy``: ``destroy`` must then come before ``MPI_Finalize``, and ``create`` can fail in MPI.
+       **A change of the ownership rule after a release breaks programs silently**
+   * - 7
+     - Serial library given a communicator; MPI library given none
+     - Argument error (-1) in the new routines; the MPI library accepts the absence only while MPI is not initialized.
+       ``MPI_COMM_SELF`` states that a solve is local. The routines of 3.0.0 accept both as before
+     - Accepting them silently removes two checks; no change of the interface
+   * - 8
+     - 64-bit local dimension
+     - ``int64_t`` / ``INTEGER(C_INT64_T)`` in ``create``, ``restart``, ``komega_bicg_green`` and the callbacks; values above ``INT_MAX`` are refused
+     - 32-bit: the type of one argument of three routines and two callback types changes. **ABI**
+   * - 9
+     - ``--enable-threadsafe``
+     - Kept, for the routines of 3.0.0 only (their object is ``THREADPRIVATE``). Objects need no option
+     - Nothing in this step
+   * - 10
+     - Mixing libraries of different releases
+     - Does not arise yet: no symbol of 3.0.0 is removed, also none of the module variables (``komega_vals.F90`` is unchanged)
+     - Arises in step 3
+   * - 11, 12
+     - Device back end, time evolution
+     - Not touched
+     - --
+   * - 13
+     - Version and soname
+     - ``-version-info`` of ``libkomega`` 1:0:1 to 2:0:2 (routines added, none removed; the soname stays ``libkomega.so.0``).
+       No version macro, no version routine, no check at ``create``
+     - **ABI**: another soname rule would change the file name which programs load
+   * - 14
+     - One set of status codes in layer 3, indices from 0
+     - Not introduced: ``komega_bicg_green`` returns the ``status`` of 3.0.0 (seed index from 1), the codes 0 to 5,
+       8 for an error of a callback (0 to 7 are used by the shifted and block solvers), -1 and -2
+     - The return values and ``status`` of ``komega_bicg_green`` change
+   * - 15
+     - Checks of the operator
+     - None
+     - An optional argument or a separate routine
+   * - 16
+     - Products which add into the output
+     - Left to the caller; the manual and ``komega.h`` now state that the output must be overwritten
+     - A flag and a clearing in ``komega_bicg_green``
+   * - 17
+     - What an installation says about itself
+     - Nothing added
+     - --
+
+Choices which this page did not list, and which are equally open:
+
+- A handle is checked against ``NULL`` only (no signature word in the object): a handle used after ``destroy`` through a copy is not detected.
+- ``restart`` leaves an object in existence when the replay of the data stopped or failed (state STOPPED / FAILED),
+  so that the queries work; only invalid arguments and a failed allocation leave the state (none).
+- In ``komega_bicg_green`` the functions of the caller are called on every process in every iteration, also after one of them failed on that process,
+  and their values are reduced once per iteration (not after each function).
+- ``komega_bicg_green`` uses the right-hand side as the shadow vector and offers no restart.
+
+Effect on the copy bundled in :math:`{\mathcal H}\Phi`: ``komega_bicg.F90`` is no longer the same text as that copy, which keeps the module variables.
+The statements of the kernels (the shifted equations, the seed switch, the checks and the update) are the same ones with the prefix ``s%``
+on every variable of the state; a correction of the recurrences is carried over by adding or removing that prefix.
+The 3.0.0 routines, the object routines and ``komega_bicg_green`` are thin layers which have no counterpart there.
+:math:`{\mathcal H}\Phi` is not changed by this step.
+
+Tests of :ref:`solverstate_tests` which exist for this step
+(``test/test_solver_object.c``, ``test/test_solver_object_f.F90``, ``test/test_solver_object_mpi.c``, all in ``make check``):
+T1, T2, T3, T4 and T7 without the simulated allocation failure, T6 without the recalculation at new shifts, T8 (no thread sanitizer).
+T5 was run by hand against a build of the tag ``v3.0.0`` and is not in the CI; T9 is covered by the C test in every job of the CI.
+The allocation failures of T4 were simulated by hand (an ``LD_PRELOAD`` replacement of ``malloc`` which refuses every request from the *k*-th on, *k* = 0 ... 39):
+``create``, ``restart`` and ``komega_bicg_green`` returned -2 with nothing left allocated; this is not in ``make check``.
+
+The serial C test compares the two ways of solving bit by bit. The Fortran test compares them within :math:`10^{-9}`
+and prints in its last line how many of its comparisons were identical bit by bit: the solver does the same operations
+in the same order in both ways, but the results agree to the last bit only if the products of the caller and BLAS
+round in the same way for arrays at other addresses. (A first version of this test computed the products with ``MATMUL``:
+on x86_64 its results then differed in the last bits between two solves, and no longer with loops in a fixed order.)
+The MPI test compares within :math:`10^{-9}` as well:
+MPI does not promise that ``MPI_Allreduce`` adds the contributions of the processes in the same order in every call
+(MPICH 5.0.3 on four processes changes the order after the first calls on a communicator),
+so that two runs of the *same* 3.0.0 routines in one program already differ in the last bits there.
 
 .. _solverstate_decisions:
 

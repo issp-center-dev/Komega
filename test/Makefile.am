@@ -27,6 +27,7 @@ EXTRA_DIST = mathlib.F90 make_ham.F90 diagonalize.F90 \
              run_tests.sh test_lzconv.F90 test_threadsafe.F90 test_wrap.c test_wrap_mpi.c test_shiftk_mpi.c test_bicg_diag.c test_solver_guards.c test_frozen_shift.c test_ss.c test_kpm.c \
              test_expm.c test_expm_mpi.c \
              test_block.c test_block_mpi.c test_block_defl.c \
+             test_solver_object.c test_solver_object_f.F90 test_solver_object_mpi.c \
              regression_real.in regression_complex.in \
              real_freq.in complex_freq.in \
              check_configure_zdot.sh bad_zdot.f90 check_blas_kernel.sh \

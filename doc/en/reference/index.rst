@@ -6,6 +6,7 @@ Library reference
 The routines of each library, with their arguments, status codes and limits.
 The shifted solvers come first; the convenience layer for C/C++ and the four methods
 added in version 3.0.0 have one page each.
+The solver objects of the shifted BiCG method (several solves in one process) are an experimental addition after 3.0.0.
 
 .. toctree::
    :maxdepth: 1
@@ -13,6 +14,7 @@ added in version 3.0.0 have one page each.
    solvers
    workflow
    cwrapper
+   objects
    ss
    kpm
    expm

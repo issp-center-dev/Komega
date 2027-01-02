@@ -137,5 +137,8 @@ the user supplies the matrix-vector products as callback functions.
 
 -  Only one calculation of this library (of any of the four methods) can be active at a time
    because the library keeps its state in global variables shared by them.
-   The callbacks must not call any routine of this library.
+   The callbacks must not call any routine of this library which uses that state
+   (``komega_bicg_solve``, ``komega_*_init``, ...).
+   The solver objects of :ref:`solverobjects` (experimental) are not subject to this limit:
+   they and ``komega_bicg_green`` can be used while a ``komega_bicg_solve`` is active, also inside a callback.
 

@@ -28,6 +28,11 @@ target_link_libraries(dos_kpm PRIVATE Komega::komega m)
 add_executable(green_chain_f ../fortran/green_chain.F90)
 target_link_libraries(green_chain_f PRIVATE Komega::komega)
 
+# Solver objects: two solves in one process (C and Fortran).
+add_executable(green_pair ../c/green_pair.c)
+target_link_libraries(green_pair PRIVATE Komega::komega m)
+add_executable(green_pair_f ../fortran/green_pair.F90)
+target_link_libraries(green_pair_f PRIVATE Komega::komega)
 # The other three shifted solvers in Fortran (shifted CG for a real symmetric
 # and for a complex Hermitian matrix, shifted COCG).
 foreach(example green_cg_r green_cg_c green_cocg)
@@ -69,7 +74,8 @@ if(Komega_WITH_MPI)
 endif()
 
 enable_testing()
-foreach(example green_chain dos_kpm green_chain_f green_cg_r green_cg_c green_cocg
+foreach(example green_chain dos_kpm green_chain_f green_pair green_pair_f
+                green_cg_r green_cg_c green_cocg
                 eigen_ss residue_rank evolve_chain eigen_block spin_block)
   add_test(NAME ${example} COMMAND ${example})
 endforeach()

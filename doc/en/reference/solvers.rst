@@ -32,6 +32,8 @@ The restart calculation can be done by the following procedures.
    (i.e. plan to solve different equations among threads),
    please use ``--enable-threadsafe`` option of ``configure``
    (**Experimental**).
+   For the shifted BiCG method, the solver objects of :ref:`solverobjects` (experimental)
+   allow several solves at the same time in any build.
    
 For FORTRAN, the modules can be called by
 
@@ -609,6 +611,8 @@ Parameters
       ``status(2)`` of 2 or more, before it had computed the new residual vector), no residual is known:
       the largest number of the type (``HUGE(1d0)``; ``DBL_MAX`` of ``<float.h>`` in C) is returned
       for every shift point.
+
+.. _getdiag:
 
 komega_bicg_getdiag
 ~~~~~~~~~~~~~~~~~~~
